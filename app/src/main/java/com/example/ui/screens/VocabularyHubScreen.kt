@@ -17,8 +17,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -749,7 +747,6 @@ fun VocabularyHubDialog(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun VocabularyLanguagesRootView(
     decks: List<VocabularyDeck>,
@@ -907,7 +904,7 @@ private fun VocabularyLanguagesRootView(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Import", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("Import", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 }
             }
         }
@@ -961,15 +958,15 @@ private fun VocabularyLanguagesRootView(
                             .fillMaxWidth()
                             .testTag("vocab_headword_inbox_banner")
                     ) {
-                        FlowRow(
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 14.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(
-                                modifier = Modifier.widthIn(min = 190.dp),
+                                modifier = Modifier.weight(1f),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
@@ -1021,7 +1018,7 @@ private fun VocabularyLanguagesRootView(
                             ) {
                                 Icon(Icons.Default.Inbox, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Open Inbox", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text("Open Inbox", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -1124,15 +1121,20 @@ private fun VocabularyLanguagesRootView(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    FlowRow(
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
                                             text = hit.entry.word,
                                             fontSize = 14.5.sp,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = colors.inkBold
+                                            color = colors.inkBold,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                         Surface(shape = RoundedCornerShape(5.dp), color = colors.tealLight) {
                                             Text(
@@ -1140,6 +1142,8 @@ private fun VocabularyLanguagesRootView(
                                                 fontSize = 9.5.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = colors.tealDark,
+                                                maxLines = 1,
+                                                softWrap = false,
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                                             )
                                         }
@@ -1220,15 +1224,15 @@ private fun VocabularyLanguagesRootView(
                                 .fillMaxWidth()
                                 .testTag("vocab_all_due_banner")
                         ) {
-                            FlowRow(
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 14.dp, vertical = 12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(
-                                    modifier = Modifier.widthIn(min = 180.dp),
+                                    modifier = Modifier.weight(1f),
                                     verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
                                     Text(
@@ -1257,7 +1261,7 @@ private fun VocabularyLanguagesRootView(
                                 ) {
                                     Icon(Icons.Default.Psychology, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Review Due", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("Review Due", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                                 }
                             }
                         }
@@ -1285,7 +1289,6 @@ private fun VocabularyLanguagesRootView(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LanguageFolderCard(
     summary: VocabularyLanguageFolderSummary,
@@ -1353,9 +1356,12 @@ private fun LanguageFolderCard(
                 )
             }
 
-            FlowRow(
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(shape = RoundedCornerShape(6.dp), color = colors.surfaceVariant) {
                     Text(
@@ -1363,6 +1369,8 @@ private fun LanguageFolderCard(
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = colors.inkBold,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
@@ -1372,6 +1380,8 @@ private fun LanguageFolderCard(
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = colors.green,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
@@ -1382,6 +1392,8 @@ private fun LanguageFolderCard(
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.amber,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
@@ -1393,6 +1405,8 @@ private fun LanguageFolderCard(
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.tealDark,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
@@ -1411,7 +1425,6 @@ private fun LanguageFolderCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun VocabularyLanguageFolderView(
     language: String,
@@ -1519,7 +1532,7 @@ private fun VocabularyLanguageFolderView(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Import", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("Import", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 }
             }
         }
@@ -1540,17 +1553,21 @@ private fun VocabularyLanguageFolderView(
                         border = BorderStroke(0.8.dp, colors.border),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        FlowRow(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = "English Origin:",
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.inkMuted,
-                                modifier = Modifier.align(Alignment.CenterVertically)
+                                maxLines = 1,
+                                softWrap = false
                             )
                             VocabularyLanguageVariants.ENGLISH_VARIANTS.forEach { variant ->
                                 val active = preferredEnglishVariant.equals(variant, ignoreCase = true)
@@ -1571,7 +1588,9 @@ private fun VocabularyLanguageFolderView(
                                             text = variant,
                                             fontSize = 11.5.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (active) Color.White else colors.inkBold
+                                            color = if (active) Color.White else colors.inkBold,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
                                 }
@@ -1734,7 +1753,6 @@ private fun VocabularyLanguageFolderView(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LevelFolderCard(
     summary: VocabularyLevelFolderSummary,
@@ -1870,7 +1888,6 @@ private fun LevelFolderCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MixedVocabularyFolderCard(
     language: String,
@@ -1941,9 +1958,12 @@ private fun MixedVocabularyFolderCard(
                 )
             }
 
-            FlowRow(
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(shape = RoundedCornerShape(6.dp), color = colors.tealLight) {
                     Text(
@@ -1951,6 +1971,8 @@ private fun MixedVocabularyFolderCard(
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = colors.tealDark,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
@@ -1960,6 +1982,8 @@ private fun MixedVocabularyFolderCard(
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = colors.green,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
@@ -1970,6 +1994,8 @@ private fun MixedVocabularyFolderCard(
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.amber,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
@@ -1980,6 +2006,8 @@ private fun MixedVocabularyFolderCard(
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = colors.inkBold,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                     )
                 }
@@ -2104,6 +2132,7 @@ private fun VocabularyDeckDetailView(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
                         .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -2118,12 +2147,12 @@ private fun VocabularyDeckDetailView(
                             color = if (selected) colors.tealLight else colors.surfaceVariant.copy(alpha = 0.5f),
                             border = BorderStroke(if (selected) 1.2.dp else 0.7.dp, if (selected) colors.teal else colors.border),
                             modifier = Modifier
-                                .weight(1f)
+                                .widthIn(min = 164.dp)
                                 .heightIn(min = 48.dp)
                                 .testTag("vocab_deck_tab_$idx")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.Center
                             ) {
@@ -2134,7 +2163,8 @@ private fun VocabularyDeckDetailView(
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (selected) colors.tealDark else colors.inkBold,
-                                    maxLines = 2,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     textAlign = TextAlign.Center
                                 )
                             }
@@ -2317,7 +2347,6 @@ private fun VocabularyDeckDetailView(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun VocabularyWordExpandableCard(
     entry: VocabularyEntry,
@@ -2356,15 +2385,20 @@ private fun VocabularyWordExpandableCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    FlowRow(
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = entry.word,
                             fontSize = 15.5.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = colors.inkBold
+                            color = colors.inkBold,
+                            maxLines = 1,
+                            softWrap = false
                         )
                         if (entry.partOfSpeech.isNotBlank()) {
                             Surface(shape = RoundedCornerShape(5.dp), color = colors.surfaceVariant) {
@@ -2373,6 +2407,8 @@ private fun VocabularyWordExpandableCard(
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = colors.inkMuted,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                                 )
                             }
@@ -2383,6 +2419,8 @@ private fun VocabularyWordExpandableCard(
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = statusFg,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                             )
                         }
@@ -2394,6 +2432,7 @@ private fun VocabularyWordExpandableCard(
                                     fontWeight = FontWeight.Medium,
                                     color = colors.inkMuted,
                                     maxLines = 1,
+                                    softWrap = false,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier
                                         .widthIn(max = 160.dp)
@@ -2505,23 +2544,26 @@ private fun VocabularyWordExpandableCard(
                     }
 
                     if (entry.synonyms.isNotEmpty() || entry.antonyms.isNotEmpty() || entry.collocations.isNotEmpty()) {
-                        FlowRow(
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             entry.synonyms.forEach { syn ->
                                 Surface(shape = RoundedCornerShape(6.dp), color = colors.tealLight.copy(alpha = 0.5f)) {
-                                    Text("≈ $syn", fontSize = 11.sp, color = colors.tealDark, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp))
+                                    Text("≈ $syn", fontSize = 11.sp, color = colors.tealDark, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp))
                                 }
                             }
                             entry.antonyms.forEach { ant ->
                                 Surface(shape = RoundedCornerShape(6.dp), color = colors.redLight) {
-                                    Text("≠ $ant", fontSize = 11.sp, color = colors.red, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp))
+                                    Text("≠ $ant", fontSize = 11.sp, color = colors.red, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp))
                                 }
                             }
                             entry.collocations.forEach { col ->
                                 Surface(shape = RoundedCornerShape(6.dp), color = colors.surfaceVariant) {
-                                    Text("• $col", fontSize = 11.sp, color = colors.ink, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp))
+                                    Text("• $col", fontSize = 11.sp, color = colors.ink, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp))
                                 }
                             }
                         }
@@ -2603,13 +2645,13 @@ private fun VocabFilterChip(
                 fontSize = 11.5.sp,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 color = fg,
-                maxLines = 1
+                maxLines = 1,
+                softWrap = false
             )
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WordOfTheDayCard(
     state: WordOfTheDayUiState.Ready,
@@ -2653,10 +2695,12 @@ private fun WordOfTheDayCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top
             ) {
-                FlowRow(
-                    modifier = Modifier.weight(1f),
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(shape = RoundedCornerShape(6.dp), color = colors.tealLight) {
                         Text(
@@ -2665,6 +2709,8 @@ private fun WordOfTheDayCard(
                             fontWeight = FontWeight.ExtraBold,
                             color = colors.tealDark,
                             letterSpacing = 0.5.sp,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                         )
                     }
@@ -2679,7 +2725,9 @@ private fun WordOfTheDayCard(
                                 text = "UTC • ${state.dateLabel} • $countdownLabel",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = colors.inkBold
+                                color = colors.inkBold,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -2689,6 +2737,8 @@ private fun WordOfTheDayCard(
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.amber,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                         )
                     }
@@ -2758,22 +2808,29 @@ private fun WordOfTheDayCard(
             }
 
             // Headword + phonetic + POS + level badge
-            FlowRow(
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = entry.word,
                     fontSize = 19.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = colors.inkBold
+                    color = colors.inkBold,
+                    maxLines = 1,
+                    softWrap = false
                 )
                 if (entry.pronunciation.isNotBlank()) {
                     Text(
                         text = entry.pronunciation,
                         fontSize = 12.5.sp,
                         color = colors.teal,
-                        fontStyle = FontStyle.Italic
+                        fontStyle = FontStyle.Italic,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
                 if (entry.partOfSpeech.isNotBlank()) {
@@ -2783,6 +2840,8 @@ private fun WordOfTheDayCard(
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.inkMuted,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
@@ -2794,6 +2853,8 @@ private fun WordOfTheDayCard(
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.amber,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
@@ -2805,6 +2866,8 @@ private fun WordOfTheDayCard(
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.tealDark,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
@@ -2850,18 +2913,21 @@ private fun WordOfTheDayCard(
                         }
                     }
                     if (entry.synonyms.isNotEmpty() || entry.antonyms.isNotEmpty()) {
-                        FlowRow(
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             entry.synonyms.forEach { syn ->
                                 Surface(shape = RoundedCornerShape(6.dp), color = colors.tealLight.copy(alpha = 0.5f)) {
-                                    Text("≈ $syn", fontSize = 11.sp, color = colors.tealDark, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp))
+                                    Text("≈ $syn", fontSize = 11.sp, color = colors.tealDark, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp))
                                 }
                             }
                             entry.antonyms.forEach { ant ->
                                 Surface(shape = RoundedCornerShape(6.dp), color = colors.redLight) {
-                                    Text("≠ $ant", fontSize = 11.sp, color = colors.red, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp))
+                                    Text("≠ $ant", fontSize = 11.sp, color = colors.red, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp))
                                 }
                             }
                         }
@@ -2878,10 +2944,12 @@ private fun WordOfTheDayCard(
                 }
             }
 
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 TextButton(
                     onClick = onOpenSourceLevel,
@@ -2900,7 +2968,8 @@ private fun WordOfTheDayCard(
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = colors.tealDark,
-                        maxLines = 2,
+                        maxLines = 1,
+                        softWrap = false,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -2918,7 +2987,9 @@ private fun WordOfTheDayCard(
                         text = "Practice Mixed",
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = colors.amber
+                        color = colors.amber,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
 
@@ -2931,7 +3002,9 @@ private fun WordOfTheDayCard(
                         text = if (expanded) "Hide Details" else "Examples & Synonyms",
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = colors.inkMuted
+                        color = colors.inkMuted,
+                        maxLines = 1,
+                        softWrap = false
                     )
                     Spacer(modifier = Modifier.width(2.dp))
                     Icon(
@@ -2946,7 +3019,6 @@ private fun WordOfTheDayCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WordOfTheDayHistoryDialog(
     language: String,
@@ -3015,9 +3087,12 @@ private fun WordOfTheDayHistoryDialog(
                                 modifier = Modifier.padding(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                FlowRow(
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Surface(shape = RoundedCornerShape(5.dp), color = colors.tealLight) {
                                         Text(
@@ -3025,6 +3100,8 @@ private fun WordOfTheDayHistoryDialog(
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = colors.tealDark,
+                                            maxLines = 1,
+                                            softWrap = false,
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                         )
                                     }
@@ -3038,6 +3115,8 @@ private fun WordOfTheDayHistoryDialog(
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = colors.amber,
+                                                maxLines = 1,
+                                                softWrap = false,
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                             )
                                         }
@@ -3047,7 +3126,8 @@ private fun WordOfTheDayHistoryDialog(
                                             text = item.partOfSpeech,
                                             fontSize = 10.5.sp,
                                             color = colors.inkMuted,
-                                            modifier = Modifier.align(Alignment.CenterVertically)
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
                                 }

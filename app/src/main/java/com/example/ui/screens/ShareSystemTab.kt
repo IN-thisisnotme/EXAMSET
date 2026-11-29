@@ -13,11 +13,9 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -295,8 +293,9 @@ fun ShareSystemTab(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(IntrinsicSize.Max),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 // Export All as JSON File (streaming on IO thread — safe for 2,000+ questions)
                                 Button(
@@ -304,19 +303,16 @@ fun ShareSystemTab(
                                         exportAllJsonLauncher.launch("examset_all_${savedPapers.size}_papers.json")
                                     },
                                     shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = Color(0xFF2563EB),
                                         contentColor = Color.White
                                     ),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                        .heightIn(min = 48.dp)
+                                    modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
                                     Icon(Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(14.dp))
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Text("Save as JSON", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Save as JSON", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                                 }
 
                                 // Export All as Text File (streaming on IO thread)
@@ -325,19 +321,16 @@ fun ShareSystemTab(
                                         exportAllTxtLauncher.launch("examset_all_${savedPapers.size}_papers.txt")
                                     },
                                     shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = colors.navyBanner,
                                         contentColor = colors.navyBannerText
                                     ),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight()
-                                        .heightIn(min = 48.dp)
+                                    modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
                                     Icon(Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(14.dp))
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Text("Save as TXT", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Save as TXT", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                                 }
                             }
 
@@ -355,9 +348,20 @@ fun ShareSystemTab(
                                     .fillMaxWidth()
                                     .heightIn(min = 48.dp)
                             ) {
-                                Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(14.dp), tint = colors.teal)
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Share All via Apps (WhatsApp / Drive / Gmail)", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Row(
+                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(14.dp), tint = colors.teal)
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        "Share All via Apps (WhatsApp / Drive / Gmail)",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
                             }
                         }
                     } else {

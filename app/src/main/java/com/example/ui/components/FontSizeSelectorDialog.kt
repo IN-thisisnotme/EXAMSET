@@ -4,12 +4,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,7 +46,6 @@ import com.example.data.AppFontScaleMode
 import com.example.ui.theme.ExamTheme
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FontSizeSelectorDialog(
     currentMode: AppFontScaleMode,
@@ -261,15 +259,17 @@ fun FontSizeSelectorDialog(
                                 color = colors.inkBold,
                                 softWrap = true
                             )
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(text = "A. 17", fontSize = 12.sp, color = colors.ink)
-                                Text(text = "B. 12", fontSize = 12.sp, color = colors.ink)
-                                Text(text = "C. 21", fontSize = 12.sp, color = colors.ink)
-                                Text(text = "D. 9", fontSize = 12.sp, color = colors.ink)
+                                Text(text = "A. 17", fontSize = 12.sp, color = colors.ink, maxLines = 1, softWrap = false)
+                                Text(text = "B. 12", fontSize = 12.sp, color = colors.ink, maxLines = 1, softWrap = false)
+                                Text(text = "C. 21", fontSize = 12.sp, color = colors.ink, maxLines = 1, softWrap = false)
+                                Text(text = "D. 9", fontSize = 12.sp, color = colors.ink, maxLines = 1, softWrap = false)
                             }
                             Text(
                                 text = "Vocab: Perspicacious • /ˌpɜː.spɪˈkeɪ.ʃəs/ • C2 (UK)",

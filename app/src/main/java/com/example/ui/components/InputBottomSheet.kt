@@ -17,8 +17,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -95,12 +93,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
@@ -362,8 +360,7 @@ fun computeNextSetForSubject(
 
 @OptIn(
     ExperimentalMaterial3Api::class,
-    androidx.compose.foundation.ExperimentalFoundationApi::class,
-    ExperimentalLayoutApi::class
+    androidx.compose.foundation.ExperimentalFoundationApi::class
 )
 @Composable
 fun InputBottomSheet(
@@ -1244,10 +1241,11 @@ fun InputBottomSheet(
             Spacer(modifier = Modifier.height(12.dp))
 
             // Tab Bar: "Paste / Input MCQs" and "AI Prompt Generator"
-            TabRow(
+            ScrollableTabRow(
                 selectedTabIndex = activeSheetTab,
                 containerColor = colors.surfaceVariant,
                 contentColor = colors.inkBold,
+                edgePadding = 4.dp,
                 divider = {},
                 indicator = { tabPositions ->
                     TabRowDefaults.SecondaryIndicator(
@@ -1278,7 +1276,9 @@ fun InputBottomSheet(
                                 "Paste / Input",
                                 fontSize = 13.sp,
                                 fontWeight = if (activeSheetTab == 0) FontWeight.Bold else FontWeight.Medium,
-                                color = if (activeSheetTab == 0) colors.inkBold else colors.muted
+                                color = if (activeSheetTab == 0) colors.inkBold else colors.muted,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -1299,7 +1299,9 @@ fun InputBottomSheet(
                                 "AI Prompt Generator",
                                 fontSize = 13.sp,
                                 fontWeight = if (activeSheetTab == 1) FontWeight.Bold else FontWeight.Medium,
-                                color = if (activeSheetTab == 1) colors.inkBold else colors.muted
+                                color = if (activeSheetTab == 1) colors.inkBold else colors.muted,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -1698,10 +1700,12 @@ fun InputBottomSheet(
                                 color = colors.inkMuted
                             )
                             Spacer(modifier = Modifier.height(4.dp))
-                            FlowRow(
+                            Row(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.fillMaxWidth()
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
                             ) {
                                 listOf(
                                     PaperCategory.AUTO,
@@ -1713,7 +1717,7 @@ fun InputBottomSheet(
                                     FilterChip(
                                         selected = isSelected,
                                         onClick = { selectedCategory = cat },
-                                        label = { Text(cat.label, fontSize = 11.sp) },
+                                        label = { Text(cat.label, fontSize = 11.sp, maxLines = 1, softWrap = false) },
                                         colors = FilterChipDefaults.filterChipColors(
                                             selectedContainerColor = colors.tealLight,
                                             selectedLabelColor = colors.tealDark
@@ -2427,10 +2431,12 @@ fun InputBottomSheet(
                             .clickable { isPreviewExpanded = !isPreviewExpanded }
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 // Question Count Pill
                                 Surface(
@@ -2453,7 +2459,9 @@ fun InputBottomSheet(
                                             text = "Detected: ${preview.questions.size} Questions",
                                             fontSize = 11.5.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = colors.inkBold
+                                            color = colors.inkBold,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
                                 }
@@ -2479,7 +2487,9 @@ fun InputBottomSheet(
                                             text = "${preview.quickAnswersCount} Answers",
                                             fontSize = 11.5.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = colors.tealDark
+                                            color = colors.tealDark,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
                                 }
@@ -2505,7 +2515,9 @@ fun InputBottomSheet(
                                             text = "${preview.explanationsCount} Explanations",
                                             fontSize = 11.5.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = colors.green
+                                            color = colors.green,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
                                 }
@@ -2524,7 +2536,9 @@ fun InputBottomSheet(
                                             text = if (isPreviewExpanded) "Hide Details" else "Preview",
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Medium,
-                                            color = colors.tealDark
+                                            color = colors.tealDark,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                         Spacer(modifier = Modifier.width(2.dp))
                                         Icon(
@@ -2879,10 +2893,12 @@ fun InputBottomSheet(
                             Spacer(modifier = Modifier.height(4.dp))
 
                             // Preset Count Chips (5, 10, 25, 50, 100, 180) - synchronized with Tools Tab
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 presetCounts.forEach { cnt ->
                                     val isSelected = parsedCount == cnt
@@ -2897,6 +2913,8 @@ fun InputBottomSheet(
                                             fontSize = 11.sp,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                             color = if (isSelected) androidx.compose.ui.graphics.Color.White else colors.inkBold,
+                                            maxLines = 1,
+                                            softWrap = false,
                                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
                                         )
                                     }
@@ -3016,6 +3034,8 @@ fun InputBottomSheet(
                                             fontSize = 10.5.sp,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                             color = if (isSelected) androidx.compose.ui.graphics.Color.White else colors.inkBold,
+                                            maxLines = 1,
+                                            softWrap = false,
                                             modifier = Modifier.padding(horizontal = 7.5.dp, vertical = 3.5.dp)
                                         )
                                     }
@@ -3050,10 +3070,12 @@ fun InputBottomSheet(
 
                             Spacer(modifier = Modifier.height(4.dp))
 
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 val explanationOptions = listOf(
                                     "Same as Question" to "Same as Question",
@@ -3075,6 +3097,8 @@ fun InputBottomSheet(
                                             fontSize = 10.5.sp,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                             color = if (isSelected) androidx.compose.ui.graphics.Color.White else colors.inkBold,
+                                            maxLines = 1,
+                                            softWrap = false,
                                             modifier = Modifier.padding(horizontal = 7.5.dp, vertical = 3.5.dp)
                                         )
                                     }
@@ -3135,6 +3159,8 @@ fun InputBottomSheet(
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = if (isSelected) androidx.compose.ui.graphics.Color.White else colors.inkBold,
+                                            maxLines = 1,
+                                            softWrap = false,
                                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
                                         )
                                     }
@@ -3153,10 +3179,12 @@ fun InputBottomSheet(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(promptQuestionType, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.teal, softWrap = true, modifier = Modifier.weight(1f, fill = false))
                             }
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 listOf(
                                     "Mixed Formats",
@@ -3176,14 +3204,17 @@ fun InputBottomSheet(
                                         color = if (isSelected) colors.teal else colors.surfaceVariant,
                                         border = BorderStroke(0.5.dp, colors.border)
                                     ) {
-                                        Text(
-                                            text = qType,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = if (isSelected) androidx.compose.ui.graphics.Color.White else colors.inkBold,
-                                            softWrap = true,
-                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
-                                        )
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = qType,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (isSelected) androidx.compose.ui.graphics.Color.White else colors.inkBold,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }

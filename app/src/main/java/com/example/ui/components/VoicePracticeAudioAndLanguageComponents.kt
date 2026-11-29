@@ -3,11 +3,10 @@ package com.example.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -82,7 +82,6 @@ import com.example.util.VoiceLanguageHelper
 import com.example.util.VoiceStackPlaybackQueue
 import java.util.Locale
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VoiceLanguageSelectorBar(
     detectedPromptLanguage: String,
@@ -123,10 +122,12 @@ fun VoiceLanguageSelectorBar(
         )
     }
 
-    FlowRow(
-        modifier = modifier.fillMaxWidth(),
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
             onClick = { if (enabled) showPickerDialog = true },
@@ -158,7 +159,8 @@ fun VoiceLanguageSelectorBar(
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = colors.tealDark,
-                    softWrap = true
+                    maxLines = 1,
+                    softWrap = false
                 )
                 Icon(
                     imageVector = Icons.Default.ExpandMore,
@@ -457,7 +459,6 @@ fun VoiceLanguagePickerDialog(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VoiceLocalTakesPlayerCard(
     clips: List<SavedVoiceClip>,
@@ -622,12 +623,13 @@ fun VoiceLocalTakesPlayerCard(
                     }
 
                     // 1. Version Toggle Tabs (v1 / v2 / v3)
-                    FlowRow(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
                             .testTag("voice_version_switcher_row"),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         orderedClips.forEach { clip ->
                             val isSelected = activeOrSelectedClip?.id == clip.id
@@ -701,14 +703,18 @@ fun VoiceLocalTakesPlayerCard(
                                             style = MaterialTheme.typography.labelLarge,
                                             fontFamily = RobotoMonoFontFamily,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = tileTitleColor
+                                            color = tileTitleColor,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                         if (clip.isFinal) {
                                             Text(
                                                 text = "FINAL",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = FontWeight.ExtraBold,
-                                                color = colors.green
+                                                color = colors.green,
+                                                maxLines = 1,
+                                                softWrap = false
                                             )
                                         }
                                     }
@@ -717,7 +723,9 @@ fun VoiceLocalTakesPlayerCard(
                                         text = "${formatClipTimeMs(clip.durationMs)}$matchSuffix",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontFamily = RobotoMonoFontFamily,
-                                        color = tileSubColor
+                                        color = tileSubColor,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
@@ -761,7 +769,11 @@ fun VoiceLocalTakesPlayerCard(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .horizontalScroll(rememberScrollState())
+                                ) {
                                     Text(
                                         text = when {
                                             audioPlayer.isSequenceMode && audioPlayer.isWaitingBetweenTakes -> {
@@ -790,16 +802,21 @@ fun VoiceLocalTakesPlayerCard(
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = if (audioPlayer.isSequenceMode) colors.tealDark else colors.inkBold,
-                                        softWrap = true
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                     if (orderedClips.size > 1 && !audioPlayer.isSequenceMode) {
                                         Text(
                                             text = "Tap Play All to hear v${orderedClips.first().takeNumber} → v${orderedClips.last().takeNumber} hands-free",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = colors.inkMuted
+                                            color = colors.inkMuted,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
                                 }
+
+                                Spacer(modifier = Modifier.width(8.dp))
 
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
@@ -811,6 +828,8 @@ fun VoiceLocalTakesPlayerCard(
                                         fontFamily = RobotoMonoFontFamily,
                                         fontWeight = FontWeight.Bold,
                                         color = colors.inkBold,
+                                        maxLines = 1,
+                                        softWrap = false,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                     )
                                 }
@@ -832,10 +851,12 @@ fun VoiceLocalTakesPlayerCard(
                                     .testTag("voice_sequence_slider")
                             )
 
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 // Play All / Pause / Resume primary sequence control
                                 Button(
@@ -874,7 +895,9 @@ fun VoiceLocalTakesPlayerCard(
                                             else -> "Play Take"
                                         },
                                         style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
 
@@ -943,7 +966,9 @@ fun VoiceLocalTakesPlayerCard(
                                         Text(
                                             text = stringResource(R.string.voice_playback_stop),
                                             style = MaterialTheme.typography.labelLarge,
-                                            color = colors.inkBold
+                                            color = colors.inkBold,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
                                 }
@@ -977,10 +1002,12 @@ fun VoiceLocalTakesPlayerCard(
                                     .padding(14.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                FlowRow(
-                                    modifier = Modifier.fillMaxWidth(),
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Surface(
                                         shape = RoundedCornerShape(6.dp),
@@ -995,6 +1022,8 @@ fun VoiceLocalTakesPlayerCard(
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = if (clip.isFinal) colors.primaryButtonText else colors.navyBannerText,
+                                            maxLines = 1,
+                                            softWrap = false,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                         )
                                     }
@@ -1007,6 +1036,8 @@ fun VoiceLocalTakesPlayerCard(
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
                                             color = colors.tealDark,
+                                            maxLines = 1,
+                                            softWrap = false,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                         )
                                     }
@@ -1020,6 +1051,8 @@ fun VoiceLocalTakesPlayerCard(
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = FontWeight.Bold,
                                                 color = if (pct >= 80) colors.green else colors.amber,
+                                                maxLines = 1,
+                                                softWrap = false,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                             )
                                         }
@@ -1033,6 +1066,8 @@ fun VoiceLocalTakesPlayerCard(
                                                 text = "${clip.estimatedWpm} WPM",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = colors.inkMuted,
+                                                maxLines = 1,
+                                                softWrap = false,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                             )
                                         }
@@ -1046,6 +1081,8 @@ fun VoiceLocalTakesPlayerCard(
                                             style = MaterialTheme.typography.labelSmall,
                                             fontFamily = RobotoMonoFontFamily,
                                             color = colors.inkMuted,
+                                            maxLines = 1,
+                                            softWrap = false,
                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                         )
                                     }
@@ -1056,8 +1093,11 @@ fun VoiceLocalTakesPlayerCard(
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = colors.inkBold,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState())
                                 )
 
                                 AnimatedVisibility(visible = clip.transcriptPreview.isNotBlank()) {
@@ -1071,10 +1111,12 @@ fun VoiceLocalTakesPlayerCard(
                                     )
                                 }
 
-                                FlowRow(
-                                    modifier = Modifier.fillMaxWidth(),
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     OutlinedButton(
                                         onClick = { onPlayPauseClip(clip) },
@@ -1094,7 +1136,9 @@ fun VoiceLocalTakesPlayerCard(
                                         Text(
                                             text = if (isPlayingThisClip) "Pause v${clip.takeNumber}" else "Play v${clip.takeNumber}",
                                             style = MaterialTheme.typography.labelLarge,
-                                            color = colors.tealDark
+                                            color = colors.tealDark,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
 
@@ -1123,7 +1167,9 @@ fun VoiceLocalTakesPlayerCard(
                                                 stringResource(R.string.voice_set_final_btn)
                                             },
                                             style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.Bold
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
 
@@ -1146,7 +1192,9 @@ fun VoiceLocalTakesPlayerCard(
                                             Text(
                                                 text = stringResource(R.string.voice_clear_drafts_btn),
                                                 style = MaterialTheme.typography.labelLarge,
-                                                color = colors.inkBold
+                                                color = colors.inkBold,
+                                                maxLines = 1,
+                                                softWrap = false
                                             )
                                         }
                                     }
@@ -1171,7 +1219,9 @@ fun VoiceLocalTakesPlayerCard(
                                             Text(
                                                 text = "Read Words",
                                                 style = MaterialTheme.typography.labelLarge,
-                                                color = colors.tealDark
+                                                color = colors.tealDark,
+                                                maxLines = 1,
+                                                softWrap = false
                                             )
                                         }
                                     }
@@ -1194,7 +1244,9 @@ fun VoiceLocalTakesPlayerCard(
                                         Text(
                                             text = "Delete",
                                             style = MaterialTheme.typography.labelLarge,
-                                            color = colors.red
+                                            color = colors.red,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
                                 }
@@ -1224,23 +1276,30 @@ private fun VersionStackHeaderTitle(
             tint = colors.teal,
             modifier = Modifier.size(18.dp)
         )
-        Column {
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .horizontalScroll(rememberScrollState())
+        ) {
             Text(
                 text = stringResource(R.string.voice_version_stack_title),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.ExtraBold,
-                color = colors.tealDark
+                color = colors.tealDark,
+                maxLines = 1,
+                softWrap = false
             )
             Text(
                 text = stackLabel,
                 style = MaterialTheme.typography.labelSmall,
-                color = colors.inkMuted
+                color = colors.inkMuted,
+                maxLines = 1,
+                softWrap = false
             )
         }
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun VersionStackHeaderActions(
     clipCount: Int,
@@ -1248,9 +1307,10 @@ private fun VersionStackHeaderActions(
     onClearAllClips: () -> Unit
 ) {
     val colors = ExamTheme.colors
-    FlowRow(
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
             shape = RoundedCornerShape(8.dp),
@@ -1262,6 +1322,8 @@ private fun VersionStackHeaderActions(
                 fontFamily = RobotoMonoFontFamily,
                 fontWeight = FontWeight.Bold,
                 color = if (clipCount >= maxTakesInSet) colors.amber else colors.tealDark,
+                maxLines = 1,
+                softWrap = false,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
             )
         }
@@ -1277,7 +1339,9 @@ private fun VersionStackHeaderActions(
                 Text(
                     text = stringResource(R.string.voice_clear_stack_btn),
                     style = MaterialTheme.typography.labelMedium,
-                    color = colors.red
+                    color = colors.red,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }

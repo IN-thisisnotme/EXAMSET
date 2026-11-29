@@ -67,11 +67,11 @@ export const PsychometricAnalysisModal: React.FC<PsychometricAnalysisModalProps>
       >
         {/* Header */}
         <div
-          className="px-5 py-4 border-b flex flex-wrap items-center justify-between gap-3"
+          className="px-5 py-4 border-b flex items-center justify-between gap-3"
           style={{ backgroundColor: colors.navyBanner, color: colors.navyBannerText, borderColor: colors.border }}
         >
-          <div className="flex items-center gap-2.5">
-            <Activity className="w-5 h-5" />
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <Activity className="w-5 h-5 flex-shrink-0" />
             <div>
               <h3 className="text-base font-bold leading-tight">
                 Classical Test Theory (CTT) Psychometric Engine
@@ -93,10 +93,10 @@ export const PsychometricAnalysisModal: React.FC<PsychometricAnalysisModalProps>
 
         {/* Source Switcher Banner */}
         <div
-          className="px-5 py-3 border-b flex flex-wrap items-center justify-between gap-3"
+          className="px-5 py-3 border-b es-scroll-row min-w-0 max-w-full justify-between gap-3"
           style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
         >
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-2">
             <button
               onClick={() => setUseSyntheticDemo(false)}
               disabled={realAttempts.length === 0}
@@ -203,7 +203,7 @@ export const PsychometricAnalysisModal: React.FC<PsychometricAnalysisModalProps>
           </div>
 
           {/* Sub-navigation */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2" style={{ borderColor: colors.border }}>
+          <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2 border-b pb-2" style={{ borderColor: colors.border }}>
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setActiveSubTab('items')}
@@ -292,7 +292,7 @@ export const PsychometricAnalysisModal: React.FC<PsychometricAnalysisModalProps>
                           {item.pointBiserialR.toFixed(2)}
                         </td>
                         <td className="px-3 py-2">
-                          <div className="flex flex-wrap gap-1.5">
+                          <div className="es-scroll-row gap-1.5">
                             {opts.map((opt) => {
                               const count = item.optionFrequencies[opt] ?? 0;
                               const isKey = (qObj?.correctAnswer || '').includes(opt);

@@ -7,8 +7,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -370,7 +368,6 @@ fun QuickFeatureStripRow(
  * - Horizontal progress bar (e.g. 24 / 60)
  * - Three-dots action dropdown menu (Rename, Duplicate, Recolor, Delete)
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RootExamFolderCard(
     folder: FolderItem,
@@ -513,10 +510,12 @@ fun RootExamFolderCard(
             Spacer(modifier = Modifier.height(14.dp))
 
             // Row 2: Badges / Chips
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
                     shape = RoundedCornerShape(6.dp),
@@ -527,6 +526,8 @@ fun RootExamFolderCard(
                         text = "$totalAvailableSets Total Tests",
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                     )
                 }
@@ -542,6 +543,8 @@ fun RootExamFolderCard(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.badgeSuccessText,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
@@ -558,6 +561,8 @@ fun RootExamFolderCard(
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.Medium,
                             color = colors.inkMuted,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
                         )
                     }
@@ -619,7 +624,6 @@ fun RootExamFolderCard(
  * e.g. "37 Subject Test                >"
  *      "8 Full Test       2 Completed  >"
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SubfolderCompactRow(
     subfolder: FolderItem,
@@ -683,6 +687,8 @@ fun SubfolderCompactRow(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.badgeSuccessText,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                         )
                     }
@@ -706,7 +712,6 @@ fun SubfolderCompactRow(
  * - Prominent Test Action Button (Start Test / Resume / Review Analysis)
  * - Zero commercial clutter (100% unlocked for direct testing)
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PaperExamCard(
     paper: PaperEntity,
@@ -757,10 +762,12 @@ fun PaperExamCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top
             ) {
-                FlowRow(
-                    modifier = Modifier.weight(1f),
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (isSelectionMode) {
                         Checkbox(
@@ -785,6 +792,8 @@ fun PaperExamCard(
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.ink,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
@@ -807,6 +816,8 @@ fun PaperExamCard(
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = catFg,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
@@ -842,7 +853,7 @@ fun PaperExamCard(
                                 fontWeight = FontWeight.Bold,
                                 color = colors.infoBadgeText,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
@@ -861,6 +872,8 @@ fun PaperExamCard(
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.badgeSuccessText,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
                             )
                         }
@@ -875,6 +888,8 @@ fun PaperExamCard(
                                 fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.badgeWarningText,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
                             )
                         }
@@ -926,31 +941,39 @@ fun PaperExamCard(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            // Row 3: Exam Specifications (FlowRow prevents overlap at large font scales)
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
+            // Row 3: Exam Specifications (Horizontally scrollable single line)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "${paper.questionCount} Questions",
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Medium,
-                    color = colors.inkMuted
+                    color = colors.inkMuted,
+                    maxLines = 1,
+                    softWrap = false
                 )
-                Text("•", fontSize = 11.sp, color = colors.border)
+                Text("•", fontSize = 11.sp, color = colors.border, maxLines = 1, softWrap = false)
                 Text(
                     text = "$totalMarksLabel Marks",
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Medium,
-                    color = colors.inkMuted
+                    color = colors.inkMuted,
+                    maxLines = 1,
+                    softWrap = false
                 )
-                Text("•", fontSize = 11.sp, color = colors.border)
+                Text("•", fontSize = 11.sp, color = colors.border, maxLines = 1, softWrap = false)
                 Text(
                     text = "$durationMins Mins",
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Medium,
-                    color = colors.inkMuted
+                    color = colors.inkMuted,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
 
@@ -973,7 +996,9 @@ fun PaperExamCard(
 
             // Row 4: Primary Action Button (Start / Resume / Review)
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -990,15 +1015,17 @@ fun PaperExamCard(
                         containerColor = primaryBtnContainer,
                         contentColor = primaryBtnContent
                     ),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .widthIn(min = 160.dp)
+                        .heightIn(min = 48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.PlayArrow,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
-                    Spacer(modifier = Modifier.width(5.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = when {
                             isCompleted -> "Review Analysis"
@@ -1007,8 +1034,8 @@ fun PaperExamCard(
                         },
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        textAlign = TextAlign.Center
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
 
@@ -1016,7 +1043,7 @@ fun PaperExamCard(
                     onClick = onOpenMaster,
                     shape = RoundedCornerShape(8.dp),
                     border = BorderStroke(0.8.dp, colors.border),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text(
@@ -1024,7 +1051,8 @@ fun PaperExamCard(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = colors.inkBold,
-                        maxLines = 1
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
 
@@ -1078,7 +1106,6 @@ fun PaperExamCard(
 /**
  * Batch selection toolbar displayed when multiple test sets are selected.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BatchSelectionToolbar(
     selectedCount: Int,
@@ -1129,9 +1156,12 @@ fun BatchSelectionToolbar(
             }
 
             if (selectedCount > 0) {
-                FlowRow(
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box {
                         OutlinedButton(
@@ -1144,7 +1174,7 @@ fun BatchSelectionToolbar(
                         ) {
                             Icon(Icons.Default.Label, contentDescription = "Set Category", modifier = Modifier.size(14.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Type", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text("Type", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
                         DropdownMenu(expanded = showBatchCategoryMenu, onDismissRequest = { showBatchCategoryMenu = false }) {
                             listOf(
@@ -1175,7 +1205,7 @@ fun BatchSelectionToolbar(
                     ) {
                         Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(14.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Export ($selectedCount)", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text("Export ($selectedCount)", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     }
 
                     Button(
@@ -1190,7 +1220,7 @@ fun BatchSelectionToolbar(
                     ) {
                         Icon(Icons.Default.DriveFileMove, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.White)
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Move", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text("Move", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -1955,7 +1985,11 @@ fun LazyListScope.renderFolderDetailContents(
                     )
                     Spacer(modifier = Modifier.height(14.dp))
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Button(
                             onClick = onAddSubFolder,
@@ -1968,7 +2002,7 @@ fun LazyListScope.renderFolderDetailContents(
                         ) {
                             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Sub-Folder", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center)
+                            Text("Sub-Folder", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
                         Button(
                             onClick = onCreateNewTestSet,
@@ -1981,7 +2015,7 @@ fun LazyListScope.renderFolderDetailContents(
                         ) {
                             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("New Test Set", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, textAlign = TextAlign.Center)
+                            Text("New Test Set", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
                     }
                 }

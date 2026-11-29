@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -233,6 +231,7 @@ fun PrintablePaperTab(
             },
             dismissButton = {
                 Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -246,13 +245,13 @@ fun PrintablePaperTab(
                             .heightIn(min = 48.dp)
                             .testTag("choose_pdf_folder_btn")
                     ) {
-                        Text("Choose Folder…", color = colors.tealDark, fontSize = 12.sp)
+                        Text("Choose Folder…", color = colors.tealDark, fontSize = 12.sp, maxLines = 1, softWrap = false)
                     }
                     TextButton(
                         onClick = { showConfirmSavePdfDialog = false },
                         modifier = Modifier.heightIn(min = 48.dp)
                     ) {
-                        Text("Cancel", color = colors.muted)
+                        Text("Cancel", color = colors.muted, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -324,6 +323,7 @@ fun PrintablePaperTab(
             },
             dismissButton = {
                 Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -337,13 +337,13 @@ fun PrintablePaperTab(
                             .heightIn(min = 48.dp)
                             .testTag("choose_html_folder_btn")
                     ) {
-                        Text("Choose Folder…", color = colors.tealDark, fontSize = 12.sp)
+                        Text("Choose Folder…", color = colors.tealDark, fontSize = 12.sp, maxLines = 1, softWrap = false)
                     }
                     TextButton(
                         onClick = { showConfirmSaveHtmlDialog = false },
                         modifier = Modifier.heightIn(min = 48.dp)
                     ) {
-                        Text("Cancel", color = colors.muted)
+                        Text("Cancel", color = colors.muted, maxLines = 1, softWrap = false)
                     }
                 }
             }
@@ -355,7 +355,6 @@ fun PrintablePaperTab(
         contentAlignment = Alignment.TopCenter
     ) {
         val isShortLandscape = maxHeight < 480.dp
-        val useTwoColumnActions = maxWidth < 460.dp || LocalDensity.current.fontScale >= 1.3f
 
         Column(
             modifier = Modifier
@@ -400,25 +399,24 @@ fun PrintablePaperTab(
                     )
                 }
 
-                // Adaptive Action Buttons FlowRow (2x2 on compact/large font, 4-across on wide viewports)
-                @OptIn(ExperimentalLayoutApi::class)
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    maxItemsInEachRow = if (useTwoColumnActions) 2 else 4
+                // Horizontally Scrollable Single-Line Action Bar
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     // Settings / Customize button
                     OutlinedButton(
                         onClick = onOpenConfig,
                         shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                         colors = ButtonDefaults.outlinedButtonColors(
                             contentColor = colors.inkBold
                         ),
                         border = BorderStroke(1.dp, colors.border),
                         modifier = Modifier
-                            .weight(1f)
                             .heightIn(min = 48.dp)
                             .testTag("configure_exam_button")
                     ) {
@@ -428,13 +426,12 @@ fun PrintablePaperTab(
                             modifier = Modifier.size(15.dp),
                             tint = colors.teal
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             "Config",
                             fontSize = 12.sp,
-                            maxLines = 2,
-                            softWrap = true,
-                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            softWrap = false,
                             color = colors.inkBold
                         )
                     }
@@ -445,13 +442,12 @@ fun PrintablePaperTab(
                             showConfirmSavePdfDialog = true
                         },
                         shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                         colors = ButtonDefaults.outlinedButtonColors(
                             contentColor = colors.inkBold
                         ),
                         border = BorderStroke(1.dp, colors.teal),
                         modifier = Modifier
-                            .weight(1f)
                             .heightIn(min = 48.dp)
                             .testTag("quick_save_pdf_button")
                     ) {
@@ -461,14 +457,13 @@ fun PrintablePaperTab(
                             modifier = Modifier.size(15.dp),
                             tint = colors.teal
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             "Save PDF",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            maxLines = 2,
-                            softWrap = true,
-                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            softWrap = false,
                             color = colors.inkBold
                         )
                     }
@@ -479,13 +474,12 @@ fun PrintablePaperTab(
                             showConfirmSaveHtmlDialog = true
                         },
                         shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                         colors = ButtonDefaults.outlinedButtonColors(
                             contentColor = colors.inkBold
                         ),
                         border = BorderStroke(1.dp, colors.teal),
                         modifier = Modifier
-                            .weight(1f)
                             .heightIn(min = 48.dp)
                             .testTag("quick_save_html_button")
                     ) {
@@ -495,14 +489,13 @@ fun PrintablePaperTab(
                             modifier = Modifier.size(15.dp),
                             tint = colors.teal
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             "CBT HTML",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            maxLines = 2,
-                            softWrap = true,
-                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            softWrap = false,
                             color = colors.inkBold
                         )
                     }
@@ -512,14 +505,13 @@ fun PrintablePaperTab(
                         onClick = {
                             PrintDocumentHelper.printQuestionPaper(context, paper, config)
                         },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colors.primaryButtonBg,
                             contentColor = colors.primaryButtonText
                         ),
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier
-                            .weight(1f)
                             .heightIn(min = 48.dp)
                             .testTag("quick_print_button")
                     ) {
@@ -529,14 +521,13 @@ fun PrintablePaperTab(
                             modifier = Modifier.size(15.dp),
                             tint = colors.primaryButtonText
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             "Print",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            maxLines = 2,
-                            softWrap = true,
-                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            softWrap = false,
                             color = colors.primaryButtonText
                         )
                     }
@@ -623,7 +614,9 @@ fun PrintablePaperTab(
                                 text = label,
                                 fontSize = 12.sp,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) (if (colors.isDark) colors.teal else colors.navyBanner) else colors.inkBold
+                                color = if (isSelected) (if (colors.isDark) colors.teal else colors.navyBanner) else colors.inkBold,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }

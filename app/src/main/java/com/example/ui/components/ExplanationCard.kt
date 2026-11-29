@@ -1,10 +1,9 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -54,7 +54,6 @@ import com.example.util.QuestionFormatter
  * - Seamless multi-line aligned option breakdown and detailed pedagogical explanations.
  * - In-place editing capability integrated with the Master Set edit system.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ExplanationCard(
     question: McqQuestion,
@@ -96,56 +95,66 @@ fun ExplanationCard(
                 .fillMaxWidth()
                 .padding(16.dp)
         ) {
-            // Header Row: Question Number + MSQ Badge + Edit Action (Font-scale wrapping)
-            FlowRow(
+            // Header Row: Question Number + MSQ Badge + Edit Action
+            Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = colors.teal.copy(alpha = 0.15f),
-                    border = BorderStroke(0.8.dp, colors.teal.copy(alpha = 0.4f))
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Question ${question.num}",
-                        color = colors.tealDark,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.5.dp)
-                    )
-                }
-
-                if (isMsq) {
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = colors.amberLight,
-                        border = BorderStroke(0.8.dp, colors.amber.copy(alpha = 0.6f))
+                        color = colors.teal.copy(alpha = 0.15f),
+                        border = BorderStroke(0.8.dp, colors.teal.copy(alpha = 0.4f))
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.5.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        Text(
+                            text = "Question ${question.num}",
+                            color = colors.tealDark,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.5.dp)
+                        )
+                    }
+
+                    if (isMsq) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = colors.amberLight,
+                            border = BorderStroke(0.8.dp, colors.amber.copy(alpha = 0.6f))
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.CheckBox,
-                                contentDescription = null,
-                                tint = colors.amber,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = if (displayKey.isNotBlank()) "MSQ • Key: $displayKey" else "MSQ",
-                                color = colors.amber,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                softWrap = true
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.5.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CheckBox,
+                                    contentDescription = null,
+                                    tint = colors.amber,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = if (displayKey.isNotBlank()) "MSQ • Key: $displayKey" else "MSQ",
+                                    color = colors.amber,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
                     }
                 }
 
                 if (onUpdateQuestion != null) {
-                    Spacer(modifier = Modifier.weight(1f))
                     Surface(
                         onClick = {
                             if (!isEditMode && onEnterEditMode != null) {
@@ -176,7 +185,8 @@ fun ExplanationCard(
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (isEditing) colors.amber else colors.inkBold,
-                                softWrap = true
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }

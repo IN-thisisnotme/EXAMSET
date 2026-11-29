@@ -11,13 +11,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -117,7 +116,6 @@ import java.util.Locale
  * - Portrait: Non-truncating header + paper selector pill + segmented tab switcher + scrollable KPI/items + docked bottom export bar
  * - Landscape / Wide: 2-pane split workbench (Left: Cohort & KPI summary + score meter + exports; Right: Tabs, filters & full-height cards)
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PsychometricAnalysisDialog(
     paper: QuestionPaper?,
@@ -1548,7 +1546,6 @@ private fun ExecutiveMetricCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PsychometricItemCard(
     item: PsychometricEngine.ItemEvaluation,
@@ -1592,10 +1589,12 @@ private fun PsychometricItemCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Top
             ) {
-                FlowRow(
-                    modifier = Modifier.weight(1f),
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
                         shape = RoundedCornerShape(6.dp),
@@ -1607,6 +1606,8 @@ private fun PsychometricItemCard(
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Monospace,
                             color = Color.White,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
@@ -1622,6 +1623,8 @@ private fun PsychometricItemCard(
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.badgeSuccessText,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                             )
                         }
@@ -1637,6 +1640,8 @@ private fun PsychometricItemCard(
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = if (candidateCount == 0) neutralBlue else colors.inkBold,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                         )
                     }
@@ -1656,6 +1661,8 @@ private fun PsychometricItemCard(
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = discColor,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                             )
                         }
@@ -1672,6 +1679,8 @@ private fun PsychometricItemCard(
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.badgeDangerText,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                             )
                         }
@@ -1754,17 +1763,20 @@ private fun PsychometricItemCard(
                 overflow = TextOverflow.Ellipsis
             )
 
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "Distractors:",
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = colors.muted,
-                    modifier = Modifier.align(Alignment.CenterVertically)
+                    maxLines = 1,
+                    softWrap = false
                 )
                 item.optionFrequencies.keys.sorted().forEach { opt ->
                     val count = item.optionFrequencies[opt] ?: 0
@@ -1793,6 +1805,8 @@ private fun PsychometricItemCard(
                                 isWeak -> colors.badgeWarningText
                                 else -> colors.inkBold
                             },
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                         )
                     }
@@ -1929,7 +1943,6 @@ private fun ItemMetricTile(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StudentScorecardRowCard(
     candidate: PsychometricEngine.CandidateScorecard,
@@ -2016,28 +2029,36 @@ private fun StudentScorecardRowCard(
                 }
             }
 
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "Score: ${String.format(Locale.US, "%.2f", candidate.totalScore)}",
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Black,
                     fontFamily = FontFamily.Monospace,
-                    color = colors.teal
+                    color = colors.teal,
+                    maxLines = 1,
+                    softWrap = false
                 )
                 Text(
                     text = "Accuracy: ${candidate.accuracyPercent}%",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (candidate.accuracyPercent >= 70) Color(0xFF10B981) else colors.inkBold
+                    color = if (candidate.accuracyPercent >= 70) Color(0xFF10B981) else colors.inkBold,
+                    maxLines = 1,
+                    softWrap = false
                 )
                 Text(
                     text = "+${candidate.correctCount} / -${candidate.incorrectCount} / Skip ${candidate.unansweredCount}",
                     fontSize = 11.5.sp,
-                    color = colors.muted
+                    color = colors.muted,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }

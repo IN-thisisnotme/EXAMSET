@@ -221,8 +221,8 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
       }}
     >
       <div className="flex items-start justify-between gap-2">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="es-scroll-row min-w-0 max-w-full gap-2">
             <span className="text-base font-black" style={{ color: colors.inkBold }}>
               {entry.word}
             </span>
@@ -327,21 +327,25 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
       )}
 
       {(entry.synonyms.length > 0 || entry.collocations.length > 0 || entry.usageNote) && (
-        <div className="flex flex-wrap gap-3 text-[0.6875rem]" style={{ color: colors.muted }}>
-          {entry.synonyms.length > 0 && (
-            <span>
-              <strong style={{ color: colors.ink }}>Synonyms:</strong> {entry.synonyms.join(', ')}
-            </span>
-          )}
-          {entry.collocations.length > 0 && (
-            <span>
-              <strong style={{ color: colors.ink }}>Collocations:</strong> {entry.collocations.join(', ')}
-            </span>
+        <div className="space-y-1 text-[0.6875rem]" style={{ color: colors.muted }}>
+          {(entry.synonyms.length > 0 || entry.collocations.length > 0) && (
+            <div className="es-scroll-row min-w-0 max-w-full gap-3">
+              {entry.synonyms.length > 0 && (
+                <span>
+                  <strong style={{ color: colors.ink }}>Synonyms:</strong> {entry.synonyms.join(', ')}
+                </span>
+              )}
+              {entry.collocations.length > 0 && (
+                <span>
+                  <strong style={{ color: colors.ink }}>Collocations:</strong> {entry.collocations.join(', ')}
+                </span>
+              )}
+            </div>
           )}
           {entry.usageNote && (
-            <span>
+            <p className="leading-relaxed">
               <strong style={{ color: colors.ink }}>Note:</strong> {entry.usageNote}
-            </span>
+            </p>
           )}
         </div>
       )}
@@ -375,10 +379,10 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
     return (
       <div className="space-y-4">
         <div
-          className="p-4 rounded-xl border flex flex-wrap items-center justify-between gap-3"
+          className="p-4 rounded-xl border es-scroll-row min-w-0 max-w-full justify-between gap-3"
           style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
         >
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-shrink-0">
             <button
               type="button"
               onClick={() =>
@@ -483,7 +487,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <div className="es-scroll-row min-w-0 max-w-full gap-1.5 text-xs">
             <div className="flex rounded-lg border p-0.5" style={{ backgroundColor: colors.surface, borderColor: colors.border }}>
               <button
                 type="button"
@@ -545,7 +549,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
           />
         ) : (
           <div className="space-y-3">
-            <div className="flex flex-wrap gap-2 items-center">
+            <div className="es-scroll-row min-w-0 max-w-full gap-2">
               <div className="relative flex-1 min-w-[200px]">
                 <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2" style={{ color: colors.muted }} />
                 <input
@@ -606,10 +610,10 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
     return (
       <div className="space-y-5">
         <div
-          className="p-4 rounded-xl border flex flex-wrap items-center justify-between gap-3"
+          className="p-4 rounded-xl border es-scroll-row min-w-0 max-w-full justify-between gap-3"
           style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
         >
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-shrink-0">
             <button
               type="button"
               onClick={() => setView({ kind: 'LANGUAGES' })}
@@ -629,7 +633,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="es-scroll-row min-w-0 max-w-full gap-2">
             {langDecks.length > 0 && (
               <button
                 type="button"
@@ -668,7 +672,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
             className="p-4 rounded-xl border space-y-2.5"
             style={{ backgroundColor: colors.blueLight, borderColor: colors.teal }}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-black" style={{ color: colors.inkBold }}>
                 <Calendar className="w-4 h-4" style={{ color: colors.teal }} />
                 <span>
@@ -734,7 +738,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                   className="p-3.5 rounded-xl border space-y-1.5"
                   style={{ backgroundColor: colors.surface, borderColor: colors.border }}
                 >
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="es-scroll-row min-w-0 max-w-full gap-2">
                     <span className="text-lg font-black" style={{ color: colors.inkBold }}>
                       {wotdResolution.entry.word}
                     </span>
@@ -911,7 +915,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div className="es-scroll-row min-w-0 max-w-full gap-2 text-xs">
           {/* English Variant Toggle */}
           <div
             className="flex items-center gap-1 px-2 py-1 rounded-lg border"
@@ -1056,7 +1060,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-2 text-[0.6875rem] font-bold">
+              <div className="es-scroll-row min-w-0 max-w-full gap-2 text-[0.6875rem] font-bold">
                 <span className="px-2.5 py-1 rounded-lg" style={{ backgroundColor: colors.blueLight, color: colors.inkBold }}>
                   {ls.dueCount} Due / New
                 </span>

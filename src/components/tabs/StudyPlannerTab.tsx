@@ -619,7 +619,7 @@ export const StudyPlannerTab: React.FC<StudyPlannerTabProps> = ({
             </div>
 
             {/* Timer Action Controls */}
-            <div className="flex flex-wrap items-center justify-center gap-2">
+            <div className="es-scroll-row min-w-0 max-w-full justify-center gap-2">
               {phase === 'IDLE' && (
                 <button
                   type="button"
@@ -921,11 +921,11 @@ export const StudyPlannerTab: React.FC<StudyPlannerTabProps> = ({
             className="rounded-2xl border p-4 sm:p-5 space-y-4"
             style={{ backgroundColor: colors.surface, borderColor: colors.border }}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-black" style={{ color: colors.inkBold }}>
+            <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
+              <h3 className="text-sm font-black flex-shrink-0" style={{ color: colors.inkBold }}>
                 Study Tasks &amp; Pomodoro Targets
               </h3>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="es-scroll-row min-w-0 gap-1.5">
                 {(
                   [
                     { id: 'ALL', label: 'Active' },
@@ -1119,7 +1119,7 @@ export const StudyPlannerTab: React.FC<StudyPlannerTabProps> = ({
                           >
                             {todo.title}
                           </div>
-                          <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                          <div className="es-scroll-row min-w-0 max-w-full gap-1.5 mt-1">
                             <span
                               className="text-[0.625rem] font-black px-2 py-0.5 rounded-full"
                               style={{ backgroundColor: pMeta.bg, color: pMeta.fg }}

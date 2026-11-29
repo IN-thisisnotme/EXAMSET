@@ -136,7 +136,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
         </div>
 
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="es-scroll-row min-w-0 max-w-full justify-between gap-3">
             <label
               className="cursor-pointer inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold shadow-sm"
               style={{ backgroundColor: colors.teal, color: colors.onAccentText }}
@@ -211,7 +211,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
           {/* Summary Bar */}
           {items.length > 0 && (
             <div
-              className="p-3 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs font-semibold"
+              className="p-3 rounded-xl es-scroll-row min-w-0 max-w-full justify-between gap-2 text-xs font-semibold"
               style={{ backgroundColor: colors.blueLight, border: `1px solid ${colors.border}` }}
             >
               <span>
@@ -265,8 +265,8 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                         className="mt-1"
                       />
                       <div className="space-y-1 flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-xs font-bold truncate" style={{ color: colors.inkBold }}>
+                        <div className="es-scroll-row min-w-0 max-w-full gap-2">
+                          <span className="text-xs font-bold" style={{ color: colors.inkBold }}>
                             {item.paper?.metadata.title || item.fileName}
                           </span>
                           <span className="text-[0.625rem] font-mono" style={{ color: colors.muted }}>

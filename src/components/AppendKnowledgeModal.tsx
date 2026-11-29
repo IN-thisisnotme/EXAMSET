@@ -130,10 +130,10 @@ export const AppendKnowledgeModal: React.FC<AppendKnowledgeModalProps> = ({
 
         <div className="p-4 sm:p-5 overflow-y-auto space-y-3.5 text-xs flex-1">
           <div
-            className="p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2"
+            className="p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2"
             style={{ backgroundColor: colors.tealLight, borderColor: colors.teal }}
           >
-            <div className="text-[0.6875rem] font-semibold" style={{ color: colors.tealDark }}>
+            <div className="text-[0.6875rem] font-semibold leading-relaxed" style={{ color: colors.tealDark }}>
               Non-destructive append keeps all existing stars, mastery checkmarks, and SM-2 flashcard progress intact and continues numbering from #{appendPreview.existingUnitCount + 1}.
             </div>
             <button
@@ -181,7 +181,7 @@ export const AppendKnowledgeModal: React.FC<AppendKnowledgeModalProps> = ({
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
             <label className="flex items-center gap-2 cursor-pointer font-semibold" style={{ color: colors.ink }}>
               <input
                 type="checkbox"
@@ -205,7 +205,7 @@ export const AppendKnowledgeModal: React.FC<AppendKnowledgeModalProps> = ({
 
           {combinedInput.trim() && (
             <div
-              className="p-3 rounded-xl border flex flex-wrap items-center gap-2 text-[0.6875rem] font-bold"
+              className="p-3 rounded-xl border es-scroll-row min-w-0 max-w-full gap-2 text-[0.6875rem] font-bold"
               style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
             >
               <Sparkles className="w-3.5 h-3.5" style={{ color: colors.teal }} />

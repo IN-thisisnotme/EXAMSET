@@ -158,7 +158,7 @@ export const KnowledgeNavigatorSheet: React.FC<KnowledgeNavigatorSheetProps> = (
               <div className="text-[0.625rem] font-black uppercase tracking-wider" style={{ color: colors.muted }}>
                 Section Headings ({headings.length})
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="es-scroll-row min-w-0 max-w-full gap-1.5">
                 {headings.map((h) => (
                   <button
                     key={h.blockIndex}
@@ -167,7 +167,7 @@ export const KnowledgeNavigatorSheet: React.FC<KnowledgeNavigatorSheetProps> = (
                       onJumpToBlock(h.blockIndex);
                       onClose();
                     }}
-                    className="px-2.5 py-1 rounded-lg border text-[0.6875rem] font-bold text-left truncate max-w-full"
+                    className="px-2.5 py-1 rounded-lg border text-[0.6875rem] font-bold text-left whitespace-nowrap"
                     style={{
                       backgroundColor: colors.tealLight,
                       borderColor: colors.border,
@@ -182,7 +182,7 @@ export const KnowledgeNavigatorSheet: React.FC<KnowledgeNavigatorSheetProps> = (
           )}
 
           {/* Filter Chips */}
-          <div className="flex flex-wrap gap-1.5">
+          <div className="es-scroll-row min-w-0 max-w-full gap-1.5">
             {(
               [
                 { id: 'ALL' as NavigatorFilter, label: `All (${studyUnits.length})` },

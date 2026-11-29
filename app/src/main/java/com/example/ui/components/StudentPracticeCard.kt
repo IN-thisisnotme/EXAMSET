@@ -2,11 +2,10 @@ package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -73,7 +73,6 @@ internal fun hasCompoundOrPositionalReference(options: List<Pair<String, String>
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StudentPracticeCard(
     question: McqQuestion,
@@ -109,20 +108,24 @@ fun StudentPracticeCard(
                 .fillMaxWidth()
                 .padding(16.dp)
         ) {
-            // Header: Question number, MSQ highlight (only when MSQ), & result status badge in font-scale-safe FlowRow
+            // Header: Question number, MSQ highlight (only when MSQ), & result status badge in horizontally scrollable Row
             val arParts = QuestionFormatter.parseAssertionReason(q.question)
 
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "Question ${q.num}",
                     fontFamily = RobotoMonoFontFamily,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
-                    color = colors.inkBold
+                    color = colors.inkBold,
+                    maxLines = 1,
+                    softWrap = false
                 )
 
                 if (isMsq) {
@@ -148,7 +151,8 @@ fun StudentPracticeCard(
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.amber,
-                                softWrap = true
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -183,7 +187,8 @@ fun StudentPracticeCard(
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = colors.ink,
-                                softWrap = true
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -232,7 +237,8 @@ fun StudentPracticeCard(
                             color = badgeTextCol,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            softWrap = true,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                         )
                     }

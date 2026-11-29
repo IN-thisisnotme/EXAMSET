@@ -341,7 +341,7 @@ export const KnowledgeCourseBrowser: React.FC<KnowledgeCourseBrowserProps> = ({
             </div>
           )}
 
-          <div className="flex flex-wrap gap-1.5 text-[0.625rem] font-bold">
+          <div className="es-scroll-row min-w-0 max-w-full gap-1.5 text-[0.625rem] font-bold">
             <span
               className="px-2 py-0.5 rounded"
               style={{ backgroundColor: colors.surfaceVariant, color: colors.ink }}
@@ -360,7 +360,7 @@ export const KnowledgeCourseBrowser: React.FC<KnowledgeCourseBrowserProps> = ({
         </div>
 
         <div
-          className="pt-3 border-t flex flex-wrap items-center justify-between gap-1.5 text-xs"
+          className="pt-3 border-t es-scroll-row min-w-0 max-w-full justify-between gap-1.5 text-xs"
           style={{ borderColor: colors.borderLight }}
         >
           <div className="flex items-center gap-1.5">
@@ -614,8 +614,8 @@ export const KnowledgeCourseBrowser: React.FC<KnowledgeCourseBrowserProps> = ({
       ) : activeSubjectBucket ? (
         /* LEVEL 2: Notes inside Course > Subject */
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 flex-wrap text-xs">
+          <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
+            <div className="es-scroll-row min-w-0 gap-1.5 text-xs">
               <button
                 type="button"
                 onClick={() => {
@@ -689,8 +689,8 @@ export const KnowledgeCourseBrowser: React.FC<KnowledgeCourseBrowserProps> = ({
       ) : activeCourseBucket ? (
         /* LEVEL 1: Subjects inside Course */
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 flex-wrap text-xs">
+          <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
+            <div className="es-scroll-row min-w-0 gap-1.5 text-xs">
               <button
                 type="button"
                 onClick={() => {
@@ -755,7 +755,7 @@ export const KnowledgeCourseBrowser: React.FC<KnowledgeCourseBrowserProps> = ({
                 setNewSubjectName('');
                 setAddSubjectForCourse(null);
               }}
-              className="p-3 rounded-xl border flex flex-wrap items-center gap-2 text-xs"
+              className="p-3 rounded-xl border es-scroll-row min-w-0 max-w-full gap-2 text-xs"
               style={{ backgroundColor: colors.tealLight, borderColor: colors.teal }}
             >
               <input
@@ -791,7 +791,7 @@ export const KnowledgeCourseBrowser: React.FC<KnowledgeCourseBrowserProps> = ({
                 );
                 setRenameSubjectTarget(null);
               }}
-              className="p-3 rounded-xl border flex flex-wrap items-center gap-2 text-xs"
+              className="p-3 rounded-xl border es-scroll-row min-w-0 max-w-full gap-2 text-xs"
               style={{ backgroundColor: colors.amberLight, borderColor: colors.amber }}
             >
               <span className="font-bold" style={{ color: colors.inkBold }}>
@@ -872,7 +872,7 @@ export const KnowledgeCourseBrowser: React.FC<KnowledgeCourseBrowserProps> = ({
       ) : (
         /* LEVEL 0: Courses Root */
         <div className="space-y-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
             <div className="text-xs font-black flex items-center gap-1.5" style={{ color: colors.inkBold }}>
               <Layers className="w-4 h-4" style={{ color: colors.teal }} />
               Knowledge Courses ({courseBuckets.length})
@@ -897,7 +897,7 @@ export const KnowledgeCourseBrowser: React.FC<KnowledgeCourseBrowserProps> = ({
                 setNewCourseName('');
                 setShowAddCourse(false);
               }}
-              className="p-3 rounded-xl border flex flex-wrap items-center gap-2 text-xs"
+              className="p-3 rounded-xl border es-scroll-row min-w-0 max-w-full gap-2 text-xs"
               style={{ backgroundColor: colors.tealLight, borderColor: colors.teal }}
             >
               <input
@@ -929,7 +929,7 @@ export const KnowledgeCourseBrowser: React.FC<KnowledgeCourseBrowserProps> = ({
                 onRenameCourse(renameCourseTarget, renameCourseInput.trim());
                 setRenameCourseTarget(null);
               }}
-              className="p-3 rounded-xl border flex flex-wrap items-center gap-2 text-xs"
+              className="p-3 rounded-xl border es-scroll-row min-w-0 max-w-full gap-2 text-xs"
               style={{ backgroundColor: colors.amberLight, borderColor: colors.amber }}
             >
               <span className="font-bold" style={{ color: colors.inkBold }}>
@@ -1019,7 +1019,7 @@ export const KnowledgeCourseBrowser: React.FC<KnowledgeCourseBrowserProps> = ({
                         )}
                       </div>
 
-                      <div className="flex flex-wrap gap-1.5 text-[0.625rem] font-bold">
+                      <div className="es-scroll-row min-w-0 max-w-full gap-1.5 text-[0.625rem] font-bold">
                         <span className="px-2 py-0.5 rounded" style={{ backgroundColor: colors.surfaceVariant, color: colors.ink }}>
                           {cb.totalNotes} Note Set(s)
                         </span>

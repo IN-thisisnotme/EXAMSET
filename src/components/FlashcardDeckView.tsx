@@ -183,7 +183,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
     const promptTitle = card.title;
     return (
       <div className="space-y-3 text-center">
-        <div className="flex flex-wrap items-center justify-center gap-1.5">
+        <div className="es-scroll-row min-w-0 max-w-full justify-center gap-1.5">
           <span
             className="px-2.5 py-0.5 rounded-full text-[0.625rem] font-bold border"
             style={{ backgroundColor: colors.tealLight, color: colors.tealDark, borderColor: colors.teal }}
@@ -285,7 +285,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
         className="p-4 rounded-xl border flex flex-col md:flex-row md:items-center justify-between gap-3"
         style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
       >
-        <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div className="es-scroll-row min-w-0 max-w-full gap-2 text-xs">
           <span
             className="px-2.5 py-1 rounded-lg font-bold border"
             style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
@@ -323,7 +323,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+        <div className="es-scroll-row min-w-0 max-w-full gap-1.5 text-xs">
           <button
             type="button"
             onClick={() => setCramAll((v) => !v)}
@@ -414,7 +414,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
               All due and new cards in this deck are caught up. Enable Cram All to practice mastered cards early.
             </p>
           </div>
-          <div className="flex flex-wrap justify-center gap-2">
+          <div className="es-scroll-row min-w-0 max-w-full justify-center gap-2">
             <button
               type="button"
               onClick={() => setCramAll(true)}

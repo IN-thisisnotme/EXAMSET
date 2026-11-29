@@ -3,11 +3,10 @@ package com.example.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -97,7 +97,7 @@ fun rememberPromptPresetDialogState(): PromptPresetDialogState {
     return remember { PromptPresetDialogState() }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PromptPresetBar(
     mode: PromptPresetMode,
@@ -276,9 +276,11 @@ fun PromptPresetBar(
                 }
             }
 
-            // Clean Action Row: Save / Clear / Optional Collapse Toggle
+            // Clean Horizontally Scrollable Action Row: Save / Clear / Optional Collapse Toggle
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -302,9 +304,9 @@ fun PromptPresetBar(
                         if (isModified) 1.1.dp else 0.8.dp,
                         colors.teal.copy(alpha = if (isModified) 0.7f else 0.45f)
                     ),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier
-                        .weight(1f)
+                        .widthIn(min = 132.dp)
                         .heightIn(min = 44.dp)
                         .testTag("prompt_preset_save_button")
                 ) {
@@ -320,7 +322,7 @@ fun PromptPresetBar(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        softWrap = false
                     )
                 }
 
@@ -351,7 +353,8 @@ fun PromptPresetBar(
                         text = "Clear",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
 
@@ -383,7 +386,8 @@ fun PromptPresetBar(
                             text = if (showAdvancedSettings) "Compact" else "Edit",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
-                            maxLines = 1
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -464,7 +468,7 @@ fun PromptPresetBar(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PromptPresetOverlays(
     dialogState: PromptPresetDialogState,
@@ -618,7 +622,7 @@ fun PromptPresetOverlays(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PromptPresetPickerSheet(
     mode: PromptPresetMode,
@@ -822,7 +826,6 @@ private fun PromptPresetPickerSheet(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PresetListCard(
     preset: PromptPreset,
@@ -985,15 +988,16 @@ private fun PresetListCard(
                 }
             }
 
-            // Compact spec chips for 1-second recognition (no walls of raw prompt text)
+            // Compact spec chips for 1-second recognition (single-line horizontal scroll)
             val chips = preset.specChips()
             if (chips.isNotEmpty() || isActive) {
-                FlowRow(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(end = 8.dp),
+                        .padding(end = 8.dp)
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     if (isActive) {
                         Surface(
@@ -1016,7 +1020,9 @@ private fun PresetListCard(
                                     text = "Active",
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = colors.green
+                                    color = colors.green,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
@@ -1033,6 +1039,7 @@ private fun PresetListCard(
                                 fontWeight = FontWeight.Medium,
                                 color = colors.ink,
                                 maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
@@ -1106,8 +1113,11 @@ private fun SavePromptPresetDialog(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (canOfferUpdate && activePreset != null) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         listOf(true to "Update Current", false to "Save as New").forEach { (isUpdateOpt, label) ->
                             val selected = updateCurrent == isUpdateOpt
@@ -1119,7 +1129,7 @@ private fun SavePromptPresetDialog(
                                     if (selected) 1.2.dp else 0.7.dp,
                                     if (selected) colors.teal else colors.border
                                 ),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.widthIn(min = 120.dp)
                             ) {
                                 Text(
                                     text = label,
@@ -1127,7 +1137,8 @@ private fun SavePromptPresetDialog(
                                     fontWeight = FontWeight.SemiBold,
                                     color = if (selected) colors.tealDark else colors.inkBold,
                                     maxLines = 1,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
                                 )
                             }
                         }

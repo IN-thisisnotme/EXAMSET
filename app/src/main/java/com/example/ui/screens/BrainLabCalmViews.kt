@@ -9,12 +9,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -80,7 +79,6 @@ import com.example.ui.theme.ExamTheme
 import com.example.util.BrainLabCalmEngine
 import kotlinx.coroutines.delay
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GuidedBreathingPacerView(
     stats: BrainLabStats,
@@ -170,7 +168,12 @@ fun GuidedBreathingPacerView(
                     }
                 }
 
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     BreathingProtocol.entries.forEach { p ->
                         FilterChip(
                             selected = protocol == p,
@@ -180,7 +183,7 @@ fun GuidedBreathingPacerView(
                                 lastPhaseIndex = -1
                                 sessionRecorded = false
                             },
-                            label = { Text("${p.title} (${p.ratioLabel})", softWrap = true) },
+                            label = { Text("${p.title} (${p.ratioLabel})", maxLines = 1, softWrap = false) },
                             modifier = Modifier.heightIn(min = 48.dp),
                             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.tealLight, selectedLabelColor = colors.teal)
                         )
@@ -266,7 +269,10 @@ fun GuidedBreathingPacerView(
             modifier = Modifier.padding(horizontal = 16.dp)
         )
 
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Button(
                 onClick = {
                     if (isRunning) {
@@ -287,7 +293,7 @@ fun GuidedBreathingPacerView(
             ) {
                 Icon(if (isRunning) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = null)
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(if (isRunning) "Pause & Save" else "Begin Breathing", fontWeight = FontWeight.Bold)
+                Text(if (isRunning) "Pause & Save" else "Begin Breathing", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
 
             if (elapsedMs > 0L) {
@@ -304,7 +310,7 @@ fun GuidedBreathingPacerView(
                 ) {
                     Icon(Icons.Default.Refresh, contentDescription = null, tint = colors.inkBold)
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Reset", color = colors.inkBold)
+                    Text("Reset", color = colors.inkBold, maxLines = 1, softWrap = false)
                 }
             }
         }
@@ -437,7 +443,6 @@ fun VisualSoftResetView(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ZenLogicGridView(
     stats: BrainLabStats,
@@ -486,18 +491,23 @@ fun ZenLogicGridView(
                     fontSize = 12.sp,
                     color = colors.muted
                 )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     FilterChip(
                         selected = gridSize == 4,
                         onClick = { gridSize = 4 },
-                        label = { Text("4×4 Calm Grid") },
+                        label = { Text("4×4 Calm Grid", maxLines = 1, softWrap = false) },
                         modifier = Modifier.heightIn(min = 48.dp),
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.tealLight, selectedLabelColor = colors.teal)
                     )
                     FilterChip(
                         selected = gridSize == 6,
                         onClick = { gridSize = 6 },
-                        label = { Text("6×6 Calm Grid") },
+                        label = { Text("6×6 Calm Grid", maxLines = 1, softWrap = false) },
                         modifier = Modifier.heightIn(min = 48.dp),
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.tealLight, selectedLabelColor = colors.teal)
                     )
@@ -574,10 +584,11 @@ fun ZenLogicGridView(
 
         // Calm Number Pad
         if (!isSolved) {
-            FlowRow(
+            Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp)
+                modifier = Modifier
+                    .widthIn(max = 420.dp)
+                    .horizontalScroll(rememberScrollState())
             ) {
                 (1..n).forEach { num ->
                     OutlinedButton(
@@ -647,7 +658,10 @@ fun ZenLogicGridView(
             Text(it, fontSize = 12.5.sp, color = colors.teal, textAlign = TextAlign.Center)
         }
 
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             if (!isSolved) {
                 OutlinedButton(
                     onClick = {
@@ -673,7 +687,7 @@ fun ZenLogicGridView(
                 ) {
                     Icon(Icons.Default.Lightbulb, contentDescription = null, tint = colors.teal, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Gentle Hint", color = colors.inkBold)
+                    Text("Gentle Hint", color = colors.inkBold, maxLines = 1, softWrap = false)
                 }
             }
 
@@ -685,7 +699,7 @@ fun ZenLogicGridView(
             ) {
                 Icon(Icons.Default.Refresh, contentDescription = null)
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("New Zen Grid", fontWeight = FontWeight.Bold)
+                Text("New Zen Grid", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
         }
     }

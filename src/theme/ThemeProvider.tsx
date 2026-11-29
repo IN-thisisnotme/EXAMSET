@@ -245,6 +245,22 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         .es-scroll-x::-webkit-scrollbar {
           display: none;
         }
+        .es-scroll-row {
+          display: flex;
+          flex-wrap: nowrap;
+          align-items: center;
+          overflow-x: auto;
+          white-space: nowrap;
+          scrollbar-width: none;
+          -ms-overflow-style: none;
+          -webkit-overflow-scrolling: touch;
+        }
+        .es-scroll-row::-webkit-scrollbar {
+          display: none;
+        }
+        .es-scroll-row > * {
+          flex-shrink: 0;
+        }
       `;
     }
   }, [colors, isDark, fontScale, fontScaleMode, browserBaselinePx]);

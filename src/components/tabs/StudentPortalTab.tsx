@@ -703,7 +703,7 @@ export const StudentPortalTab: React.FC<StudentPortalTabProps> = ({
             style={{ backgroundColor: colors.navyBanner, color: colors.navyBannerText }}
           >
             <div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="es-scroll-row min-w-0 max-w-full gap-2">
                 <span className="text-[0.6875rem] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-white/15">
                   CBT & Continuous Test Portal
                 </span>
@@ -732,7 +732,7 @@ export const StudentPortalTab: React.FC<StudentPortalTabProps> = ({
               </p>
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="es-scroll-row min-w-0 max-w-full gap-2">
               <button
                 onClick={() => setShowHistoryModal(true)}
                 className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-white/15 hover:bg-white/25 transition"
@@ -982,14 +982,14 @@ export const StudentPortalTab: React.FC<StudentPortalTabProps> = ({
             {/* Targeted Practice Shortcuts if prior attempt exists */}
             {latestAttempt && (wrongOrPartialNumsFromLatest.length > 0 || unattemptedNumsFromLatest.length > 0) && (
               <div
-                className="p-3.5 rounded-xl border flex flex-wrap items-center justify-between gap-2"
+                className="p-3.5 rounded-xl border es-scroll-row min-w-0 max-w-full justify-between gap-2"
                 style={{ backgroundColor: colors.blueLight, borderColor: colors.border }}
               >
-                <div className="flex items-center gap-2 text-xs font-semibold" style={{ color: colors.inkBold }}>
+                <div className="flex items-center gap-2 text-xs font-semibold flex-shrink-0" style={{ color: colors.inkBold }}>
                   <Target className="w-4 h-4" style={{ color: colors.teal }} />
                   <span>Targeted Retry Drills (from last attempt):</span>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="es-scroll-row min-w-0 gap-2">
                   {wrongOrPartialNumsFromLatest.length > 0 && (
                     <button
                       onClick={() => handleStartNewTest(wrongOrPartialNumsFromLatest)}
@@ -1095,7 +1095,7 @@ export const StudentPortalTab: React.FC<StudentPortalTabProps> = ({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="es-scroll-row min-w-0 max-w-full gap-3">
             <div className="px-4 py-2.5 rounded-xl bg-white/10 text-center min-w-[110px]">
               <div className="text-2xl font-black text-emerald-300">
                 {lastSubmittedRecord.score.toFixed(2)}{' '}
@@ -1147,8 +1147,8 @@ export const StudentPortalTab: React.FC<StudentPortalTabProps> = ({
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-2">
+        <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
+          <div className="es-scroll-row min-w-0 gap-2">
             {wrongNums.length > 0 && (
               <button
                 onClick={() => handleStartNewTest(wrongNums)}
@@ -1202,7 +1202,7 @@ export const StudentPortalTab: React.FC<StudentPortalTabProps> = ({
           className="rounded-2xl border p-5 space-y-5"
           style={{ backgroundColor: colors.surface, borderColor: colors.border }}
         >
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3" style={{ borderColor: colors.border }}>
+          <div className="es-scroll-row min-w-0 max-w-full justify-between gap-3 border-b pb-3" style={{ borderColor: colors.border }}>
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setResultsSubTab('solutions')}
@@ -1231,7 +1231,7 @@ export const StudentPortalTab: React.FC<StudentPortalTabProps> = ({
             </div>
 
             {resultsSubTab === 'solutions' && (
-              <div className="flex items-center gap-1.5 flex-wrap">
+              <div className="es-scroll-row min-w-0 max-w-full gap-1.5">
                 {(
                   [
                     { id: 'all', label: `All (${activeQuestions.length})` },
@@ -1290,7 +1290,7 @@ export const StudentPortalTab: React.FC<StudentPortalTabProps> = ({
                     className="p-4 rounded-xl border space-y-3"
                     style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <span
                           className="px-2.5 py-0.5 rounded text-xs font-bold"
@@ -1659,18 +1659,18 @@ export const StudentPortalTab: React.FC<StudentPortalTabProps> = ({
 
       {/* Active Top Control Bar */}
       <div
-        className="px-3 sm:px-4 py-3 rounded-xl shadow flex flex-wrap items-center justify-between gap-2.5 sm:gap-3"
+        className="px-3 sm:px-4 py-3 rounded-xl shadow flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3"
         style={{ backgroundColor: colors.navyBanner, color: colors.navyBannerText }}
       >
         <div className="min-w-0 flex-1">
           <h3 className="font-bold text-sm es-scroll-x" title={currentPaper.metadata.title}>{currentPaper.metadata.title}</h3>
-          <p className="text-[0.6875rem] opacity-80 tabular-nums">
+          <p className="text-[0.6875rem] opacity-80 tabular-nums es-scroll-x">
             {interfaceMode === 'TCS_ION_CBT' ? `Q.${currentQuestion?.num} (${currentIndex + 1}/${activeQuestions.length})` : `${activeQuestions.length} Questions`} •{' '}
             Answered {answeredCount}/{activeQuestions.length}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="es-scroll-row min-w-0 max-w-full gap-2">
           {/* Local Font Bias A- / A / A+ */}
           <div className="flex items-center rounded-lg bg-white/10 border border-white/15 overflow-hidden text-[0.6875rem] font-bold">
             <button
@@ -1753,7 +1753,7 @@ export const StudentPortalTab: React.FC<StudentPortalTabProps> = ({
           >
             <div className="space-y-4">
               {/* Item Header */}
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b" style={{ borderColor: colors.borderLight }}>
+              <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2 pb-3 border-b" style={{ borderColor: colors.borderLight }}>
                 <div className="flex items-center gap-2">
                   <span
                     className="px-2.5 py-1 rounded-md text-xs font-bold"
@@ -1867,7 +1867,7 @@ export const StudentPortalTab: React.FC<StudentPortalTabProps> = ({
             </div>
 
             {/* Bottom CBT Toolbar */}
-            <div className="pt-4 border-t flex flex-wrap items-center justify-between gap-2" style={{ borderColor: colors.borderLight }}>
+            <div className="pt-4 border-t es-scroll-row min-w-0 max-w-full justify-between gap-2" style={{ borderColor: colors.borderLight }}>
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => handleClearResponse(currentQuestion.num)}

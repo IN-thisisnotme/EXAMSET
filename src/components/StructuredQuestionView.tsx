@@ -83,7 +83,7 @@ export const StructuredQuestionView: React.FC<StructuredQuestionViewProps> = ({
       )}
 
       {(isVerified || isNeutralized) && (
-        <div className="mt-2 flex flex-wrap gap-1.5">
+        <div className="mt-2 es-scroll-row min-w-0 max-w-full gap-1.5">
           {isVerified && (
             <span
               className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.625rem] font-bold"

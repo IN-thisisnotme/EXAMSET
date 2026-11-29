@@ -9,8 +9,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -91,7 +89,6 @@ import com.example.model.PaperMetadata
 import com.example.ui.theme.ExamTheme
 import com.example.util.FolderPathHelper
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EditMetadataDialog(
     initialMetadata: PaperMetadata,
@@ -676,10 +673,12 @@ fun EditMetadataDialog(
                             fontWeight = FontWeight.Bold,
                             color = colors.inkMuted
                         )
-                        FlowRow(
+                        Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.fillMaxWidth()
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
                         ) {
                             listOf(
                                 PaperCategory.AUTO,
@@ -690,7 +689,7 @@ fun EditMetadataDialog(
                                 FilterChip(
                                     selected = selectedCategory == cat,
                                     onClick = { selectedCategory = cat },
-                                    label = { Text(cat.label, fontSize = 11.5.sp) },
+                                    label = { Text(cat.label, fontSize = 11.5.sp, maxLines = 1, softWrap = false) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = colors.tealLight,
                                         selectedLabelColor = colors.tealDark
@@ -928,18 +927,21 @@ fun EditMetadataDialog(
                                 }
                             }
 
-                            // Quick duration preset chips (wraps cleanly under large font sizes)
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
+                            // Quick duration preset chips (horizontally scrollable)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     text = "Duration:",
                                     fontSize = 10.5.sp,
                                     color = colors.muted,
                                     fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.align(Alignment.CenterVertically)
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                                 listOf(30, 45, 60, 90, 120, 180).forEach { mins ->
                                     val isSelected = durationMinutesStr == mins.toString()
@@ -960,7 +962,8 @@ fun EditMetadataDialog(
                                                 fontSize = 10.5.sp,
                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                                 color = if (isSelected) Color.White else colors.ink,
-                                                softWrap = true
+                                                maxLines = 1,
+                                                softWrap = false
                                             )
                                         }
                                     }
@@ -985,10 +988,12 @@ fun EditMetadataDialog(
                                     lineHeight = 14.sp,
                                     softWrap = true
                                 )
-                                FlowRow(
+                                Row(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.fillMaxWidth()
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState())
                                 ) {
                                     MsqScoringPolicy.entries.forEach { policy ->
                                         val isPolicySelected = msqScoringPolicy == policy
@@ -1015,13 +1020,15 @@ fun EditMetadataDialog(
                                                     fontSize = 11.5.sp,
                                                     fontWeight = if (isPolicySelected) FontWeight.Bold else FontWeight.SemiBold,
                                                     color = if (isPolicySelected) colors.tealDark else colors.inkBold,
-                                                    softWrap = true
+                                                    maxLines = 1,
+                                                    softWrap = false
                                                 )
                                                 Text(
                                                     text = subtitle,
                                                     fontSize = 10.sp,
                                                     color = if (isPolicySelected) colors.tealDark.copy(alpha = 0.85f) else colors.muted,
-                                                    softWrap = true
+                                                    maxLines = 1,
+                                                    softWrap = false
                                                 )
                                             }
                                         }

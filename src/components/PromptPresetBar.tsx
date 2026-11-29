@@ -83,8 +83,8 @@ export const PromptPresetBar: React.FC<PromptPresetBarProps> = ({
       className="rounded-xl border p-3.5 space-y-2.5 text-xs"
       style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="es-scroll-row min-w-0 max-w-full gap-2">
           <Bookmark className="w-4 h-4" style={{ color: colors.teal }} />
           <span className="font-bold uppercase tracking-wider text-[0.6875rem]" style={{ color: colors.inkBold }}>
             Saved Prompt Presets ({modePresets.length})
@@ -103,7 +103,7 @@ export const PromptPresetBar: React.FC<PromptPresetBarProps> = ({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="es-scroll-row min-w-0 max-w-full gap-1.5">
           {activePreset && (
             <>
               <button
@@ -297,7 +297,7 @@ export const PromptPresetBar: React.FC<PromptPresetBarProps> = ({
       )}
 
       {modePresets.length > 0 ? (
-        <div className="flex flex-wrap gap-1.5 pt-0.5">
+        <div className="es-scroll-row min-w-0 max-w-full gap-1.5 pt-0.5">
           {modePresets.map((preset) => {
             const isSel = preset.id === activePresetId;
             return (

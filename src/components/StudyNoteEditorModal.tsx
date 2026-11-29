@@ -356,13 +356,13 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
         {/* Unsaved Changes Prompt */}
         {confirmDiscard && (
           <div
-            className="px-5 py-2.5 border-b flex flex-wrap items-center justify-between gap-2 text-xs"
+            className="px-5 py-2.5 border-b es-scroll-row min-w-0 max-w-full justify-between gap-2 text-xs"
             style={{ backgroundColor: colors.amberLight, borderColor: colors.amber }}
           >
-            <span className="font-bold" style={{ color: colors.inkBold }}>
+            <span className="font-bold flex-shrink-0" style={{ color: colors.inkBold }}>
               You have unsaved changes. Discard edits and close?
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-shrink-0">
               <button
                 type="button"
                 onClick={() => setConfirmDiscard(false)}
@@ -470,7 +470,7 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
           </div>
 
           {existingCoursesList.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="es-scroll-row min-w-0 max-w-full gap-1.5">
               <span className="text-[0.625rem] font-bold uppercase" style={{ color: colors.muted }}>
                 Quick Courses:
               </span>
@@ -591,12 +591,12 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
             className="p-3 rounded-xl border space-y-2"
             style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-bold flex items-center gap-1.5" style={{ color: colors.inkBold }}>
+            <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
+              <span className="font-bold flex items-center gap-1.5 flex-shrink-0" style={{ color: colors.inkBold }}>
                 <Wand2 className="w-3.5 h-3.5" style={{ color: colors.teal }} />
                 AI Normalizers &amp; Append Tools
               </span>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="es-scroll-row min-w-0 gap-2">
                 <button
                   type="button"
                   onClick={() => void handleAppendClipboard()}
@@ -630,7 +630,7 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
+            <div className="es-scroll-row min-w-0 max-w-full gap-1.5">
               {TRANSFORMS.map((tr) => (
                 <button
                   key={tr.action}
@@ -691,7 +691,7 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
 
           {/* Content Textarea / Live Preview */}
           <div>
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+            <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2 mb-1.5">
               <div className="flex items-center gap-2">
                 <label className="font-bold flex items-center gap-1.5" style={{ color: colors.inkBold }}>
                   <Sparkles className="w-3.5 h-3.5" style={{ color: colors.teal }} />
@@ -829,7 +829,7 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
           </div>
 
           {/* Rule Flags */}
-          <div className="flex flex-wrap gap-4 pt-1">
+          <div className="es-scroll-row min-w-0 max-w-full gap-4 pt-1">
             <label className="flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"

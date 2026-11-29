@@ -3,11 +3,10 @@ package com.example.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +16,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -183,7 +184,6 @@ fun SuggestedNextKnowledgeCard(
  * Course -> Subject -> Knowledge Sets hierarchical browser with Suggested Next Study,
  * inline Course/Subject creation & renaming, and unified search.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun KnowledgeCourseBrowser(
     notes: List<StudyNoteEntity>,
@@ -451,7 +451,9 @@ fun KnowledgeCourseBrowser(
         // Action Row tailored to current Hierarchy Depth
         if (searchQuery.isBlank()) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 when {
@@ -463,29 +465,29 @@ fun KnowledgeCourseBrowser(
                             },
                             shape = RoundedCornerShape(10.dp),
                             border = BorderStroke(1.dp, colors.teal.copy(alpha = 0.55f)),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier
-                                .weight(1f)
+                                .widthIn(min = 132.dp)
                                 .heightIn(min = 48.dp)
                                 .testTag("create_knowledge_course_button")
                         ) {
                             Icon(Icons.Default.CreateNewFolder, contentDescription = null, tint = colors.teal, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(5.dp))
-                            Text("New Course", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.tealDark)
+                            Text("New Course", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.tealDark, maxLines = 1, softWrap = false)
                         }
                         Button(
                             onClick = { onAddKnowledgeSet("", "") },
                             shape = RoundedCornerShape(10.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier
-                                .weight(1f)
+                                .widthIn(min = 132.dp)
                                 .heightIn(min = 48.dp)
                                 .testTag("add_study_note_button")
                         ) {
                             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(5.dp))
-                            Text("New Note Set", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("New Note Set", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
                     }
                     activeSubjectBucket == null -> {
@@ -496,29 +498,29 @@ fun KnowledgeCourseBrowser(
                             },
                             shape = RoundedCornerShape(10.dp),
                             border = BorderStroke(1.dp, colors.teal.copy(alpha = 0.55f)),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier
-                                .weight(1f)
+                                .widthIn(min = 132.dp)
                                 .heightIn(min = 48.dp)
                                 .testTag("create_knowledge_subject_button")
                         ) {
                             Icon(Icons.Default.Add, contentDescription = null, tint = colors.teal, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(5.dp))
-                            Text("New Subject", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.tealDark)
+                            Text("New Subject", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.tealDark, maxLines = 1, softWrap = false)
                         }
                         Button(
                             onClick = { onAddKnowledgeSet(activeCourseBucket.courseName, "") },
                             shape = RoundedCornerShape(10.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier
-                                .weight(1f)
+                                .widthIn(min = 132.dp)
                                 .heightIn(min = 48.dp)
                                 .testTag("add_study_note_button")
                         ) {
                             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(5.dp))
-                            Text("New Note Set", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("New Note Set", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
                     }
                     else -> {
@@ -528,15 +530,21 @@ fun KnowledgeCourseBrowser(
                             },
                             shape = RoundedCornerShape(10.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier
-                                .weight(1f)
                                 .heightIn(min = 48.dp)
                                 .testTag("add_study_note_button")
                         ) {
                             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(5.dp))
-                            Text("New Knowledge Set in ${activeSubjectBucket.subjectName}", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                text = "New Knowledge Set in ${activeSubjectBucket.subjectName}",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
@@ -563,19 +571,25 @@ fun KnowledgeCourseBrowser(
                     .heightIn(min = 48.dp)
                     .testTag("compile_course_active_recall_button")
             ) {
-                Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = if (activeSubjectBucket != null) {
-                        "Compile Master Recall: ${activeSubjectBucket.subjectName}"
-                    } else {
-                        "Compile Master Recall: ${activeCourseBucket.courseName}"
-                    },
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (activeSubjectBucket != null) {
+                            "Compile Master Recall: ${activeSubjectBucket.subjectName}"
+                        } else {
+                            "Compile Master Recall: ${activeCourseBucket.courseName}"
+                        },
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
 

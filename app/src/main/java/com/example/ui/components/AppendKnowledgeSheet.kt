@@ -7,12 +7,11 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,6 +33,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -56,11 +56,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
@@ -101,7 +101,6 @@ private enum class QuickKnowledgeItemTemplate(val label: String) {
  * Appends new knowledge units to the end of an existing StudyNoteEntity cleanly while
  * keeping all existing bookmarks, mastery checks, and SM-2 flashcard progress intact.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AppendKnowledgeSheet(
     note: StudyNoteEntity,
@@ -376,8 +375,9 @@ fun AppendKnowledgeSheet(
                 ) {
                     // 2-Tab Selector matching AddQuestionDialog
                     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                        TabRow(
+                        ScrollableTabRow(
                             selectedTabIndex = activeTab,
+                            edgePadding = 4.dp,
                             containerColor = colors.surfaceVariant,
                             contentColor = colors.inkBold,
                             divider = {},
@@ -402,7 +402,7 @@ fun AppendKnowledgeSheet(
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(5.dp))
-                                        Text("Quick Item Form", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                                        Text("Quick Item Form", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                                     }
                                 }
                             )
@@ -414,7 +414,7 @@ fun AppendKnowledgeSheet(
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Default.ContentPaste, contentDescription = null, modifier = Modifier.size(15.dp))
                                         Spacer(modifier = Modifier.width(5.dp))
-                                        Text("Paste & Append", fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+                                        Text("Paste & Append", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                                     }
                                 }
                             )
@@ -463,15 +463,18 @@ fun AppendKnowledgeSheet(
                                     color = colors.inkMuted
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
-                                FlowRow(
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     QuickKnowledgeItemTemplate.entries.forEach { tpl ->
                                         FilterChip(
                                             selected = selectedTemplate == tpl,
                                             onClick = { selectedTemplate = tpl },
-                                            label = { Text(tpl.label, fontSize = 11.5.sp) },
+                                            label = { Text(tpl.label, fontSize = 11.5.sp, maxLines = 1, softWrap = false) },
                                             colors = FilterChipDefaults.filterChipColors(
                                                 selectedContainerColor = colors.tealLight,
                                                 selectedLabelColor = colors.tealDark

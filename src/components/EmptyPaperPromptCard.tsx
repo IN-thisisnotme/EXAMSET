@@ -48,7 +48,7 @@ export const EmptyPaperPromptCard: React.FC<EmptyPaperPromptCardProps> = ({
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+      <div className="es-scroll-row w-fit max-w-full mx-auto gap-2.5 pt-1">
         {onCreateSet && (
           <button
             type="button"

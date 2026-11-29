@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -739,7 +737,9 @@ fun FolderManagerTab(
                                 Spacer(modifier = Modifier.height(10.dp))
 
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -754,9 +754,9 @@ fun FolderManagerTab(
                                                 containerColor = if (isSelectionMode) colors.teal else colors.surfaceVariant,
                                                 contentColor = if (isSelectionMode) Color.White else colors.inkBold
                                             ),
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                                             modifier = Modifier
-                                                .weight(1f)
+                                                .widthIn(min = 140.dp)
                                                 .heightIn(min = 48.dp)
                                         ) {
                                             Icon(
@@ -769,7 +769,8 @@ fun FolderManagerTab(
                                                 text = if (isSelectionMode) "Done" else "Select Sets",
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                maxLines = 2,
+                                                maxLines = 1,
+                                                softWrap = false,
                                                 textAlign = TextAlign.Center
                                             )
                                         }
@@ -786,9 +787,9 @@ fun FolderManagerTab(
                                             containerColor = colors.primaryButtonBg,
                                             contentColor = colors.primaryButtonText
                                         ),
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                                         modifier = Modifier
-                                            .weight(1f)
+                                            .widthIn(min = 140.dp)
                                             .heightIn(min = 48.dp)
                                     ) {
                                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.primaryButtonText)
@@ -797,7 +798,8 @@ fun FolderManagerTab(
                                             text = "New Folder",
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
-                                            maxLines = 2,
+                                            maxLines = 1,
+                                            softWrap = false,
                                             textAlign = TextAlign.Center,
                                             color = colors.primaryButtonText
                                         )
@@ -979,8 +981,11 @@ fun FolderManagerTab(
 
                                 // Navigation Tabs: Mock Tests, PYPs, Knowledge Sets
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceEvenly
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     FolderExamTab.values().forEach { tab ->
                                         val isTabSelected = selectedFolderTab == tab
@@ -991,27 +996,26 @@ fun FolderManagerTab(
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.Center,
                                             modifier = Modifier
-                                                .weight(1f)
+                                                .widthIn(min = 104.dp)
                                                 .heightIn(min = 48.dp)
                                                 .clickable { selectedFolderTab = tab }
-                                                .padding(vertical = 8.dp, horizontal = 4.dp)
+                                                .padding(vertical = 8.dp, horizontal = 12.dp)
                                         ) {
                                             Text(
                                                 text = tabLabel,
                                                 fontSize = 12.5.sp,
                                                 fontWeight = if (isTabSelected) FontWeight.Bold else FontWeight.Medium,
                                                 color = if (isTabSelected) colors.tealDark else colors.inkMuted,
-                                                maxLines = 2,
-                                                softWrap = true,
+                                                maxLines = 1,
+                                                softWrap = false,
                                                 textAlign = TextAlign.Center,
-                                                overflow = TextOverflow.Ellipsis,
-                                                lineHeight = 16.sp
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                             Spacer(modifier = Modifier.height(6.dp))
                                             if (isTabSelected) {
                                                 Box(
                                                     modifier = Modifier
-                                                        .fillMaxWidth(0.6f)
+                                                        .width(44.dp)
                                                         .height(3.dp)
                                                         .background(colors.teal, RoundedCornerShape(2.dp))
                                                 )
@@ -1030,56 +1034,66 @@ fun FolderManagerTab(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Button(
-                                        onClick = {
-                                            parentFolderForNew = currentFolder
-                                            newFolderName = ""
-                                            showNewFolderDialog = true
-                                        },
-                                        shape = RoundedCornerShape(8.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = colors.surfaceVariant,
-                                            contentColor = colors.inkBold
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                    Row(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .heightIn(min = 48.dp)
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.teal)
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = "Sub-Folder",
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = colors.inkBold,
-                                            maxLines = 2,
-                                            textAlign = TextAlign.Center
-                                        )
-                                    }
+                                        Button(
+                                            onClick = {
+                                                parentFolderForNew = currentFolder
+                                                newFolderName = ""
+                                                showNewFolderDialog = true
+                                            },
+                                            shape = RoundedCornerShape(8.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = colors.surfaceVariant,
+                                                contentColor = colors.inkBold
+                                            ),
+                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                            modifier = Modifier
+                                                .widthIn(min = 124.dp)
+                                                .heightIn(min = 48.dp)
+                                        ) {
+                                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.teal)
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = "Sub-Folder",
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = colors.inkBold,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                textAlign = TextAlign.Center
+                                            )
+                                        }
 
-                                    Button(
-                                        onClick = { onCreateNewQuestionSet(activeFolderId) },
-                                        shape = RoundedCornerShape(8.dp),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = colors.primaryButtonBg,
-                                            contentColor = colors.primaryButtonText
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 48.dp)
-                                    ) {
-                                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.primaryButtonText)
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = "New Test Set",
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = colors.primaryButtonText,
-                                            maxLines = 2,
-                                            textAlign = TextAlign.Center
-                                        )
+                                        Button(
+                                            onClick = { onCreateNewQuestionSet(activeFolderId) },
+                                            shape = RoundedCornerShape(8.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = colors.primaryButtonBg,
+                                                contentColor = colors.primaryButtonText
+                                            ),
+                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                            modifier = Modifier
+                                                .widthIn(min = 128.dp)
+                                                .heightIn(min = 48.dp)
+                                        ) {
+                                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.primaryButtonText)
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = "New Test Set",
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = colors.primaryButtonText,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                textAlign = TextAlign.Center
+                                            )
+                                        }
                                     }
 
                                     // Folder More Actions

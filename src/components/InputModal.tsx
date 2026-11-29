@@ -159,8 +159,8 @@ export const InputModal: React.FC<InputModalProps> = ({
 
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
           {/* Quick Sample Loaders & File Upload */}
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
+            <div className="es-scroll-row min-w-0 flex-1 gap-1.5">
               <span className="text-[0.6875rem] font-bold uppercase tracking-wider mr-1" style={{ color: colors.muted }}>
                 Samples:
               </span>
@@ -218,13 +218,13 @@ export const InputModal: React.FC<InputModalProps> = ({
           {/* Live Detection Summary Strip */}
           {rawText.trim().length > 0 && (
             <div
-              className="p-3 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs"
+              className="p-3 rounded-xl es-scroll-row min-w-0 max-w-full justify-between gap-2 text-xs"
               style={{
                 backgroundColor: parseResult.rawCount > 0 ? colors.greenLight : colors.redLight,
                 border: `1px solid ${parseResult.rawCount > 0 ? colors.green : colors.red}`,
               }}
             >
-              <div className="flex items-center gap-2 font-bold" style={{ color: parseResult.rawCount > 0 ? colors.green : colors.red }}>
+              <div className="flex items-center gap-2 font-bold flex-shrink-0" style={{ color: parseResult.rawCount > 0 ? colors.green : colors.red }}>
                 {parseResult.rawCount > 0 ? <CheckCircle2 className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
                 <span>
                   {parseResult.rawCount > 0
@@ -232,7 +232,7 @@ export const InputModal: React.FC<InputModalProps> = ({
                     : 'No valid questions detected yet'}
                 </span>
               </div>
-              <div className="flex items-center gap-1.5 flex-wrap text-[0.6875rem]">
+              <div className="es-scroll-row min-w-0 gap-1.5 text-[0.6875rem]">
                 <span className="px-2 py-0.5 rounded font-semibold" style={{ backgroundColor: colors.surface, color: colors.ink }}>
                   Lang: {detectedLangs.join(' + ')}
                 </span>

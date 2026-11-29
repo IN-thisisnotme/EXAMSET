@@ -219,7 +219,7 @@ export const SeatingGridDrill: React.FC<DrillCommonProps> = ({ stats, settings, 
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2 text-xs">
         <div className="flex gap-2">
           <button
             type="button"
@@ -288,7 +288,7 @@ export const SeatingGridDrill: React.FC<DrillCommonProps> = ({ stats, settings, 
             clear
           </button>
         </div>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="es-scroll-row min-w-0 max-w-full gap-1.5">
           {puzzle.people.map((person) => {
             const placed = scratchpad.includes(person);
             const active = activePerson === person;

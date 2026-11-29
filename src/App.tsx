@@ -1429,7 +1429,7 @@ const ExamSetWorkspace: React.FC = () => {
 
           {/* Tablet Portrait (md only) Horizontal Scrollable Navigation Strip */}
           <nav
-            className="hidden md:flex lg:hidden items-center gap-1 pb-2 pt-1 overflow-x-auto border-t"
+            className="hidden md:flex lg:hidden es-scroll-row min-w-0 max-w-full gap-1 pb-2 pt-1 border-t"
             style={{ borderColor: colors.borderLight }}
           >
             {navItems.map((item, idx) => {

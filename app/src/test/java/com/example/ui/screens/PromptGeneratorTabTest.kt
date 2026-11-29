@@ -268,6 +268,7 @@ class PromptGeneratorTabTest {
 
         list.performScrollToNode(hasText("CONSTRUCTED VOCABULARY PROMPT"))
         composeTestRule.onNodeWithText("CONSTRUCTED VOCABULARY PROMPT").assertIsDisplayed()
+        list.performScrollToNode(hasTestTag("vocab_prompt_open_hub_button"))
         composeTestRule.onNodeWithTag("vocab_prompt_open_hub_button").performScrollTo().performClick()
         composeTestRule.waitForIdle()
 

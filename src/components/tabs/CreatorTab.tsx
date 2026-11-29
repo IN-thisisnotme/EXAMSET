@@ -111,7 +111,7 @@ export const CreatorTab: React.FC<CreatorTabProps> = ({
       >
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="space-y-1 min-w-0 flex-1">
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="es-scroll-row min-w-0 max-w-full gap-2">
               <span
                 className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[0.6875rem] font-bold"
                 style={{ backgroundColor: 'rgba(255,255,255,0.14)' }}
@@ -138,7 +138,7 @@ export const CreatorTab: React.FC<CreatorTabProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="es-scroll-row min-w-0 max-w-full gap-2">
             {onOpenEditMetadata && (
               <button
                 type="button"
@@ -298,7 +298,7 @@ export const CreatorTab: React.FC<CreatorTabProps> = ({
             </h3>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="es-scroll-row min-w-0 max-w-full gap-2">
             <div className="relative">
               <Search className="w-3.5 h-3.5 absolute left-2.5 top-2" style={{ color: colors.muted }} />
               <input
@@ -327,7 +327,7 @@ export const CreatorTab: React.FC<CreatorTabProps> = ({
 
         {activeQ ? (
           <div className="p-5 space-y-4">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span
                   className="px-2.5 py-1 rounded-lg text-xs font-bold"

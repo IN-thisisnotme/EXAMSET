@@ -171,7 +171,7 @@ export const ShareSystemTab: React.FC<ShareSystemTabProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="es-scroll-row min-w-0 max-w-full gap-2">
           {allPapers.length > 1 && (
             <button
               onClick={handleDownloadLibraryBundle}
@@ -309,7 +309,7 @@ export const ShareSystemTab: React.FC<ShareSystemTabProps> = ({
               </div>
             )}
 
-            <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
               <label
                 className="cursor-pointer flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border"
                 style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}

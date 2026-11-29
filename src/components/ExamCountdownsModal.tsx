@@ -287,7 +287,7 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
               </label>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="es-scroll-row min-w-0 max-w-full gap-2">
               <span className="text-[0.6875rem] font-semibold flex items-center gap-1" style={{ color: colors.muted }}>
                 <Globe className="w-3 h-3" />
                 Zone:
@@ -559,34 +559,36 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
               <input
                 type="text"
                 value={examType}
                 onChange={(e) => setExamType(e.target.value)}
                 placeholder="Course / Subject Focus (Optional)"
-                className="flex-1 min-w-[180px] px-3 py-2 rounded-lg focus:outline-none"
+                className="flex-1 min-w-0 px-3 py-2 rounded-lg focus:outline-none"
                 style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}`, color: colors.inkBold }}
               />
-              <label className="inline-flex items-center gap-1.5 px-1 cursor-pointer select-none whitespace-nowrap">
-                <input
-                  type="checkbox"
-                  checked={isPinned}
-                  onChange={(e) => setIsPinned(e.target.checked)}
-                />
-                <span className="text-[0.6875rem] font-semibold" style={{ color: colors.inkBold }}>
-                  Pin
-                </span>
-              </label>
-              <button
-                type="submit"
-                disabled={isLeadInvalid}
-                className="flex items-center justify-center gap-1 px-4 py-2 rounded-lg font-bold whitespace-nowrap disabled:opacity-50"
-                style={{ backgroundColor: colors.teal, color: colors.onAccentText }}
-              >
-                <Plus className="w-3.5 h-3.5" />
-                {editingId ? 'Update' : 'Add'}
-              </button>
+              <div className="es-scroll-row gap-2 flex-shrink-0">
+                <label className="inline-flex items-center gap-1.5 px-1 cursor-pointer select-none whitespace-nowrap">
+                  <input
+                    type="checkbox"
+                    checked={isPinned}
+                    onChange={(e) => setIsPinned(e.target.checked)}
+                  />
+                  <span className="text-[0.6875rem] font-semibold" style={{ color: colors.inkBold }}>
+                    Pin
+                  </span>
+                </label>
+                <button
+                  type="submit"
+                  disabled={isLeadInvalid}
+                  className="flex items-center justify-center gap-1 px-4 py-2 rounded-lg font-bold whitespace-nowrap disabled:opacity-50"
+                  style={{ backgroundColor: colors.teal, color: colors.onAccentText }}
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  {editingId ? 'Update' : 'Add'}
+                </button>
+              </div>
             </div>
           </form>
 
@@ -613,7 +615,7 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
                       border: `1px solid ${cd.isPinned ? colors.teal : colors.border}`,
                     }}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center justify-between gap-2">
                       <div className="text-xs font-bold line-clamp-2 min-w-0 flex-1" style={{ color: colors.inkBold }}>
                         {cd.title}
                       </div>
@@ -628,7 +630,7 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
                       </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div className="min-w-0 flex-1 space-y-0.5">
                         <div className="text-[0.6875rem] break-words" style={{ color: colors.ink }}>
                           {StudyDateUtils.formatCountdownSchedule(cd)}
@@ -673,7 +675,7 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
                           </div>
                         )}
                       </div>
-                      <div className="flex items-center gap-1 flex-shrink-0">
+                      <div className="es-scroll-row gap-1 flex-shrink-0">
                         <button
                           type="button"
                           onClick={() =>

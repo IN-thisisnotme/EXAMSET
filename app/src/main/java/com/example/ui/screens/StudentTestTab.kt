@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -96,11 +94,11 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
@@ -643,11 +641,12 @@ private fun ExamStartOverviewView(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    @OptIn(ExperimentalLayoutApi::class)
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically
@@ -664,7 +663,8 @@ private fun ExamStartOverviewView(
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = colors.inkBold,
-                                softWrap = true
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                         Surface(
@@ -676,6 +676,8 @@ private fun ExamStartOverviewView(
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.tealDark,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                             )
                         }
@@ -1327,49 +1329,50 @@ private fun ExamStartOverviewView(
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             OutlinedButton(
                                 onClick = onStartExam,
                                 modifier = Modifier
-                                    .weight(1f)
+                                    .widthIn(min = 120.dp)
                                     .heightIn(min = 48.dp),
                                 shape = RoundedCornerShape(8.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                                 border = BorderStroke(1.dp, colors.border)
                             ) {
                                 Text(
                                     text = "Start Fresh",
                                     fontSize = 12.sp,
                                     color = colors.inkBold,
-                                    maxLines = 2,
-                                    softWrap = true,
-                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
                             Button(
                                 onClick = onResumeExam,
                                 modifier = Modifier
-                                    .weight(1f)
+                                    .widthIn(min = 140.dp)
                                     .heightIn(min = 48.dp),
                                 shape = RoundedCornerShape(8.dp),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = colors.primaryButtonBg,
                                     contentColor = colors.primaryButtonText
                                 )
                             ) {
                                 Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = "Resume Test",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    maxLines = 2,
-                                    softWrap = true,
-                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
@@ -1398,25 +1401,30 @@ private fun ExamStartOverviewView(
                         ),
                         elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp)
                     ) {
-                        Icon(
-                            imageVector = if (timerMode == ExamTimerMode.COUNTDOWN) Icons.Default.HourglassBottom else Icons.Default.PlayArrow,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        val modePrefix = if (examInterfaceMode == ExamInterfaceMode.TCS_CBT) "Start TCS CBT Exam" else "Start Scrollable Exam"
-                        Text(
-                            text = if (timerMode == ExamTimerMode.COUNTDOWN) {
-                                "$modePrefix (${customTimeLimitMinutes}m)"
-                            } else {
-                                modePrefix
-                            },
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 2,
-                            softWrap = true,
-                            textAlign = TextAlign.Center
-                        )
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = if (timerMode == ExamTimerMode.COUNTDOWN) Icons.Default.HourglassBottom else Icons.Default.PlayArrow,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            val modePrefix = if (examInterfaceMode == ExamInterfaceMode.TCS_CBT) "Start TCS CBT Exam" else "Start Scrollable Exam"
+                            Text(
+                                text = if (timerMode == ExamTimerMode.COUNTDOWN) {
+                                    "$modePrefix (${customTimeLimitMinutes}m)"
+                                } else {
+                                    modePrefix
+                                },
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
 
                     // Scan Physical OMR Sheet Button
@@ -1433,22 +1441,27 @@ private fun ExamStartOverviewView(
                             contentColor = omrPink
                         )
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.DocumentScanner,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                            tint = omrPink
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Scan Filled OMR Sheet",
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 2,
-                            softWrap = true,
-                            textAlign = TextAlign.Center,
-                            color = omrPink
-                        )
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.DocumentScanner,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = omrPink
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Scan Filled OMR Sheet",
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                color = omrPink
+                            )
+                        }
                     }
                 }
             }
@@ -2042,18 +2055,21 @@ private fun ActiveExamView(
             val negStr = if (negativeMarks % 1.0 == 0.0) String.format(java.util.Locale.US, "-%.0f", negativeMarks) else String.format(java.util.Locale.US, "-%.2f", negativeMarks)
             val isCurrentMsq = remember(currentQuestion) { AnswerKeyMatcher.isMultiSelect(currentQuestion) }
 
-            @OptIn(ExperimentalLayoutApi::class)
             val questionMetaHeader: @Composable () -> Unit = {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "Question No. ${currentQuestion.num}",
                         fontSize = if (isWideLandscape) 14.5.sp else 16.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = colors.inkBold
+                        color = colors.inkBold,
+                        maxLines = 1,
+                        softWrap = false
                     )
 
                     if (isCurrentMsq) {
@@ -2079,7 +2095,8 @@ private fun ActiveExamView(
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = colors.amber,
-                                    softWrap = true
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
@@ -2092,6 +2109,8 @@ private fun ActiveExamView(
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.badgeSuccessText,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
@@ -2101,6 +2120,8 @@ private fun ActiveExamView(
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.badgeDangerText,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
@@ -2461,8 +2482,11 @@ private fun ActiveExamView(
                 } else {
                     Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             // Mark for Review & Next (Purple)
                             OutlinedButton(
@@ -2470,19 +2494,15 @@ private fun ActiveExamView(
                                 border = BorderStroke(1.2.dp, reviewPurple),
                                 shape = RoundedCornerShape(8.dp),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = reviewPurple),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 44.dp)
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
                                 Text(
                                     "Review & Next",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    maxLines = 2,
-                                    softWrap = true,
-                                    textAlign = TextAlign.Center,
-                                    overflow = TextOverflow.Ellipsis
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
 
@@ -2492,18 +2512,15 @@ private fun ActiveExamView(
                                 border = BorderStroke(1.dp, clearOrange),
                                 shape = RoundedCornerShape(8.dp),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = clearOrange),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                                modifier = Modifier
-                                    .weight(0.9f)
-                                    .heightIn(min = 44.dp)
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
                                 Text(
                                     "Clear",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    maxLines = 2,
-                                    softWrap = true,
-                                    textAlign = TextAlign.Center
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
 
@@ -2516,10 +2533,8 @@ private fun ActiveExamView(
                                     containerColor = Color(0xFF2563EB),
                                     contentColor = Color.White
                                 ),
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                                modifier = Modifier
-                                    .weight(1.2f)
-                                    .heightIn(min = 44.dp)
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
                                 if (isSavingNext) {
                                     CircularProgressIndicator(
@@ -2533,17 +2548,15 @@ private fun ActiveExamView(
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        softWrap = false
                                     )
                                 } else {
                                     Text(
                                         text = if (currentIndex == activeQuestions.size - 1) "Save & Submit" else "Save & Next",
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold,
-                                        maxLines = 2,
-                                        softWrap = true,
-                                        textAlign = TextAlign.Center,
-                                        overflow = TextOverflow.Ellipsis
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
@@ -2552,8 +2565,10 @@ private fun ActiveExamView(
                         Spacer(modifier = Modifier.height(6.dp))
 
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             OutlinedButton(
@@ -2565,15 +2580,15 @@ private fun ActiveExamView(
                                     disabledContentColor = colors.muted.copy(alpha = 0.5f)
                                 ),
                                 border = BorderStroke(1.dp, if (currentIndex > 0) colors.border else colors.border.copy(alpha = 0.4f)),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                modifier = Modifier.heightIn(min = 42.dp)
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
                                 Text(
                                     "← Previous",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    maxLines = 2,
-                                    softWrap = true
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
 
@@ -2584,16 +2599,15 @@ private fun ActiveExamView(
                                     containerColor = submitBtnBg,
                                     contentColor = Color.White
                                 ),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                                modifier = Modifier.heightIn(min = 42.dp)
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
                                 Text(
                                     "Submit Test ($answeredCount/$totalQuestions)",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    maxLines = 2,
-                                    softWrap = true,
-                                    overflow = TextOverflow.Ellipsis
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
@@ -2687,11 +2701,12 @@ private fun ActiveExamView(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    @OptIn(ExperimentalLayoutApi::class)
-                                    FlowRow(
-                                        modifier = Modifier.weight(1f),
+                                    Row(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .horizontalScroll(rememberScrollState()),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Surface(
                                             shape = RoundedCornerShape(6.dp),
@@ -2703,6 +2718,8 @@ private fun ActiveExamView(
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = if (selectedAns.isNotBlank()) colors.badgeSuccessText else colors.inkBold,
+                                                maxLines = 1,
+                                                softWrap = false,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                             )
                                         }
@@ -2729,7 +2746,8 @@ private fun ActiveExamView(
                                                         fontSize = 11.sp,
                                                         fontWeight = FontWeight.Bold,
                                                         color = colors.amber,
-                                                        softWrap = true
+                                                        maxLines = 1,
+                                                        softWrap = false
                                                     )
                                                 }
                                             }
@@ -2740,7 +2758,9 @@ private fun ActiveExamView(
                                             text = "$scrollPosStr / $scrollNegStr",
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = colors.muted
+                                            color = colors.muted,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                         if (isCardMsq && selectedAns.isNotBlank()) {
                                             Surface(
@@ -2753,6 +2773,8 @@ private fun ActiveExamView(
                                                     text = "Clear",
                                                     fontSize = 11.sp,
                                                     fontWeight = FontWeight.SemiBold,
+                                                    maxLines = 1,
+                                                    softWrap = false,
                                                     color = colors.ink,
                                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                                 )
@@ -3147,7 +3169,6 @@ private fun TcsSummaryRow(
  * Provides interactive filtering for [All], [Incorrect], [Unanswered], [Correct],
  * and targeted retry actions that isolate only those questions.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ExamResultAndReviewView(
     paper: QuestionPaper,
@@ -3414,16 +3435,19 @@ private fun ExamResultAndReviewView(
                     }
                 }
 
-                TabRow(
+                ScrollableTabRow(
                     selectedTabIndex = activeTab.ordinal,
                     containerColor = colors.surface,
                     contentColor = colors.teal,
+                    edgePadding = 12.dp,
                     indicator = { tabPositions ->
-                        TabRowDefaults.SecondaryIndicator(
-                            modifier = Modifier.tabIndicatorOffset(tabPositions[activeTab.ordinal]),
-                            height = 2.5.dp,
-                            color = colors.teal
-                        )
+                        if (activeTab.ordinal in tabPositions.indices) {
+                            TabRowDefaults.SecondaryIndicator(
+                                modifier = Modifier.tabIndicatorOffset(tabPositions[activeTab.ordinal]),
+                                height = 2.5.dp,
+                                color = colors.teal
+                            )
+                        }
                     },
                     divider = { HorizontalDivider(color = colors.border) }
                 ) {
@@ -3445,13 +3469,13 @@ private fun ExamResultAndReviewView(
                             selectedContentColor = colors.teal,
                             unselectedContentColor = colors.muted,
                             modifier = Modifier
-                                .heightIn(min = 44.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("result_tab_${tab.name.lowercase()}")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Icon(
                                     imageVector = tabIcon,
@@ -3463,8 +3487,7 @@ private fun ExamResultAndReviewView(
                                     fontSize = 11.5.sp,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                                     maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
+                                    softWrap = false
                                 )
                             }
                         }
@@ -3529,11 +3552,13 @@ private fun ExamResultAndReviewView(
 
                                     Spacer(modifier = Modifier.height(8.dp))
 
-                                    // Candidate Identification Badges in FlowRow (never wraps awkwardly or truncates)
-                                    FlowRow(
-                                        modifier = Modifier.fillMaxWidth(),
+                                    // Candidate Identification Badges in Horizontally Scrollable Row
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         val rollBg = if (colors.isDark) Color(0xFF172554) else Color(0xFFEFF6FF)
                                         val rollFg = if (colors.isDark) Color(0xFF93C5FD) else Color(0xFF1D4ED8)
@@ -3552,6 +3577,7 @@ private fun ExamResultAndReviewView(
                                                     fontWeight = FontWeight.Bold,
                                                     color = rollFg,
                                                     maxLines = 1,
+                                                    softWrap = false,
                                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                                 )
                                             }
@@ -3568,6 +3594,7 @@ private fun ExamResultAndReviewView(
                                                     fontWeight = FontWeight.Bold,
                                                     color = bookletFg,
                                                     maxLines = 1,
+                                                    softWrap = false,
                                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                                 )
                                             }
@@ -3583,6 +3610,7 @@ private fun ExamResultAndReviewView(
                                                 fontWeight = FontWeight.Bold,
                                                 color = colors.teal,
                                                 maxLines = 1,
+                                                softWrap = false,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                             )
                                         }
@@ -3846,10 +3874,12 @@ private fun ExamResultAndReviewView(
                                         color = colors.inkBold
                                     )
                                     Spacer(modifier = Modifier.height(10.dp))
-                                    FlowRow(
+                                    Row(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                                        modifier = Modifier.fillMaxWidth()
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState())
                                     ) {
                                         OutlinedButton(
                                             onClick = onRetakeFull,
@@ -3857,7 +3887,7 @@ private fun ExamResultAndReviewView(
                                             border = BorderStroke(1.dp, colors.border),
                                             colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.inkBold),
                                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                                            modifier = Modifier.heightIn(min = 44.dp)
+                                            modifier = Modifier.heightIn(min = 48.dp)
                                         ) {
                                             Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                                             Spacer(modifier = Modifier.width(6.dp))
@@ -3871,11 +3901,11 @@ private fun ExamResultAndReviewView(
                                                 border = BorderStroke(1.dp, colors.red.copy(alpha = 0.6f)),
                                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.red),
                                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                                                modifier = Modifier.heightIn(min = 44.dp)
+                                                modifier = Modifier.heightIn(min = 48.dp)
                                             ) {
                                                 Icon(Icons.Default.Replay, contentDescription = null, modifier = Modifier.size(16.dp))
                                                 Spacer(modifier = Modifier.width(6.dp))
-                                                Text("Retry Errors (${persistentRetryErrors.size})", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, softWrap = true)
+                                                Text("Retry Errors (${persistentRetryErrors.size})", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                                             }
                                         }
 
@@ -3886,11 +3916,11 @@ private fun ExamResultAndReviewView(
                                                 border = BorderStroke(1.dp, colors.muted.copy(alpha = 0.6f)),
                                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.inkBold),
                                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                                                modifier = Modifier.heightIn(min = 44.dp)
+                                                modifier = Modifier.heightIn(min = 48.dp)
                                             ) {
                                                 Icon(Icons.Default.HelpOutline, contentDescription = null, modifier = Modifier.size(16.dp))
                                                 Spacer(modifier = Modifier.width(6.dp))
-                                                Text("Retry Skipped (${persistentUnattended.size})", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, softWrap = true)
+                                                Text("Retry Skipped (${persistentUnattended.size})", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                                             }
                                         }
 
@@ -3914,7 +3944,7 @@ private fun ExamResultAndReviewView(
                                                 ),
                                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                                                 modifier = Modifier
-                                                    .heightIn(min = 44.dp)
+                                                    .heightIn(min = 48.dp)
                                                     .testTag("save_weak_areas_knowledge_button")
                                             ) {
                                                 Icon(
@@ -3927,7 +3957,8 @@ private fun ExamResultAndReviewView(
                                                     if (isSavedToKnowledge) "Saved to Knowledge Studio ✓" else "Save Missed to Knowledge Set",
                                                     fontSize = 12.5.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    softWrap = true
+                                                    maxLines = 1,
+                                                    softWrap = false
                                                 )
                                             }
                                         }
@@ -4838,7 +4869,6 @@ private fun ReviewQuestionCardBlock(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ReviewQuestionPaletteDialog(
     questions: List<McqQuestion>,
@@ -4872,11 +4902,13 @@ private fun ReviewQuestionPaletteDialog(
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                // Color Legend (wraps cleanly on large font scale)
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
+                // Color Legend (horizontally scrollable single line)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     PaletteLegendChip("Correct", colors.green)
                     if (persistentPartial.isNotEmpty()) {

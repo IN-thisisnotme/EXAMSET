@@ -107,8 +107,8 @@ export const SchulteTrailDrill: React.FC<DrillCommonProps> = ({ stats, settings,
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="flex flex-wrap gap-1.5">
+      <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2 text-xs">
+        <div className="flex items-center gap-1.5">
           {(Object.keys(SCHULTE_MODE_META) as SchulteMode[]).map((m) => (
             <button
               key={m}
@@ -650,7 +650,7 @@ export const ZenLogicGridDrill: React.FC<DrillCommonProps> = ({ stats, settings,
 
   return (
     <div className="space-y-4 max-w-md mx-auto">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2 text-xs">
         <div className="flex gap-1.5">
           {([4, 6] as (4 | 6)[]).map((sz) => (
             <button

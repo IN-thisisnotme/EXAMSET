@@ -5,12 +5,11 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -72,7 +71,6 @@ import com.example.util.BrainLabMemoryEngine
 import kotlinx.coroutines.delay
 import java.util.Locale
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NBackDrillView(
     stats: BrainLabStats,
@@ -197,15 +195,17 @@ fun NBackDrillView(
                     }
                 }
 
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     (1..4).forEach { tier ->
                         FilterChip(
                             selected = currentN == tier,
                             onClick = { if (!isRunning) currentN = tier },
-                            label = { Text("${tier}-Back") },
+                            label = { Text("${tier}-Back", maxLines = 1, softWrap = false) },
                             enabled = !isRunning,
                             modifier = Modifier.heightIn(min = 48.dp),
                             colors = FilterChipDefaults.filterChipColors(
@@ -216,15 +216,17 @@ fun NBackDrillView(
                     }
                 }
 
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     NBackMode.entries.forEach { m ->
                         FilterChip(
                             selected = mode == m,
                             onClick = { if (!isRunning) mode = m },
-                            label = { Text(m.label, softWrap = true) },
+                            label = { Text(m.label, maxLines = 1, softWrap = false) },
                             enabled = !isRunning,
                             modifier = Modifier.heightIn(min = 48.dp),
                             colors = FilterChipDefaults.filterChipColors(
@@ -437,7 +439,6 @@ fun NBackDrillView(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CorsiSpanDrillView(
     stats: BrainLabStats,
@@ -497,46 +498,56 @@ fun CorsiSpanDrillView(
                     fontSize = 12.sp,
                     color = colors.teal
                 )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     FilterChip(
                         selected = reverseMode,
                         onClick = { if (phase == "IDLE" || phase == "RESULT") reverseMode = true },
-                        label = { Text("Reverse Recall") },
+                        label = { Text("Reverse Recall", maxLines = 1, softWrap = false) },
                         modifier = Modifier.heightIn(min = 48.dp),
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.tealLight, selectedLabelColor = colors.teal)
                     )
                     FilterChip(
                         selected = !reverseMode,
                         onClick = { if (phase == "IDLE" || phase == "RESULT") reverseMode = false },
-                        label = { Text("Forward Recall") },
+                        label = { Text("Forward Recall", maxLines = 1, softWrap = false) },
                         modifier = Modifier.heightIn(min = 48.dp),
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.tealLight, selectedLabelColor = colors.teal)
                     )
                     FilterChip(
                         selected = gridSize == 4,
                         onClick = { if (phase == "IDLE" || phase == "RESULT") gridSize = 4 },
-                        label = { Text("4×4 Board") },
+                        label = { Text("4×4 Board", maxLines = 1, softWrap = false) },
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
                     FilterChip(
                         selected = gridSize == 5,
                         onClick = { if (phase == "IDLE" || phase == "RESULT") gridSize = 5 },
-                        label = { Text("5×5 Board") },
+                        label = { Text("5×5 Board", maxLines = 1, softWrap = false) },
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
                     FilterChip(
                         selected = withAlphanumeric,
                         onClick = { if (phase == "IDLE" || phase == "RESULT") withAlphanumeric = !withAlphanumeric },
-                        label = { Text("Alphanumeric Tags") },
+                        label = { Text("Alphanumeric Tags", maxLines = 1, softWrap = false) },
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     (4..8).forEach { s ->
                         FilterChip(
                             selected = span == s,
                             onClick = { if (phase == "IDLE" || phase == "RESULT") span = s },
-                            label = { Text("Span $s") },
+                            label = { Text("Span $s", maxLines = 1, softWrap = false) },
                             modifier = Modifier.heightIn(min = 48.dp)
                         )
                     }
@@ -664,7 +675,6 @@ fun CorsiSpanDrillView(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StroopRuleSwitchView(
     stats: BrainLabStats,
@@ -716,12 +726,18 @@ fun StroopRuleSwitchView(
                     fontSize = 12.sp,
                     color = colors.teal
                 )
-                FilterChip(
-                    selected = allowArrows,
-                    onClick = { if (!isRunning) allowArrows = !allowArrows },
-                    label = { Text("Include Arrow / Opposite-Direction Conflicts") },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                ) {
+                    FilterChip(
+                        selected = allowArrows,
+                        onClick = { if (!isRunning) allowArrows = !allowArrows },
+                        label = { Text("Include Arrow / Opposite-Direction Conflicts", maxLines = 1, softWrap = false) },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
+                }
             }
         }
 

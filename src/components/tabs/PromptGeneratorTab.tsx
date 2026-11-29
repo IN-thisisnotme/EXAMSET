@@ -439,7 +439,7 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="es-scroll-row min-w-0 max-w-full gap-2">
             {mode === 'QUESTION_SET' && onSendToCreator && (
               <button
                 type="button"
@@ -762,7 +762,7 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
                     className="w-full px-3 py-1.5 rounded-lg border"
                     style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
                   />
-                  <div className="flex flex-wrap gap-1">
+                  <div className="es-scroll-row min-w-0 max-w-full gap-1">
                     {['English', 'Spanish', 'French', 'German', 'Arabic', 'Japanese', 'Hindi'].map((lng) => (
                       <button
                         key={lng}
@@ -1248,7 +1248,7 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
                       className="w-full px-3 py-1.5 rounded-lg border"
                       style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
                     />
-                    <div className="flex flex-wrap gap-1 mt-1">
+                    <div className="es-scroll-row min-w-0 max-w-full gap-1 mt-1">
                       {['English', 'Japanese', 'Korean', 'French', 'German', 'Spanish'].map((lng) => (
                         <button
                           key={lng}

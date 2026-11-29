@@ -7,8 +7,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -76,7 +74,6 @@ import com.example.util.VocabularyEngine
 import com.example.util.VocabularyTtsSpeaker
 import com.example.util.rememberVocabularyTtsSpeaker
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VocabularyRecallView(
     deck: VocabularyDeck,
@@ -142,13 +139,15 @@ fun VocabularyRecallView(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    VocabSrsMetricPill("Due", stats.dueCount.toString(), colors.amber, colors.amberLight, Modifier.weight(1f))
-                    VocabSrsMetricPill("New", stats.newCount.toString(), colors.tealDark, colors.tealLight, Modifier.weight(1f))
-                    VocabSrsMetricPill("Learning", stats.learningCount.toString(), colors.inkBold, colors.surfaceVariant, Modifier.weight(1f))
-                    VocabSrsMetricPill("Mastered", stats.masteredCount.toString(), colors.green, colors.greenLight, Modifier.weight(1f))
+                    VocabSrsMetricPill("Due", stats.dueCount.toString(), colors.amber, colors.amberLight, Modifier.widthIn(min = 76.dp))
+                    VocabSrsMetricPill("New", stats.newCount.toString(), colors.tealDark, colors.tealLight, Modifier.widthIn(min = 76.dp))
+                    VocabSrsMetricPill("Learning", stats.learningCount.toString(), colors.inkBold, colors.surfaceVariant, Modifier.widthIn(min = 82.dp))
+                    VocabSrsMetricPill("Mastered", stats.masteredCount.toString(), colors.green, colors.greenLight, Modifier.widthIn(min = 82.dp))
                 }
 
                 // Controls strip: Direction + Due/All + Shuffle + Reset
@@ -186,7 +185,9 @@ fun VocabularyRecallView(
                                 text = direction.label,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = colors.tealDark
+                                color = colors.tealDark,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -208,7 +209,9 @@ fun VocabularyRecallView(
                                 text = if (cramAll) "Mode: All (${deck.entries.size})" else "Mode: Due & New (${stats.actionableCount})",
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (cramAll) colors.amber else colors.inkBold
+                                color = if (cramAll) colors.amber else colors.inkBold,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -230,7 +233,9 @@ fun VocabularyRecallView(
                                 text = if (shuffled) "Shuffled" else "A -> Z",
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (shuffled) colors.tealDark else colors.inkBold
+                                color = if (shuffled) colors.tealDark else colors.inkBold,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -249,7 +254,7 @@ fun VocabularyRecallView(
                             ) {
                                 Icon(Icons.Default.Refresh, contentDescription = "Reset spaced repetition", tint = colors.inkMuted, modifier = Modifier.size(15.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Reset", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = colors.inkMuted)
+                                Text("Reset", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = colors.inkMuted, maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -670,9 +675,12 @@ fun VocabularyRecallView(
                             }
 
                             if (activeEntry.synonyms.isNotEmpty() || activeEntry.collocations.isNotEmpty()) {
-                                FlowRow(
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     activeEntry.synonyms.forEach { syn ->
                                         Surface(
@@ -683,6 +691,8 @@ fun VocabularyRecallView(
                                                 text = "≈ $syn",
                                                 fontSize = 11.sp,
                                                 color = colors.tealDark,
+                                                maxLines = 1,
+                                                softWrap = false,
                                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                                             )
                                         }
@@ -696,6 +706,8 @@ fun VocabularyRecallView(
                                                 text = "• $col",
                                                 fontSize = 11.sp,
                                                 color = colors.ink,
+                                                maxLines = 1,
+                                                softWrap = false,
                                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                                             )
                                         }
@@ -727,8 +739,10 @@ fun VocabularyRecallView(
             // SM-2 Rating Buttons (visible after Reveal)
             if (isRevealed) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     val ratingSpecs = listOf(
                         Triple(SrsRating.AGAIN, colors.red, colors.redLight),
@@ -755,14 +769,12 @@ fun VocabularyRecallView(
                             color = bg,
                             border = BorderStroke(1.dp, fg.copy(alpha = 0.45f)),
                             modifier = Modifier
-                                .weight(1f)
+                                .widthIn(min = 78.dp)
                                 .heightIn(min = 56.dp)
                                 .testTag("vocab_srs_rate_${rating.name.lowercase()}")
                         ) {
                             Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 10.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
@@ -771,7 +783,8 @@ fun VocabularyRecallView(
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = fg,
-                                    maxLines = 2,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     overflow = TextOverflow.Ellipsis,
                                     textAlign = TextAlign.Center
                                 )
@@ -780,7 +793,8 @@ fun VocabularyRecallView(
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = fg.copy(alpha = 0.85f),
-                                    maxLines = 2,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     textAlign = TextAlign.Center,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -843,13 +857,14 @@ private fun VocabSrsMetricPill(
             modifier = Modifier.padding(vertical = 6.dp, horizontal = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(text = value, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = fg)
+            Text(text = value, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = fg, maxLines = 1, softWrap = false)
             Text(
                 text = label,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = fg.copy(alpha = 0.85f),
-                maxLines = 2,
+                maxLines = 1,
+                softWrap = false,
                 textAlign = TextAlign.Center,
                 overflow = TextOverflow.Ellipsis
             )

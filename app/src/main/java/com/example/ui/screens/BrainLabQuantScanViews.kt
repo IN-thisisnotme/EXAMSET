@@ -3,12 +3,11 @@ package com.example.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -60,7 +59,6 @@ import com.example.ui.theme.ExamTheme
 import com.example.util.BrainLabQuantScanEngine
 import kotlinx.coroutines.delay
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SchulteTrailView(
     stats: BrainLabStats,
@@ -118,34 +116,45 @@ fun SchulteTrailView(
                     )
                     Text("Best: $bestLabel", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.teal)
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     BrainLabQuantScanEngine.SchulteMode.entries.forEach { m ->
                         FilterChip(
                             selected = mode == m,
                             onClick = { mode = m },
-                            label = { Text(m.label, softWrap = true) },
+                            label = { Text(m.label, maxLines = 1, softWrap = false) },
                             modifier = Modifier.heightIn(min = 48.dp),
                             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.tealLight, selectedLabelColor = colors.teal)
                         )
                     }
                 }
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     val nextTarget = board.expectedOrder.getOrNull(nextStepIdx) ?: "Done!"
                     Text(
                         text = if (isCompleted) "Completed cleanly!" else "Find Next: $nextTarget",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = if (isCompleted) colors.green else colors.teal
+                        color = if (isCompleted) colors.green else colors.teal,
+                        maxLines = 1,
+                        softWrap = false
                     )
                     Text(
                         text = "${formatMs(elapsedMs)}  •  Slips: $mistakes",
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = colors.inkBold
+                        color = colors.inkBold,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }

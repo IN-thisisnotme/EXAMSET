@@ -2,12 +2,11 @@ package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -225,8 +225,11 @@ fun SubjectFolderDialog(
 
                 // Segregation Mode Selector
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     DialogSegregation.values().forEach { mode ->
                         val isSelected = segregationMode == mode
@@ -235,12 +238,12 @@ fun SubjectFolderDialog(
                             color = if (isSelected) colors.primaryButtonBg else colors.surfaceVariant,
                             border = BorderStroke(0.6.dp, if (isSelected) colors.primaryButtonBg else colors.border),
                             modifier = Modifier
-                                .weight(1f)
+                                .widthIn(min = 104.dp)
                                 .heightIn(min = 48.dp)
                                 .clickable { segregationMode = mode }
                         ) {
                             Row(
-                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp),
+                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 12.dp),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -250,15 +253,14 @@ fun SubjectFolderDialog(
                                     tint = if (isSelected) colors.primaryButtonText else colors.inkMuted,
                                     modifier = Modifier.size(14.dp)
                                 )
-                                Spacer(modifier = Modifier.width(4.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = mode.label,
                                     fontSize = 11.5.sp,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                     color = if (isSelected) colors.primaryButtonText else colors.ink,
-                                    maxLines = 2,
-                                    textAlign = TextAlign.Center,
-                                    overflow = TextOverflow.Ellipsis
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
@@ -487,7 +489,6 @@ fun SubjectFolderDialog(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SubjectPaperItem(
     paper: PaperEntity,
@@ -517,20 +518,21 @@ private fun SubjectPaperItem(
                 verticalAlignment = Alignment.Top
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    FlowRow(
+                    Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = colors.tealLight,
-                            modifier = Modifier.align(Alignment.CenterVertically)
+                            color = colors.tealLight
                         ) {
                             Text(
                                 text = ExamNumberGenerator.formatSetDisplayLabel(paper.setNumber),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.tealDark,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
@@ -541,7 +543,8 @@ private fun SubjectPaperItem(
                             color = colors.inkBold,
                             maxLines = 2,
                             softWrap = true,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
                     }
 
@@ -558,24 +561,29 @@ private fun SubjectPaperItem(
                     }
 
                     Spacer(modifier = Modifier.height(6.dp))
-                    FlowRow(
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, tint = colors.muted, modifier = Modifier.size(12.dp))
                             Spacer(modifier = Modifier.width(3.dp))
-                            Text("${paper.questionCount} MCQs", fontSize = 11.sp, color = colors.muted)
+                            Text("${paper.questionCount} MCQs", fontSize = 11.sp, color = colors.muted, maxLines = 1, softWrap = false)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.AutoMirrored.Filled.Assignment, contentDescription = null, tint = colors.muted, modifier = Modifier.size(12.dp))
                             Spacer(modifier = Modifier.width(3.dp))
-                            Text("$attemptsForPaper attempts", fontSize = 11.sp, color = colors.muted)
+                            Text("$attemptsForPaper attempts", fontSize = 11.sp, color = colors.muted, maxLines = 1, softWrap = false)
                         }
                         Text(
                             text = dateFormat.format(Date(paper.updatedAt)),
                             fontSize = 11.sp,
-                            color = colors.muted
+                            color = colors.muted,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -597,8 +605,11 @@ private fun SubjectPaperItem(
 
             // Action Buttons: Open & Start Test
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 OutlinedButton(
                     onClick = {
@@ -606,16 +617,16 @@ private fun SubjectPaperItem(
                         onDismiss()
                     },
                     modifier = Modifier
-                        .weight(1f)
+                        .widthIn(min = 124.dp)
                         .heightIn(min = 48.dp),
                     shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.inkBold),
                     border = BorderStroke(1.dp, colors.border)
                 ) {
                     Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(14.dp), tint = colors.teal)
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("View Paper", fontSize = 12.sp, maxLines = 2, softWrap = true, textAlign = TextAlign.Center)
+                    Text("View Paper", fontSize = 12.sp, maxLines = 1, softWrap = false)
                 }
 
                 Button(
@@ -624,10 +635,10 @@ private fun SubjectPaperItem(
                         onDismiss()
                     },
                     modifier = Modifier
-                        .weight(1f)
+                        .widthIn(min = 124.dp)
                         .heightIn(min = 48.dp),
                     shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = when {
                             isCompleted -> colors.green
@@ -648,9 +659,8 @@ private fun SubjectPaperItem(
                         },
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        softWrap = true,
-                        textAlign = TextAlign.Center,
+                        maxLines = 1,
+                        softWrap = false,
                         color = btnFg
                     )
                 }

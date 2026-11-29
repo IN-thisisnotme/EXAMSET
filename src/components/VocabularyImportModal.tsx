@@ -362,7 +362,7 @@ export const VocabularyImportModal: React.FC<VocabularyImportModalProps> = ({
           {analysis && (
             <div className="space-y-3">
               <div
-                className="p-3 rounded-xl border flex flex-wrap items-center gap-3"
+                className="p-3 rounded-xl border es-scroll-row min-w-0 max-w-full gap-3"
                 style={{ backgroundColor: colors.tealLight, borderColor: colors.teal }}
               >
                 <CheckCircle2 className="w-4 h-4" style={{ color: colors.tealDark }} />
@@ -393,8 +393,8 @@ export const VocabularyImportModal: React.FC<VocabularyImportModalProps> = ({
                         className="p-3 rounded-xl border space-y-2"
                         style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
                       >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div>
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div className="min-w-0">
                             <span className="font-black text-sm" style={{ color: colors.inkBold }}>
                               {dup.incoming.word}
                             </span>
@@ -408,7 +408,7 @@ export const VocabularyImportModal: React.FC<VocabularyImportModalProps> = ({
                             onChange={(e) =>
                               updateDecision(dup.id, { action: e.target.value as VocabularyDuplicateAction })
                             }
-                            className="px-2.5 py-1 rounded-lg border font-bold"
+                            className="px-2.5 py-1 rounded-lg border font-bold flex-shrink-0 self-start sm:self-auto"
                             style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
                           >
                             <option value="MERGE_SEGMENTS">Merge Selected Segments</option>
@@ -419,7 +419,7 @@ export const VocabularyImportModal: React.FC<VocabularyImportModalProps> = ({
                         </div>
 
                         {dec.action === 'MERGE_SEGMENTS' && (
-                          <div className="flex flex-wrap gap-3 text-[0.6875rem] pt-1">
+                          <div className="es-scroll-row min-w-0 max-w-full gap-3 text-[0.6875rem] pt-1">
                             {[
                               { k: 'mergeExamples', label: 'Append Examples' },
                               { k: 'mergeSynonymsAndCollocations', label: 'Union Synonyms/Collocations' },

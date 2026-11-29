@@ -8,8 +8,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -457,7 +456,6 @@ private fun vocabFieldColors(colors: ExamColorPalette) = OutlinedTextFieldDefaul
     unfocusedContainerColor = colors.surfaceVariant.copy(alpha = 0.15f)
 )
 
-@OptIn(ExperimentalLayoutApi::class)
 fun LazyListScope.vocabularyPromptGeneratorItems(
     state: VocabularyPromptState,
     colors: ExamColorPalette,
@@ -481,17 +479,21 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                 modifier = Modifier.padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "LANGUAGE & FOCUS THEME",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = colors.teal,
-                        letterSpacing = 0.5.sp
+                        letterSpacing = 0.5.sp,
+                        maxLines = 1,
+                        softWrap = false
                     )
                     Surface(
                         shape = RoundedCornerShape(6.dp),
@@ -512,7 +514,9 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
 
                 // Stage Toggle: Full Vocabulary Cards vs. Stage-1 Headwords Index (JSON)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     listOf(
@@ -532,23 +536,25 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                                 if (selected) colors.teal else colors.border
                             ),
                             modifier = Modifier
-                                .weight(1f)
+                                .widthIn(min = 168.dp)
                                 .testTag(if (indexOnly) "vocab_stage_headword_index" else "vocab_stage_full_cards")
                         ) {
-                            Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                                 Text(
                                     text = labelPair.first,
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (selected) colors.tealDark else colors.inkBold,
-                                    maxLines = 2,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = labelPair.second,
                                     fontSize = 10.sp,
                                     color = colors.inkMuted,
-                                    maxLines = 2,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
@@ -1081,7 +1087,9 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                     if (!state.isHeadwordIndexOnly) {
                         // JSON vs Structured Text toggle
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             listOf(
@@ -1098,20 +1106,24 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                                         if (selected) colors.teal else colors.border
                                     ),
                                     modifier = Modifier
-                                        .weight(1f)
+                                        .widthIn(min = 160.dp)
                                         .testTag("vocab_format_${fmt.lowercase().replace(" ", "_")}")
                                 ) {
-                                    Column(modifier = Modifier.padding(10.dp)) {
+                                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                                         Text(
                                             text = fmt,
                                             fontSize = 12.5.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (selected) colors.tealDark else colors.inkBold
+                                            color = if (selected) colors.tealDark else colors.inkBold,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                         Text(
                                             text = sub,
                                             fontSize = 10.sp,
-                                            color = colors.inkMuted
+                                            color = colors.inkMuted,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
                                 }
@@ -1248,10 +1260,12 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                 modifier = Modifier.padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
@@ -1266,7 +1280,9 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.inkBold,
-                            letterSpacing = 0.4.sp
+                            letterSpacing = 0.4.sp,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                     Surface(shape = RoundedCornerShape(6.dp), color = colors.tealLight) {
@@ -1302,6 +1318,17 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                     )
                 }
 
+            }
+        }
+    }
+
+    item(key = "vocab_prompt_action_bar") {
+        Card(
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = colors.surface),
+            border = BorderStroke(0.9.dp, colors.teal.copy(alpha = 0.45f))
+        ) {
+            Box(modifier = Modifier.padding(14.dp)) {
                 val isLargeFontScale = LocalDensity.current.fontScale >= 1.3f
                 if (isLargeFontScale) {
                     Column(
@@ -1364,7 +1391,9 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                     }
                 } else {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -1375,9 +1404,9 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                                 containerColor = if (copied) colors.green else colors.navyBanner,
                                 contentColor = colors.navyBannerText
                             ),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier
-                                .weight(1f)
+                                .widthIn(min = 156.dp)
                                 .heightIn(min = 48.dp)
                                 .testTag("vocab_prompt_copy_button")
                         ) {
@@ -1391,7 +1420,8 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                                 text = if (copied) "Copied!" else "Copy Prompt",
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                maxLines = 1
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
 
@@ -1403,9 +1433,9 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                                 contentColor = colors.tealDark
                             ),
                             border = BorderStroke(1.dp, colors.teal.copy(alpha = 0.55f)),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier
-                                .weight(1f)
+                                .widthIn(min = 156.dp)
                                 .heightIn(min = 48.dp)
                                 .testTag("vocab_prompt_open_hub_button")
                         ) {
@@ -1421,6 +1451,7 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
+                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }

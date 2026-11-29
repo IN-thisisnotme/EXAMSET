@@ -118,9 +118,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
-import androidx.compose.material3.TabRowDefaults
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -770,10 +767,9 @@ fun HomeScreen(
                                         fontSize = 11.5.sp,
                                         color = if (currentPaper != null || !activeFolderPath.isNullOrBlank()) colors.tealDark else colors.muted,
                                         fontWeight = FontWeight.Medium,
-                                        maxLines = 2,
-                                        softWrap = true,
-                                        overflow = TextOverflow.Ellipsis,
-                                        lineHeight = 14.sp
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.horizontalScroll(rememberScrollState())
                                     )
                                 }
 
@@ -951,8 +947,8 @@ fun HomeScreen(
                                         text = label,
                                         fontSize = 11.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        maxLines = 2,
-                                        softWrap = true,
+                                        maxLines = 1,
+                                        softWrap = false,
                                         textAlign = TextAlign.Center,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -987,9 +983,10 @@ fun HomeScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(colors.surface)
-                            .padding(horizontal = 16.dp, vertical = 6.dp)
-                            .height(IntrinsicSize.Max),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         val creatorSubTabs = listOf(
                             Triple(4, "Exam Tools", Icons.Default.Tune),
@@ -1000,8 +997,6 @@ fun HomeScreen(
                             val isSubSelected = selectedTab == tabIdx
                             Surface(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
                                     .heightIn(min = 48.dp)
                                     .clickable { viewModel.selectTab(tabIdx) },
                                 shape = RoundedCornerShape(8.dp),
@@ -1009,9 +1004,7 @@ fun HomeScreen(
                                 border = BorderStroke(1.dp, if (isSubSelected) colors.teal else colors.border)
                             ) {
                                 Row(
-                                    modifier = Modifier
-                                        .fillMaxHeight()
-                                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                                     horizontalArrangement = Arrangement.Center,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -1019,19 +1012,16 @@ fun HomeScreen(
                                         imageVector = icon,
                                         contentDescription = null,
                                         tint = if (isSubSelected) colors.teal else colors.muted,
-                                        modifier = Modifier.size(14.dp)
+                                        modifier = Modifier.size(15.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = label,
-                                        fontSize = 11.sp,
-                                        lineHeight = 14.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = if (isSubSelected) FontWeight.Bold else FontWeight.Medium,
                                         color = if (isSubSelected) colors.teal else colors.inkBold,
-                                        maxLines = 2,
-                                        softWrap = true,
-                                        textAlign = TextAlign.Center,
-                                        overflow = TextOverflow.Ellipsis
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
@@ -1347,8 +1337,8 @@ fun HomeScreen(
                                         text = label,
                                         fontSize = 11.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        maxLines = 2,
-                                        softWrap = true,
+                                        maxLines = 1,
+                                        softWrap = false,
                                         textAlign = TextAlign.Center,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -2883,7 +2873,7 @@ fun NoPaperPlaceholder(
                             ) {
                                 Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(14.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Open Set", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text("Open Set", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -2891,8 +2881,11 @@ fun NoPaperPlaceholder(
 
                 Spacer(modifier = Modifier.height(16.dp))
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Button(
                         onClick = onBrowseFolders,
@@ -2901,19 +2894,17 @@ fun NoPaperPlaceholder(
                             containerColor = colors.navyBanner,
                             contentColor = colors.navyBannerText
                         ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(15.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             "Browse Library",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            maxLines = 2,
-                            softWrap = true,
-                            textAlign = TextAlign.Center
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
 
@@ -2922,19 +2913,17 @@ fun NoPaperPlaceholder(
                         shape = RoundedCornerShape(8.dp),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.inkBold),
                         border = BorderStroke(1.dp, colors.border),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.teal)
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             "Exam Tools",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
-                            maxLines = 2,
-                            softWrap = true,
-                            textAlign = TextAlign.Center
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }

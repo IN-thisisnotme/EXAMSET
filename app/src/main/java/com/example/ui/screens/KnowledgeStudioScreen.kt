@@ -13,8 +13,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -97,11 +95,11 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
@@ -198,7 +196,6 @@ enum class RecallTypeFilter(val label: String) {
     QA_CARDS("Q & A")
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun KnowledgeStudioEditorScreen(
     draft: KnowledgeEditorDraft,
@@ -781,19 +778,22 @@ fun KnowledgeStudioEditorScreen(
                 // Two-Tab Bar matching Create Question Set: "Paste / Input" and "AI Prompt Generator"
                 Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                     Spacer(modifier = Modifier.height(10.dp))
-                    TabRow(
+                    ScrollableTabRow(
                         selectedTabIndex = activeEditorTab,
                         containerColor = colors.surfaceVariant,
                         contentColor = colors.inkBold,
+                        edgePadding = 8.dp,
                         divider = {},
                         indicator = { tabPositions ->
-                            TabRowDefaults.SecondaryIndicator(
-                                Modifier
-                                    .tabIndicatorOffset(tabPositions[activeEditorTab])
-                                    .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)),
-                                color = colors.teal,
-                                height = 3.dp
-                            )
+                            if (activeEditorTab in tabPositions.indices) {
+                                TabRowDefaults.SecondaryIndicator(
+                                    Modifier
+                                        .tabIndicatorOffset(tabPositions[activeEditorTab])
+                                        .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)),
+                                    color = colors.teal,
+                                    height = 3.dp
+                                )
+                            }
                         },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -816,7 +816,9 @@ fun KnowledgeStudioEditorScreen(
                                         "Paste / Input",
                                         fontSize = 13.sp,
                                         fontWeight = if (activeEditorTab == 0) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (activeEditorTab == 0) colors.inkBold else colors.muted
+                                        color = if (activeEditorTab == 0) colors.inkBold else colors.muted,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
@@ -838,7 +840,9 @@ fun KnowledgeStudioEditorScreen(
                                         "AI Prompt Generator",
                                         fontSize = 13.sp,
                                         fontWeight = if (activeEditorTab == 1) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (activeEditorTab == 1) colors.inkBold else colors.muted
+                                        color = if (activeEditorTab == 1) colors.inkBold else colors.muted,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
@@ -995,15 +999,19 @@ fun KnowledgeStudioEditorScreen(
                                                 color = colors.inkMuted
                                             )
                                             Spacer(modifier = Modifier.height(6.dp))
-                                            FlowRow(
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .horizontalScroll(rememberScrollState()),
                                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 KnowledgeCollectionType.entries.forEach { type ->
                                                     FilterChip(
                                                         selected = promptState.collectionType == type,
                                                         onClick = { promptState.collectionType = type },
-                                                        label = { Text(type.label, fontSize = 11.sp) },
+                                                        label = { Text(type.label, fontSize = 11.sp, maxLines = 1, softWrap = false) },
+                                                        modifier = Modifier.heightIn(min = 48.dp),
                                                         colors = FilterChipDefaults.filterChipColors(
                                                             selectedContainerColor = colors.tealLight,
                                                             selectedLabelColor = colors.tealDark
@@ -1531,7 +1539,6 @@ fun KnowledgeStudioEditorScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun KnowledgeStudioReaderScreen(
     note: StudyNoteEntity,
@@ -2602,7 +2609,6 @@ fun KnowledgeStudioReaderScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ActiveRecallSettingsDialog(
     recallMode: Boolean,
@@ -2786,9 +2792,12 @@ private fun ActiveRecallSettingsDialog(
                             letterSpacing = 0.6.sp,
                             color = colors.inkMuted
                         )
-                        FlowRow(
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             val typeOptions = buildList {
                                 add(RecallTypeFilter.ALL to totalItems)
@@ -2804,6 +2813,7 @@ private fun ActiveRecallSettingsDialog(
                                 FilterChip(
                                     selected = isSel,
                                     onClick = { onSelectTypeFilter(option) },
+                                    modifier = Modifier.heightIn(min = 48.dp),
                                     label = {
                                         Text(
                                             text = "${option.label} ($count)",
@@ -2940,7 +2950,6 @@ private fun ActiveRecallSettingsDialog(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun KnowledgeBlockItemView(
     block: StudyNoteBlock,
@@ -3164,10 +3173,13 @@ fun KnowledgeBlockItemView(
                         Spacer(modifier = Modifier.width(8.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             if (showTypeBadges) {
-                                FlowRow(
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState())
+                                        .padding(bottom = 5.dp),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                    modifier = Modifier.padding(bottom = 5.dp)
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     val displayType = block.questionType.ifBlank { block.badge.ifBlank { "Concept Card" } }
                                     Surface(
@@ -3209,6 +3221,8 @@ fun KnowledgeBlockItemView(
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.Medium,
                                                 color = colors.inkMuted,
+                                                maxLines = 1,
+                                                softWrap = false,
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                             )
                                         }
@@ -3820,10 +3834,12 @@ fun KnowledgeBlockItemView(
                         if (onToggleStar != null || onToggleMastered != null || (recallMode && !isHiddenRecall && onHide != null)) {
                             Spacer(modifier = Modifier.height(8.dp))
                             HorizontalDivider(color = colors.border.copy(alpha = 0.45f))
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (recallMode && !isHiddenRecall && onHide != null) {
                                     TextButton(onClick = onHide, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -3831,46 +3847,42 @@ fun KnowledgeBlockItemView(
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text("Hide Answer", fontSize = 11.5.sp, color = colors.inkMuted, maxLines = 1, softWrap = false)
                                     }
-                                } else {
-                                    Spacer(modifier = Modifier.width(1.dp))
                                 }
 
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (onToggleStar != null) {
-                                        TextButton(onClick = onToggleStar, modifier = Modifier.heightIn(min = 48.dp)) {
-                                            Icon(
-                                                imageVector = if (isStarred) Icons.Default.Star else Icons.Default.StarBorder,
-                                                contentDescription = null,
-                                                tint = if (isStarred) colors.amber else colors.inkMuted,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text(
-                                                text = if (isStarred) "Starred" else "Star",
-                                                fontSize = 11.5.sp,
-                                                color = if (isStarred) colors.amber else colors.inkMuted,
-                                                maxLines = 1,
-                                                softWrap = false
-                                            )
-                                        }
+                                if (onToggleStar != null) {
+                                    TextButton(onClick = onToggleStar, modifier = Modifier.heightIn(min = 48.dp)) {
+                                        Icon(
+                                            imageVector = if (isStarred) Icons.Default.Star else Icons.Default.StarBorder,
+                                            contentDescription = null,
+                                            tint = if (isStarred) colors.amber else colors.inkMuted,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = if (isStarred) "Starred" else "Star",
+                                            fontSize = 11.5.sp,
+                                            color = if (isStarred) colors.amber else colors.inkMuted,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
                                     }
-                                    if (onToggleMastered != null) {
-                                        TextButton(onClick = onToggleMastered, modifier = Modifier.heightIn(min = 48.dp)) {
-                                            Icon(
-                                                imageVector = if (isMastered) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
-                                                contentDescription = null,
-                                                tint = if (isMastered) colors.green else colors.inkMuted,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text(
-                                                text = if (isMastered) "Mastered" else "Mark Mastered",
-                                                fontSize = 11.5.sp,
-                                                color = if (isMastered) colors.green else colors.inkMuted,
-                                                maxLines = 1,
-                                                softWrap = false
-                                            )
-                                        }
+                                }
+                                if (onToggleMastered != null) {
+                                    TextButton(onClick = onToggleMastered, modifier = Modifier.heightIn(min = 48.dp)) {
+                                        Icon(
+                                            imageVector = if (isMastered) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                                            contentDescription = null,
+                                            tint = if (isMastered) colors.green else colors.inkMuted,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = if (isMastered) "Mastered" else "Mark Mastered",
+                                            fontSize = 11.5.sp,
+                                            color = if (isMastered) colors.green else colors.inkMuted,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
                                     }
                                 }
                             }

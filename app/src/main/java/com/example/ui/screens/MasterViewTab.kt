@@ -13,8 +13,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -77,9 +75,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
@@ -148,7 +146,6 @@ import com.example.ui.components.StructuredQuestionContent
 import com.example.ui.theme.ExamTheme
 import com.example.util.QuestionFormatter
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MasterViewTab(
     viewModel: MainViewModel,
@@ -281,8 +278,8 @@ fun MasterViewTab(
                                 text = "Open Previous Set",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                maxLines = 2,
-                                softWrap = true
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -442,11 +439,13 @@ fun MasterViewTab(
                     border = BorderStroke(0.8.dp, colors.border)
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
-                        // Title & Status (FlowRow wraps cleanly at large font scales without truncation)
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        // Title & Status (Horizontally scrollable single line)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
@@ -454,8 +453,8 @@ fun MasterViewTab(
                                     fontSize = 13.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = colors.inkBold,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                                 if (isEditMode) {
                                     Spacer(modifier = Modifier.width(6.dp))
@@ -486,8 +485,8 @@ fun MasterViewTab(
                                 },
                                 fontSize = 10.5.sp,
                                 color = if (isEditMode) colors.teal else colors.muted,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
 
@@ -1066,12 +1065,13 @@ fun MasterViewTab(
             border = BorderStroke(1.2.dp, if (changedCount > 0) colors.teal else colors.border),
             shadowElevation = 8.dp
         ) {
-            FlowRow(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
                     .padding(horizontal = 12.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically
@@ -1100,14 +1100,14 @@ fun MasterViewTab(
                             fontWeight = FontWeight.Bold,
                             color = if (changedCount > 0) colors.teal else colors.inkBold,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            softWrap = false
                         )
                         Text(
                             text = if (changedCount == 0) "Tap cards to edit" else "Tap review to save",
                             fontSize = 10.sp,
                             color = colors.muted,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            softWrap = false
                         )
                     }
                 }
@@ -1135,7 +1135,7 @@ fun MasterViewTab(
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                             modifier = Modifier.heightIn(min = 48.dp).testTag("floating_discard_button")
                         ) {
-                            Text("Discard", fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = colors.red)
+                            Text("Discard", fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = colors.red, maxLines = 1, softWrap = false)
                         }
                     }
 
@@ -1163,7 +1163,9 @@ fun MasterViewTab(
                             text = if (changedCount > 0) "Review ($changedCount)" else "Done",
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            color = Color.White,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -1466,10 +1468,11 @@ private fun MasterQuestionCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 val isMsqQuestion = AnswerKeyMatcher.isMultiSelect(question)
-                @OptIn(ExperimentalLayoutApi::class)
-                FlowRow(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Surface(
@@ -1481,6 +1484,8 @@ private fun MasterQuestionCard(
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.navyBannerText,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
@@ -1507,7 +1512,9 @@ private fun MasterQuestionCard(
                                     text = "MSQ",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = colors.amber
+                                    color = colors.amber,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
@@ -1535,7 +1542,8 @@ private fun MasterQuestionCard(
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = colors.amber,
-                                    softWrap = true
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
@@ -1574,17 +1582,17 @@ private fun MasterQuestionCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Answer Key Display / Editor Row (Font-scale safe FlowRow)
+            // Answer Key Display / Editor Row (Horizontally scrollable single line)
             if (isEditProtected) {
                 // Read-only Answer Row (Protected against accidental touch)
-                @OptIn(ExperimentalLayoutApi::class)
-                FlowRow(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
                         .background(colors.surfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
@@ -1598,7 +1606,9 @@ private fun MasterQuestionCard(
                             text = "Official Answer Key:",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = colors.inkBold
+                            color = colors.inkBold,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
 
@@ -1619,7 +1629,8 @@ private fun MasterQuestionCard(
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.green,
-                                softWrap = true,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.5.dp)
                             )
                         }
@@ -1634,6 +1645,8 @@ private fun MasterQuestionCard(
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.amber,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.5.dp)
                             )
                         }
@@ -1649,14 +1662,14 @@ private fun MasterQuestionCard(
                         listOf("A", "B", "C", "D")
                     }
                 }
-                @OptIn(ExperimentalLayoutApi::class)
-                FlowRow(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
                         .background(colors.surfaceVariant.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
                         .padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -1667,7 +1680,9 @@ private fun MasterQuestionCard(
                             text = if (isMsqNow) "MSQ Keys:" else "Set Key:",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = colors.inkBold
+                            color = colors.inkBold,
+                            maxLines = 1,
+                            softWrap = false
                         )
                         Surface(
                             onClick = {
@@ -1693,6 +1708,8 @@ private fun MasterQuestionCard(
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (isMsqNow) colors.amber else colors.muted,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
                             )
                         }
@@ -1873,7 +1890,6 @@ private fun MasterQuestionCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AddQuestionDialog(
     viewModel: MainViewModel,
@@ -2029,26 +2045,29 @@ fun AddQuestionDialog(
                         }
                     }
 
-                    TabRow(
+                    ScrollableTabRow(
                         selectedTabIndex = selectedTab,
                         containerColor = colors.surfaceVariant.copy(alpha = 0.5f),
                         contentColor = colors.tealDark,
+                        edgePadding = 12.dp,
                         indicator = { tabPositions ->
-                            TabRowDefaults.SecondaryIndicator(
-                                Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                                color = colors.teal
-                            )
+                            if (selectedTab in tabPositions.indices) {
+                                TabRowDefaults.SecondaryIndicator(
+                                    Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
+                                    color = colors.teal
+                                )
+                            }
                         }
                     ) {
                         Tab(
                             selected = selectedTab == 0,
                             onClick = { selectedTab = 0 },
-                            text = { Text("Manual Form", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold) }
+                            text = { Text("Manual Form", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false) }
                         )
                         Tab(
                             selected = selectedTab == 1,
                             onClick = { selectedTab = 1 },
-                            text = { Text("Paste & Append", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold) }
+                            text = { Text("Paste & Append", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false) }
                         )
                     }
                 }
@@ -2265,9 +2284,12 @@ fun AddQuestionDialog(
                                             color = colors.ink
                                         )
                                         Spacer(modifier = Modifier.height(6.dp))
-                                        FlowRow(
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .horizontalScroll(rememberScrollState()),
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             val keysToOffer = if (optE.isNotBlank()) listOf("A", "B", "C", "D", "E") else listOf("A", "B", "C", "D")
                                             keysToOffer.forEach { opt ->
@@ -2315,32 +2337,40 @@ fun AddQuestionDialog(
                                             color = colors.ink
                                         )
                                         Spacer(modifier = Modifier.height(6.dp))
-                                        FlowRow(
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .horizontalScroll(rememberScrollState()),
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             listOf("Direct Fact", "Statement Based", "Assertion & Reason", "Multiple Select (MSQ)").forEach { type ->
                                                 val isSel = questionType == type
                                                 Surface(
-                                                    modifier = Modifier.clickable {
-                                                        questionType = type
-                                                        if (type != "Multiple Select (MSQ)") {
-                                                            val single = AnswerKeyMatcher.parseSelectedLetters(selectedAnswer).firstOrNull() ?: "A"
-                                                            selectedAnswer = single
-                                                        }
-                                                    },
+                                                    modifier = Modifier
+                                                        .heightIn(min = 48.dp)
+                                                        .clickable {
+                                                            questionType = type
+                                                            if (type != "Multiple Select (MSQ)") {
+                                                                val single = AnswerKeyMatcher.parseSelectedLetters(selectedAnswer).firstOrNull() ?: "A"
+                                                                selectedAnswer = single
+                                                            }
+                                                        },
                                                     shape = RoundedCornerShape(12.dp),
                                                     color = if (isSel) Color(0xFF7E22CE) else colors.surfaceVariant,
                                                     border = BorderStroke(0.5.dp, if (isSel) Color(0xFF6B21A8) else colors.border)
                                                 ) {
-                                                    Text(
-                                                        text = type,
-                                                        fontSize = 11.sp,
-                                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
-                                                        color = if (isSel) Color.White else colors.ink,
-                                                        softWrap = true,
-                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                                    )
+                                                    Box(contentAlignment = Alignment.Center) {
+                                                        Text(
+                                                            text = type,
+                                                            fontSize = 11.sp,
+                                                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
+                                                            color = if (isSel) Color.White else colors.ink,
+                                                            maxLines = 1,
+                                                            softWrap = false,
+                                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
@@ -2445,11 +2475,13 @@ fun AddQuestionDialog(
                                                 lineHeight = 15.sp
                                             )
                                         } else {
-                                            // Live metrics flow
-                                            FlowRow(
+                                            // Live metrics horizontal strip
+                                            Row(
                                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                                                modifier = Modifier.fillMaxWidth()
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .horizontalScroll(rememberScrollState())
                                             ) {
                                                 // Parsed count
                                                 Surface(
@@ -2462,6 +2494,8 @@ fun AddQuestionDialog(
                                                         fontSize = 10.5.sp,
                                                         fontWeight = FontWeight.Bold,
                                                         color = if (parsedQuestionsCount > 0) Color(0xFF1D4ED8) else Color(0xFFDC2626),
+                                                        maxLines = 1,
+                                                        softWrap = false,
                                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                                     )
                                                 }
@@ -2478,6 +2512,8 @@ fun AddQuestionDialog(
                                                         fontSize = 10.5.sp,
                                                         fontWeight = FontWeight.Bold,
                                                         color = Color(0xFF15803D),
+                                                        maxLines = 1,
+                                                        softWrap = false,
                                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                                     )
                                                 }
@@ -2494,6 +2530,8 @@ fun AddQuestionDialog(
                                                         fontSize = 10.5.sp,
                                                         fontWeight = FontWeight.SemiBold,
                                                         color = Color(0xFF475569),
+                                                        maxLines = 1,
+                                                        softWrap = false,
                                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                                     )
                                                 }
@@ -2510,6 +2548,8 @@ fun AddQuestionDialog(
                                                             fontSize = 10.5.sp,
                                                             fontWeight = FontWeight.Bold,
                                                             color = colors.amber,
+                                                            maxLines = 1,
+                                                            softWrap = false,
                                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                                         )
                                                     }
@@ -2527,6 +2567,8 @@ fun AddQuestionDialog(
                                                             fontSize = 10.5.sp,
                                                             fontWeight = FontWeight.Bold,
                                                             color = colors.tealDark,
+                                                            maxLines = 1,
+                                                            softWrap = false,
                                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                                         )
                                                     }

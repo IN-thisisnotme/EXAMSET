@@ -600,7 +600,7 @@ export const BackupVaultTab: React.FC<BackupVaultTabProps> = ({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="es-scroll-row min-w-0 max-w-full gap-2">
           {!status.isConnected ? (
             <>
               <button
@@ -681,7 +681,7 @@ export const BackupVaultTab: React.FC<BackupVaultTabProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="es-scroll-row min-w-0 max-w-full gap-2">
           <button
             type="button"
             onClick={() => void handleSaveLocalCheckpoint()}
@@ -801,7 +801,7 @@ export const BackupVaultTab: React.FC<BackupVaultTabProps> = ({
         className="rounded-2xl border p-4 sm:p-5 space-y-4"
         style={{ backgroundColor: colors.surface, borderColor: colors.border }}
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <FolderSync className="w-4 h-4 flex-shrink-0" style={{ color: colors.teal }} />
             <h3 className="text-xs font-black uppercase tracking-wider" style={{ color: colors.inkMuted }}>
@@ -836,7 +836,7 @@ export const BackupVaultTab: React.FC<BackupVaultTabProps> = ({
           <div className="flex items-start gap-2.5">
             <Link2 className="w-5 h-5 mt-0.5 flex-shrink-0" style={{ color: colors.teal }} />
             <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
                 <div className="text-sm font-black" style={{ color: colors.inkBold }}>
                   Quick Disk &amp; Desktop Cloud-Folder Sync (Zero OAuth Setup)
                 </div>
@@ -880,7 +880,7 @@ export const BackupVaultTab: React.FC<BackupVaultTabProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="es-scroll-row min-w-0 max-w-full gap-2">
             {!diskStatus.isLinked ? (
               <>
                 <button
@@ -980,7 +980,7 @@ export const BackupVaultTab: React.FC<BackupVaultTabProps> = ({
               {remoteBackups.slice(0, 8).map((remote) => (
                 <div
                   key={`${remote.provider}_${remote.remoteId}`}
-                  className="p-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-2"
+                  className="p-2.5 rounded-xl border es-scroll-row min-w-0 max-w-full justify-between gap-2"
                   style={{ backgroundColor: colors.blueLight, borderColor: colors.border }}
                 >
                   <div className="min-w-0 flex-1">
@@ -1019,7 +1019,7 @@ export const BackupVaultTab: React.FC<BackupVaultTabProps> = ({
         className="rounded-2xl border p-4 sm:p-5 space-y-3"
         style={{ backgroundColor: colors.surface, borderColor: colors.border }}
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
           <div>
             <h3 className="text-xs font-black uppercase tracking-wider" style={{ color: colors.inkMuted }}>
               Auto-Backup Schedule &amp; Workspace Guard
@@ -1117,7 +1117,7 @@ export const BackupVaultTab: React.FC<BackupVaultTabProps> = ({
             <p className="text-xs" style={{ color: colors.muted }}>
               Share or transfer your custom AI Prompt Studio presets independently between Android &amp; Web without replacing other library data.
             </p>
-            <div className="flex flex-wrap gap-2">
+            <div className="es-scroll-row min-w-0 max-w-full gap-2">
               <button
                 type="button"
                 onClick={handleExportPromptPresets}
@@ -1328,7 +1328,7 @@ export const BackupVaultTab: React.FC<BackupVaultTabProps> = ({
                   <div className="text-xs font-black" style={{ color: colors.red }}>
                     Confirm restoring unverified backup archive?
                   </div>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="es-scroll-row min-w-0 max-w-full gap-2">
                     <button
                       type="button"
                       onClick={() => void confirmRestore()}
@@ -1366,7 +1366,7 @@ export const BackupVaultTab: React.FC<BackupVaultTabProps> = ({
             className="rounded-2xl border p-4 sm:p-5 space-y-3"
             style={{ backgroundColor: colors.surface, borderColor: colors.border }}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
               <div className="flex items-center gap-2">
                 <History className="w-4 h-4" style={{ color: colors.teal }} />
                 <h3 className="text-sm font-black" style={{ color: colors.inkBold }}>

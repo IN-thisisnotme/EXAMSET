@@ -14,8 +14,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +23,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -80,7 +79,6 @@ import com.example.util.StudyNoteBlock
 import com.example.util.TrustedTimeManager
 import java.util.Locale
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FlashcardSpacedDeckView(
     note: StudyNoteEntity,
@@ -189,10 +187,12 @@ fun FlashcardSpacedDeckView(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
-                FlowRow(
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     SrsMetricBadge(
                         label = "Due",
@@ -383,9 +383,9 @@ fun FlashcardSpacedDeckView(
 
                         if (reviewedCount > 0) {
                             Spacer(modifier = Modifier.height(12.dp))
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 SrsMetricBadge("Again", "$againCount", colors.redLight, colors.red)
                                 SrsMetricBadge("Hard", "$hardCount", colors.amberLight, colors.amber)
@@ -417,14 +417,14 @@ fun FlashcardSpacedDeckView(
 
                         Spacer(modifier = Modifier.height(18.dp))
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             OutlinedButton(
                                 onClick = { sessionGeneration++ },
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier
-                                    .weight(1f)
+                                    .widthIn(min = 132.dp)
                                     .heightIn(min = 48.dp)
                                     .testTag("srs_review_again_button")
                             ) {
@@ -445,7 +445,7 @@ fun FlashcardSpacedDeckView(
                                     shape = RoundedCornerShape(10.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
                                     modifier = Modifier
-                                        .weight(1f)
+                                        .widthIn(min = 132.dp)
                                         .heightIn(min = 48.dp)
                                         .testTag("srs_start_cram_button")
                                 ) {
@@ -574,10 +574,12 @@ fun FlashcardSpacedDeckView(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        FlowRow(
+                        Row(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.weight(1f)
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .weight(1f)
+                                .horizontalScroll(rememberScrollState())
                         ) {
                             val (statusBg, statusFg) = when (cardStatus) {
                                 FlashcardSrsStatus.NEW -> colors.blueLight to colors.tealDark
@@ -598,6 +600,8 @@ fun FlashcardSpacedDeckView(
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = statusFg,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
@@ -609,6 +613,8 @@ fun FlashcardSpacedDeckView(
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = colors.inkMuted,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
@@ -619,6 +625,8 @@ fun FlashcardSpacedDeckView(
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = colors.red,
+                                        maxLines = 1,
+                                        softWrap = false,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
                                 }
@@ -836,6 +844,7 @@ fun FlashcardSpacedDeckView(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -848,7 +857,7 @@ fun FlashcardSpacedDeckView(
                             borderColor = colors.red.copy(alpha = 0.45f),
                             onClick = { onSubmitRating(SrsRating.AGAIN) },
                             modifier = Modifier
-                                .weight(1f)
+                                .widthIn(min = 78.dp)
                                 .testTag("srs_rate_again")
                         )
                         SrsRatingActionButton(
@@ -859,7 +868,7 @@ fun FlashcardSpacedDeckView(
                             borderColor = colors.amber.copy(alpha = 0.45f),
                             onClick = { onSubmitRating(SrsRating.HARD) },
                             modifier = Modifier
-                                .weight(1f)
+                                .widthIn(min = 78.dp)
                                 .testTag("srs_rate_hard")
                         )
                         SrsRatingActionButton(
@@ -870,7 +879,7 @@ fun FlashcardSpacedDeckView(
                             borderColor = colors.teal.copy(alpha = 0.55f),
                             onClick = { onSubmitRating(SrsRating.GOOD) },
                             modifier = Modifier
-                                .weight(1f)
+                                .widthIn(min = 78.dp)
                                 .testTag("srs_rate_good")
                         )
                         SrsRatingActionButton(
@@ -881,7 +890,7 @@ fun FlashcardSpacedDeckView(
                             borderColor = colors.green.copy(alpha = 0.5f),
                             onClick = { onSubmitRating(SrsRating.EASY) },
                             modifier = Modifier
-                                .weight(1f)
+                                .widthIn(min = 78.dp)
                                 .testTag("srs_rate_easy")
                         )
                     }

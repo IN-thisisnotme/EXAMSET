@@ -14,8 +14,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -112,7 +111,6 @@ private val QUICK_IMPORT_LANGUAGES = listOf("English", "Hindi", "Spanish", "Fren
  * that automatically invokes the Audit-Style Duplicate & Merge Review Hub whenever
  * repeated vocabulary words are detected.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VocabularyImportDialog(
     targetDeck: VocabularyDeck?,
@@ -1063,7 +1061,6 @@ fun VocabularyImportDialog(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SmartVocabularyRoutingStep(
     parseResult: VocabularyParseResult,
@@ -1612,7 +1609,12 @@ fun VocabularyDuplicateMergeReviewHub(
                                 color = colors.inkMuted,
                                 lineHeight = 16.sp
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 OutlinedButton(
                                     onClick = {
                                         analysis.duplicateItems.forEach { dup ->
@@ -1627,17 +1629,18 @@ fun VocabularyDuplicateMergeReviewHub(
                                         }
                                     },
                                     shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                                     modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 44.dp)
+                                        .widthIn(min = 156.dp)
+                                        .heightIn(min = 48.dp)
                                 ) {
                                     Text(
                                         text = "Merge New Segments",
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = colors.tealDark,
-                                        maxLines = 2,
+                                        maxLines = 1,
+                                        softWrap = false,
                                         textAlign = TextAlign.Center
                                     )
                                 }
@@ -1648,17 +1651,18 @@ fun VocabularyDuplicateMergeReviewHub(
                                         }
                                     },
                                     shape = RoundedCornerShape(8.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                                     modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 44.dp)
+                                        .widthIn(min = 144.dp)
+                                        .heightIn(min = 48.dp)
                                 ) {
                                     Text(
                                         text = "Skip All Repeats",
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = colors.inkBold,
-                                        maxLines = 2,
+                                        maxLines = 1,
+                                        softWrap = false,
                                         textAlign = TextAlign.Center
                                     )
                                 }
@@ -1711,7 +1715,6 @@ fun VocabularyDuplicateMergeReviewHub(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DuplicateWordDiffCard(
     dup: VocabularyDuplicateItem,
@@ -1800,9 +1803,12 @@ private fun DuplicateWordDiffCard(
             }
 
             // Action chips
-            FlowRow(
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 VocabularyDuplicateAction.entries.forEach { act ->
                     val selected = decision.action == act
@@ -1817,6 +1823,8 @@ private fun DuplicateWordDiffCard(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (selected) Color.White else colors.inkBold,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
                         )
                     }
@@ -1970,6 +1978,7 @@ fun VocabularyAuditHubDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -1981,19 +1990,20 @@ fun VocabularyAuditHubDialog(
                             color = if (selected) colors.tealLight else colors.surface,
                             border = BorderStroke(if (selected) 1.2.dp else 0.8.dp, if (selected) colors.teal else colors.border),
                             modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 44.dp)
+                                .widthIn(min = 160.dp)
+                                .heightIn(min = 48.dp)
                         ) {
                             Box(
                                 contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                             ) {
                                 Text(
                                     text = label,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (selected) colors.tealDark else colors.inkBold,
-                                    maxLines = 2,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     textAlign = TextAlign.Center
                                 )
                             }

@@ -6,13 +6,12 @@ import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -90,7 +89,6 @@ import com.example.ui.theme.ExamTheme
 import com.example.util.ExamNumberGenerator
 import com.example.util.QuestionAuditHelper
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AuditResolutionHubDialog(
     paper: QuestionPaper,
@@ -1812,7 +1810,6 @@ private fun CategoryPill(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AuditReportItemCard(
     report: AuditQuestionReport,
@@ -2184,132 +2181,136 @@ private fun AuditReportItemCard(
                         ) {
                             Icon(Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(12.dp))
                             Spacer(modifier = Modifier.width(3.dp))
-                            Text("Reverse", fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                            Text("Reverse", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
                     }
                 }
             } else {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    // Soft Neutralization (Preserves Question Numbering)
-                    OutlinedButton(
-                        onClick = onNeutralize,
-                        shape = RoundedCornerShape(6.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF6B7280)),
-                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 3.dp),
-                        modifier = Modifier.testTag("neutralize_q_${report.qNum}")
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Block, contentDescription = null, modifier = Modifier.size(13.dp))
-                        Spacer(modifier = Modifier.width(3.dp))
-                        Text("Neutralize", fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
-                    }
-
-                    // Hard Delete
-                    OutlinedButton(
-                        onClick = onRequestDelete,
-                        shape = RoundedCornerShape(6.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.red),
-                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 3.dp),
-                        modifier = Modifier.testTag("delete_flawed_q_${report.qNum}")
-                    ) {
-                        Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(13.dp))
-                        Spacer(modifier = Modifier.width(3.dp))
-                        Text("Delete", fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
-                    }
-
-                    // Step 2 Replacement Actions
-                    if (report.replacementQuestion != null) {
+                        // Soft Neutralization (Preserves Question Numbering)
                         OutlinedButton(
-                            onClick = onAuthorReplacement,
+                            onClick = onNeutralize,
                             shape = RoundedCornerShape(6.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.inkBold),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF6B7280)),
                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 3.dp),
-                            modifier = Modifier.testTag("edit_replacement_q_${report.qNum}")
+                            modifier = Modifier.testTag("neutralize_q_${report.qNum}")
                         ) {
-                            Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(12.dp))
+                            Icon(Icons.Default.Block, contentDescription = null, modifier = Modifier.size(13.dp))
                             Spacer(modifier = Modifier.width(3.dp))
-                            Text("Edit", fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
+                            Text("Neutralize", fontSize = 10.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
                         }
 
-                        Button(
-                            onClick = onApplyReplacement,
-                            shape = RoundedCornerShape(6.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 3.dp),
-                            modifier = Modifier.testTag("replace_q_${report.qNum}")
-                        ) {
-                            Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(13.dp))
-                            Spacer(modifier = Modifier.width(3.dp))
-                            Text("Replace Question", fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
-                        }
-                    } else if (report.isFlawedQuestion || report.status == AuditIssueType.FLAWED_QUESTION || report.status == AuditIssueType.VAGUE_OPTIONS || report.status == AuditIssueType.MISSING_OPTIONS) {
+                        // Hard Delete
                         OutlinedButton(
-                            onClick = onSynthesizeReplacement,
+                            onClick = onRequestDelete,
                             shape = RoundedCornerShape(6.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFEA580C)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.red),
                             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 3.dp),
-                            modifier = Modifier.testTag("synthesize_replacement_q_${report.qNum}")
+                            modifier = Modifier.testTag("delete_flawed_q_${report.qNum}")
                         ) {
-                            Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(12.dp))
+                            Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(13.dp))
                             Spacer(modifier = Modifier.width(3.dp))
-                            Text("Synthesize", fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                            Text("Delete", fontSize = 10.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
                         }
 
-                        OutlinedButton(
-                            onClick = onAuthorReplacement,
-                            shape = RoundedCornerShape(6.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.teal),
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 3.dp),
-                            modifier = Modifier.testTag("author_replacement_q_${report.qNum}")
-                        ) {
-                            Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(12.dp))
-                            Spacer(modifier = Modifier.width(3.dp))
-                            Text("Author", fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
-                        }
-                    } else if (isKeyMismatch || report.status == AuditIssueType.MISSING_KEY) {
-                        Button(
-                            onClick = onApplyKeyFix,
-                            shape = RoundedCornerShape(6.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = colors.primaryButtonBg,
-                                contentColor = colors.primaryButtonText
-                            ),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 3.dp),
-                            modifier = Modifier.testTag("fix_key_q_${report.qNum}")
-                        ) {
-                            Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(13.dp), tint = colors.primaryButtonText)
-                            Spacer(modifier = Modifier.width(3.dp))
-                            Text("Fix Key & Explanation", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = colors.primaryButtonText)
-                        }
-                    } else if (!report.recheckedExplanation.isNullOrBlank() && report.recheckedExplanation != originalQ?.explanation) {
-                        Button(
-                            onClick = onApplyKeyFix,
-                            shape = RoundedCornerShape(6.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = colors.teal,
-                                contentColor = Color.White
-                            ),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 3.dp),
-                            modifier = Modifier.testTag("apply_exp_q_${report.qNum}")
-                        ) {
-                            Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(13.dp), tint = Color.White)
-                            Spacer(modifier = Modifier.width(3.dp))
-                            Text("Apply Explanation", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        }
-                    } else if (report.status == AuditIssueType.MISSING_EXPLANATION || originalQ?.explanation.isNullOrBlank()) {
-                        OutlinedButton(
-                            onClick = onAutoGenerateExplanation,
-                            shape = RoundedCornerShape(6.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.teal),
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 3.dp),
-                            modifier = Modifier.testTag("generate_exp_q_${report.qNum}")
-                        ) {
-                            Icon(Icons.Default.Psychology, contentDescription = null, modifier = Modifier.size(12.dp))
-                            Spacer(modifier = Modifier.width(3.dp))
-                            Text("Auto-Derive", fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
+                        // Step 2 Replacement Actions
+                        if (report.replacementQuestion != null) {
+                            OutlinedButton(
+                                onClick = onAuthorReplacement,
+                                shape = RoundedCornerShape(6.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.inkBold),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 3.dp),
+                                modifier = Modifier.testTag("edit_replacement_q_${report.qNum}")
+                            ) {
+                                Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(12.dp))
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text("Edit", fontSize = 10.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+                            }
+
+                            Button(
+                                onClick = onApplyReplacement,
+                                shape = RoundedCornerShape(6.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 3.dp),
+                                modifier = Modifier.testTag("replace_q_${report.qNum}")
+                            ) {
+                                Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(13.dp))
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text("Replace Question", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                            }
+                        } else if (report.isFlawedQuestion || report.status == AuditIssueType.FLAWED_QUESTION || report.status == AuditIssueType.VAGUE_OPTIONS || report.status == AuditIssueType.MISSING_OPTIONS) {
+                            OutlinedButton(
+                                onClick = onSynthesizeReplacement,
+                                shape = RoundedCornerShape(6.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFEA580C)),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 3.dp),
+                                modifier = Modifier.testTag("synthesize_replacement_q_${report.qNum}")
+                            ) {
+                                Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(12.dp))
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text("Synthesize", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                            }
+
+                            OutlinedButton(
+                                onClick = onAuthorReplacement,
+                                shape = RoundedCornerShape(6.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.teal),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 3.dp),
+                                modifier = Modifier.testTag("author_replacement_q_${report.qNum}")
+                            ) {
+                                Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(12.dp))
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text("Author", fontSize = 10.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+                            }
+                        } else if (isKeyMismatch || report.status == AuditIssueType.MISSING_KEY) {
+                            Button(
+                                onClick = onApplyKeyFix,
+                                shape = RoundedCornerShape(6.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = colors.primaryButtonBg,
+                                    contentColor = colors.primaryButtonText
+                                ),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 3.dp),
+                                modifier = Modifier.testTag("fix_key_q_${report.qNum}")
+                            ) {
+                                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(13.dp), tint = colors.primaryButtonText)
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text("Fix Key & Explanation", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = colors.primaryButtonText, maxLines = 1, softWrap = false)
+                            }
+                        } else if (!report.recheckedExplanation.isNullOrBlank() && report.recheckedExplanation != originalQ?.explanation) {
+                            Button(
+                                onClick = onApplyKeyFix,
+                                shape = RoundedCornerShape(6.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = colors.teal,
+                                    contentColor = Color.White
+                                ),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 3.dp),
+                                modifier = Modifier.testTag("apply_exp_q_${report.qNum}")
+                            ) {
+                                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(13.dp), tint = Color.White)
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text("Apply Explanation", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, softWrap = false)
+                            }
+                        } else if (report.status == AuditIssueType.MISSING_EXPLANATION || originalQ?.explanation.isNullOrBlank()) {
+                            OutlinedButton(
+                                onClick = onAutoGenerateExplanation,
+                                shape = RoundedCornerShape(6.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.teal),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 3.dp),
+                                modifier = Modifier.testTag("generate_exp_q_${report.qNum}")
+                            ) {
+                                Icon(Icons.Default.Psychology, contentDescription = null, modifier = Modifier.size(12.dp))
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text("Auto-Derive", fontSize = 10.5.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+                            }
                         }
                     }
                 }

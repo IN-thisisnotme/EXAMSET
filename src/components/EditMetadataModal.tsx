@@ -345,7 +345,7 @@ export const EditMetadataModal: React.FC<EditMetadataModalProps> = ({
             <div className="text-[0.6875rem] font-bold" style={{ color: colors.inkMuted }}>
               Standard Marking Presets (Quick Fill)
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="es-scroll-row min-w-0 max-w-full gap-1.5">
               {[
                 { label: '1 Pt (No Neg)', pos: 1, neg: 0 },
                 { label: '1 Pt (1/4 Neg · -0.25)', pos: 1, neg: 0.25 },

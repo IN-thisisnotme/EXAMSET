@@ -93,7 +93,7 @@ export const VocabularyAuditModal: React.FC<VocabularyAuditModalProps> = ({
         </div>
 
         <div className="p-5 overflow-y-auto space-y-4 text-xs flex-1">
-          <div className="flex flex-wrap gap-1.5">
+          <div className="es-scroll-row min-w-0 max-w-full gap-1.5">
             {(
               [
                 { id: 'ISSUES_ONLY', label: `Issues (${issueCount})` },

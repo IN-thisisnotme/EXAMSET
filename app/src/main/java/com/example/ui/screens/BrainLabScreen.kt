@@ -8,8 +8,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -81,7 +79,6 @@ import com.example.ui.theme.ExamTheme
 import com.example.util.BrainLabQuantScanEngine
 import kotlinx.coroutines.delay
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BrainLabScreen(
     viewModel: MainViewModel,
@@ -414,7 +411,6 @@ fun BrainLabScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BrainLabHubContent(
     stats: BrainLabStats,
@@ -487,9 +483,11 @@ private fun BrainLabHubContent(
                         }
                     }
 
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         StatBadge("N-Back: ${stats.bestNBackTier}-Back")
                         StatBadge("Reverse Corsi: ${stats.bestCorsiReverseSpan}")
@@ -514,7 +512,7 @@ private fun BrainLabHubContent(
                     FilterChip(
                         selected = isSelected,
                         onClick = { onSelectPillar(pillar) },
-                        label = { Text(pillar.title, fontWeight = FontWeight.SemiBold) },
+                        label = { Text(pillar.title, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false) },
                         leadingIcon = {
                             Icon(
                                 imageVector = pillarIcon(pillar),
@@ -640,6 +638,8 @@ private fun StatBadge(text: String) {
             fontSize = 11.5.sp,
             fontWeight = FontWeight.SemiBold,
             color = colors.inkBold,
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
         )
     }
@@ -652,7 +652,6 @@ private fun pillarIcon(pillar: BrainLabPillar): ImageVector = when (pillar) {
     BrainLabPillar.CALM_RESET -> Icons.Default.SelfImprovement
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BrainLabSettingsDialog(
     settings: BrainLabSettings,
@@ -718,12 +717,17 @@ private fun BrainLabSettingsDialog(
                 }
 
                 Text("Quick Break Budget", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = colors.inkBold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     listOf(3, 4, 5).forEach { mins ->
                         FilterChip(
                             selected = settings.preferredBudgetMinutes == mins,
                             onClick = { onUpdateSettings { it.copy(preferredBudgetMinutes = mins) } },
-                            label = { Text("$mins min") },
+                            label = { Text("$mins min", maxLines = 1, softWrap = false) },
                             modifier = Modifier.heightIn(min = 48.dp)
                         )
                     }

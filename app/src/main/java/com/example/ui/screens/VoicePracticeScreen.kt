@@ -18,12 +18,11 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -117,7 +116,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -194,7 +192,6 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     else -> null
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VoicePracticeScreen(
     folders: List<FolderItem>,
@@ -786,15 +783,20 @@ fun VoicePracticeScreen(
                                 .padding(horizontal = 4.dp),
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            FlowRow(
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
                                     text = stringResource(R.string.voice_studio_title),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = colors.inkBold
+                                    color = colors.inkBold,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                                 Surface(
                                     shape = RoundedCornerShape(6.dp),
@@ -805,6 +807,8 @@ fun VoicePracticeScreen(
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = colors.tealDark,
+                                        maxLines = 1,
+                                        softWrap = false,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                     )
                                 }
@@ -814,7 +818,10 @@ fun VoicePracticeScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.inkMuted,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                softWrap = false,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
                             )
                         }
 
@@ -864,7 +871,9 @@ fun VoicePracticeScreen(
                                         text = mode.label,
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (selected) colors.tealDark else colors.inkMuted
+                                        color = if (selected) colors.tealDark else colors.inkMuted,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 },
                                 modifier = Modifier
@@ -1011,11 +1020,13 @@ fun VoicePracticeScreen(
                                     }
                                 }
 
-                                // Adaptive Source & Formula Filter Bar (wraps gracefully on large font scales)
-                                FlowRow(
-                                    modifier = Modifier.fillMaxWidth(),
+                                // Horizontally scrollable Source & Formula Filter Bar
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     VoiceSourceFilter.entries.forEach { filter ->
                                         FilterChip(
@@ -1024,7 +1035,9 @@ fun VoicePracticeScreen(
                                             label = {
                                                 Text(
                                                     text = filter.label,
-                                                    style = MaterialTheme.typography.labelLarge
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    maxLines = 1,
+                                                    softWrap = false
                                                 )
                                             },
                                             colors = FilterChipDefaults.filterChipColors(
@@ -1040,7 +1053,9 @@ fun VoicePracticeScreen(
                                         label = {
                                             Text(
                                                 text = "Formulas",
-                                                style = MaterialTheme.typography.labelLarge
+                                                style = MaterialTheme.typography.labelLarge,
+                                                maxLines = 1,
+                                                softWrap = false
                                             )
                                         },
                                         colors = FilterChipDefaults.filterChipColors(
@@ -1149,11 +1164,13 @@ fun VoicePracticeScreen(
                                         .padding(16.dp),
                                     verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    // Adaptive prompt metadata strip (wraps cleanly at large font scales)
-                                    FlowRow(
-                                        modifier = Modifier.fillMaxWidth(),
+                                    // Horizontally scrollable prompt metadata strip
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Surface(shape = RoundedCornerShape(8.dp), color = colors.tealLight) {
                                             Text(
@@ -1162,6 +1179,8 @@ fun VoicePracticeScreen(
                                                 fontFamily = RobotoMonoFontFamily,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 color = colors.tealDark,
+                                                maxLines = 1,
+                                                softWrap = false,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                             )
                                         }
@@ -1175,7 +1194,7 @@ fun VoicePracticeScreen(
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = colors.inkMuted,
                                                 maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
+                                                softWrap = false,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                             )
                                         }
@@ -1189,6 +1208,8 @@ fun VoicePracticeScreen(
                                                     style = MaterialTheme.typography.labelSmall,
                                                     fontWeight = FontWeight.Bold,
                                                     color = colors.navyBannerText,
+                                                    maxLines = 1,
+                                                    softWrap = false,
                                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                                 )
                                             }
@@ -1206,6 +1227,8 @@ fun VoicePracticeScreen(
                                                     fontFamily = RobotoMonoFontFamily,
                                                     fontWeight = FontWeight.Bold,
                                                     color = colors.amber,
+                                                    maxLines = 1,
+                                                    softWrap = false,
                                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                                 )
                                             }
@@ -1247,10 +1270,12 @@ fun VoicePracticeScreen(
                                                         .padding(14.dp),
                                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                                 ) {
-                                                    FlowRow(
-                                                        modifier = Modifier.fillMaxWidth(),
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .horizontalScroll(rememberScrollState()),
                                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                        verticalAlignment = Alignment.CenterVertically
                                                     ) {
                                                         Surface(
                                                             shape = RoundedCornerShape(6.dp),
@@ -1261,6 +1286,8 @@ fun VoicePracticeScreen(
                                                                 style = MaterialTheme.typography.labelSmall,
                                                                 fontWeight = FontWeight.ExtraBold,
                                                                 color = colors.navyBannerText,
+                                                                maxLines = 1,
+                                                                softWrap = false,
                                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                                                             )
                                                         }
@@ -1269,11 +1296,11 @@ fun VoicePracticeScreen(
                                                             shape = RoundedCornerShape(6.dp),
                                                             color = colors.surfaceVariant,
                                                             modifier = Modifier
-                                                                .heightIn(min = 36.dp)
+                                                                .heightIn(min = 48.dp)
                                                                 .testTag("voice_dictate_toggle_text_btn")
                                                         ) {
                                                             Row(
-                                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                                                 verticalAlignment = Alignment.CenterVertically,
                                                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                                                             ) {
@@ -1287,7 +1314,9 @@ fun VoicePracticeScreen(
                                                                     text = if (showDictateText) "Hide Text" else "Show Text",
                                                                     style = MaterialTheme.typography.labelSmall,
                                                                     fontWeight = FontWeight.Bold,
-                                                                    color = colors.tealDark
+                                                                    color = colors.tealDark,
+                                                                    maxLines = 1,
+                                                                    softWrap = false
                                                                 )
                                                             }
                                                         }
@@ -1303,14 +1332,17 @@ fun VoicePracticeScreen(
                                                                 .fillMaxWidth()
                                                                 .testTag("voice_dictate_playback_sync_banner")
                                                         ) {
-                                                            FlowRow(
+                                                            Row(
                                                                 modifier = Modifier
                                                                     .fillMaxWidth()
-                                                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                                                    .padding(horizontal = 10.dp, vertical = 6.dp),
                                                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                                verticalAlignment = Alignment.CenterVertically
                                                             ) {
                                                                 Row(
+                                                                    modifier = Modifier
+                                                                        .weight(1f)
+                                                                        .horizontalScroll(rememberScrollState()),
                                                                     verticalAlignment = Alignment.CenterVertically,
                                                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                                                 ) {
@@ -1331,7 +1363,9 @@ fun VoicePracticeScreen(
                                                                         style = MaterialTheme.typography.labelMedium,
                                                                         fontFamily = RobotoMonoFontFamily,
                                                                         fontWeight = FontWeight.Bold,
-                                                                        color = colors.tealDark
+                                                                        color = colors.tealDark,
+                                                                        maxLines = 1,
+                                                                        softWrap = false
                                                                     )
                                                                 }
 
@@ -1405,7 +1439,7 @@ fun VoicePracticeScreen(
                                                                         Box(modifier = Modifier.weight(1f)) {
                                                                             LatexText(
                                                                                 text = line,
-                                                                                fontSize = 16.5.sp,
+                                                                                fontSize = MaterialTheme.typography.bodyLarge.fontSize,
                                                                                 fontWeight = FontWeight.Medium,
                                                                                 color = colors.inkBold,
                                                                                 isBold = false
@@ -1436,10 +1470,12 @@ fun VoicePracticeScreen(
                                                         .padding(14.dp),
                                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                                 ) {
-                                                    FlowRow(
-                                                        modifier = Modifier.fillMaxWidth(),
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .horizontalScroll(rememberScrollState()),
                                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                        verticalAlignment = Alignment.CenterVertically
                                                     ) {
                                                         Surface(
                                                             shape = RoundedCornerShape(6.dp),
@@ -1450,6 +1486,8 @@ fun VoicePracticeScreen(
                                                                 style = MaterialTheme.typography.labelSmall,
                                                                 fontWeight = FontWeight.ExtraBold,
                                                                 color = colors.primaryButtonText,
+                                                                maxLines = 1,
+                                                                softWrap = false,
                                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                                             )
                                                         }
@@ -1457,7 +1495,9 @@ fun VoicePracticeScreen(
                                                             text = "Checked 1-to-1 word-for-word",
                                                             style = MaterialTheme.typography.labelSmall,
                                                             fontWeight = FontWeight.Medium,
-                                                            color = colors.tealDark
+                                                            color = colors.tealDark,
+                                                            maxLines = 1,
+                                                            softWrap = false
                                                         )
                                                     }
 
@@ -1475,7 +1515,7 @@ fun VoicePracticeScreen(
                                                             ) {
                                                                 Box(
                                                                     modifier = Modifier
-                                                                        .padding(top = 7.dp)
+                                                                        .padding(top = 8.dp)
                                                                         .size(6.dp)
                                                                         .clip(CircleShape)
                                                                         .background(colors.teal)
@@ -1483,8 +1523,8 @@ fun VoicePracticeScreen(
                                                                 Box(modifier = Modifier.weight(1f)) {
                                                                     LatexText(
                                                                         text = line,
-                                                                        fontSize = 16.5.sp,
-                                                                        fontWeight = FontWeight.SemiBold,
+                                                                        fontSize = MaterialTheme.typography.bodyLarge.fontSize,
+                                                                        fontWeight = FontWeight.Medium,
                                                                         color = colors.inkBold,
                                                                         isBold = false
                                                                     )
@@ -1520,9 +1560,11 @@ fun VoicePracticeScreen(
                                                             style = MaterialTheme.typography.labelMedium,
                                                             fontWeight = FontWeight.SemiBold,
                                                             color = colors.inkMuted,
-                                                            maxLines = 2,
-                                                            overflow = TextOverflow.Ellipsis,
-                                                            modifier = Modifier.weight(1f)
+                                                            maxLines = 1,
+                                                            softWrap = false,
+                                                            modifier = Modifier
+                                                                .weight(1f)
+                                                                .horizontalScroll(rememberScrollState())
                                                         )
                                                         Icon(
                                                             imageVector = if (showReadContextDrawer) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
@@ -1564,10 +1606,12 @@ fun VoicePracticeScreen(
                                                         .padding(14.dp),
                                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                                 ) {
-                                                    FlowRow(
-                                                        modifier = Modifier.fillMaxWidth(),
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .horizontalScroll(rememberScrollState()),
                                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                        verticalAlignment = Alignment.CenterVertically
                                                     ) {
                                                         Surface(
                                                             shape = RoundedCornerShape(6.dp),
@@ -1578,19 +1622,23 @@ fun VoicePracticeScreen(
                                                                 style = MaterialTheme.typography.labelSmall,
                                                                 fontWeight = FontWeight.ExtraBold,
                                                                 color = colors.navyBannerText,
+                                                                maxLines = 1,
+                                                                softWrap = false,
                                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                                             )
                                                         }
                                                         Text(
                                                             text = "Speak in your own words",
                                                             style = MaterialTheme.typography.labelSmall,
-                                                            color = colors.inkMuted
+                                                            color = colors.inkMuted,
+                                                            maxLines = 1,
+                                                            softWrap = false
                                                         )
                                                     }
                                                     LatexText(
                                                         text = currentPrompt.promptQuestion,
-                                                        fontSize = 16.sp,
-                                                        fontWeight = FontWeight.Bold,
+                                                        fontSize = MaterialTheme.typography.bodyLarge.fontSize,
+                                                        fontWeight = FontWeight.SemiBold,
                                                         color = colors.inkBold,
                                                         isBold = true
                                                     )
@@ -1615,6 +1663,7 @@ fun VoicePracticeScreen(
                                                 Row(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
+                                                        .horizontalScroll(rememberScrollState())
                                                         .padding(horizontal = 12.dp, vertical = 10.dp),
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1629,7 +1678,9 @@ fun VoicePracticeScreen(
                                                         text = if (revealReference) "Hide Reference Answer" else "Peek Reference Answer",
                                                         style = MaterialTheme.typography.labelLarge,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = colors.inkBold
+                                                        color = colors.inkBold,
+                                                        maxLines = 1,
+                                                        softWrap = false
                                                     )
                                                 }
                                             }
@@ -1662,10 +1713,12 @@ fun VoicePracticeScreen(
                                                         .padding(14.dp),
                                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                                 ) {
-                                                    FlowRow(
-                                                        modifier = Modifier.fillMaxWidth(),
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .horizontalScroll(rememberScrollState()),
                                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                        verticalAlignment = Alignment.CenterVertically
                                                     ) {
                                                         Surface(
                                                             shape = RoundedCornerShape(6.dp),
@@ -1676,19 +1729,23 @@ fun VoicePracticeScreen(
                                                                 style = MaterialTheme.typography.labelSmall,
                                                                 fontWeight = FontWeight.ExtraBold,
                                                                 color = colors.primaryButtonText,
+                                                                maxLines = 1,
+                                                                softWrap = false,
                                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                                             )
                                                         }
                                                         Text(
                                                             text = "Pace & subject keywords tracked",
                                                             style = MaterialTheme.typography.labelSmall,
-                                                            color = colors.inkMuted
+                                                            color = colors.inkMuted,
+                                                            maxLines = 1,
+                                                            softWrap = false
                                                         )
                                                     }
                                                     LatexText(
                                                         text = currentPrompt.promptQuestion,
-                                                        fontSize = 16.sp,
-                                                        fontWeight = FontWeight.Bold,
+                                                        fontSize = MaterialTheme.typography.bodyLarge.fontSize,
+                                                        fontWeight = FontWeight.SemiBold,
                                                         color = colors.inkBold,
                                                         isBold = true
                                                     )
@@ -1697,11 +1754,13 @@ fun VoicePracticeScreen(
                                         }
                                     }
 
-                                    // Adaptive Prompt Navigation Strip
-                                    FlowRow(
-                                        modifier = Modifier.fillMaxWidth(),
+                                    // Horizontally Scrollable Prompt Navigation Strip
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         OutlinedButton(
                                             onClick = {
@@ -1717,7 +1776,7 @@ fun VoicePracticeScreen(
                                         ) {
                                             Icon(Icons.Default.ChevronLeft, contentDescription = null, modifier = Modifier.size(18.dp))
                                             Spacer(modifier = Modifier.width(4.dp))
-                                            Text("Prev", style = MaterialTheme.typography.labelLarge)
+                                            Text("Prev", style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
                                         }
 
                                         OutlinedButton(
@@ -1732,7 +1791,7 @@ fun VoicePracticeScreen(
                                         ) {
                                             Icon(Icons.Default.Shuffle, contentDescription = "Shuffle Prompts", modifier = Modifier.size(18.dp))
                                             Spacer(modifier = Modifier.width(4.dp))
-                                            Text("Shuffle", style = MaterialTheme.typography.labelLarge)
+                                            Text("Shuffle", style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
                                         }
 
                                         OutlinedButton(
@@ -1747,7 +1806,7 @@ fun VoicePracticeScreen(
                                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                             modifier = Modifier.heightIn(min = 48.dp)
                                         ) {
-                                            Text("Next", style = MaterialTheme.typography.labelLarge)
+                                            Text("Next", style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
                                             Spacer(modifier = Modifier.width(4.dp))
                                             Icon(Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp))
                                         }
@@ -1804,7 +1863,9 @@ fun VoicePracticeScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Row(
-                                        modifier = Modifier.weight(1f),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .horizontalScroll(rememberScrollState()),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
@@ -1845,7 +1906,8 @@ fun VoicePracticeScreen(
                                                 speechController.status == VoiceMicSessionStatus.PAUSED_BY_USER -> colors.amber
                                                 else -> colors.inkBold
                                             },
-                                            softWrap = true
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
 
@@ -1861,6 +1923,8 @@ fun VoicePracticeScreen(
                                             fontFamily = RobotoMonoFontFamily,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = colors.tealDark,
+                                            maxLines = 1,
+                                            softWrap = false,
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                         )
                                     }
@@ -1915,17 +1979,25 @@ fun VoicePracticeScreen(
                                                 tint = colors.tealDark,
                                                 modifier = Modifier.size(18.dp)
                                             )
-                                            Column {
+                                            Column(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .horizontalScroll(rememberScrollState())
+                                            ) {
                                                 Text(
                                                     text = "Recording & Comparison Settings",
                                                     style = MaterialTheme.typography.labelLarge,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = colors.inkBold
+                                                    color = colors.inkBold,
+                                                    maxLines = 1,
+                                                    softWrap = false
                                                 )
                                                 Text(
                                                     text = "${captureBehavior.label} • ${comparisonTolerance.label}",
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    color = colors.inkMuted
+                                                    color = colors.inkMuted,
+                                                    maxLines = 1,
+                                                    softWrap = false
                                                 )
                                             }
                                         }
@@ -1949,10 +2021,12 @@ fun VoicePracticeScreen(
                                                 add(VoiceCaptureBehavior.AUDIO_ONLY)
                                             }
                                         }
-                                        FlowRow(
-                                            modifier = Modifier.fillMaxWidth(),
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .horizontalScroll(rememberScrollState()),
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             availableBehaviors.forEach { behavior ->
                                                 FilterChip(
@@ -1963,7 +2037,9 @@ fun VoicePracticeScreen(
                                                         Text(
                                                             text = behavior.label,
                                                             style = MaterialTheme.typography.labelMedium,
-                                                            fontWeight = FontWeight.Bold
+                                                            fontWeight = FontWeight.Bold,
+                                                            maxLines = 1,
+                                                            softWrap = false
                                                         )
                                                     },
                                                     colors = FilterChipDefaults.filterChipColors(
@@ -1990,10 +2066,12 @@ fun VoicePracticeScreen(
                                         }
 
                                         if (captureBehavior != VoiceCaptureBehavior.AUDIO_ONLY) {
-                                            FlowRow(
-                                                modifier = Modifier.fillMaxWidth(),
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .horizontalScroll(rememberScrollState()),
                                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 VoiceSpeechEngineMode.entries.forEach { mode ->
                                                     FilterChip(
@@ -2003,7 +2081,9 @@ fun VoicePracticeScreen(
                                                         label = {
                                                             Text(
                                                                 text = mode.label,
-                                                                style = MaterialTheme.typography.labelMedium
+                                                                style = MaterialTheme.typography.labelMedium,
+                                                                maxLines = 1,
+                                                                softWrap = false
                                                             )
                                                         },
                                                         colors = FilterChipDefaults.filterChipColors(
@@ -2032,7 +2112,9 @@ fun VoicePracticeScreen(
                                                     label = {
                                                         Text(
                                                             text = "Mute Beeps Guard",
-                                                            style = MaterialTheme.typography.labelMedium
+                                                            style = MaterialTheme.typography.labelMedium,
+                                                            maxLines = 1,
+                                                            softWrap = false
                                                         )
                                                     },
                                                     colors = FilterChipDefaults.filterChipColors(
@@ -2046,10 +2128,12 @@ fun VoicePracticeScreen(
                                             }
                                         }
 
-                                        FlowRow(
-                                            modifier = Modifier.fillMaxWidth(),
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .horizontalScroll(rememberScrollState()),
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             VoiceComparisonTolerance.entries.forEach { tol ->
                                                 FilterChip(
@@ -2070,7 +2154,9 @@ fun VoicePracticeScreen(
                                                     label = {
                                                         Text(
                                                             text = tol.label,
-                                                            style = MaterialTheme.typography.labelMedium
+                                                            style = MaterialTheme.typography.labelMedium,
+                                                            maxLines = 1,
+                                                            softWrap = false
                                                         )
                                                     },
                                                     colors = FilterChipDefaults.filterChipColors(
@@ -2251,10 +2337,12 @@ fun VoicePracticeScreen(
                                                 color = if (micPermissionDenied) colors.red else colors.inkBold,
                                                 textAlign = TextAlign.Center
                                             )
-                                            FlowRow(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .horizontalScroll(rememberScrollState()),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 if (!micPermanentlyDenied) {
                                                     Button(
@@ -2343,10 +2431,12 @@ fun VoicePracticeScreen(
 
                                     VoiceMicSessionStatus.LISTENING,
                                     VoiceMicSessionStatus.PAUSED_BY_USER -> {
-                                        FlowRow(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             if (speechController.isListening) {
                                                 Button(
@@ -2365,7 +2455,9 @@ fun VoicePracticeScreen(
                                                     Text(
                                                         text = "Pause",
                                                         style = MaterialTheme.typography.labelLarge,
-                                                        fontWeight = FontWeight.Bold
+                                                        fontWeight = FontWeight.Bold,
+                                                        maxLines = 1,
+                                                        softWrap = false
                                                     )
                                                 }
                                             } else {
@@ -2387,7 +2479,9 @@ fun VoicePracticeScreen(
                                                     Text(
                                                         text = if (speechController.isAudioOnlySession) "Resume Audio" else "Resume Mic",
                                                         style = MaterialTheme.typography.labelLarge,
-                                                        fontWeight = FontWeight.Bold
+                                                        fontWeight = FontWeight.Bold,
+                                                        maxLines = 1,
+                                                        softWrap = false
                                                     )
                                                 }
                                             }
@@ -2414,7 +2508,9 @@ fun VoicePracticeScreen(
                                                         else -> "Finish & Check"
                                                     },
                                                     style = MaterialTheme.typography.labelLarge,
-                                                    fontWeight = FontWeight.Bold
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    softWrap = false
                                                 )
                                             }
 
@@ -2434,11 +2530,13 @@ fun VoicePracticeScreen(
                                     }
                                 }
 
-                                // Secondary Utility Bar (adaptive FlowRow — zero Google beep popups)
-                                FlowRow(
-                                    modifier = Modifier.fillMaxWidth(),
+                                // Secondary Utility Bar (horizontally scrollable — zero Google beep popups)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     if (!speechController.isSessionActive &&
                                         !speechController.isTranscribingWav &&
@@ -2460,7 +2558,9 @@ fun VoicePracticeScreen(
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Text(
                                                 text = "Record Audio Take",
-                                                style = MaterialTheme.typography.labelLarge
+                                                style = MaterialTheme.typography.labelLarge,
+                                                maxLines = 1,
+                                                softWrap = false
                                             )
                                         }
                                     }
@@ -2478,7 +2578,9 @@ fun VoicePracticeScreen(
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
                                             text = if (showManualInput) "Hide Text Input" else "Type / Dictate Check",
-                                            style = MaterialTheme.typography.labelLarge
+                                            style = MaterialTheme.typography.labelLarge,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
 
@@ -2498,7 +2600,9 @@ fun VoicePracticeScreen(
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Text(
                                                 text = "Reset",
-                                                style = MaterialTheme.typography.labelLarge
+                                                style = MaterialTheme.typography.labelLarge,
+                                                maxLines = 1,
+                                                softWrap = false
                                             )
                                         }
                                     }

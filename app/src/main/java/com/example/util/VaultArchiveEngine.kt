@@ -347,22 +347,26 @@ object VaultArchiveEngine {
 
             var mismatchCount = 0
             val checkedEntries = mutableListOf<String>()
+            val failedEntries = mutableListOf<String>()
             for (coreEntry in requiredCoreEntries) {
                 val entry = zip.getEntry(coreEntry)
                 val expected = manifest.entryChecksumsSha256[coreEntry]
                 if (entry == null || expected.isNullOrBlank()) {
                     mismatchCount++
+                    failedEntries.add(coreEntry)
                 }
             }
             for ((entryName, expectedHash) in manifest.entryChecksumsSha256) {
                 val entry = zip.getEntry(entryName)
                 if (entry == null || expectedHash.isBlank()) {
                     mismatchCount++
+                    failedEntries.add(entryName)
                     continue
                 }
                 val actualHash = openBoundedZipEntryStream(zip, entry).use { computeStreamSha256(it) }
                 if (!actualHash.equals(expectedHash, ignoreCase = true)) {
                     mismatchCount++
+                    failedEntries.add(entryName)
                 } else {
                     checkedEntries.add(entryName)
                 }
@@ -372,7 +376,8 @@ object VaultArchiveEngine {
             val details = if (verified) {
                 "Verified ${checkedEntries.size} checksummed entries (SHA-256 OK)"
             } else {
-                "Warning: missing required archive entries or $mismatchCount checksum mismatch(es) detected!"
+                val failedSummary = failedEntries.distinct().joinToString(", ").ifBlank { "unknown" }
+                "Warning: missing or mismatched checksums ($failedSummary) — $mismatchCount issue(s) detected!"
             }
 
             // Backfill counts for legacy v3/v4 vaults or partial manifests

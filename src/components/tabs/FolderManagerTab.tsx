@@ -258,10 +258,10 @@ export const FolderManagerTab: React.FC<FolderManagerTabProps> = ({
     <div className="space-y-5">
       {/* Pinned Countdowns Strip */}
       <div
-        className="p-3.5 rounded-xl flex flex-wrap items-center justify-between gap-3"
+        className="p-3.5 rounded-xl es-scroll-row min-w-0 max-w-full justify-between gap-3"
         style={{ backgroundColor: colors.blueLight, border: `1px solid ${colors.border}` }}
       >
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="es-scroll-row min-w-0 flex-1 gap-2">
           <CalendarClock className="w-4 h-4" style={{ color: colors.teal }} />
           {pinnedCountdowns.length === 0 ? (
             <span className="text-xs font-medium" style={{ color: colors.muted }}>
@@ -313,7 +313,7 @@ export const FolderManagerTab: React.FC<FolderManagerTabProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="es-scroll-row min-w-0 max-w-full gap-2">
           <button
             type="button"
             onClick={() => onOpenCreateModal(activeFolderId)}
@@ -348,7 +348,7 @@ export const FolderManagerTab: React.FC<FolderManagerTabProps> = ({
       {isCreatingFolder && (
         <form
           onSubmit={handleCreateSubfolder}
-          className="p-3.5 rounded-xl flex flex-wrap items-center gap-3"
+          className="p-3.5 rounded-xl es-scroll-row min-w-0 max-w-full gap-3"
           style={{ backgroundColor: colors.tealLight, border: `1px solid ${colors.teal}` }}
         >
           <input
@@ -382,7 +382,7 @@ export const FolderManagerTab: React.FC<FolderManagerTabProps> = ({
 
       {/* Breadcrumbs + Subfolders Grid */}
       <div className="space-y-3">
-        <div className="flex items-center gap-1 flex-wrap text-xs">
+        <div className="es-scroll-row min-w-0 max-w-full gap-1 text-xs">
           {breadcrumbs.map((bc, idx) => (
             <React.Fragment key={bc.id}>
               {idx > 0 && <ChevronRight className="w-3.5 h-3.5" style={{ color: colors.muted }} />}
@@ -463,7 +463,7 @@ export const FolderManagerTab: React.FC<FolderManagerTabProps> = ({
           />
         </div>
 
-        <div className="flex items-center gap-1.5 flex-wrap text-xs">
+        <div className="es-scroll-row min-w-0 max-w-full gap-1.5 text-xs">
           {(['ALL', 'PENDING', 'COMPLETED'] as const).map((st) => (
             <button
               key={st}
@@ -497,13 +497,13 @@ export const FolderManagerTab: React.FC<FolderManagerTabProps> = ({
       {/* Batch Toolbar */}
       {selectedIds.length > 0 && (
         <div
-          className="p-3 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs"
+          className="p-3 rounded-xl es-scroll-row min-w-0 max-w-full justify-between gap-2 text-xs"
           style={{ backgroundColor: colors.tealLight, border: `1px solid ${colors.teal}` }}
         >
-          <span className="font-bold" style={{ color: colors.tealDark }}>
+          <span className="font-bold flex-shrink-0" style={{ color: colors.tealDark }}>
             {selectedIds.length} paper(s) selected
           </span>
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="es-scroll-row min-w-0 gap-2">
             <select
               value={moveTargetFolderId}
               onChange={(e) => setMoveTargetFolderId(e.target.value)}
@@ -607,8 +607,8 @@ export const FolderManagerTab: React.FC<FolderManagerTabProps> = ({
                     {isChecked ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4" />}
                   </button>
                   <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-sm font-bold es-clamp-2" style={{ color: colors.inkBold }} title={p.metadata.title}>
+                    <div className="es-scroll-row min-w-0 max-w-full gap-2">
+                      <span className="text-sm font-bold" style={{ color: colors.inkBold }} title={p.metadata.title}>
                         {p.metadata.title}
                       </span>
                       {isActive && (
@@ -636,7 +636,7 @@ export const FolderManagerTab: React.FC<FolderManagerTabProps> = ({
                         </span>
                       )}
                     </div>
-                    <div className="text-xs flex flex-wrap items-center gap-2" style={{ color: colors.inkMuted }}>
+                    <div className="text-xs es-scroll-row min-w-0 max-w-full gap-2" style={{ color: colors.inkMuted }}>
                       <span>{p.metadata.subject}</span>
                       <span>•</span>
                       <span>{p.questions.length} Qs</span>
@@ -650,7 +650,7 @@ export const FolderManagerTab: React.FC<FolderManagerTabProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 flex-wrap">
+                <div className="es-scroll-row min-w-0 max-w-full gap-1.5">
                   <button
                     type="button"
                     onClick={() => onTogglePaperCompleted(p.metadata.id)}

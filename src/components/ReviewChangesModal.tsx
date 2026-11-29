@@ -200,7 +200,7 @@ export const ReviewChangesModal: React.FC<ReviewChangesModalProps> = ({
                   border: `1px solid ${d.answerKeyChanged ? colors.amber : colors.border}`,
                 }}
               >
-                <div className="flex items-center justify-between flex-wrap gap-2">
+                <div className="es-scroll-row min-w-0 max-w-full gap-2">
                   <div className="flex items-center gap-2">
                     <span
                       className="px-2.5 py-0.5 rounded text-xs font-bold"
@@ -349,7 +349,7 @@ export const ReviewChangesModal: React.FC<ReviewChangesModalProps> = ({
         </div>
 
         <div
-          className="px-5 py-3 flex items-center justify-between gap-2 flex-wrap"
+          className="px-5 py-3 es-scroll-row min-w-0 max-w-full justify-between gap-2"
           style={{ borderTop: `1px solid ${colors.border}`, backgroundColor: colors.surfaceVariant }}
         >
           <div className="flex items-center gap-2">

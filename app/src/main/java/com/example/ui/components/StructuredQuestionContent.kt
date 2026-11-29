@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,11 +11,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckBox
@@ -48,7 +48,6 @@ import com.example.util.RichTextHelper
  * 3. 2x2 grid for compact single-line options with aligned badges.
  * 4. Diagrams, formulas, and attachments seamlessly integrated.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StructuredQuestionContent(
     question: McqQuestion,
@@ -66,10 +65,12 @@ fun StructuredQuestionContent(
         val shouldShowHeaderRow = showNumber || isMsq
 
         if (shouldShowHeaderRow) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 if (showNumber) {
                     Text(
@@ -77,7 +78,9 @@ fun StructuredQuestionContent(
                         fontFamily = RobotoMonoFontFamily,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
-                        color = colors.inkBold
+                        color = colors.inkBold,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
 
@@ -104,7 +107,8 @@ fun StructuredQuestionContent(
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.amber,
-                                softWrap = true
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }

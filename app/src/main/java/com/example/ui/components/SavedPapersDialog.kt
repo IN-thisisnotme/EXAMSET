@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -80,7 +78,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SavedPapersDialog(
     papers: List<PaperEntity>,
@@ -257,51 +254,51 @@ fun SavedPapersDialog(
                     }
 
                     // Action Bar: Selection Mode Toggle, Select All, and Import Launcher
-                    FlowRow(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
                             .padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        OutlinedButton(
+                            onClick = {
+                                isSelectionMode = !isSelectionMode
+                                if (!isSelectionMode) selectedIds = emptySet()
+                            },
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                         ) {
-                            OutlinedButton(
+                            Text(
+                                text = if (isSelectionMode) "Done" else "Select",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+
+                        if (isSelectionMode && filteredPapers.isNotEmpty()) {
+                            TextButton(
                                 onClick = {
-                                    isSelectionMode = !isSelectionMode
-                                    if (!isSelectionMode) selectedIds = emptySet()
+                                    selectedIds = if (selectedIds.size == filteredPapers.size) {
+                                        emptySet()
+                                    } else {
+                                        filteredPapers.map { it.id }.toSet()
+                                    }
                                 },
-                                shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier.heightIn(min = 48.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                             ) {
                                 Text(
-                                    text = if (isSelectionMode) "Done" else "Select",
+                                    text = if (selectedIds.size == filteredPapers.size) "Deselect All" else "Select All (${filteredPapers.size})",
                                     fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.SemiBold
+                                    color = colors.teal,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
-                            }
-
-                            if (isSelectionMode && filteredPapers.isNotEmpty()) {
-                                TextButton(
-                                    onClick = {
-                                        selectedIds = if (selectedIds.size == filteredPapers.size) {
-                                            emptySet()
-                                        } else {
-                                            filteredPapers.map { it.id }.toSet()
-                                        }
-                                    },
-                                    modifier = Modifier.heightIn(min = 48.dp),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
-                                ) {
-                                    Text(
-                                        text = if (selectedIds.size == filteredPapers.size) "Deselect All" else "Select All (${filteredPapers.size})",
-                                        fontSize = 11.5.sp,
-                                        color = colors.teal
-                                    )
-                                }
                             }
                         }
 
@@ -316,7 +313,7 @@ fun SavedPapersDialog(
                         ) {
                             Icon(Icons.Default.FileUpload, contentDescription = null, modifier = Modifier.size(14.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Import", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Import", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                         }
                     }
 
@@ -335,7 +332,7 @@ fun SavedPapersDialog(
                                 onClick = { selectedCategory = cat },
                                 label = {
                                     val count = if (cat == "All") papers.size else papers.count { it.subject.trim().equals(cat, ignoreCase = true) }
-                                    Text("$cat ($count)", fontSize = 11.sp)
+                                    Text("$cat ($count)", fontSize = 11.sp, maxLines = 1, softWrap = false)
                                 },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = colors.teal,
@@ -495,27 +492,36 @@ fun SavedPapersDialog(
 
                                         Spacer(modifier = Modifier.height(4.dp))
 
-                                        FlowRow(
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .horizontalScroll(rememberScrollState()),
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
                                                 text = "${item.questionCount} Questions",
                                                 fontSize = 10.5.sp,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = colors.tealDark
+                                                color = colors.tealDark,
+                                                maxLines = 1,
+                                                softWrap = false
                                             )
                                             Text(
                                                 text = dateFormat.format(Date(item.createdAt)),
                                                 fontSize = 9.5.sp,
-                                                color = colors.muted
+                                                color = colors.muted,
+                                                maxLines = 1,
+                                                softWrap = false
                                             )
                                             if (item.rollNumber.isNotBlank()) {
                                                 Text(
                                                     text = "Roll: ${item.rollNumber}",
                                                     fontSize = 9.5.sp,
                                                     fontWeight = FontWeight.Medium,
-                                                    color = colors.tealDark
+                                                    color = colors.tealDark,
+                                                    maxLines = 1,
+                                                    softWrap = false
                                                 )
                                             }
                                         }

@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -68,7 +66,6 @@ import com.example.ui.MainViewModel
 import com.example.ui.theme.ExamTheme
 import com.example.ui.theme.resolveExamColorPalette
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ThemePaletteDialog(
     viewModel: MainViewModel,
@@ -359,16 +356,20 @@ fun ThemePaletteDialog(
                                 Spacer(modifier = Modifier.width(12.dp))
 
                                 Column(modifier = Modifier.weight(1f)) {
-                                    FlowRow(
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
                                             text = preset.title,
                                             fontSize = 14.sp,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                                             color = if (isSelected) colors.inkBold else colors.ink,
-                                            modifier = Modifier.align(Alignment.CenterVertically)
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                         if (preset.styleTag.isNotBlank()) {
                                             Surface(
@@ -378,8 +379,7 @@ fun ThemePaletteDialog(
                                                 } else {
                                                     colors.surface
                                                 },
-                                                border = BorderStroke(0.6.dp, colors.border),
-                                                modifier = Modifier.align(Alignment.CenterVertically)
+                                                border = BorderStroke(0.6.dp, colors.border)
                                             ) {
                                                 Text(
                                                     text = preset.styleTag,
@@ -391,7 +391,8 @@ fun ThemePaletteDialog(
                                                         colors.inkMuted
                                                     },
                                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                                    maxLines = 1
+                                                    maxLines = 1,
+                                                    softWrap = false
                                                 )
                                             }
                                         }

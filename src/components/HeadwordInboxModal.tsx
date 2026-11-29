@@ -175,13 +175,13 @@ export const HeadwordInboxModal: React.FC<HeadwordInboxModalProps> = ({
               style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
             />
 
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               {lastResult ? (
-                <span className="text-[0.6875rem] font-semibold" style={{ color: colors.tealDark }}>
+                <span className="text-[0.6875rem] font-semibold leading-relaxed" style={{ color: colors.tealDark }}>
                   Added {lastResult.addedItems.length} • Already in Decks: {lastResult.skippedAlreadyInDeckCount} • In Queue: {lastResult.skippedAlreadyInQueueCount} • Dismissed: {lastResult.skippedDismissedCount}
                 </span>
               ) : (
-                <span className="text-[0.6875rem]" style={{ color: colors.muted }}>
+                <span className="text-[0.6875rem] leading-relaxed" style={{ color: colors.muted }}>
                   Duplicates against existing decks are filtered automatically.
                 </span>
               )}
@@ -190,7 +190,7 @@ export const HeadwordInboxModal: React.FC<HeadwordInboxModalProps> = ({
                 type="button"
                 disabled={!rawPaste.trim()}
                 onClick={handleQueueHeadwords}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold disabled:opacity-40"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold flex-shrink-0 self-start sm:self-auto whitespace-nowrap disabled:opacity-40"
                 style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
               >
                 <Plus className="w-3.5 h-3.5" />
@@ -200,8 +200,8 @@ export const HeadwordInboxModal: React.FC<HeadwordInboxModalProps> = ({
           </div>
 
           {/* Pending Queue Header */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
+          <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setFilterLang('ALL')}

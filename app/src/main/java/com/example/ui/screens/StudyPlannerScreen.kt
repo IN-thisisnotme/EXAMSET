@@ -14,8 +14,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -129,7 +127,7 @@ import com.example.util.TrustedTimeManager
 import kotlinx.coroutines.flow.StateFlow
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StudyPlannerScreen(
     pomodoroStateFlow: StateFlow<PomodoroUiState>,
@@ -269,12 +267,12 @@ fun StudyPlannerScreen(
                             ),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             modifier = Modifier
-                                .heightIn(min = 42.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("add_todo_button")
                         ) {
                             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Task", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text("Task", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
                     }
                     HorizontalDivider(color = colors.border.copy(alpha = 0.6f))
@@ -351,7 +349,7 @@ fun StudyPlannerScreen(
                             TextButton(onClick = { showAddTodoDialog = true }) {
                                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(3.dp))
-                                Text("New Task", fontWeight = FontWeight.Bold, color = colors.teal)
+                                Text("New Task", fontWeight = FontWeight.Bold, color = colors.teal, maxLines = 1, softWrap = false)
                             }
                         }
 
@@ -370,7 +368,9 @@ fun StudyPlannerScreen(
                                         Text(
                                             text = filter.label,
                                             fontSize = 12.sp,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     },
                                     colors = FilterChipDefaults.filterChipColors(
@@ -451,7 +451,6 @@ fun StudyPlannerScreen(
 /**
  * Leaf-isolated Pomodoro clock card so 1-second timer ticks never recompose the due items or to-do list.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LiveFocusClockCard(
     pomodoroStateFlow: StateFlow<PomodoroUiState>,
@@ -681,10 +680,10 @@ private fun LiveFocusClockCard(
                             ),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                             modifier = Modifier
-                                .heightIn(min = 36.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("turn_off_dnd_now_button")
                         ) {
-                            Text("DND Active • Turn Off", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("DND Active • Turn Off", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -784,9 +783,10 @@ private fun LiveFocusClockCard(
             }
 
             // Primary Controls
-            FlowRow(
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 when (state.phase) {
                     PomodoroPhase.IDLE -> {
@@ -800,7 +800,7 @@ private fun LiveFocusClockCard(
                         ) {
                             Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Start Focus", fontWeight = FontWeight.Bold)
+                            Text("Start Focus", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
                     }
                     PomodoroPhase.FOCUS, PomodoroPhase.BREAK -> {
@@ -814,7 +814,7 @@ private fun LiveFocusClockCard(
                         ) {
                             Icon(Icons.Default.Pause, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Pause", fontWeight = FontWeight.Bold)
+                            Text("Pause", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
                         OutlinedButton(
                             onClick = { if (state.phase == PomodoroPhase.FOCUS) onSkipToBreak() else onSkipBreak() },
@@ -824,7 +824,7 @@ private fun LiveFocusClockCard(
                         ) {
                             Icon(Icons.Default.SkipNext, contentDescription = null, tint = colors.inkBold, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text(if (state.phase == PomodoroPhase.FOCUS) "Break" else "Skip Break", color = colors.inkBold)
+                            Text(if (state.phase == PomodoroPhase.FOCUS) "Break" else "Skip Break", color = colors.inkBold, maxLines = 1, softWrap = false)
                         }
                         OutlinedButton(
                             onClick = onStopFocus,
@@ -836,7 +836,7 @@ private fun LiveFocusClockCard(
                         ) {
                             Icon(Icons.Default.Stop, contentDescription = null, tint = colors.red, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Stop", color = colors.red, fontWeight = FontWeight.SemiBold)
+                            Text("Stop", color = colors.red, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                         }
                         if (state.phase == PomodoroPhase.BREAK) {
                             OutlinedButton(
@@ -849,7 +849,7 @@ private fun LiveFocusClockCard(
                             ) {
                                 Icon(Icons.Default.Psychology, contentDescription = null, tint = colors.teal, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Brain & Calm Break", color = colors.teal, fontWeight = FontWeight.Bold)
+                                Text("Brain & Calm Break", color = colors.teal, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -864,7 +864,7 @@ private fun LiveFocusClockCard(
                         ) {
                             Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Resume", fontWeight = FontWeight.Bold)
+                            Text("Resume", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
                         OutlinedButton(
                             onClick = onStopFocus,
@@ -874,7 +874,7 @@ private fun LiveFocusClockCard(
                         ) {
                             Icon(Icons.Default.Stop, contentDescription = null, tint = colors.red, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Reset", color = colors.red, fontWeight = FontWeight.SemiBold)
+                            Text("Reset", color = colors.red, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -906,7 +906,9 @@ private fun LiveFocusClockCard(
                                     preset.label
                                 },
                                 fontSize = 11.5.sp,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
@@ -988,7 +990,9 @@ private fun LiveFocusClockCard(
 
                 // Mode pills
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     PomodoroDndMode.entries.forEach { dndMode ->
@@ -998,19 +1002,25 @@ private fun LiveFocusClockCard(
                             shape = RoundedCornerShape(10.dp),
                             color = if (isSelected) colors.tealLight else colors.surfaceVariant,
                             border = BorderStroke(1.dp, if (isSelected) colors.teal else colors.border),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .widthIn(min = 148.dp)
+                                .heightIn(min = 48.dp)
                         ) {
-                            Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                                 Text(
                                     text = dndMode.title,
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isSelected) colors.teal else colors.inkBold
+                                    color = if (isSelected) colors.teal else colors.inkBold,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                                 Text(
                                     text = if (dndMode == PomodoroDndMode.PRIORITY_CALLS) "Allows starred calls" else "Strict alarms only",
                                     fontSize = 10.5.sp,
-                                    color = colors.muted
+                                    color = colors.muted,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
@@ -1155,7 +1165,6 @@ private fun AutoDetectedDueStrip(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StudyTodoCard(
     item: StudyTodoItem,
@@ -1201,9 +1210,12 @@ private fun StudyTodoCard(
                         textDecoration = if (item.isCompleted) TextDecoration.LineThrough else TextDecoration.None
                     )
                     Spacer(modifier = Modifier.height(4.dp))
-                    FlowRow(
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
@@ -1214,6 +1226,8 @@ private fun StudyTodoCard(
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = priorityColor,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
@@ -1227,6 +1241,8 @@ private fun StudyTodoCard(
                                     text = StudyDateUtils.formatHumanDate(item.dueDateStr),
                                     fontSize = 10.5.sp,
                                     color = colors.ink,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
@@ -1241,6 +1257,8 @@ private fun StudyTodoCard(
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = colors.teal,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
@@ -1264,6 +1282,7 @@ private fun StudyTodoCard(
                                         fontWeight = FontWeight.SemiBold,
                                         color = colors.tealDark,
                                         maxLines = 1,
+                                        softWrap = false,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
@@ -1284,7 +1303,7 @@ private fun StudyTodoCard(
                     ) {
                         Icon(Icons.Default.PlayArrow, contentDescription = null, tint = colors.teal, modifier = Modifier.size(15.dp))
                         Spacer(modifier = Modifier.width(2.dp))
-                        Text("Focus", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = colors.teal)
+                        Text("Focus", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = colors.teal, maxLines = 1, softWrap = false)
                     }
                 }
 
@@ -1338,7 +1357,7 @@ private fun StudyTodoCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddStudyTodoDialog(
     savedPapers: List<PaperEntity>,
@@ -1441,12 +1460,17 @@ private fun AddStudyTodoDialog(
                     )
 
                 Text("Priority", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.inkBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     TodoPriority.entries.forEach { p ->
                         FilterChip(
                             selected = priority == p,
                             onClick = { priority = p },
-                            label = { Text(p.label, fontSize = 11.5.sp) },
+                            label = { Text(p.label, fontSize = 11.5.sp, maxLines = 1, softWrap = false) },
                             modifier = Modifier.testTag("todo_priority_${p.name.lowercase()}")
                         )
                     }
@@ -1463,36 +1487,41 @@ private fun AddStudyTodoDialog(
                     FilterChip(
                         selected = dueDateStr.isBlank(),
                         onClick = { dueDateStr = "" },
-                        label = { Text("No Date", fontSize = 11.sp) }
+                        label = { Text("No Date", fontSize = 11.sp, maxLines = 1, softWrap = false) }
                     )
                     FilterChip(
                         selected = dueDateStr == todayStr,
                         onClick = { dueDateStr = todayStr },
-                        label = { Text("Today", fontSize = 11.sp) }
+                        label = { Text("Today", fontSize = 11.sp, maxLines = 1, softWrap = false) }
                     )
                     FilterChip(
                         selected = dueDateStr == tomorrowStr,
                         onClick = { dueDateStr = tomorrowStr },
-                        label = { Text("Tomorrow", fontSize = 11.sp) }
+                        label = { Text("Tomorrow", fontSize = 11.sp, maxLines = 1, softWrap = false) }
                     )
                     OutlinedButton(
                         onClick = { showDatePicker = true },
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                        modifier = Modifier.heightIn(min = 34.dp)
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Icon(Icons.Default.Event, contentDescription = null, modifier = Modifier.size(14.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(if (dueDateStr.isBlank()) "Pick Date" else dueDateStr, fontSize = 11.sp)
+                        Text(if (dueDateStr.isBlank()) "Pick Date" else dueDateStr, fontSize = 11.sp, maxLines = 1, softWrap = false)
                     }
                 }
 
                 Text("Target Focus Blocks (${targetPomodoros})", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.inkBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     listOf(1, 2, 3, 4, 6).forEach { count ->
                         FilterChip(
                             selected = targetPomodoros == count,
                             onClick = { targetPomodoros = count },
-                            label = { Text("$count", fontSize = 11.5.sp) }
+                            label = { Text("$count", fontSize = 11.5.sp, maxLines = 1, softWrap = false) }
                         )
                     }
                 }
@@ -1508,27 +1537,27 @@ private fun AddStudyTodoDialog(
                     FilterChip(
                         selected = linkType == TodoLinkType.NONE,
                         onClick = { linkType = TodoLinkType.NONE },
-                        label = { Text("None", fontSize = 11.sp) }
+                        label = { Text("None", fontSize = 11.sp, maxLines = 1, softWrap = false) }
                     )
                     if (savedPapers.isNotEmpty()) {
                         FilterChip(
                             selected = linkType == TodoLinkType.PAPER,
                             onClick = { linkType = TodoLinkType.PAPER },
-                            label = { Text("Question Set", fontSize = 11.sp) }
+                            label = { Text("Question Set", fontSize = 11.sp, maxLines = 1, softWrap = false) }
                         )
                     }
                     if (studyNotes.isNotEmpty()) {
                         FilterChip(
                             selected = linkType == TodoLinkType.NOTE,
                             onClick = { linkType = TodoLinkType.NOTE },
-                            label = { Text("Knowledge Note", fontSize = 11.sp) }
+                            label = { Text("Knowledge Note", fontSize = 11.sp, maxLines = 1, softWrap = false) }
                         )
                     }
                     if (vocabLanguages.isNotEmpty()) {
                         FilterChip(
                             selected = linkType == TodoLinkType.VOCAB_DECK,
                             onClick = { linkType = TodoLinkType.VOCAB_DECK },
-                            label = { Text("Vocabulary", fontSize = 11.sp) }
+                            label = { Text("Vocabulary", fontSize = 11.sp, maxLines = 1, softWrap = false) }
                         )
                     }
                 }

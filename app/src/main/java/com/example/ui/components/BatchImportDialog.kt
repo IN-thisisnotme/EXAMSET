@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -101,7 +99,6 @@ private enum class InputMode {
     FILES, PASTE_JSON
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BatchImportDialog(
     initialItems: List<BatchImportItem>,
@@ -251,17 +248,20 @@ fun BatchImportDialog(
                 HorizontalDivider(thickness = 0.8.dp, color = colors.border)
 
                 // 2. Mode Selector: Files vs Paste JSON
-                FlowRow(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(colors.surfaceVariant.copy(alpha = 0.35f))
                         .padding(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    FlowRow(
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
@@ -286,7 +286,9 @@ fun BatchImportDialog(
                                     text = "Selected Files ($totalFiles)",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (inputMode == InputMode.FILES) Color.White else colors.ink
+                                    color = if (inputMode == InputMode.FILES) Color.White else colors.ink,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
@@ -314,7 +316,9 @@ fun BatchImportDialog(
                                     text = "Paste Raw JSON",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (inputMode == InputMode.PASTE_JSON) Color.White else colors.ink
+                                    color = if (inputMode == InputMode.PASTE_JSON) Color.White else colors.ink,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
@@ -329,7 +333,7 @@ fun BatchImportDialog(
                         ) {
                             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Add Files", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Add Files", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -341,10 +345,12 @@ fun BatchImportDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
@@ -358,7 +364,9 @@ fun BatchImportDialog(
                                     text = "Target Folder:",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = colors.inkBold
+                                    color = colors.inkBold,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
 
@@ -379,7 +387,9 @@ fun BatchImportDialog(
                                                 text = selectedTargetFolder,
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = colors.inkBold
+                                                color = colors.inkBold,
+                                                maxLines = 1,
+                                                softWrap = false
                                             )
                                             Spacer(modifier = Modifier.width(4.dp))
                                             Icon(
@@ -427,7 +437,7 @@ fun BatchImportDialog(
                                         },
                                         modifier = Modifier.heightIn(min = 48.dp)
                                     ) {
-                                        Text("Select Valid", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.teal)
+                                        Text("Select Valid", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.teal, maxLines = 1, softWrap = false)
                                     }
                                     TextButton(
                                         onClick = {
@@ -435,7 +445,7 @@ fun BatchImportDialog(
                                         },
                                         modifier = Modifier.heightIn(min = 48.dp)
                                     ) {
-                                        Text("Deselect All", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.inkMuted)
+                                        Text("Deselect All", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.inkMuted, maxLines = 1, softWrap = false)
                                     }
                                 }
                             }
@@ -779,35 +789,43 @@ fun BatchImportDialog(
                     border = BorderStroke(0.8.dp, colors.border),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    FlowRow(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "Selected: $selectedCount of $totalFiles papers",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = colors.inkBold
+                                color = colors.inkBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = if (selectedCount > 0) "$totalQuestionsSelected total questions to import" else "Select valid papers above",
                                 fontSize = 10.5.sp,
-                                color = colors.inkMuted
+                                color = colors.inkMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             OutlinedButton(
                                 onClick = onDismiss,
                                 enabled = !isImporting,
                                 shape = RoundedCornerShape(8.dp),
                                 modifier = Modifier.heightIn(min = 48.dp)
                             ) {
-                                Text("Cancel", fontSize = 12.sp)
+                                Text("Cancel", fontSize = 12.sp, maxLines = 1, softWrap = false)
                             }
 
                             Button(
@@ -842,14 +860,16 @@ fun BatchImportDialog(
                                         strokeWidth = 2.dp
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Importing...", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("Importing...", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                                 } else {
                                     Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(15.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
                                         text = if (selectedCount > 0) "Import $selectedCount Paper(s)" else "Import",
                                         fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }

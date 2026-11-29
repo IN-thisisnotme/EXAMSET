@@ -294,7 +294,7 @@ export const MasterViewTab: React.FC<MasterViewTabProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="es-scroll-row min-w-0 max-w-full gap-2">
           {!isEditMode ? (
             <>
               {onOpenEditMetadata && (
@@ -372,7 +372,7 @@ export const MasterViewTab: React.FC<MasterViewTabProps> = ({
 
       {/* Quick Jump Question Number Chips */}
       <div
-        className="p-3 rounded-xl flex items-center gap-1.5 overflow-x-auto"
+        className="p-3 rounded-xl es-scroll-row min-w-0 max-w-full gap-1.5"
         style={{ backgroundColor: colors.surfaceVariant, border: `1px solid ${colors.border}` }}
       >
         <span className="text-[0.6875rem] font-bold uppercase tracking-wider mr-1 flex-shrink-0" style={{ color: colors.muted }}>
@@ -415,7 +415,7 @@ export const MasterViewTab: React.FC<MasterViewTabProps> = ({
           />
         </div>
 
-        <div className="flex items-center gap-1.5 flex-wrap text-xs">
+        <div className="es-scroll-row min-w-0 max-w-full gap-1.5 text-xs">
           {([
             { id: 'all', label: `All (${stats.total})` },
             { id: 'missing-key', label: `Missing Key (${stats.missingKeys})` },
@@ -457,8 +457,8 @@ export const MasterViewTab: React.FC<MasterViewTabProps> = ({
               }}
             >
               {/* Card Header */}
-              <div className="flex items-center justify-between flex-wrap gap-2">
-                <div className="flex items-center gap-2 flex-wrap">
+              <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
+                <div className="es-scroll-row min-w-0 gap-2">
                   <span
                     className="px-2.5 py-1 rounded-lg text-xs font-black"
                     style={{ backgroundColor: colors.navyBanner, color: colors.navyBannerText }}

@@ -155,7 +155,7 @@ export const VocabularyRecallView: React.FC<VocabularyRecallViewProps> = ({
         className="p-4 rounded-xl border flex flex-col md:flex-row md:items-center justify-between gap-3"
         style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
       >
-        <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div className="es-scroll-row min-w-0 max-w-full gap-2 text-xs">
           <span className="font-black" style={{ color: colors.inkBold }}>
             {title}
           </span>
@@ -170,7 +170,7 @@ export const VocabularyRecallView: React.FC<VocabularyRecallViewProps> = ({
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+        <div className="es-scroll-row min-w-0 max-w-full gap-1.5 text-xs">
           <button
             type="button"
             onClick={() =>
@@ -418,7 +418,7 @@ export const VocabularyRecallView: React.FC<VocabularyRecallViewProps> = ({
                 )}
 
                 {(activeItem.entry.synonyms.length > 0 || activeItem.entry.collocations.length > 0) && (
-                  <div className="flex flex-wrap gap-3 pt-1" style={{ color: colors.ink }}>
+                  <div className="es-scroll-row min-w-0 max-w-full gap-3 pt-1" style={{ color: colors.ink }}>
                     {activeItem.entry.synonyms.length > 0 && (
                       <span>
                         <strong>Synonyms:</strong> {activeItem.entry.synonyms.join(', ')}

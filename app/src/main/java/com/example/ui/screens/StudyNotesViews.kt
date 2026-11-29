@@ -8,10 +8,9 @@ import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +20,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
@@ -259,7 +259,6 @@ fun StudyNotesSectionItems(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StudyNoteCard(
     note: StudyNoteEntity,
@@ -304,10 +303,12 @@ fun StudyNoteCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                FlowRow(
+                Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.weight(1f)
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState())
                 ) {
                     Surface(
                         shape = RoundedCornerShape(6.dp),
@@ -318,6 +319,8 @@ fun StudyNoteCard(
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.tealDark,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                         )
                     }
@@ -332,6 +335,8 @@ fun StudyNoteCard(
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (dueCount > 0) colors.amber else colors.green,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                             )
                         }
@@ -346,7 +351,7 @@ fun StudyNoteCard(
                                 fontSize = 10.sp,
                                 color = colors.inkMuted,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                             )
                         }
@@ -400,35 +405,54 @@ fun StudyNoteCard(
             }
 
             Spacer(modifier = Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = if (itemCount > 0) "$itemCount Concept Units" else "${note.rawContent.lines().size} Lines",
-                    fontSize = 11.5.sp,
-                    color = colors.inkMuted,
-                    fontWeight = FontWeight.Medium
-                )
-                if (starredCount > 0) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        text = "★ $starredCount",
+                        text = if (itemCount > 0) "$itemCount Concept Units" else "${note.rawContent.lines().size} Lines",
                         fontSize = 11.5.sp,
-                        color = colors.amber,
-                        fontWeight = FontWeight.Bold
+                        color = colors.inkMuted,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false
                     )
+                    if (starredCount > 0) {
+                        Text(
+                            text = "★ $starredCount",
+                            fontSize = 11.5.sp,
+                            color = colors.amber,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                    if (masteredCount > 0) {
+                        Text(
+                            text = "✓ $masteredCount mastered",
+                            fontSize = 11.5.sp,
+                            color = colors.green,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                 }
-                if (masteredCount > 0) {
-                    Text(
-                        text = "✓ $masteredCount mastered",
-                        fontSize = 11.5.sp,
-                        color = colors.green,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Spacer(modifier = Modifier.weight(1f))
                 Text(
                     text = "Open Studio →",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = colors.teal
+                    color = colors.teal,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }

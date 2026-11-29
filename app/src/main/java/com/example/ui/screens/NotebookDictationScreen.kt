@@ -10,9 +10,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -57,6 +56,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -81,9 +81,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.data.StudyNoteEntity
 import com.example.ui.theme.ExamTheme
+import com.example.ui.theme.RobotoMonoFontFamily
 import com.example.util.DictationConfig
 import com.example.util.DictationElevationInterval
 import com.example.util.DictationEngine
@@ -93,7 +93,6 @@ import com.example.util.StudyNoteBlock
 import com.example.util.rememberDictationTtsController
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NotebookDictationScreen(
     note: StudyNoteEntity,
@@ -176,21 +175,26 @@ fun NotebookDictationScreen(
                             tint = colors.inkBold
                         )
                     }
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .horizontalScroll(rememberScrollState())
+                            .padding(end = 6.dp)
+                    ) {
                         Text(
                             text = "Notebook Dictation",
-                            fontSize = 16.sp,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
                             color = colors.inkBold,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            softWrap = false
                         )
                         Text(
                             text = note.title,
-                            fontSize = 11.5.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             color = colors.inkMuted,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            softWrap = false
                         )
                     }
 
@@ -224,9 +228,11 @@ fun NotebookDictationScreen(
                             Spacer(modifier = Modifier.width(5.dp))
                             Text(
                                 text = if (isProofreadVisible) "Proofread" else "Concealed",
-                                fontSize = 11.5.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isProofreadVisible) Color.White else colors.inkBold
+                                color = if (isProofreadVisible) Color.White else colors.inkBold,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -253,13 +259,13 @@ fun NotebookDictationScreen(
                         )
                         Text(
                             text = "No Dictatable Passages Found",
-                            fontSize = 16.sp,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = colors.inkBold
                         )
                         Text(
                             text = "Add Q&A blocks, multi-liner notes, or one-liners to this Knowledge Set to start notebook dictation practice.",
-                            fontSize = 13.sp,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = colors.inkMuted,
                             textAlign = TextAlign.Center
                         )
@@ -306,22 +312,27 @@ fun NotebookDictationScreen(
                                     )
                                 }
                                 Column(
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .horizontalScroll(rememberScrollState()),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Text(
                                         text = "CARD ${controller.currentPassageIndex + 1} OF ${passages.size} • ${currentPassage?.badge.orEmpty()}",
-                                        fontSize = 10.5.sp,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontFamily = RobotoMonoFontFamily,
                                         fontWeight = FontWeight.Bold,
-                                        color = colors.tealDark
+                                        color = colors.tealDark,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                     Text(
                                         text = currentPassage?.title.orEmpty(),
-                                        fontSize = 13.sp,
+                                        style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = colors.inkBold,
                                         maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                        softWrap = false
                                     )
                                 }
                                 IconButton(
@@ -369,7 +380,7 @@ fun NotebookDictationScreen(
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 val phaseLabel = when (controller.phase) {
@@ -382,48 +393,59 @@ fun NotebookDictationScreen(
                                     DictationPlaybackPhase.PAUSED -> "Paused"
                                     DictationPlaybackPhase.COMPLETED -> "Card Complete — Flip to Proofread"
                                 }
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = when (controller.phase) {
-                                        DictationPlaybackPhase.SPEAKING_PHRASE -> colors.teal
-                                        DictationPlaybackPhase.WRITING_PAUSE -> colors.amber
-                                        DictationPlaybackPhase.COMPLETED -> colors.green
-                                        else -> colors.surfaceVariant
-                                    }
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .horizontalScroll(rememberScrollState())
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = when (controller.phase) {
+                                            DictationPlaybackPhase.SPEAKING_PHRASE -> colors.teal
+                                            DictationPlaybackPhase.WRITING_PAUSE -> colors.amber
+                                            DictationPlaybackPhase.COMPLETED -> colors.green
+                                            else -> colors.surfaceVariant
+                                        }
                                     ) {
-                                        Icon(
-                                            imageVector = when (controller.phase) {
-                                                DictationPlaybackPhase.SPEAKING_PHRASE -> Icons.AutoMirrored.Filled.VolumeUp
-                                                DictationPlaybackPhase.WRITING_PAUSE -> Icons.Default.EditNote
-                                                else -> Icons.Default.GraphicEq
-                                            },
-                                            contentDescription = null,
-                                            tint = if (controller.phase == DictationPlaybackPhase.IDLE || controller.phase == DictationPlaybackPhase.PAUSED) {
-                                                colors.inkBold
-                                            } else Color.White,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Text(
-                                            text = phaseLabel,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (controller.phase == DictationPlaybackPhase.IDLE || controller.phase == DictationPlaybackPhase.PAUSED) {
-                                                colors.inkBold
-                                            } else Color.White
-                                        )
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = when (controller.phase) {
+                                                    DictationPlaybackPhase.SPEAKING_PHRASE -> Icons.AutoMirrored.Filled.VolumeUp
+                                                    DictationPlaybackPhase.WRITING_PAUSE -> Icons.Default.EditNote
+                                                    else -> Icons.Default.GraphicEq
+                                                },
+                                                contentDescription = null,
+                                                tint = if (controller.phase == DictationPlaybackPhase.IDLE || controller.phase == DictationPlaybackPhase.PAUSED) {
+                                                    colors.inkBold
+                                                } else Color.White,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Text(
+                                                text = phaseLabel,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (controller.phase == DictationPlaybackPhase.IDLE || controller.phase == DictationPlaybackPhase.PAUSED) {
+                                                    colors.inkBold
+                                                } else Color.White,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
+                                        }
                                     }
                                 }
 
                                 Text(
                                     text = "Phrase ${(controller.currentPhraseIndex + 1).coerceAtMost(phrases.size.coerceAtLeast(1))}/${phrases.size}",
-                                    fontSize = 11.5.sp,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontFamily = RobotoMonoFontFamily,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = colors.inkMuted
+                                    color = colors.inkMuted,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
 
@@ -436,18 +458,16 @@ fun NotebookDictationScreen(
                                     Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                                         Text(
                                             text = "PROMPT / TOPIC",
-                                            fontSize = 9.5.sp,
+                                            style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = colors.tealDark,
-                                            letterSpacing = 0.6.sp
+                                            color = colors.tealDark
                                         )
                                         Spacer(modifier = Modifier.height(2.dp))
                                         Text(
                                             text = currentPassage!!.promptQuestion,
-                                            fontSize = 13.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = colors.inkBold,
-                                            lineHeight = 19.sp
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colors.inkBold
                                         )
                                     }
                                 }
@@ -488,14 +508,14 @@ fun NotebookDictationScreen(
                                         } else {
                                             "Text concealed so you write genuinely from audio"
                                         },
-                                        fontSize = 12.5.sp,
+                                        style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Medium,
                                         color = colors.inkMuted,
                                         textAlign = TextAlign.Center
                                     )
                                     Text(
                                         text = "Tap 'Concealed' above anytime to Proofread against the model text.",
-                                        fontSize = 11.sp,
+                                        style = MaterialTheme.typography.bodySmall,
                                         color = colors.inkMuted.copy(alpha = 0.85f),
                                         textAlign = TextAlign.Center
                                     )
@@ -504,33 +524,61 @@ fun NotebookDictationScreen(
                                 HorizontalDivider(color = colors.border.copy(alpha = 0.7f))
                                 Text(
                                     text = "PROOFREAD SCRIPT (Tap any phrase to jump audio)",
-                                    fontSize = 10.sp,
+                                    style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = colors.tealDark,
-                                    letterSpacing = 0.5.sp
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState())
                                 )
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier.fillMaxWidth()
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState())
                                 ) {
                                     phrases.forEach { ph ->
                                         val isActive = ph.index == controller.currentPhraseIndex
                                         Surface(
-                                            shape = RoundedCornerShape(7.dp),
+                                            shape = RoundedCornerShape(8.dp),
                                             color = if (isActive) colors.teal else colors.surfaceVariant.copy(alpha = 0.65f),
-                                            border = if (isActive) BorderStroke(1.dp, colors.tealDark) else null,
-                                            modifier = Modifier.clickable { controller.jumpToPhrase(ph.index) }
+                                            border = if (isActive) BorderStroke(1.dp, colors.tealDark) else BorderStroke(0.8.dp, colors.borderLight),
+                                            modifier = Modifier
+                                                .heightIn(min = 40.dp)
+                                                .clickable { controller.jumpToPhrase(ph.index) }
                                         ) {
-                                            Text(
-                                                text = ph.displayText,
-                                                fontSize = 12.5.sp,
-                                                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
-                                                color = if (isActive) Color.White else colors.inkBold,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                            )
+                                            Box(
+                                                contentAlignment = Alignment.Center,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                            ) {
+                                                Text(
+                                                    text = ph.displayText,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+                                                    color = if (isActive) Color.White else colors.inkBold,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            }
                                         }
                                     }
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = colors.surfaceVariant.copy(alpha = 0.45f),
+                                    border = BorderStroke(0.8.dp, colors.borderLight),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = currentPassage?.originalProofreadText?.ifBlank { currentPassage.rawDictationText }
+                                            ?: currentPassage?.rawDictationText.orEmpty(),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = colors.inkBold,
+                                        modifier = Modifier.padding(12.dp)
+                                    )
                                 }
                             }
                         }
@@ -543,99 +591,125 @@ fun NotebookDictationScreen(
                         border = BorderStroke(0.9.dp, colors.border),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 14.dp),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                IconButton(
-                                    onClick = { controller.rewindOneSentence() },
-                                    modifier = Modifier
-                                        .size(56.dp)
-                                        .clip(CircleShape)
-                                        .background(colors.surfaceVariant)
-                                        .testTag("dictation_rewind_sentence_btn")
-                                ) {
-                                    Icon(
-                                        Icons.Default.SkipPrevious,
-                                        contentDescription = "Rewind One Sentence",
-                                        tint = colors.inkBold,
-                                        modifier = Modifier.size(26.dp)
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier
+                                    .horizontalScroll(rememberScrollState())
+                                    .widthIn(min = maxWidth)
+                                    .padding(horizontal = 12.dp, vertical = 14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    IconButton(
+                                        onClick = { controller.rewindOneSentence() },
+                                        modifier = Modifier
+                                            .size(56.dp)
+                                            .clip(CircleShape)
+                                            .background(colors.surfaceVariant)
+                                            .testTag("dictation_rewind_sentence_btn")
+                                    ) {
+                                        Icon(
+                                            Icons.Default.SkipPrevious,
+                                            contentDescription = "Rewind One Sentence",
+                                            tint = colors.inkBold,
+                                            modifier = Modifier.size(26.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        "Sentence -",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = colors.inkMuted,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text("Sentence -", fontSize = 10.5.sp, color = colors.inkMuted, fontWeight = FontWeight.SemiBold)
-                            }
 
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Button(
-                                    onClick = { controller.playPause() },
-                                    shape = CircleShape,
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = colors.teal,
-                                        contentColor = Color.White
-                                    ),
-                                    contentPadding = PaddingValues(0.dp),
-                                    modifier = Modifier
-                                        .size(72.dp)
-                                        .testTag("dictation_play_pause_btn")
-                                ) {
-                                    Icon(
-                                        imageVector = if (controller.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                        contentDescription = if (controller.isPlaying) "Pause Dictation" else "Start Dictation",
-                                        modifier = Modifier.size(36.dp)
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Button(
+                                        onClick = { controller.playPause() },
+                                        shape = CircleShape,
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = colors.teal,
+                                            contentColor = Color.White
+                                        ),
+                                        contentPadding = PaddingValues(0.dp),
+                                        modifier = Modifier
+                                            .size(72.dp)
+                                            .testTag("dictation_play_pause_btn")
+                                    ) {
+                                        Icon(
+                                            imageVector = if (controller.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                            contentDescription = if (controller.isPlaying) "Pause Dictation" else "Start Dictation",
+                                            modifier = Modifier.size(36.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = if (controller.isPlaying) "Pause" else "Dictate",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = colors.tealDark,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = if (controller.isPlaying) "Pause" else "Dictate",
-                                    fontSize = 11.5.sp,
-                                    color = colors.tealDark,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                            }
 
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                IconButton(
-                                    onClick = { controller.repeatCurrentPhrase() },
-                                    modifier = Modifier
-                                        .size(56.dp)
-                                        .clip(CircleShape)
-                                        .background(colors.surfaceVariant)
-                                        .testTag("dictation_repeat_phrase_btn")
-                                ) {
-                                    Icon(
-                                        Icons.Default.Replay,
-                                        contentDescription = "Repeat Current Phrase",
-                                        tint = colors.inkBold,
-                                        modifier = Modifier.size(24.dp)
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    IconButton(
+                                        onClick = { controller.repeatCurrentPhrase() },
+                                        modifier = Modifier
+                                            .size(56.dp)
+                                            .clip(CircleShape)
+                                            .background(colors.surfaceVariant)
+                                            .testTag("dictation_repeat_phrase_btn")
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Replay,
+                                            contentDescription = "Repeat Current Phrase",
+                                            tint = colors.inkBold,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        "Repeat",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = colors.inkMuted,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text("Repeat", fontSize = 10.5.sp, color = colors.inkMuted, fontWeight = FontWeight.SemiBold)
-                            }
 
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                IconButton(
-                                    onClick = { controller.skipToNextPhrase() },
-                                    modifier = Modifier
-                                        .size(56.dp)
-                                        .clip(CircleShape)
-                                        .background(colors.surfaceVariant)
-                                        .testTag("dictation_next_phrase_btn")
-                                ) {
-                                    Icon(
-                                        Icons.Default.SkipNext,
-                                        contentDescription = "Skip to Next Phrase",
-                                        tint = colors.inkBold,
-                                        modifier = Modifier.size(26.dp)
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    IconButton(
+                                        onClick = { controller.skipToNextPhrase() },
+                                        modifier = Modifier
+                                            .size(56.dp)
+                                            .clip(CircleShape)
+                                            .background(colors.surfaceVariant)
+                                            .testTag("dictation_next_phrase_btn")
+                                    ) {
+                                        Icon(
+                                            Icons.Default.SkipNext,
+                                            contentDescription = "Skip to Next Phrase",
+                                            tint = colors.inkBold,
+                                            modifier = Modifier.size(26.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        "Skip",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = colors.inkMuted,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text("Skip", fontSize = 10.5.sp, color = colors.inkMuted, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -655,10 +729,13 @@ fun NotebookDictationScreen(
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .horizontalScroll(rememberScrollState()),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
@@ -666,14 +743,18 @@ fun NotebookDictationScreen(
                                     Column {
                                         Text(
                                             text = "Handwriting Pace Switch",
-                                            fontSize = 14.sp,
+                                            style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = colors.inkBold
+                                            color = colors.inkBold,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                         Text(
                                             text = "Crisp speech bursts + smart writing pauses",
-                                            fontSize = 11.sp,
-                                            color = colors.inkMuted
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.inkMuted,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
                                 }
@@ -683,9 +764,12 @@ fun NotebookDictationScreen(
                                 ) {
                                     Text(
                                         text = "${cfg.targetWpm} WPM",
-                                        fontSize = 14.sp,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontFamily = RobotoMonoFontFamily,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = colors.tealDark,
+                                        maxLines = 1,
+                                        softWrap = false,
                                         modifier = Modifier
                                             .padding(horizontal = 10.dp, vertical = 5.dp)
                                             .testTag("dictation_current_wpm_label")
@@ -709,7 +793,13 @@ fun NotebookDictationScreen(
                                 ) {
                                     Icon(Icons.Default.Remove, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("-5 WPM", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        "-5 WPM",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
                                 }
 
                                 Slider(
@@ -739,7 +829,13 @@ fun NotebookDictationScreen(
                                 ) {
                                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("+5 WPM", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        "+5 WPM",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
                                 }
                             }
                         }
@@ -772,9 +868,11 @@ fun NotebookDictationScreen(
                                     Column {
                                         Text(
                                             text = "Elevating Speed Mode",
-                                            fontSize = 14.sp,
+                                            style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = colors.inkBold
+                                            color = colors.inkBold,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                         Text(
                                             text = if (cfg.elevatingEnabled) {
@@ -782,7 +880,7 @@ fun NotebookDictationScreen(
                                             } else {
                                                 "Gradually increase speed during practice to build exam stamina"
                                             },
-                                            fontSize = 11.sp,
+                                            style = MaterialTheme.typography.bodySmall,
                                             color = colors.inkMuted
                                         )
                                     }
@@ -802,7 +900,7 @@ fun NotebookDictationScreen(
                                     HorizontalDivider(color = colors.border.copy(alpha = 0.6f))
                                     Text(
                                         text = "Start Speed → Target Speed",
-                                        fontSize = 11.sp,
+                                        style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         color = colors.inkMuted
                                     )
@@ -830,14 +928,17 @@ fun NotebookDictationScreen(
                                                 },
                                                 shape = RoundedCornerShape(8.dp),
                                                 color = if (active) colors.amber else colors.surfaceVariant,
-                                                modifier = Modifier.heightIn(min = 38.dp)
+                                                modifier = Modifier.heightIn(min = 48.dp)
                                             ) {
-                                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                                                     Text(
                                                         text = "$start → $max WPM",
-                                                        fontSize = 11.5.sp,
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        fontFamily = RobotoMonoFontFamily,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = if (active) Color.White else colors.inkBold
+                                                        color = if (active) Color.White else colors.inkBold,
+                                                        maxLines = 1,
+                                                        softWrap = false
                                                     )
                                                 }
                                             }
@@ -846,7 +947,7 @@ fun NotebookDictationScreen(
 
                                     Text(
                                         text = "Elevation Cadence",
-                                        fontSize = 11.sp,
+                                        style = MaterialTheme.typography.labelMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         color = colors.inkMuted
                                     )
@@ -867,14 +968,16 @@ fun NotebookDictationScreen(
                                                 },
                                                 shape = RoundedCornerShape(8.dp),
                                                 color = if (active) colors.teal else colors.surfaceVariant,
-                                                modifier = Modifier.heightIn(min = 38.dp)
+                                                modifier = Modifier.heightIn(min = 48.dp)
                                             ) {
-                                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                                                     Text(
                                                         text = interval.label,
-                                                        fontSize = 11.5.sp,
+                                                        style = MaterialTheme.typography.labelMedium,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = if (active) Color.White else colors.inkBold
+                                                        color = if (active) Color.White else colors.inkBold,
+                                                        maxLines = 1,
+                                                        softWrap = false
                                                     )
                                                 }
                                             }
@@ -902,18 +1005,21 @@ fun NotebookDictationScreen(
                                 val activePunctMode = cfg.effectivePunctuationMode
                                 Text(
                                     text = "Spoken Punctuation & Structure Cues",
-                                    fontSize = 13.sp,
+                                    style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = colors.inkBold
                                 )
                                 Text(
                                     text = activePunctMode.summary,
-                                    fontSize = 11.sp,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = colors.inkMuted
                                 )
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     DictationPunctuationMode.entries.forEach { mode ->
                                         val selected = activePunctMode == mode
@@ -931,22 +1037,21 @@ fun NotebookDictationScreen(
                                                 color = if (selected) colors.tealDark else colors.border
                                             ),
                                             modifier = Modifier
-                                                .weight(1f)
                                                 .heightIn(min = 48.dp)
                                                 .testTag(tag)
                                         ) {
                                             Box(
                                                 contentAlignment = Alignment.Center,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)
+                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                                             ) {
                                                 Text(
                                                     text = mode.label,
-                                                    fontSize = 11.5.sp,
+                                                    style = MaterialTheme.typography.labelLarge,
                                                     fontWeight = FontWeight.Bold,
                                                     color = if (selected) Color.White else colors.inkBold,
                                                     textAlign = TextAlign.Center,
                                                     maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
+                                                    softWrap = false
                                                 )
                                             }
                                         }
@@ -958,7 +1063,7 @@ fun NotebookDictationScreen(
 
                             Text(
                                 text = "Dictation Voice Language",
-                                fontSize = 11.5.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = colors.inkMuted
                             )
@@ -974,14 +1079,16 @@ fun NotebookDictationScreen(
                                         onClick = { controller.updateLanguage(lang, controller.englishVariant) },
                                         shape = RoundedCornerShape(8.dp),
                                         color = if (active) colors.teal else colors.surfaceVariant,
-                                        modifier = Modifier.heightIn(min = 38.dp)
+                                        modifier = Modifier.heightIn(min = 48.dp)
                                     ) {
-                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                                             Text(
                                                 text = lang,
-                                                fontSize = 11.5.sp,
+                                                style = MaterialTheme.typography.labelLarge,
                                                 fontWeight = FontWeight.Bold,
-                                                color = if (active) Color.White else colors.inkBold
+                                                color = if (active) Color.White else colors.inkBold,
+                                                maxLines = 1,
+                                                softWrap = false
                                             )
                                         }
                                     }
@@ -1028,9 +1135,12 @@ private fun DictationSessionTimerPill(
             Spacer(modifier = Modifier.width(4.dp))
             Text(
                 text = formatted,
-                fontSize = 11.5.sp,
+                style = MaterialTheme.typography.labelMedium,
+                fontFamily = RobotoMonoFontFamily,
                 fontWeight = FontWeight.Bold,
-                color = if (isPlaying) colors.tealDark else colors.inkBold
+                color = if (isPlaying) colors.tealDark else colors.inkBold,
+                maxLines = 1,
+                softWrap = false
             )
         }
     }

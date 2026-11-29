@@ -10,8 +10,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -84,7 +82,6 @@ import com.example.model.VocabularyLevel
 import com.example.ui.MainViewModel
 import com.example.ui.theme.ExamTheme
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HeadwordInboxDialog(
     viewModel: MainViewModel,
@@ -247,21 +244,24 @@ fun HeadwordInboxDialog(
                             }
                             Spacer(modifier = Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
-                                FlowRow(
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
                                         text = "Headword Inbox",
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = colors.inkBold,
-                                        modifier = Modifier.align(Alignment.CenterVertically)
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                     Surface(
                                         shape = RoundedCornerShape(10.dp),
-                                        color = colors.tealLight,
-                                        modifier = Modifier.align(Alignment.CenterVertically)
+                                        color = colors.tealLight
                                     ) {
                                         Text(
                                             text = "${inboxItems.size}",
@@ -626,19 +626,27 @@ fun HeadwordInboxDialog(
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         HorizontalDivider(color = colors.border.copy(alpha = 0.6f))
-                        FlowRow(
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "Showing ${filteredItems.size} of ${inboxItems.size} · Skipped forever: ${dismissedKeys.size}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.inkMuted,
-                                modifier = Modifier.align(Alignment.CenterVertically)
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .horizontalScroll(rememberScrollState()),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Showing ${filteredItems.size} of ${inboxItems.size} · Skipped forever: ${dismissedKeys.size}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.inkMuted,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                             Button(
                                 onClick = onDismiss,
                                 shape = RoundedCornerShape(10.dp),
@@ -646,9 +654,7 @@ fun HeadwordInboxDialog(
                                     containerColor = colors.surfaceVariant,
                                     contentColor = colors.inkBold
                                 ),
-                                modifier = Modifier
-                                    .align(Alignment.CenterVertically)
-                                    .heightIn(min = 48.dp)
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
                                 Text(
                                     "Done",
@@ -891,7 +897,6 @@ private fun InboxFilterChip(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HeadwordQueueItemCard(
     item: HeadwordQueueItem,
@@ -915,22 +920,25 @@ private fun HeadwordQueueItemCard(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // Row 1: Headword + POS separated cleanly from compact single-line pills
-            FlowRow(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                FlowRow(
+                Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                    modifier = Modifier.align(Alignment.CenterVertically)
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState())
                 ) {
                     Text(
                         text = item.word,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = colors.inkBold,
-                        modifier = Modifier.align(Alignment.CenterVertically)
+                        maxLines = 1,
+                        softWrap = false
                     )
                     if (item.partOfSpeech.isNotBlank()) {
                         Text(
@@ -938,15 +946,16 @@ private fun HeadwordQueueItemCard(
                             style = MaterialTheme.typography.bodySmall,
                             fontStyle = FontStyle.Italic,
                             color = colors.inkMuted,
-                            modifier = Modifier.align(Alignment.CenterVertically)
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
 
-                FlowRow(
+                Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.align(Alignment.CenterVertically)
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.horizontalScroll(rememberScrollState())
                 ) {
                     Surface(
                         shape = RoundedCornerShape(6.dp),
@@ -988,32 +997,38 @@ private fun HeadwordQueueItemCard(
             }
 
             // Footer row: subtle category hint (only if helpful) + Skip Forever / Remove actions
-            FlowRow(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 val cleanDomain = item.domain.trim()
                 if (cleanDomain.isNotBlank() &&
                     !cleanDomain.equals("General", ignoreCase = true) &&
                     !cleanDomain.equals("Quick Capture", ignoreCase = true)
                 ) {
-                    Text(
-                        text = cleanDomain,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.inkMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.align(Alignment.CenterVertically)
-                    )
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .horizontalScroll(rememberScrollState()),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = cleanDomain,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.inkMuted,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                 } else {
-                    Spacer(modifier = Modifier.width(1.dp))
+                    Spacer(modifier = Modifier.weight(1f))
                 }
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.align(Alignment.CenterVertically)
+                    modifier = Modifier.horizontalScroll(rememberScrollState())
                 ) {
                     OutlinedButton(
                         onClick = onDismissWord,
@@ -1030,7 +1045,8 @@ private fun HeadwordQueueItemCard(
                         Text(
                             "Skip Forever",
                             style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
 
@@ -1051,7 +1067,6 @@ private fun HeadwordQueueItemCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun QuickHeadwordCaptureDialog(
     defaultLanguage: String,
@@ -1220,33 +1235,37 @@ private fun QuickHeadwordCaptureDialog(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Text("Cancel", color = colors.inkBold)
-                    }
-                    Button(
-                        onClick = {
-                            if (rawInput.isNotBlank()) {
-                                onAddWords(rawInput, language, selectedLevel)
-                            }
-                        },
-                        enabled = rawInput.isNotBlank(),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.primaryButtonBg,
-                            contentColor = colors.primaryButtonText
-                        ),
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Row(
                         modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("quick_capture_submit_btn")
+                            .align(Alignment.CenterEnd)
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Store Silently")
+                        OutlinedButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text("Cancel", color = colors.inkBold, maxLines = 1, softWrap = false)
+                        }
+                        Button(
+                            onClick = {
+                                if (rawInput.isNotBlank()) {
+                                    onAddWords(rawInput, language, selectedLevel)
+                                }
+                            },
+                            enabled = rawInput.isNotBlank(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.primaryButtonBg,
+                                contentColor = colors.primaryButtonText
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("quick_capture_submit_btn")
+                        ) {
+                            Text("Store Silently", maxLines = 1, softWrap = false)
+                        }
                     }
                 }
             }
@@ -1254,7 +1273,6 @@ private fun QuickHeadwordCaptureDialog(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HeadwordJsonPasteDialog(
     defaultLanguage: String,
@@ -1376,33 +1394,37 @@ private fun HeadwordJsonPasteDialog(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Text("Cancel", color = colors.inkBold)
-                    }
-                    Button(
-                        onClick = {
-                            if (jsonText.isNotBlank()) {
-                                onImport(jsonText, language, strictLevel)
-                            }
-                        },
-                        enabled = jsonText.isNotBlank(),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.primaryButtonBg,
-                            contentColor = colors.primaryButtonText
-                        ),
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Row(
                         modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("headword_json_paste_submit_btn")
+                            .align(Alignment.CenterEnd)
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Import & Deduplicate")
+                        OutlinedButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text("Cancel", color = colors.inkBold, maxLines = 1, softWrap = false)
+                        }
+                        Button(
+                            onClick = {
+                                if (jsonText.isNotBlank()) {
+                                    onImport(jsonText, language, strictLevel)
+                                }
+                            },
+                            enabled = jsonText.isNotBlank(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.primaryButtonBg,
+                                contentColor = colors.primaryButtonText
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("headword_json_paste_submit_btn")
+                        ) {
+                            Text("Import & Deduplicate", maxLines = 1, softWrap = false)
+                        }
                     }
                 }
             }
@@ -1410,7 +1432,6 @@ private fun HeadwordJsonPasteDialog(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Stage2EnrichedPasteDialog(
     defaultLanguage: String,
@@ -1497,33 +1518,37 @@ private fun Stage2EnrichedPasteDialog(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Text("Cancel", color = colors.inkBold)
-                    }
-                    Button(
-                        onClick = {
-                            if (rawText.isNotBlank()) {
-                                onImportEnriched(rawText, language)
-                            }
-                        },
-                        enabled = rawText.isNotBlank(),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.green,
-                            contentColor = colors.primaryButtonText
-                        ),
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Row(
                         modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("stage2_enriched_paste_submit_btn")
+                            .align(Alignment.CenterEnd)
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Save & Graduate Words")
+                        OutlinedButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text("Cancel", color = colors.inkBold, maxLines = 1, softWrap = false)
+                        }
+                        Button(
+                            onClick = {
+                                if (rawText.isNotBlank()) {
+                                    onImportEnriched(rawText, language)
+                                }
+                            },
+                            enabled = rawText.isNotBlank(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.green,
+                                contentColor = colors.primaryButtonText
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("stage2_enriched_paste_submit_btn")
+                        ) {
+                            Text("Save & Graduate Words", maxLines = 1, softWrap = false)
+                        }
                     }
                 }
             }

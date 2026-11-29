@@ -70,7 +70,7 @@ export const FontScaleModal: React.FC<FontScaleModalProps> = ({ isOpen, onClose 
         <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1">
           {/* Active Resolution Diagnostic Bar */}
           <div
-            className="px-3 py-2 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-[0.6875rem]"
+            className="px-3 py-2 rounded-xl border es-scroll-row min-w-0 max-w-full justify-between gap-2 text-[0.6875rem]"
             style={{
               backgroundColor: colors.surfaceVariant,
               borderColor: colors.border,

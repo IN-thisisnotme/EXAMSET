@@ -3,12 +3,11 @@ package com.example.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -211,7 +210,6 @@ fun SyllogismArenaView(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ConstraintSeatingView(
     stats: BrainLabStats,
@@ -261,31 +259,36 @@ fun ConstraintSeatingView(
                     )
                     Text("Solved: ${stats.constraintSolved}", fontSize = 12.sp, color = colors.teal)
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     FilterChip(
                         selected = !isCircular,
                         onClick = { isCircular = false; selectedOption = null },
-                        label = { Text("Linear Row") },
+                        label = { Text("Linear Row", maxLines = 1, softWrap = false) },
                         modifier = Modifier.heightIn(min = 48.dp),
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.tealLight, selectedLabelColor = colors.teal)
                     )
                     FilterChip(
                         selected = isCircular,
                         onClick = { isCircular = true; selectedOption = null },
-                        label = { Text("Circular Table") },
+                        label = { Text("Circular Table", maxLines = 1, softWrap = false) },
                         modifier = Modifier.heightIn(min = 48.dp),
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.tealLight, selectedLabelColor = colors.teal)
                     )
                     FilterChip(
                         selected = seatCount == 4,
                         onClick = { seatCount = 4; selectedOption = null },
-                        label = { Text("4 Seats") },
+                        label = { Text("4 Seats", maxLines = 1, softWrap = false) },
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
                     FilterChip(
                         selected = seatCount == 5,
                         onClick = { seatCount = 5; selectedOption = null },
-                        label = { Text("5 Seats") },
+                        label = { Text("5 Seats", maxLines = 1, softWrap = false) },
                         modifier = Modifier.heightIn(min = 48.dp)
                     )
                 }
@@ -384,7 +387,12 @@ fun ConstraintSeatingView(
                         }
                     }
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     puzzle.people.forEach { person ->
                         OutlinedButton(
                             onClick = {
@@ -395,7 +403,7 @@ fun ConstraintSeatingView(
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
-                            Text(person, fontSize = 12.sp, color = colors.inkBold)
+                            Text(person, fontSize = 12.sp, color = colors.inkBold, maxLines = 1, softWrap = false)
                         }
                     }
                 }

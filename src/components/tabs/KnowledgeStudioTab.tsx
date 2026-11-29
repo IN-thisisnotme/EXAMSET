@@ -449,7 +449,7 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
               {viewMode === 'FLASHCARDS' ? 'Reader' : 'Back'}
             </button>
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="es-scroll-row min-w-0 max-w-full gap-1.5">
                 <span
                   className="px-2 py-0.5 rounded-md text-[0.625rem] font-black border"
                   style={{ backgroundColor: colors.tealLight, color: colors.tealDark, borderColor: colors.teal }}
@@ -466,7 +466,7 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <div className="es-scroll-row min-w-0 max-w-full gap-1.5 text-xs">
             <div
               className="flex rounded-lg border p-0.5"
               style={{ backgroundColor: colors.surface, borderColor: colors.border }}
@@ -599,7 +599,7 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
             {/* Quick Horizontal Jump Strip */}
             {studyUnits.length > 1 && (
               <div
-                className="p-2.5 rounded-xl border flex items-center gap-2 overflow-x-auto"
+                className="p-2.5 rounded-xl border es-scroll-row min-w-0 max-w-full gap-2"
                 style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
               >
                 <span className="text-[0.6875rem] font-black flex-shrink-0" style={{ color: colors.muted }}>
@@ -638,10 +638,10 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
 
             {/* Active Recall Mask & Unit Filter Controls */}
             <div
-              className="p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs"
+              className="p-3 rounded-xl border es-scroll-row min-w-0 max-w-full justify-between gap-2 text-xs"
               style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
             >
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="es-scroll-row min-w-0 gap-1.5">
                 <span className="font-bold mr-1 flex items-center gap-1" style={{ color: colors.inkBold }}>
                   {maskMode === 'NONE' ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
                   Mask:
@@ -673,7 +673,7 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                 ))}
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="es-scroll-row min-w-0 gap-1.5">
                 {(
                   [
                     { id: 'ALL' as ReaderUnitFilter, label: 'All' },
@@ -900,8 +900,8 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                     }}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                      <div className="flex-1 min-w-0">
+                        <div className="es-scroll-row min-w-0 max-w-full gap-1.5 mb-1">
                           <span className="text-xs font-black" style={{ color: colors.teal }}>
                             {block.displayIndex}
                           </span>
@@ -1103,7 +1103,7 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="es-scroll-row min-w-0 max-w-full gap-2">
           <button
             type="button"
             onClick={() => setShowWeakCompiler((v) => !v)}

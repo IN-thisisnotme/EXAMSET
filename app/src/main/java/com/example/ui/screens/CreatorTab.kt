@@ -317,7 +317,7 @@ fun CreatorTab(
                                 ) {
                                     Icon(Icons.Default.DocumentScanner, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color.White)
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Scan OMR", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                    Text("Scan OMR", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, softWrap = false)
                                 }
 
                                 val masterBtnBg = if (FeatureToggles.ENABLE_CAMERA_NOTES_SCANNER) colors.navyBanner else colors.primaryButtonBg
@@ -334,7 +334,7 @@ fun CreatorTab(
                                 ) {
                                     Icon(Icons.AutoMirrored.Filled.Assignment, contentDescription = null, modifier = Modifier.size(15.dp), tint = masterBtnFg)
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Master View", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, color = masterBtnFg)
+                                    Text("Master View", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, color = masterBtnFg)
                                 }
 
                                 OutlinedButton(
@@ -347,7 +347,7 @@ fun CreatorTab(
                                 ) {
                                     Icon(Icons.Default.School, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.teal)
                                     Spacer(modifier = Modifier.width(5.dp))
-                                    Text("Practice Test", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Practice Test", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                                 }
 
                                 OutlinedButton(
@@ -360,7 +360,7 @@ fun CreatorTab(
                                 ) {
                                     Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.ink)
                                     Spacer(modifier = Modifier.width(5.dp))
-                                    Text("Print & OMR", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Print & OMR", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                                 }
 
                                 OutlinedButton(
@@ -373,7 +373,7 @@ fun CreatorTab(
                                 ) {
                                     Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(14.dp), tint = colors.inkMuted)
                                     Spacer(modifier = Modifier.width(5.dp))
-                                    Text("Edit Info", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Edit Info", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                                 }
                             }
                         }

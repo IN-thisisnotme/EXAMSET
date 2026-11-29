@@ -155,10 +155,10 @@ export const BrainLabTab: React.FC<BrainLabTabProps> = ({
     return (
       <div className="space-y-5">
         <div
-          className="p-4 rounded-2xl border flex flex-wrap items-center justify-between gap-3"
+          className="p-4 rounded-2xl border es-scroll-row min-w-0 max-w-full justify-between gap-3"
           style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
         >
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 flex-shrink-0">
             <button
               type="button"
               onClick={() => setActiveActivityId(null)}
@@ -271,7 +271,7 @@ export const BrainLabTab: React.FC<BrainLabTabProps> = ({
         </div>
 
         {/* Metrics + Sound + Break Budget Control */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="es-scroll-row min-w-0 max-w-full gap-2">
           <div
             className="px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5"
             style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.amber }}
@@ -337,8 +337,8 @@ export const BrainLabTab: React.FC<BrainLabTabProps> = ({
       </div>
 
       {/* Settings & Totals Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-1 text-xs">
-        <div className="flex flex-wrap gap-1.5">
+      <div className="es-scroll-row min-w-0 max-w-full justify-between gap-3 px-1 text-xs">
+        <div className="es-scroll-row min-w-0 gap-1.5">
           <button
             type="button"
             onClick={() => setSelectedPillar('ALL')}

@@ -193,7 +193,7 @@ export const PrintGeneratorTab: React.FC<PrintGeneratorTabProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="es-scroll-row min-w-0 max-w-full gap-2">
           <button
             onClick={handleDownloadInteractiveCbt}
             className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg border transition"
@@ -233,7 +233,7 @@ export const PrintGeneratorTab: React.FC<PrintGeneratorTabProps> = ({
       </div>
 
       {/* Mode Selection Pills */}
-      <div className="flex items-center gap-2 border-b pb-3 overflow-x-auto" style={{ borderColor: colors.border }}>
+      <div className="es-scroll-row min-w-0 max-w-full gap-2 border-b pb-3" style={{ borderColor: colors.border }}>
         {(
           [
             { id: 'paper_and_omr', label: 'Paper + 1-Page OMR', icon: <FileCheck className="w-4 h-4" /> },

@@ -131,7 +131,7 @@ export const AuditResolutionModal: React.FC<AuditResolutionModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         <div
-          className="px-5 py-4 flex items-center justify-between flex-wrap gap-2"
+          className="px-5 py-4 es-scroll-row min-w-0 max-w-full justify-between gap-2"
           style={{ borderBottom: `1px solid ${colors.border}` }}
         >
           <div className="flex items-center gap-2.5">
@@ -194,8 +194,8 @@ export const AuditResolutionModal: React.FC<AuditResolutionModalProps> = ({
             className="p-4 rounded-xl space-y-3"
             style={{ backgroundColor: colors.surfaceVariant, border: `1px solid ${colors.border}` }}
           >
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <div className="flex gap-1.5 flex-wrap">
+            <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
+              <div className="es-scroll-row min-w-0 gap-1.5">
                 {([
                   { id: 'PHASE_1_KEYS', label: 'Phase 1: Keys & Stems' },
                   { id: 'PHASE_2_REPLACEMENTS', label: 'Phase 2: Replacements' },
@@ -318,7 +318,7 @@ export const AuditResolutionModal: React.FC<AuditResolutionModalProps> = ({
                       border: `1px solid ${isIssue ? colors.amber : colors.border}`,
                     }}
                   >
-                    <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <span
                           className="px-2 py-0.5 rounded text-xs font-bold"

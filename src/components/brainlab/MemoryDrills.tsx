@@ -289,7 +289,7 @@ export const NBackDrill: React.FC<DrillCommonProps> = ({ stats, settings, onUpda
               <div style={{ color: colors.muted }}>False Alarms</div>
             </div>
           </div>
-          <div className="flex flex-wrap justify-center gap-2">
+          <div className="es-scroll-row w-fit max-w-full mx-auto gap-2">
             <button
               type="button"
               onClick={() => {
@@ -404,10 +404,10 @@ export const CorsiSpanDrill: React.FC<DrillCommonProps> = ({ stats, settings, on
   return (
     <div className="space-y-4">
       <div
-        className="p-3.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs"
+        className="p-3.5 rounded-xl border es-scroll-row min-w-0 max-w-full justify-between gap-2 text-xs"
         style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
       >
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setReverseMode((r) => !r)}
