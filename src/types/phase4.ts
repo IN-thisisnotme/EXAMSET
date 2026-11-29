@@ -332,6 +332,17 @@ export interface VocabularyEntryFolderLink {
   assignedAt: number;
 }
 
+export interface VocabularyCategorizationExclusion {
+  id: string;
+  entryId: string;
+  language: string;
+  wordKey: string;
+  word: string;
+  reason?: string;
+  discardedAt: number;
+  recheckCount: number;
+}
+
 export interface VocabularyEntry {
   id: string;
   word: string;

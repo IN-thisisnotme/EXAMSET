@@ -42,8 +42,16 @@ function encodeUtf8Bytes(input: string): number[] {
   return bytes;
 }
 
+export function sha256HexBytesSync(bytes: Uint8Array): string {
+  const msg = Array.from(bytes);
+  return sha256HexFromByteArray(msg);
+}
+
 export function sha256HexSync(input: string): string {
-  const msg = encodeUtf8Bytes(input);
+  return sha256HexFromByteArray(encodeUtf8Bytes(input));
+}
+
+function sha256HexFromByteArray(msg: number[]): string {
   const bitLen = msg.length * 8;
   msg.push(0x80);
   while (msg.length % 64 !== 56) {

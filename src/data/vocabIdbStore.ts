@@ -1,11 +1,13 @@
 import type {
   FlashcardSrsState,
+  VocabularyCategorizationExclusion,
   VocabularyDeck,
   VocabularyEntry,
   VocabularyEntryFolderLink,
   VocabularyFolder,
 } from '../types/phase4';
 import {
+  normalizeCategorizationExclusion,
   normalizeGlossaryDetails,
   normalizeVocabularyFolder,
 } from '../utils/vocabularyFolderUtils';
@@ -21,6 +23,7 @@ const STORE_SRS = 'vocab_srs';
 const STORE_META = 'vocab_meta';
 
 const META_MIGRATED_KEY = 'migrated_from_localstorage_v1';
+const META_EXCLUSIONS_KEY = 'vocab_categorization_exclusions_v1';
 
 interface StoredDeckRecord {
   id: string;
@@ -55,6 +58,7 @@ export interface VocabHydratedState {
   folders: VocabularyFolder[];
   links: VocabularyEntryFolderLink[];
   srsByDeck: Record<string, Record<string, FlashcardSrsState>>;
+  categorizationExclusions: VocabularyCategorizationExclusion[];
   fromIdb: boolean;
 }
 
@@ -63,6 +67,7 @@ export interface VocabMemoryIndex {
   folders: VocabularyFolder[];
   links: VocabularyEntryFolderLink[];
   srsByDeck: Record<string, Record<string, FlashcardSrsState>>;
+  categorizationExclusions: VocabularyCategorizationExclusion[];
   foldersById: Map<string, VocabularyFolder>;
   foldersByCanonicalPath: Map<string, VocabularyFolder>;
   folderIdsByEntryId: Map<string, string[]>;
@@ -86,7 +91,8 @@ export function buildVocabMemoryIndex(
   decks: VocabularyDeck[],
   folders: VocabularyFolder[],
   links: VocabularyEntryFolderLink[],
-  srsByDeck: Record<string, Record<string, FlashcardSrsState>>
+  srsByDeck: Record<string, Record<string, FlashcardSrsState>>,
+  categorizationExclusions: VocabularyCategorizationExclusion[] = cachedIndex?.categorizationExclusions || []
 ): VocabMemoryIndex {
   const foldersById = new Map<string, VocabularyFolder>();
   const foldersByCanonicalPath = new Map<string, VocabularyFolder>();
@@ -179,6 +185,9 @@ export function buildVocabMemoryIndex(
     folders: Array.from(foldersById.values()),
     links: normalizedLinks,
     srsByDeck,
+    categorizationExclusions: categorizationExclusions
+      .map((e) => normalizeCategorizationExclusion(e))
+      .filter((e): e is VocabularyCategorizationExclusion => e !== null),
     foldersById,
     foldersByCanonicalPath,
     folderIdsByEntryId,
@@ -258,16 +267,24 @@ export const VocabIdbStore = {
     legacyDecks: VocabularyDeck[],
     legacyFolders: VocabularyFolder[],
     legacyLinks: VocabularyEntryFolderLink[],
-    legacySrs: Record<string, Record<string, FlashcardSrsState>>
+    legacySrs: Record<string, Record<string, FlashcardSrsState>>,
+    legacyExclusions: VocabularyCategorizationExclusion[] = []
   ): Promise<VocabHydratedState> {
     if (typeof indexedDB === 'undefined') {
-      buildVocabMemoryIndex(legacyDecks, legacyFolders, legacyLinks, legacySrs);
+      const indexed = buildVocabMemoryIndex(
+        legacyDecks,
+        legacyFolders,
+        legacyLinks,
+        legacySrs,
+        legacyExclusions
+      );
       cachedHydrated = true;
       return {
-        decks: legacyDecks,
-        folders: legacyFolders,
-        links: legacyLinks,
-        srsByDeck: legacySrs,
+        decks: indexed.decks,
+        folders: indexed.folders,
+        links: indexed.links,
+        srsByDeck: indexed.srsByDeck,
+        categorizationExclusions: indexed.categorizationExclusions,
         fromIdb: false,
       };
     }
@@ -279,33 +296,54 @@ export const VocabIdbStore = {
           [STORE_DECKS, STORE_ENTRIES, STORE_FOLDERS, STORE_LINKS, STORE_SRS, STORE_META],
           'readonly'
         );
-        const [deckRows, entryRows, folderRows, linkRows, srsRows, migratedFlag] = await Promise.all([
-          readAllFromStore<StoredDeckRecord>(readTx.objectStore(STORE_DECKS)),
-          readAllFromStore<StoredEntryRecord>(readTx.objectStore(STORE_ENTRIES)),
-          readAllFromStore<VocabularyFolder>(readTx.objectStore(STORE_FOLDERS)),
-          readAllFromStore<StoredLinkRecord>(readTx.objectStore(STORE_LINKS)),
-          readAllFromStore<StoredSrsRecord>(readTx.objectStore(STORE_SRS)),
-          getFromStore<{ key: string; value: boolean }>(
-            readTx.objectStore(STORE_META),
-            META_MIGRATED_KEY
-          ),
-        ]);
+        const [deckRows, entryRows, folderRows, linkRows, srsRows, migratedFlag, exclusionMeta] =
+          await Promise.all([
+            readAllFromStore<StoredDeckRecord>(readTx.objectStore(STORE_DECKS)),
+            readAllFromStore<StoredEntryRecord>(readTx.objectStore(STORE_ENTRIES)),
+            readAllFromStore<VocabularyFolder>(readTx.objectStore(STORE_FOLDERS)),
+            readAllFromStore<StoredLinkRecord>(readTx.objectStore(STORE_LINKS)),
+            readAllFromStore<StoredSrsRecord>(readTx.objectStore(STORE_SRS)),
+            getFromStore<{ key: string; value: boolean }>(
+              readTx.objectStore(STORE_META),
+              META_MIGRATED_KEY
+            ),
+            getFromStore<{ key: string; value: VocabularyCategorizationExclusion[] }>(
+              readTx.objectStore(STORE_META),
+              META_EXCLUSIONS_KEY
+            ),
+          ]);
 
         const idbEmpty = deckRows.length === 0 && entryRows.length === 0 && srsRows.length === 0;
         const legacyHasData =
           legacyDecks.length > 0 ||
           legacyFolders.length > 0 ||
-          Object.keys(legacySrs).length > 0;
+          Object.keys(legacySrs).length > 0 ||
+          legacyExclusions.length > 0;
 
         if (idbEmpty && legacyHasData && !migratedFlag?.value) {
-          await this.replaceSnapshotInDb(db, legacyDecks, legacyFolders, legacyLinks, legacySrs, true);
-          buildVocabMemoryIndex(legacyDecks, legacyFolders, legacyLinks, legacySrs);
+          await this.replaceSnapshotInDb(
+            db,
+            legacyDecks,
+            legacyFolders,
+            legacyLinks,
+            legacySrs,
+            true,
+            legacyExclusions
+          );
+          const indexed = buildVocabMemoryIndex(
+            legacyDecks,
+            legacyFolders,
+            legacyLinks,
+            legacySrs,
+            legacyExclusions
+          );
           cachedHydrated = true;
           return {
-            decks: legacyDecks,
-            folders: legacyFolders,
-            links: legacyLinks,
-            srsByDeck: legacySrs,
+            decks: indexed.decks,
+            folders: indexed.folders,
+            links: indexed.links,
+            srsByDeck: indexed.srsByDeck,
+            categorizationExclusions: indexed.categorizationExclusions,
             fromIdb: true,
           };
         }
@@ -338,26 +376,54 @@ export const VocabIdbStore = {
           srsByDeck[deckId][entryId] = state;
         }
 
+        const storedExclusions = Array.isArray(exclusionMeta?.value)
+          ? exclusionMeta.value
+              .map((e) => normalizeCategorizationExclusion(e))
+              .filter((e): e is VocabularyCategorizationExclusion => e !== null)
+          : legacyExclusions;
+
         if (decks.length === 0 && legacyDecks.length > 0) {
-          await this.replaceSnapshotInDb(db, legacyDecks, legacyFolders, legacyLinks, legacySrs, true);
-          buildVocabMemoryIndex(legacyDecks, legacyFolders, legacyLinks, legacySrs);
+          await this.replaceSnapshotInDb(
+            db,
+            legacyDecks,
+            legacyFolders,
+            legacyLinks,
+            legacySrs,
+            true,
+            storedExclusions
+          );
+          const indexed = buildVocabMemoryIndex(
+            legacyDecks,
+            legacyFolders,
+            legacyLinks,
+            legacySrs,
+            storedExclusions
+          );
           cachedHydrated = true;
           return {
-            decks: legacyDecks,
-            folders: legacyFolders,
-            links: legacyLinks,
-            srsByDeck: legacySrs,
+            decks: indexed.decks,
+            folders: indexed.folders,
+            links: indexed.links,
+            srsByDeck: indexed.srsByDeck,
+            categorizationExclusions: indexed.categorizationExclusions,
             fromIdb: true,
           };
         }
 
-        const indexed = buildVocabMemoryIndex(decks, folders, links, srsByDeck);
+        const indexed = buildVocabMemoryIndex(
+          decks,
+          folders,
+          links,
+          srsByDeck,
+          storedExclusions
+        );
         cachedHydrated = true;
         return {
           decks: indexed.decks,
           folders: indexed.folders,
           links: indexed.links,
           srsByDeck: indexed.srsByDeck,
+          categorizationExclusions: indexed.categorizationExclusions,
           fromIdb: true,
         };
       } finally {
@@ -365,13 +431,20 @@ export const VocabIdbStore = {
       }
     } catch (err) {
       console.warn('VocabIdbStore hydration fallback to localStorage:', err);
-      const indexed = buildVocabMemoryIndex(legacyDecks, legacyFolders, legacyLinks, legacySrs);
+      const indexed = buildVocabMemoryIndex(
+        legacyDecks,
+        legacyFolders,
+        legacyLinks,
+        legacySrs,
+        legacyExclusions
+      );
       cachedHydrated = true;
       return {
         decks: indexed.decks,
         folders: indexed.folders,
         links: indexed.links,
         srsByDeck: indexed.srsByDeck,
+        categorizationExclusions: indexed.categorizationExclusions,
         fromIdb: false,
       };
     }
@@ -383,7 +456,8 @@ export const VocabIdbStore = {
     folders: VocabularyFolder[],
     links: VocabularyEntryFolderLink[],
     srsByDeck: Record<string, Record<string, FlashcardSrsState>>,
-    markMigrated: boolean = false
+    markMigrated: boolean = false,
+    categorizationExclusions?: VocabularyCategorizationExclusion[]
   ): Promise<void> {
     const db = existingDb || (await openVocabIdb());
     try {
@@ -460,12 +534,40 @@ export const VocabIdbStore = {
         if (markMigrated) {
           metaStore.put({ key: META_MIGRATED_KEY, value: true, migratedAt: Date.now() });
         }
+        if (categorizationExclusions !== undefined) {
+          metaStore.put({
+            key: META_EXCLUSIONS_KEY,
+            value: categorizationExclusions,
+            updatedAt: Date.now(),
+          });
+        }
 
         tx.oncomplete = () => resolve();
         tx.onerror = () => reject(tx.error || new Error('Failed to write vocabulary snapshot to IndexedDB'));
       });
     } finally {
       if (!existingDb) db.close();
+    }
+  },
+
+  async saveCategorizationExclusions(
+    exclusions: VocabularyCategorizationExclusion[]
+  ): Promise<void> {
+    if (typeof indexedDB === 'undefined') return;
+    const db = await openVocabIdb();
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE_META, 'readwrite');
+        tx.objectStore(STORE_META).put({
+          key: META_EXCLUSIONS_KEY,
+          value: exclusions,
+          updatedAt: Date.now(),
+        });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error('Failed to save categorization exclusions'));
+      });
+    } finally {
+      db.close();
     }
   },
 

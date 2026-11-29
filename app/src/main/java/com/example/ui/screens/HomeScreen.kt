@@ -1842,6 +1842,10 @@ fun HomeScreen(
     if (viewModel.showVocabularyHub) {
         val vocabDecks by viewModel.vocabularyDecks.collectAsState()
         val vocabSrs by viewModel.vocabularySrsByDeck.collectAsState()
+        val vocabFolders by viewModel.vocabularyFolders.collectAsState()
+        val vocabEntryFolderLinks by viewModel.vocabularyEntryFolderLinks.collectAsState()
+        val vocabCategorizationExclusions by viewModel.vocabCategorizationExclusions.collectAsState()
+        val approvedRecheckEntryIds by viewModel.approvedCategorizationRecheckIds.collectAsState()
         val preferredEnglishVariant by viewModel.preferredEnglishVariant.collectAsState()
         val wordOfTheDayState by viewModel.wordOfTheDayState.collectAsState()
         val vocabReminderEnabled by viewModel.vocabularyReminderEnabled.collectAsState()
@@ -1855,6 +1859,10 @@ fun HomeScreen(
         VocabularyHubDialog(
             decks = vocabDecks,
             srsByDeck = vocabSrs,
+            vocabFolders = vocabFolders,
+            vocabEntryFolderLinks = vocabEntryFolderLinks,
+            categorizationExclusions = vocabCategorizationExclusions,
+            approvedRecheckEntryIds = approvedRecheckEntryIds,
             preferredEnglishVariant = preferredEnglishVariant,
             wordOfTheDayState = wordOfTheDayState,
             vocabularyReminderEnabled = vocabReminderEnabled,
@@ -1918,6 +1926,35 @@ fun HomeScreen(
             onApplyAuditFixes = { deckId, findings -> viewModel.applyVocabularyAuditFixes(deckId, findings) },
             onApplyMixedAuditFixes = { originByEntryId, findings ->
                 viewModel.applyMixedVocabularyAuditFixes(originByEntryId, findings)
+            },
+            onUpsertFolderPath = { language, rawPath, description, parentFolderId ->
+                viewModel.upsertVocabularyFolderPath(language, rawPath, description, parentFolderId)
+            },
+            onRenameFolder = { folderId, newName, description ->
+                viewModel.renameVocabularyFolder(folderId, newName, description)
+            },
+            onDeleteFolder = { folderId ->
+                viewModel.deleteVocabularyFolder(folderId)
+            },
+            onUnlinkEntryFromFolder = { entryId, folderId ->
+                viewModel.unlinkVocabularyEntryFromFolder(entryId, folderId)
+            },
+            onUnlockCategorizationRecheck = { entryIds ->
+                viewModel.unlockCategorizationRecheck(entryIds)
+            },
+            onApplyCategorizationPlan = { language, acceptedAssignments, acceptedDiscards, subcategorizeParentFolderId ->
+                viewModel.applyVocabularyCategorizationPlan(
+                    language = language,
+                    acceptedAssignments = acceptedAssignments,
+                    acceptedDiscards = acceptedDiscards,
+                    subcategorizeParentFolderId = subcategorizeParentFolderId
+                )
+            },
+            onRemoveCategorizationExclusion = { exclusionId ->
+                viewModel.removeCategorizationExclusion(exclusionId)
+            },
+            onClearLanguageCategorizationExclusions = { language ->
+                viewModel.clearLanguageCategorizationExclusions(language)
             }
         )
 

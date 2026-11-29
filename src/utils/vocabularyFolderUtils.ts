@@ -1,8 +1,17 @@
-import type { VocabularyEntryFolderLink, VocabularyFolder, VocabularyGlossaryDetails } from '../types/phase4';
+import type {
+  VocabularyCategorizationExclusion,
+  VocabularyEntryFolderLink,
+  VocabularyFolder,
+  VocabularyGlossaryDetails,
+} from '../types/phase4';
 
+export const MAX_VOCAB_FOLDER_DEPTH = 6;
 const PATH_DELIMITER_REGEX = /\s*(?:>|»|->|\/)\s*/g;
 
-export function parseFolderPathSegments(rawPath: string): string[] {
+export function parseFolderPathSegments(
+  rawPath: string,
+  maxDepth: number = MAX_VOCAB_FOLDER_DEPTH
+): string[] {
   const normalized = String(rawPath || '')
     .trim()
     .replace(PATH_DELIMITER_REGEX, ' > ');
@@ -10,11 +19,15 @@ export function parseFolderPathSegments(rawPath: string): string[] {
   return normalized
     .split('>')
     .map((s) => s.trim().replace(/\s+/g, ' '))
-    .filter(Boolean);
+    .filter(Boolean)
+    .slice(0, Math.max(1, maxDepth));
 }
 
-export function normalizeFolderPathDisplay(rawPath: string): string {
-  return parseFolderPathSegments(rawPath).join(' > ');
+export function normalizeFolderPathDisplay(
+  rawPath: string,
+  maxDepth: number = MAX_VOCAB_FOLDER_DEPTH
+): string {
+  return parseFolderPathSegments(rawPath, maxDepth).join(' > ');
 }
 
 export function foldPluralSegmentForCanonicalKey(segment: string): string {
@@ -237,4 +250,68 @@ export function mergeEntryFolderLinksForRestore(
   for (const l of existing) add(l, false);
   for (const l of incoming) add(l, true);
   return Array.from(map.values());
+}
+
+export function canonicalExclusionKey(
+  language: string,
+  wordKey: string,
+  entryId: string = ''
+): string {
+  const lang = String(language || 'English').trim().toLowerCase() || 'english';
+  const wk = String(wordKey || '').trim().toLowerCase() || String(entryId || '').trim().toLowerCase();
+  return `${lang}|${wk}`;
+}
+
+export function normalizeCategorizationExclusion(
+  raw: Partial<VocabularyCategorizationExclusion>
+): VocabularyCategorizationExclusion | null {
+  const word = String(raw.word || '').trim();
+  const wordKey = String(raw.wordKey || '').trim().toLowerCase() || word.toLowerCase();
+  const entryId = String(raw.entryId || '').trim();
+  if (!wordKey && !entryId) return null;
+  const now = Date.now();
+  return {
+    id: String(raw.id || '').trim() || `exc-${now}-${Math.random().toString(36).slice(2, 8)}`,
+    entryId,
+    language: String(raw.language || 'English').trim() || 'English',
+    wordKey,
+    word: word || wordKey,
+    ...(raw.reason ? { reason: String(raw.reason).trim() } : {}),
+    discardedAt: typeof raw.discardedAt === 'number' && raw.discardedAt > 0 ? raw.discardedAt : now,
+    recheckCount: typeof raw.recheckCount === 'number' && raw.recheckCount >= 0 ? Math.floor(raw.recheckCount) : 0,
+  };
+}
+
+export function mergeExclusionsForRestore(
+  existing: VocabularyCategorizationExclusion[],
+  incoming: VocabularyCategorizationExclusion[],
+  entryIdRemap: Map<string, string> = new Map()
+): VocabularyCategorizationExclusion[] {
+  const map = new Map<string, VocabularyCategorizationExclusion>();
+  for (const raw of existing) {
+    const ex = normalizeCategorizationExclusion(raw);
+    if (!ex) continue;
+    map.set(canonicalExclusionKey(ex.language, ex.wordKey, ex.entryId), ex);
+  }
+  for (const rawInc of incoming) {
+    const remappedEntryId = rawInc.entryId ? entryIdRemap.get(rawInc.entryId) || rawInc.entryId : '';
+    const inc = normalizeCategorizationExclusion({ ...rawInc, entryId: remappedEntryId });
+    if (!inc) continue;
+    const key = canonicalExclusionKey(inc.language, inc.wordKey, inc.entryId);
+    const cur = map.get(key);
+    if (!cur) {
+      map.set(key, inc);
+    } else {
+      const preferInc = inc.discardedAt > cur.discardedAt;
+      map.set(key, {
+        ...cur,
+        entryId: cur.entryId || inc.entryId,
+        word: cur.word || inc.word,
+        reason: preferInc ? inc.reason || cur.reason : cur.reason || inc.reason,
+        discardedAt: Math.max(cur.discardedAt, inc.discardedAt),
+        recheckCount: Math.max(cur.recheckCount, inc.recheckCount),
+      });
+    }
+  }
+  return Array.from(map.values()).sort((a, b) => b.discardedAt - a.discardedAt);
 }

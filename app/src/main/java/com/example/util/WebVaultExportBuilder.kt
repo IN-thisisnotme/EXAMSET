@@ -152,6 +152,7 @@ object WebVaultExportBuilder {
             JSONObject(appPrefs.getLanguageWordOfTheDayStatesJson().orEmpty().ifBlank { "{}" })
         }.getOrDefault(JSONObject())
 
+        val vocabExclusions = appPrefs.getVocabCategorizationExclusions()
         val vocabularySection = JSONObject().apply {
             put("vocabDecks", vocabDecksArr)
             put("vocabSrs", vocabSrsObj)
@@ -160,6 +161,9 @@ object WebVaultExportBuilder {
             }
             if (vocabLinks.isNotEmpty()) {
                 put("vocabEntryFolderLinks", JSONArray().apply { vocabLinks.forEach { put(it.toJson()) } })
+            }
+            if (vocabExclusions.isNotEmpty()) {
+                put("vocabCategorizationExclusions", JSONArray().apply { vocabExclusions.forEach { put(it.toJson()) } })
             }
             put("englishVariant", appPrefs.getPreferredEnglishVariant())
             put("headwordInbox", headwordArr)

@@ -358,6 +358,26 @@ class ExamSetPreferences(context: Context) {
         return prefs.getString(KEY_VOCABULARY_ENTRY_LINKS, "[]") ?: "[]"
     }
 
+    fun getVocabCategorizationExclusions(): List<com.example.model.VocabularyCategorizationExclusion> {
+        val raw = prefs.getString(KEY_VOCAB_CATEGORIZATION_EXCLUSIONS, null)
+        return com.example.model.VocabularyCategorizationExclusion.deserializeList(raw)
+    }
+
+    fun saveVocabCategorizationExclusions(items: List<com.example.model.VocabularyCategorizationExclusion>) {
+        val nextEpoch = getVocabPrefsEpoch() + 1L
+        prefs.edit()
+            .putString(
+                KEY_VOCAB_CATEGORIZATION_EXCLUSIONS,
+                com.example.model.VocabularyCategorizationExclusion.serializeList(items)
+            )
+            .putLong(KEY_VOCAB_PREFS_EPOCH, nextEpoch)
+            .apply()
+    }
+
+    fun getVocabCategorizationExclusionsRawJson(): String {
+        return prefs.getString(KEY_VOCAB_CATEGORIZATION_EXCLUSIONS, "[]") ?: "[]"
+    }
+
     fun getVocabPrefsEpoch(): Long {
         return prefs.getLong(KEY_VOCAB_PREFS_EPOCH, 0L)
     }
@@ -932,5 +952,6 @@ class ExamSetPreferences(context: Context) {
         private const val KEY_VOCABULARY_ENTRY_LINKS = "key_vocabulary_entry_links_v1"
         private const val KEY_VOCAB_PREFS_EPOCH = "key_vocab_prefs_epoch_v1"
         private const val KEY_VOCAB_ROOM_SYNCED_EPOCH = "key_vocab_room_synced_epoch_v1"
+        private const val KEY_VOCAB_CATEGORIZATION_EXCLUSIONS = "key_vocab_categorization_exclusions_v1"
     }
 }

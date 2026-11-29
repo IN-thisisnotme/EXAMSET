@@ -61,6 +61,7 @@ import com.example.model.RemoteCloudBackupFile
 import com.example.model.RestoreMode
 import com.example.model.RestorePreview
 import com.example.model.SrsRating
+import com.example.model.VocabularyCategorizationExclusion
 import com.example.model.VocabularyDeck
 import com.example.model.VocabularyEntry
 import com.example.model.VocabularyEntryFolderLink
@@ -89,7 +90,11 @@ import com.example.util.OmrVisionProcessor
 import com.example.util.PaperLanguageDetector
 import com.example.util.PsychometricEngine
 import com.example.util.SpacedRepetitionEngine
+import com.example.util.CategorizationApplyOutcome
+import com.example.util.CategorizedAssignmentPreview
+import com.example.util.UncategorizableDecisionPreview
 import com.example.util.VocabularyAuditFinding
+import com.example.util.VocabularyCategorizationEngine
 import com.example.util.VocabularyDuplicateAction
 import com.example.util.VocabularyEngine
 import com.example.util.VocabularyImportAnalysis
@@ -303,6 +308,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _vocabularySrsByDeck = MutableStateFlow(appPreferences.getAllVocabularySrsMaps())
     val vocabularySrsByDeck: StateFlow<Map<String, Map<String, FlashcardSrsState>>> = _vocabularySrsByDeck.asStateFlow()
+
+    private val _vocabCategorizationExclusions = MutableStateFlow(appPreferences.getVocabCategorizationExclusions())
+    val vocabCategorizationExclusions: StateFlow<List<VocabularyCategorizationExclusion>> =
+        _vocabCategorizationExclusions.asStateFlow()
+
+    // Single-use session permission set: holds entry IDs explicitly unlocked by the user for recheck
+    private val _approvedCategorizationRecheckIds = MutableStateFlow<Set<String>>(emptySet())
+    val approvedCategorizationRecheckIds: StateFlow<Set<String>> =
+        _approvedCategorizationRecheckIds.asStateFlow()
 
     private val _preferredEnglishVariant = MutableStateFlow(appPreferences.getPreferredEnglishVariant())
     val preferredEnglishVariant: StateFlow<String> = _preferredEnglishVariant.asStateFlow()
@@ -1253,6 +1267,83 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _vocabularyDecks.value = updatedDecks
         persistFullVocabStateAsync(decks = updatedDecks, links = nextLinks)
         _statusMessage.value = "Updated folders & glossary details"
+    }
+
+    fun unlockCategorizationRecheck(entryIds: Set<String>) {
+        if (entryIds.isEmpty()) return
+        _approvedCategorizationRecheckIds.value = _approvedCategorizationRecheckIds.value + entryIds
+    }
+
+    fun consumeCategorizationRecheck(entryIds: Set<String> = emptySet()) {
+        if (entryIds.isEmpty()) {
+            _approvedCategorizationRecheckIds.value = emptySet()
+        } else {
+            _approvedCategorizationRecheckIds.value = _approvedCategorizationRecheckIds.value - entryIds
+        }
+    }
+
+    fun applyVocabularyCategorizationPlan(
+        language: String,
+        acceptedAssignments: List<CategorizedAssignmentPreview>,
+        acceptedDiscards: List<UncategorizableDecisionPreview>,
+        subcategorizeParentFolderId: String? = null
+    ): CategorizationApplyOutcome {
+        val approvedIds = _approvedCategorizationRecheckIds.value
+        val outcome = VocabularyCategorizationEngine.applyCategorizationPlan(
+            language = language,
+            decks = _vocabularyDecks.value,
+            folders = _vocabularyFolders.value,
+            links = _vocabularyEntryFolderLinks.value,
+            exclusions = _vocabCategorizationExclusions.value,
+            acceptedAssignments = acceptedAssignments,
+            acceptedDiscards = acceptedDiscards,
+            subcategorizeParentFolderId = subcategorizeParentFolderId,
+            recheckApprovedEntryIds = approvedIds
+        )
+        _vocabularyDecks.value = outcome.updatedDecks
+        _vocabularyFolders.value = outcome.updatedFolders
+        _vocabularyEntryFolderLinks.value = outcome.updatedLinks
+        _vocabCategorizationExclusions.value = outcome.updatedExclusions
+        // Consume single-use recheck permission for processed entries
+        val processedIds = (acceptedAssignments.map { it.entry.id } + acceptedDiscards.map { it.entry.id }).toSet()
+        if (processedIds.isNotEmpty() && approvedIds.isNotEmpty()) {
+            _approvedCategorizationRecheckIds.value = approvedIds - processedIds
+        }
+        persistFullVocabStateAsync(
+            decks = outcome.updatedDecks,
+            folders = outcome.updatedFolders,
+            links = outcome.updatedLinks
+        )
+        appPreferences.saveVocabCategorizationExclusions(outcome.updatedExclusions)
+        val summaryParts = buildList {
+            if (outcome.categorizedWordsCount > 0) add("categorized ${outcome.categorizedWordsCount} word(s)")
+            if (outcome.foldersCreatedCount > 0) add("created ${outcome.foldersCreatedCount} folder(s)")
+            if (outcome.movedFromParentCount > 0) add("refined ${outcome.movedFromParentCount} from parent")
+            if (outcome.discardedWordsCount > 0) add("locked ${outcome.discardedWordsCount} discarded")
+        }
+        if (summaryParts.isNotEmpty()) {
+            _statusMessage.value = "Topic Organizer: ${summaryParts.joinToString(", ")}"
+        }
+        return outcome
+    }
+
+    fun removeCategorizationExclusion(exclusionId: String) {
+        val next = _vocabCategorizationExclusions.value.filterNot { it.id == exclusionId }
+        if (next.size == _vocabCategorizationExclusions.value.size) return
+        _vocabCategorizationExclusions.value = next
+        appPreferences.saveVocabCategorizationExclusions(next)
+        _statusMessage.value = "Removed word from discard exclusion lock"
+    }
+
+    fun clearLanguageCategorizationExclusions(language: String) {
+        val cleanLang = language.trim().ifBlank { "English" }
+        val next = _vocabCategorizationExclusions.value.filterNot {
+            it.language.trim().ifBlank { "English" }.equals(cleanLang, ignoreCase = true)
+        }
+        if (next.size == _vocabCategorizationExclusions.value.size) return
+        _vocabCategorizationExclusions.value = next
+        appPreferences.saveVocabCategorizationExclusions(next)
+        _statusMessage.value = "Cleared discarded word locks for $cleanLang"
     }
 
     fun resetVocabularyLanguageSrs(language: String) {
@@ -2709,6 +2800,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _vocabularyFolders.value = migratedVocab.folders
                     _vocabularyEntryFolderLinks.value = migratedVocab.links
                     _vocabularySrsByDeck.value = migratedVocab.srsByDeck
+                    _vocabCategorizationExclusions.value = appPreferences.getVocabCategorizationExclusions()
                     refreshActiveWordOfTheDay()
                 }
             }
@@ -6204,6 +6296,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     _vocabularyFolders.value = refreshedVocabFolders
                     _vocabularyEntryFolderLinks.value = refreshedVocabLinks
                     _vocabularySrsByDeck.value = refreshedVocabSrs
+                    _vocabCategorizationExclusions.value = appPreferences.getVocabCategorizationExclusions()
+                    _approvedCategorizationRecheckIds.value = emptySet()
                     _flashcardSrsByNote.value = refreshedFlashcardSrs
                     _preferredEnglishVariant.value = refreshedVariant
                     _vocabularyReminderEnabled.value = refreshedReminder

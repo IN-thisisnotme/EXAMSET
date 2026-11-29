@@ -304,6 +304,7 @@ export async function buildAndroidZipVaultArchive(
   }));
   const analyticsJson = JSON.stringify(analyticsArr);
 
+  const exclusions = state.vocabCategorizationExclusions || [];
   const vocabularyObj = {
     schemaVersion: 2,
     vocabDecksCount: state.vocabDecks.length,
@@ -312,6 +313,7 @@ export async function buildAndroidZipVaultArchive(
     vocabularySrsJson: JSON.stringify(state.vocabSrs || {}),
     vocabularyFoldersJson: JSON.stringify(state.vocabFolders || []),
     vocabularyEntryFolderLinksJson: JSON.stringify(state.vocabEntryFolderLinks || []),
+    ...(exclusions.length > 0 ? { vocabCategorizationExclusionsJson: JSON.stringify(exclusions) } : {}),
     preferredEnglishVariant: state.englishVariant || 'UK',
     languageWordOfTheDayStatesJson: JSON.stringify(state.wotdStates || {}),
     vocabReminderEnabled: false,
@@ -373,6 +375,9 @@ export async function buildAndroidZipVaultArchive(
     vocabReminderEnabled: false,
     headwordInboxJson: vocabularyObj.headwordInboxJson,
     dismissedWordKeysJson: vocabularyObj.dismissedWordKeysJson,
+    ...(vocabularyObj.vocabCategorizationExclusionsJson
+      ? { vocabCategorizationExclusionsJson: vocabularyObj.vocabCategorizationExclusionsJson }
+      : {}),
     examCountdownsJson: JSON.stringify(androidCountdowns),
     studyTodosJson: JSON.stringify(androidTodos),
     pomodoroPreset: state.pomodoroConfig?.preset || 'CLASSIC_25_5',
@@ -767,6 +772,9 @@ export async function inspectAndroidZipBytes(
   const englishVariant = String(vocabSource.preferredEnglishVariant || 'UK') || 'UK';
   const headwordInbox = parseJsonObjectSafe(vocabSource.headwordInboxJson, []);
   const dismissedHeadwords = parseJsonObjectSafe<string[]>(vocabSource.dismissedWordKeysJson, []);
+  const vocabCategorizationExclusions = parseJsonObjectSafe<
+    import('../types/phase4').VocabularyCategorizationExclusion[]
+  >(vocabSource.vocabCategorizationExclusionsJson, []);
   const wotdStates = parseJsonObjectSafe(vocabSource.languageWordOfTheDayStatesJson, {});
 
   // 8. Countdowns, Todos, Presets, Courses, BrainLab, Appearance
@@ -870,6 +878,7 @@ export async function inspectAndroidZipBytes(
         decks: vocabDecks,
         ...(vocabFolders.length > 0 ? { vocabFolders } : {}),
         ...(vocabEntryFolderLinks.length > 0 ? { vocabEntryFolderLinks } : {}),
+        ...(vocabCategorizationExclusions.length > 0 ? { vocabCategorizationExclusions } : {}),
         srs: vocabSrs,
         englishVariant,
         headwordInbox,

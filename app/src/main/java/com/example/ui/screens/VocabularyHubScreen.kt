@@ -38,6 +38,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bookmark
@@ -52,6 +53,7 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsNone
@@ -100,21 +102,32 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
+import com.example.model.CompiledVocabularyFolderTree
 import com.example.model.FlashcardSrsState
 import com.example.model.FlashcardSrsStatus
 import com.example.model.SrsRating
+import com.example.model.VocabularyCategorizationExclusion
 import com.example.model.VocabularyCompiledSource
 import com.example.model.VocabularyDeck
 import com.example.model.VocabularyEntry
+import com.example.model.VocabularyEntryFolderLink
+import com.example.model.VocabularyFolder
 import com.example.model.VocabularyLanguageFolderSummary
 import com.example.model.VocabularyLanguageVariants
 import com.example.model.VocabularyLevel
 import com.example.model.VocabularyLevelFolderSummary
+import com.example.ui.components.VocabularyCategorizationDialog
+import com.example.ui.components.VocabularyTopicFolderSection
 import com.example.ui.theme.ExamColorPalette
 import com.example.ui.theme.ExamTheme
+import com.example.util.CategorizationApplyOutcome
+import com.example.util.CategorizedAssignmentPreview
+import com.example.util.FeatureToggles
 import com.example.util.SpacedRepetitionEngine
 import com.example.util.TrustedTimeManager
+import com.example.util.UncategorizableDecisionPreview
 import com.example.util.VocabularyAuditFinding
+import com.example.util.VocabularyCategorizationEngine
 import com.example.util.VocabularyEngine
 import com.example.util.VocabularyImportAnalysis
 import com.example.util.VocabularyMergeDecision
@@ -142,6 +155,11 @@ private sealed class VocabNavTier {
         val levelCode: String,
         val customLevelLabel: String = ""
     ) : VocabNavTier()
+    data class CustomCategoryFolder(
+        val language: String,
+        val folderId: String,
+        val includeSubfolders: Boolean = true
+    ) : VocabNavTier()
     data class MixedFolder(val language: String, val initialTab: Int = 0) : VocabNavTier()
     data class AllDueReview(val initialTab: Int = 1) : VocabNavTier()
 }
@@ -150,13 +168,17 @@ private sealed class VocabNavTier {
  * Dedicated full-screen Vocabulary Hub — organized into a clean folder hierarchy:
  * Tier 1: Language Folders (+ Global Word Search & Cross-Language Due Review)
  * Tier 2: Proficiency Level Folders (A1 -> C2 -> Custom) + Language-Specific Word of the Day
- *         + Pinned Last "Mixed Vocabulary" All-Levels Compilation Folder
- * Tier 3: Words Directly (A-Z Word List & SM-2 Active Recall inside each Level or Mixed Compilation).
+ *         + Topic & Type Hierarchy Folders (e.g. Food > Fruits) + Pinned "Mixed Vocabulary"
+ * Tier 3: Words Directly (A-Z Word List & SM-2 Active Recall inside each Level, Topic Folder, or Mixed Compilation).
  */
 @Composable
 fun VocabularyHubDialog(
     decks: List<VocabularyDeck>,
     srsByDeck: Map<String, Map<String, FlashcardSrsState>>,
+    vocabFolders: List<VocabularyFolder> = emptyList(),
+    vocabEntryFolderLinks: List<VocabularyEntryFolderLink> = emptyList(),
+    categorizationExclusions: List<VocabularyCategorizationExclusion> = emptyList(),
+    approvedRecheckEntryIds: Set<String> = emptySet(),
     preferredEnglishVariant: String = VocabularyLanguageVariants.DEFAULT_ENGLISH_VARIANT,
     wordOfTheDayState: WordOfTheDayUiState = WordOfTheDayUiState.Hidden("", 0),
     vocabularyReminderEnabled: Boolean = false,
@@ -199,7 +221,22 @@ fun VocabularyHubDialog(
     onResetLevelSrs: (language: String, levelCode: String, customLevelLabel: String) -> Unit = { _, _, _ -> },
     onDeleteLevelFolder: (language: String, levelCode: String, customLevelLabel: String) -> Unit = { _, _, _ -> },
     onApplyAuditFixes: (deckId: String, findings: List<VocabularyAuditFinding>) -> Unit,
-    onApplyMixedAuditFixes: (originDeckIdByEntryId: Map<String, String>, findings: List<VocabularyAuditFinding>) -> Unit = { _, _ -> }
+    onApplyMixedAuditFixes: (originDeckIdByEntryId: Map<String, String>, findings: List<VocabularyAuditFinding>) -> Unit = { _, _ -> },
+    onUpsertFolderPath: (language: String, rawPath: String, description: String, parentFolderId: String?) -> Unit = { _, _, _, _ -> },
+    onRenameFolder: (folderId: String, newName: String, description: String) -> Unit = { _, _, _ -> },
+    onDeleteFolder: (folderId: String) -> Unit = {},
+    onUnlinkEntryFromFolder: (entryId: String, folderId: String) -> Unit = { _, _ -> },
+    onUnlockCategorizationRecheck: (Set<String>) -> Unit = {},
+    onApplyCategorizationPlan: (
+        language: String,
+        acceptedAssignments: List<CategorizedAssignmentPreview>,
+        acceptedDiscards: List<UncategorizableDecisionPreview>,
+        subcategorizeParentFolderId: String?
+    ) -> CategorizationApplyOutcome = { _, _, _, _ ->
+        CategorizationApplyOutcome(decks, vocabFolders, vocabEntryFolderLinks, categorizationExclusions, 0, 0, 0, 0)
+    },
+    onRemoveCategorizationExclusion: (exclusionId: String) -> Unit = {},
+    onClearLanguageCategorizationExclusions: (language: String) -> Unit = {}
 ) {
     val colors = ExamTheme.colors
     val ttsSpeaker = rememberVocabularyTtsSpeaker()
@@ -271,12 +308,17 @@ fun VocabularyHubDialog(
     var pendingDeleteLevel by remember { mutableStateOf<VocabularyLevelFolderSummary?>(null) }
     var showWotdHistoryForState by remember { mutableStateOf<WordOfTheDayUiState.Ready?>(null) }
 
+    var catDialogLanguage by remember { mutableStateOf<String?>(null) }
+    var catDialogInitialTab by remember { mutableIntStateOf(0) }
+    var subcatParentFolderId by remember { mutableStateOf<String?>(null) }
+
     val activeLanguageForWotd = remember(navTier) {
         when (val tier = navTier) {
             VocabNavTier.LanguagesRoot -> null
             is VocabNavTier.AllDueReview -> null
             is VocabNavTier.LanguageFolder -> tier.language
             is VocabNavTier.LevelFolder -> tier.language
+            is VocabNavTier.CustomCategoryFolder -> tier.language
             is VocabNavTier.MixedFolder -> tier.language
         }
     }
@@ -306,6 +348,7 @@ fun VocabularyHubDialog(
             is VocabNavTier.MixedFolder -> VocabNavTier.LanguageFolder(tier.language)
             is VocabNavTier.AllDueReview -> VocabNavTier.LanguagesRoot
             is VocabNavTier.LevelFolder -> VocabNavTier.LanguageFolder(tier.language)
+            is VocabNavTier.CustomCategoryFolder -> VocabNavTier.LanguageFolder(tier.language)
             is VocabNavTier.LanguageFolder -> VocabNavTier.LanguagesRoot
             VocabNavTier.LanguagesRoot -> {
                 onDismiss()
@@ -390,6 +433,9 @@ fun VocabularyHubDialog(
                         language = tier.language,
                         decks = decks,
                         srsByDeck = srsByDeck,
+                        vocabFolders = vocabFolders,
+                        vocabEntryFolderLinks = vocabEntryFolderLinks,
+                        categorizationExclusions = categorizationExclusions,
                         preferredEnglishVariant = preferredEnglishVariant,
                         ttsSpeaker = ttsSpeaker,
                         wordOfTheDayState = wordOfTheDayState,
@@ -448,7 +494,34 @@ fun VocabularyHubDialog(
                         onOpenAiPromptBuilder = {
                             onDismiss()
                             onOpenAiPromptBuilderForVocab()
-                        }
+                        },
+                        onOpenCategoryFolder = { folderId, includeSubfolders ->
+                            navTier = VocabNavTier.CustomCategoryFolder(
+                                language = tier.language,
+                                folderId = folderId,
+                                includeSubfolders = includeSubfolders
+                            )
+                        },
+                        onOpenAiCategorize = {
+                            subcatParentFolderId = null
+                            catDialogInitialTab = 0
+                            catDialogLanguage = tier.language
+                        },
+                        onOpenDiscardedManager = {
+                            subcatParentFolderId = null
+                            catDialogInitialTab = 1
+                            catDialogLanguage = tier.language
+                        },
+                        onOpenAiSubcategorize = { folderId ->
+                            subcatParentFolderId = folderId
+                            catDialogInitialTab = 0
+                            catDialogLanguage = tier.language
+                        },
+                        onCreateFolderPath = { rawPath, description, parentFolderId ->
+                            onUpsertFolderPath(tier.language, rawPath, description, parentFolderId)
+                        },
+                        onRenameFolder = onRenameFolder,
+                        onDeleteFolder = onDeleteFolder
                     )
                 }
 
@@ -462,6 +535,15 @@ fun VocabularyHubDialog(
                             srsByDeck = srsByDeck
                         )
                     }
+                    val folderTree = remember(tier.language, decks, vocabFolders, vocabEntryFolderLinks, srsByDeck) {
+                        VocabularyEngine.compileVocabularyFolderTree(
+                            language = tier.language,
+                            decks = decks,
+                            folders = vocabFolders,
+                            links = vocabEntryFolderLinks,
+                            srsByDeck = srsByDeck
+                        )
+                    }
                     VocabularyDeckDetailView(
                         deck = compiledLevel.virtualDeck,
                         srsMap = compiledLevel.srsByEntryId,
@@ -470,6 +552,7 @@ fun VocabularyHubDialog(
                         isMixedVirtualDeck = true,
                         showSourceBadges = false,
                         compiledSources = compiledLevel.sourceByEntryId,
+                        categoryTree = folderTree,
                         onBack = { navTier = VocabNavTier.LanguageFolder(tier.language) },
                         onAddWords = {
                             openImportFromContext(null, tier.language, tier.levelCode, tier.customLevelLabel)
@@ -498,7 +581,87 @@ fun VocabularyHubDialog(
                         },
                         onResetSrs = {
                             onResetLevelSrs(tier.language, tier.levelCode, tier.customLevelLabel)
-                        }
+                        },
+                        onUnlinkFromFolder = onUnlinkEntryFromFolder
+                    )
+                }
+
+                is VocabNavTier.CustomCategoryFolder -> {
+                    val folderTree = remember(tier.language, decks, vocabFolders, vocabEntryFolderLinks, srsByDeck) {
+                        VocabularyEngine.compileVocabularyFolderTree(
+                            language = tier.language,
+                            decks = decks,
+                            folders = vocabFolders,
+                            links = vocabEntryFolderLinks,
+                            srsByDeck = srsByDeck
+                        )
+                    }
+                    val compiledFolder = remember(
+                        tier.language, tier.folderId, tier.includeSubfolders, decks, vocabFolders, vocabEntryFolderLinks, srsByDeck
+                    ) {
+                        VocabularyEngine.compileCustomFolderVocabularyDeck(
+                            language = tier.language,
+                            folderId = tier.folderId,
+                            decks = decks,
+                            folders = vocabFolders,
+                            links = vocabEntryFolderLinks,
+                            srsByDeck = srsByDeck,
+                            includeSubfolders = tier.includeSubfolders
+                        )
+                    }
+                    val activeNode = folderTree.nodeById[tier.folderId]
+                    val canSubcategorize = activeNode != null &&
+                        activeNode.cumulativeUniqueWords > 0 &&
+                        activeNode.depth + 1 < com.example.model.VocabularyFolderPathHelper.MAX_FOLDER_DEPTH
+                    VocabularyDeckDetailView(
+                        deck = compiledFolder.virtualDeck,
+                        srsMap = compiledFolder.srsByEntryId,
+                        preferredEnglishVariant = preferredEnglishVariant,
+                        ttsSpeaker = ttsSpeaker,
+                        isMixedVirtualDeck = true,
+                        showSourceBadges = true,
+                        compiledSources = compiledFolder.sourceByEntryId,
+                        categoryTree = folderTree,
+                        activeCustomFolderId = tier.folderId,
+                        includeSubfoldersToggle = if ((activeNode?.childCount ?: 0) > 0) tier.includeSubfolders else null,
+                        onToggleIncludeSubfolders = { nextInclude ->
+                            navTier = tier.copy(includeSubfolders = nextInclude)
+                        },
+                        onLaunchAiSubcategorize = if (canSubcategorize && FeatureToggles.isVocabCategoryAiTreeActive()) {
+                            {
+                                subcatParentFolderId = tier.folderId
+                                catDialogInitialTab = 0
+                                catDialogLanguage = tier.language
+                            }
+                        } else null,
+                        onUnlinkFromFolder = onUnlinkEntryFromFolder,
+                        onBack = { navTier = VocabNavTier.LanguageFolder(tier.language) },
+                        onAddWords = {
+                            openImportFromContext(null, tier.language, VocabularyLevel.INTERMEDIATE.code, "")
+                        },
+                        onOpenAudit = {
+                            auditMixedSources = compiledFolder.sourceByEntryId
+                            auditTargetDeck = compiledFolder.virtualDeck
+                        },
+                        onToggleBookmark = { entryId ->
+                            val realDeckId = compiledFolder.sourceByEntryId[entryId]?.originDeckId
+                            if (!realDeckId.isNullOrBlank()) {
+                                onToggleEntryBookmark(realDeckId, entryId)
+                            }
+                        },
+                        onDeleteEntry = { entryId ->
+                            val realDeckId = compiledFolder.sourceByEntryId[entryId]?.originDeckId
+                            if (!realDeckId.isNullOrBlank()) {
+                                onDeleteEntry(realDeckId, entryId)
+                            }
+                        },
+                        onRateEntry = { entryId, rating ->
+                            val realDeckId = compiledFolder.sourceByEntryId[entryId]?.originDeckId
+                            if (!realDeckId.isNullOrBlank()) {
+                                onRateEntry(realDeckId, entryId, rating)
+                            }
+                        },
+                        onResetSrs = { onResetLanguageSrs(tier.language) }
                     )
                 }
 
@@ -507,6 +670,15 @@ fun VocabularyHubDialog(
                         VocabularyEngine.compileMixedVocabularyDeck(
                             language = tier.language,
                             decks = decks,
+                            srsByDeck = srsByDeck
+                        )
+                    }
+                    val folderTree = remember(tier.language, decks, vocabFolders, vocabEntryFolderLinks, srsByDeck) {
+                        VocabularyEngine.compileVocabularyFolderTree(
+                            language = tier.language,
+                            decks = decks,
+                            folders = vocabFolders,
+                            links = vocabEntryFolderLinks,
                             srsByDeck = srsByDeck
                         )
                     }
@@ -519,6 +691,8 @@ fun VocabularyHubDialog(
                         isMixedVirtualDeck = true,
                         showSourceBadges = true,
                         compiledSources = compiled.sourceByEntryId,
+                        categoryTree = folderTree,
+                        onUnlinkFromFolder = onUnlinkEntryFromFolder,
                         onBack = { navTier = VocabNavTier.LanguageFolder(tier.language) },
                         onAddWords = {
                             openImportFromContext(null, tier.language, VocabularyLevel.INTERMEDIATE.code, "")
@@ -656,6 +830,35 @@ fun VocabularyHubDialog(
                         customHint = historyItem.customLevelLabel
                     )
                 }
+            )
+        }
+
+        catDialogLanguage?.let { targetLanguage ->
+            VocabularyCategorizationDialog(
+                language = targetLanguage,
+                decks = decks,
+                folders = vocabFolders,
+                links = vocabEntryFolderLinks,
+                srsByDeck = srsByDeck,
+                exclusions = categorizationExclusions,
+                approvedRecheckEntryIds = approvedRecheckEntryIds,
+                subcategorizeParentFolderId = subcatParentFolderId,
+                initialTab = catDialogInitialTab,
+                onDismiss = {
+                    catDialogLanguage = null
+                    subcatParentFolderId = null
+                },
+                onUnlockRecheckForEntries = onUnlockCategorizationRecheck,
+                onApplyPlan = { acceptedAssignments, acceptedDiscards, parentFolderId ->
+                    onApplyCategorizationPlan(
+                        targetLanguage,
+                        acceptedAssignments,
+                        acceptedDiscards,
+                        parentFolderId
+                    )
+                },
+                onRemoveExclusion = onRemoveCategorizationExclusion,
+                onClearAllLanguageExclusions = { onClearLanguageCategorizationExclusions(targetLanguage) }
             )
         }
     }
@@ -1430,6 +1633,9 @@ private fun VocabularyLanguageFolderView(
     language: String,
     decks: List<VocabularyDeck>,
     srsByDeck: Map<String, Map<String, FlashcardSrsState>>,
+    vocabFolders: List<VocabularyFolder> = emptyList(),
+    vocabEntryFolderLinks: List<VocabularyEntryFolderLink> = emptyList(),
+    categorizationExclusions: List<VocabularyCategorizationExclusion> = emptyList(),
     preferredEnglishVariant: String,
     ttsSpeaker: VocabularyTtsSpeaker,
     wordOfTheDayState: WordOfTheDayUiState,
@@ -1448,7 +1654,14 @@ private fun VocabularyLanguageFolderView(
     onDeleteLevelFolder: (VocabularyLevelFolderSummary) -> Unit,
     onOpenMixedFolder: () -> Unit,
     onOpenImport: () -> Unit,
-    onOpenAiPromptBuilder: () -> Unit
+    onOpenAiPromptBuilder: () -> Unit,
+    onOpenCategoryFolder: (folderId: String, includeSubfolders: Boolean) -> Unit = { _, _ -> },
+    onOpenAiCategorize: () -> Unit = {},
+    onOpenDiscardedManager: () -> Unit = {},
+    onOpenAiSubcategorize: (folderId: String) -> Unit = {},
+    onCreateFolderPath: (rawPath: String, description: String, parentFolderId: String?) -> Unit = { _, _, _ -> },
+    onRenameFolder: (folderId: String, newName: String, description: String) -> Unit = { _, _, _ -> },
+    onDeleteFolder: (folderId: String) -> Unit = {}
 ) {
     val colors = ExamTheme.colors
     val nowMillis = TrustedTimeManager.getTrustedTimeMillis()
@@ -1475,6 +1688,25 @@ private fun VocabularyLanguageFolderView(
             deck = compiledMixed.virtualDeck,
             srsMap = compiledMixed.srsByEntryId,
             nowMillis = nowMillis
+        )
+    }
+    val folderTree = remember(language, decks, vocabFolders, vocabEntryFolderLinks, srsByDeck, nowMillis) {
+        VocabularyEngine.compileVocabularyFolderTree(
+            language = language,
+            decks = decks,
+            folders = vocabFolders,
+            links = vocabEntryFolderLinks,
+            srsByDeck = srsByDeck,
+            nowMillis = nowMillis
+        )
+    }
+    val categorizationQueueStats = remember(language, decks, vocabFolders, vocabEntryFolderLinks, categorizationExclusions) {
+        VocabularyCategorizationEngine.computeQueueStats(
+            language = language,
+            decks = decks,
+            folders = vocabFolders,
+            links = vocabEntryFolderLinks,
+            exclusions = categorizationExclusions
         )
     }
 
@@ -1654,6 +1886,24 @@ private fun VocabularyLanguageFolderView(
                         },
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            if (FeatureToggles.isVocabCategoryAiTreeActive()) {
+                item(key = "vocab_topic_folder_tree") {
+                    VocabularyTopicFolderSection(
+                        language = language,
+                        folderTree = folderTree,
+                        queueStats = categorizationQueueStats,
+                        colors = colors,
+                        onOpenFolder = onOpenCategoryFolder,
+                        onOpenAiCategorize = onOpenAiCategorize,
+                        onOpenDiscardedManager = onOpenDiscardedManager,
+                        onOpenAiSubcategorize = onOpenAiSubcategorize,
+                        onCreateFolderPath = onCreateFolderPath,
+                        onRenameFolder = onRenameFolder,
+                        onDeleteFolder = onDeleteFolder
                     )
                 }
             }
@@ -2035,6 +2285,12 @@ private fun VocabularyDeckDetailView(
     isMixedVirtualDeck: Boolean = false,
     showSourceBadges: Boolean = isMixedVirtualDeck,
     compiledSources: Map<String, VocabularyCompiledSource> = emptyMap(),
+    categoryTree: CompiledVocabularyFolderTree? = null,
+    activeCustomFolderId: String? = null,
+    includeSubfoldersToggle: Boolean? = null,
+    onToggleIncludeSubfolders: ((Boolean) -> Unit)? = null,
+    onLaunchAiSubcategorize: (() -> Unit)? = null,
+    onUnlinkFromFolder: ((entryId: String, folderId: String) -> Unit)? = null,
     onBack: () -> Unit,
     onAddWords: () -> Unit,
     onOpenAudit: () -> Unit,
@@ -2048,13 +2304,30 @@ private fun VocabularyDeckDetailView(
     val nowMillis = TrustedTimeManager.getTrustedTimeMillis()
     var studyModeTab by remember(deck.id, initialStudyModeTab) { mutableIntStateOf(initialStudyModeTab) } // 0 = A-Z List, 1 = SM-2 Active Recall
     var listFilter by remember(deck.id) { mutableStateOf(VocabListFilter.ALL) }
+    var selectedCategoryFilter by remember(deck.id) { mutableStateOf("") }
+    var selectedPosFilter by remember(deck.id) { mutableStateOf("") }
     var searchQuery by remember(deck.id) { mutableStateOf("") }
     var hideMeanings by remember(deck.id) { mutableStateOf(false) }
     val expandedIds = remember(deck.id) { mutableStateMapOf<String, Boolean>() }
     var pendingDeleteEntry by remember(deck.id) { mutableStateOf<VocabularyEntry?>(null) }
 
     val sortedEntries = remember(deck.entries) { deck.sortedEntriesAscending() }
-    val filteredEntries = remember(sortedEntries, srsMap, listFilter, searchQuery) {
+    val categoryOptions = remember(sortedEntries) {
+        sortedEntries
+            .mapNotNull { it.glossaryDetails.categoryLabel.trim().takeIf { lbl -> lbl.isNotBlank() } }
+            .distinctBy { it.lowercase(Locale.ROOT) }
+            .sortedBy { it.lowercase(Locale.ROOT) }
+    }
+    val posOptions = remember(sortedEntries) {
+        sortedEntries
+            .mapNotNull { it.partOfSpeech.trim().takeIf { p -> p.isNotBlank() } }
+            .distinctBy { it.lowercase(Locale.ROOT) }
+            .sortedBy { it.lowercase(Locale.ROOT) }
+    }
+
+    val filteredEntries = remember(
+        sortedEntries, srsMap, listFilter, selectedCategoryFilter, selectedPosFilter, searchQuery
+    ) {
         val q = searchQuery.trim().lowercase(Locale.ROOT)
         sortedEntries.filter { entry ->
             val srsStatus = SpacedRepetitionEngine.statusOf(srsMap[entry.id], nowMillis)
@@ -2064,12 +2337,17 @@ private fun VocabularyDeckDetailView(
                 VocabListFilter.BOOKMARKED -> entry.isBookmarked
                 VocabListFilter.UNMASTERED -> srsStatus != FlashcardSrsStatus.MASTERED
             }
+            val categoryMatch = selectedCategoryFilter.isBlank() ||
+                entry.glossaryDetails.categoryLabel.trim().equals(selectedCategoryFilter, ignoreCase = true)
+            val posMatch = selectedPosFilter.isBlank() ||
+                entry.partOfSpeech.trim().equals(selectedPosFilter, ignoreCase = true)
             val queryMatch = q.isBlank() ||
                 entry.word.lowercase(Locale.ROOT).contains(q) ||
                 entry.meaning.lowercase(Locale.ROOT).contains(q) ||
                 entry.translation.lowercase(Locale.ROOT).contains(q) ||
-                entry.partOfSpeech.lowercase(Locale.ROOT).contains(q)
-            filterMatch && queryMatch
+                entry.partOfSpeech.lowercase(Locale.ROOT).contains(q) ||
+                entry.glossaryDetails.categoryLabel.lowercase(Locale.ROOT).contains(q)
+            filterMatch && categoryMatch && posMatch && queryMatch
         }
     }
 
@@ -2109,6 +2387,20 @@ private fun VocabularyDeckDetailView(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
+                    }
+                    if (onLaunchAiSubcategorize != null) {
+                        IconButton(
+                            onClick = onLaunchAiSubcategorize,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("vocab_folder_subcategorize_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AccountTree,
+                                contentDescription = "AI Sub-categorize this folder",
+                                tint = colors.amber
+                            )
+                        }
                     }
                     IconButton(
                         onClick = onOpenAudit,
@@ -2251,6 +2543,15 @@ private fun VocabularyDeckDetailView(
                                 .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            if (includeSubfoldersToggle != null && onToggleIncludeSubfolders != null) {
+                                VocabFilterChip(
+                                    label = if (includeSubfoldersToggle) "All Subfolders" else "Direct Only",
+                                    selected = true,
+                                    colors = colors,
+                                    isAccentAmber = !includeSubfoldersToggle,
+                                    onClick = { onToggleIncludeSubfolders(!includeSubfoldersToggle) }
+                                )
+                            }
                             VocabListFilter.entries.forEach { f ->
                                 VocabFilterChip(
                                     label = f.label,
@@ -2258,6 +2559,62 @@ private fun VocabularyDeckDetailView(
                                     colors = colors,
                                     onClick = { listFilter = f }
                                 )
+                            }
+                        }
+
+                        if (categoryOptions.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Type:", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = colors.inkMuted)
+                                VocabFilterChip(
+                                    label = "All Types",
+                                    selected = selectedCategoryFilter.isBlank(),
+                                    colors = colors,
+                                    onClick = { selectedCategoryFilter = "" }
+                                )
+                                categoryOptions.forEach { catLabel ->
+                                    VocabFilterChip(
+                                        label = catLabel,
+                                        selected = selectedCategoryFilter.equals(catLabel, ignoreCase = true),
+                                        colors = colors,
+                                        onClick = {
+                                            selectedCategoryFilter = if (selectedCategoryFilter.equals(catLabel, ignoreCase = true)) "" else catLabel
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        if (posOptions.size > 1) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("POS:", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = colors.inkMuted)
+                                VocabFilterChip(
+                                    label = "All POS",
+                                    selected = selectedPosFilter.isBlank(),
+                                    colors = colors,
+                                    onClick = { selectedPosFilter = "" }
+                                )
+                                posOptions.forEach { posLabel ->
+                                    VocabFilterChip(
+                                        label = posLabel,
+                                        selected = selectedPosFilter.equals(posLabel, ignoreCase = true),
+                                        colors = colors,
+                                        onClick = {
+                                            selectedPosFilter = if (selectedPosFilter.equals(posLabel, ignoreCase = true)) "" else posLabel
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
@@ -2280,10 +2637,19 @@ private fun VocabularyDeckDetailView(
                         val isExpanded = expandedIds[entry.id] == true
                         val srsStatus = SpacedRepetitionEngine.statusOf(srsMap[entry.id], nowMillis)
                         val sourceInfo = if (showSourceBadges) compiledSources[entry.id] else null
+                        val assignedFolders = remember(categoryTree, entry.id) {
+                            categoryTree?.entryFolderIdsByEntryId?.get(entry.id)
+                                .orEmpty()
+                                .mapNotNull { fid ->
+                                    categoryTree?.nodeById?.get(fid)?.let { node -> fid to node.breadcrumbDisplay }
+                                }
+                        }
                         VocabularyWordExpandableCard(
                             entry = entry,
                             srsStatus = srsStatus,
                             sourceDeckTitle = sourceInfo?.originDeckTitle,
+                            assignedFolders = assignedFolders,
+                            activeCustomFolderId = activeCustomFolderId,
                             speakLanguage = entry.language.ifBlank { deck.language },
                             preferredEnglishVariant = preferredEnglishVariant,
                             ttsSpeaker = activeSpeaker,
@@ -2292,6 +2658,9 @@ private fun VocabularyDeckDetailView(
                             colors = colors,
                             onToggleExpand = { expandedIds[entry.id] = !isExpanded },
                             onToggleBookmark = { onToggleBookmark(entry.id) },
+                            onUnlinkFolder = onUnlinkFromFolder?.let { cb ->
+                                { fid -> cb(entry.id, fid) }
+                            },
                             onDelete = { pendingDeleteEntry = entry }
                         )
                     }
@@ -2352,6 +2721,8 @@ private fun VocabularyWordExpandableCard(
     entry: VocabularyEntry,
     srsStatus: FlashcardSrsStatus,
     sourceDeckTitle: String? = null,
+    assignedFolders: List<Pair<String, String>> = emptyList(),
+    activeCustomFolderId: String? = null,
     speakLanguage: String = "English",
     preferredEnglishVariant: String = VocabularyLanguageVariants.DEFAULT_ENGLISH_VARIANT,
     ttsSpeaker: VocabularyTtsSpeaker,
@@ -2360,6 +2731,7 @@ private fun VocabularyWordExpandableCard(
     colors: ExamColorPalette,
     onToggleExpand: () -> Unit,
     onToggleBookmark: () -> Unit,
+    onUnlinkFolder: ((folderId: String) -> Unit)? = null,
     onDelete: () -> Unit
 ) {
     val (statusBg, statusFg) = when (srsStatus) {
@@ -2407,6 +2779,19 @@ private fun VocabularyWordExpandableCard(
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = colors.inkMuted,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                )
+                            }
+                        }
+                        if (entry.glossaryDetails.categoryLabel.isNotBlank()) {
+                            Surface(shape = RoundedCornerShape(5.dp), color = colors.tealLight.copy(alpha = 0.75f)) {
+                                Text(
+                                    text = entry.glossaryDetails.categoryLabel,
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.tealDark,
                                     maxLines = 1,
                                     softWrap = false,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
@@ -2484,6 +2869,50 @@ private fun VocabularyWordExpandableCard(
                         tint = colors.inkMuted,
                         modifier = Modifier.size(20.dp)
                     )
+                }
+            }
+
+            if (assignedFolders.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    assignedFolders.forEach { (fId, breadcrumb) ->
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = colors.surfaceVariant.copy(alpha = 0.7f),
+                            border = BorderStroke(0.6.dp, colors.borderLight)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(Icons.Default.Folder, contentDescription = null, tint = colors.tealDark, modifier = Modifier.size(12.dp))
+                                Text(
+                                    text = breadcrumb,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colors.inkBold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                if (onUnlinkFolder != null) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Unlink from $breadcrumb",
+                                        tint = colors.inkMuted,
+                                        modifier = Modifier
+                                            .size(14.dp)
+                                            .clickable { onUnlinkFolder(fId) }
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -2588,8 +3017,23 @@ private fun VocabularyWordExpandableCard(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
+                        if (activeCustomFolderId != null && onUnlinkFolder != null) {
+                            TextButton(
+                                onClick = { onUnlinkFolder(activeCustomFolderId) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Icon(Icons.Default.LinkOff, contentDescription = null, tint = colors.amber, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Unlink from Folder", fontSize = 11.5.sp, color = colors.amber, fontWeight = FontWeight.SemiBold)
+                            }
+                        } else {
+                            Spacer(modifier = Modifier.width(1.dp))
+                        }
+
                         TextButton(
                             onClick = onDelete,
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),

@@ -545,6 +545,9 @@ internal object WebVaultBridge {
             vpObj.optJSONObject("wotdStates")?.let { put("languageWordOfTheDayStatesJson", it.toString()) }
             vpObj.optJSONArray("headwordInbox")?.let { put("headwordInboxJson", it.toString()) }
             vpObj.optJSONArray("dismissedHeadwords")?.let { put("dismissedWordKeysJson", it.toString()) }
+            vpObj.optJSONArray("vocabCategorizationExclusions")?.let {
+                put("vocabCategorizationExclusionsJson", it.toString())
+            }
         }
         VaultArchiveEngine.applyVocabularyFieldsPublic(compatVocabObj, appPrefs, overwriteAll, mergeAppSettings)
         VocabularyRepository.replaceSnapshot(

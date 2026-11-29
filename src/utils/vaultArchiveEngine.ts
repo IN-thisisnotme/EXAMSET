@@ -14,6 +14,7 @@ import type {
   LanguageWordOfTheDayState,
   PromptPreset,
   StudyNoteRecord,
+  VocabularyCategorizationExclusion,
   VocabularyDeck,
   VocabularyEntry,
   VocabularyEntryFolderLink,
@@ -22,6 +23,7 @@ import type {
 } from '../types/phase4';
 import {
   mergeEntryFolderLinksForRestore,
+  mergeExclusionsForRestore,
   mergeGlossaryDetails,
   mergeVocabularyFoldersForRestore,
 } from './vocabularyFolderUtils';
@@ -42,16 +44,18 @@ import {
   EMPTY_BRAIN_LAB_STATS,
 } from '../types/phase5';
 import { mergeBrainLabStats } from './brainLabEngines';
-import { sha256HexSync } from './sha256Sync';
-import { isZipBytes, MAX_ZIP_TOTAL_BYTES } from './zipArchiveHelper';
+import { sha256HexBytesSync, sha256HexSync } from './sha256Sync';
+import { isZipBytes, MAX_ZIP_ENTRY_BYTES, MAX_ZIP_TOTAL_BYTES } from './zipArchiveHelper';
 import {
   buildAndroidZipVaultArchive,
   inspectAndroidZipBytes,
 } from './androidZipVaultBridge';
 
-export { sha256HexSync, buildAndroidZipVaultArchive, inspectAndroidZipBytes };
+export { sha256HexBytesSync, sha256HexSync, buildAndroidZipVaultArchive, inspectAndroidZipBytes };
 
 export const MAX_JSON_IMPORT_BYTES = 64 * 1024 * 1024;
+export const MAX_TEXT_BACKUP_BYTES = MAX_ZIP_ENTRY_BYTES;
+export const MAX_ZIP_BACKUP_BYTES = MAX_ZIP_TOTAL_BYTES;
 
 export interface WorkspaceBackupState {
   papers: QuestionPaper[];
@@ -64,6 +68,7 @@ export interface WorkspaceBackupState {
   vocabDecks: VocabularyDeck[];
   vocabFolders?: VocabularyFolder[];
   vocabEntryFolderLinks?: VocabularyEntryFolderLink[];
+  vocabCategorizationExclusions?: VocabularyCategorizationExclusion[];
   vocabSrs: Record<string, Record<string, FlashcardSrsState>>;
   englishVariant: string;
   headwordInbox: HeadwordQueueItem[];
@@ -94,6 +99,7 @@ export interface VaultArchiveDocument {
       decks: VocabularyDeck[];
       vocabFolders?: VocabularyFolder[];
       vocabEntryFolderLinks?: VocabularyEntryFolderLink[];
+      vocabCategorizationExclusions?: VocabularyCategorizationExclusion[];
       srs: Record<string, Record<string, FlashcardSrsState>>;
       englishVariant: string;
       headwordInbox: HeadwordQueueItem[];
@@ -214,6 +220,7 @@ export function buildVaultArchive(
   const normalizedNotes = state.studyNotes.map(normalizeStudyNoteForBackup);
   const vocabFolders = state.vocabFolders || [];
   const vocabEntryFolderLinks = state.vocabEntryFolderLinks || [];
+  const vocabCategorizationExclusions = state.vocabCategorizationExclusions || [];
   const sections: VaultArchiveDocument['sections'] = {
     papers: state.papers,
     folders: state.folders,
@@ -224,6 +231,7 @@ export function buildVaultArchive(
       decks: state.vocabDecks,
       ...(vocabFolders.length > 0 ? { vocabFolders } : {}),
       ...(vocabEntryFolderLinks.length > 0 ? { vocabEntryFolderLinks } : {}),
+      ...(vocabCategorizationExclusions.length > 0 ? { vocabCategorizationExclusions } : {}),
       srs: state.vocabSrs,
       englishVariant: state.englishVariant,
       headwordInbox: state.headwordInbox,
@@ -555,6 +563,7 @@ export function applyVaultRestoreToState(
       vocabDecks: s.vocabulary?.decks || [],
       vocabFolders: s.vocabulary?.vocabFolders || [],
       vocabEntryFolderLinks: s.vocabulary?.vocabEntryFolderLinks || [],
+      vocabCategorizationExclusions: s.vocabulary?.vocabCategorizationExclusions || [],
       vocabSrs: s.vocabulary?.srs || {},
       englishVariant: s.vocabulary?.englishVariant || 'UK',
       headwordInbox: s.vocabulary?.headwordInbox || [],
@@ -793,6 +802,12 @@ export function applyVaultRestoreToState(
     validVocabFolderIds
   );
 
+  const mergedVocabExclusions = mergeExclusionsForRestore(
+    current.vocabCategorizationExclusions || [],
+    s.vocabulary?.vocabCategorizationExclusions || [],
+    entryIdRemap
+  );
+
   const mergedVocabSrs: Record<string, Record<string, FlashcardSrsState>> = {};
   for (const [deckId, map] of Object.entries(current.vocabSrs)) {
     mergedVocabSrs[deckId] = { ...map };
@@ -869,6 +884,7 @@ export function applyVaultRestoreToState(
     vocabDecks: deckList,
     vocabFolders: mergedVocabFolders,
     vocabEntryFolderLinks: mergedVocabLinks,
+    vocabCategorizationExclusions: mergedVocabExclusions,
     vocabSrs: mergedVocabSrs,
     englishVariant: current.englishVariant || s.vocabulary?.englishVariant || 'UK',
     headwordInbox: Array.from(inboxMap.values()),

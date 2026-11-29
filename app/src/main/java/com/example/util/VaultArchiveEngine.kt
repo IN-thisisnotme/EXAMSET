@@ -1233,6 +1233,13 @@ object VaultArchiveEngine {
             put("vocabReminderEnabled", appPrefs.isVocabularyReminderEnabled())
             put("headwordInboxJson", appPrefs.getHeadwordInboxRawJson())
             put("dismissedWordKeysJson", appPrefs.getDismissedWordKeysRawJson())
+            val exclusions = appPrefs.getVocabCategorizationExclusions()
+            if (exclusions.isNotEmpty()) {
+                put(
+                    "vocabCategorizationExclusionsJson",
+                    com.example.model.VocabularyCategorizationExclusion.serializeList(exclusions)
+                )
+            }
         }.toString()
     }
 
@@ -1310,6 +1317,13 @@ object VaultArchiveEngine {
             put("vocabReminderEnabled", appPrefs.isVocabularyReminderEnabled())
             put("headwordInboxJson", appPrefs.getHeadwordInboxRawJson())
             put("dismissedWordKeysJson", appPrefs.getDismissedWordKeysRawJson())
+            val vocabExclusions = appPrefs.getVocabCategorizationExclusions()
+            if (vocabExclusions.isNotEmpty()) {
+                put(
+                    "vocabCategorizationExclusionsJson",
+                    com.example.model.VocabularyCategorizationExclusion.serializeList(vocabExclusions)
+                )
+            }
             put("examCountdownsJson", appPrefs.getExamCountdownsRawJson())
             put("studyTodosJson", appPrefs.getStudyTodosRawJson())
             put("pomodoroPreset", appPrefs.getPomodoroPresetName())
@@ -1921,6 +1935,24 @@ object VaultArchiveEngine {
             } else if (incomingKeys.isNotEmpty()) {
                 val current = appPrefs.getDismissedWordKeys()
                 appPrefs.saveDismissedWordKeys(current + incomingKeys)
+            }
+        }
+
+        val incomingExclusionsRaw = obj.optString("vocabCategorizationExclusionsJson", "")
+        if (overwriteAll) {
+            val incomingExclusions = if (incomingExclusionsRaw.isNotBlank()) {
+                com.example.model.VocabularyCategorizationExclusion.deserializeList(incomingExclusionsRaw)
+            } else emptyList()
+            appPrefs.saveVocabCategorizationExclusions(incomingExclusions)
+        } else if (incomingExclusionsRaw.isNotBlank()) {
+            val incomingExclusions = com.example.model.VocabularyCategorizationExclusion.deserializeList(incomingExclusionsRaw)
+            if (incomingExclusions.isNotEmpty()) {
+                val mergedExclusions = com.example.model.VocabularyCategorizationExclusion.mergeForRestore(
+                    existing = appPrefs.getVocabCategorizationExclusions(),
+                    incoming = incomingExclusions,
+                    entryIdRemap = entryIdRemap
+                )
+                appPrefs.saveVocabCategorizationExclusions(mergedExclusions)
             }
         }
     }

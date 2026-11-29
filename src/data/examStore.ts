@@ -14,6 +14,7 @@ import {
   LanguageWordOfTheDayState,
   PromptPreset,
   StudyNoteRecord,
+  VocabularyCategorizationExclusion,
   VocabularyDeck,
   VocabularyEntryFolderLink,
   VocabularyFolder,
@@ -57,6 +58,7 @@ const KEYS = {
   VOCAB_SRS: 'examset_vocab_srs_v1',
   VOCAB_FOLDERS: 'examset_vocab_folders_v1',
   VOCAB_ENTRY_LINKS: 'examset_vocab_entry_links_v1',
+  VOCAB_CATEGORIZATION_EXCLUSIONS: 'examset_vocab_categorization_exclusions_v1',
   VOCAB_VARIANT: 'examset_vocab_variant_v1',
   HEADWORD_INBOX: 'examset_headword_inbox_v1',
   HEADWORD_DISMISSED: 'examset_headword_dismissed_v1',
@@ -590,7 +592,15 @@ export const ExamStore = {
     const legacyFolders = safeReadJson<VocabularyFolder[] | null>(KEYS.VOCAB_FOLDERS, null) || [];
     const legacyLinks = safeReadJson<VocabularyEntryFolderLink[] | null>(KEYS.VOCAB_ENTRY_LINKS, null) || [];
     const legacySrs = safeReadJson<Record<string, Record<string, FlashcardSrsState>>>(KEYS.VOCAB_SRS, {});
-    return VocabIdbStore.hydrateWithMigration(legacyDecks, legacyFolders, legacyLinks, legacySrs);
+    const legacyExclusions =
+      safeReadJson<VocabularyCategorizationExclusion[] | null>(KEYS.VOCAB_CATEGORIZATION_EXCLUSIONS, null) || [];
+    return VocabIdbStore.hydrateWithMigration(
+      legacyDecks,
+      legacyFolders,
+      legacyLinks,
+      legacySrs,
+      legacyExclusions
+    );
   },
 
   loadVocabDecks(_seedDecks: VocabularyDeck[] = []): VocabularyDeck[] {
@@ -633,6 +643,16 @@ export const ExamStore = {
       if (idx) return idx.links;
     }
     return safeReadJson<VocabularyEntryFolderLink[]>(KEYS.VOCAB_ENTRY_LINKS, []);
+  },
+
+  saveVocabFolders(folders: VocabularyFolder[]): void {
+    const idx = getCachedVocabIndex();
+    this.saveVocabFoldersAndLinks(folders, idx?.links || this.loadVocabEntryFolderLinks());
+  },
+
+  saveVocabEntryFolderLinks(links: VocabularyEntryFolderLink[]): void {
+    const idx = getCachedVocabIndex();
+    this.saveVocabFoldersAndLinks(idx?.folders || this.loadVocabFolders(), links);
   },
 
   saveVocabFoldersAndLinks(
@@ -694,20 +714,58 @@ export const ExamStore = {
     safeWriteJson(KEYS.VOCAB_SRS, fullSrsMap);
   },
 
+  loadVocabCategorizationExclusions(): VocabularyCategorizationExclusion[] {
+    if (isVocabIdbHydrated()) {
+      const idx = getCachedVocabIndex();
+      if (idx) return idx.categorizationExclusions;
+    }
+    return safeReadJson<VocabularyCategorizationExclusion[]>(
+      KEYS.VOCAB_CATEGORIZATION_EXCLUSIONS,
+      []
+    );
+  },
+
+  saveVocabCategorizationExclusions(items: VocabularyCategorizationExclusion[]): void {
+    const idx = getCachedVocabIndex();
+    buildVocabMemoryIndex(
+      idx?.decks || this.loadVocabDecks(),
+      idx?.folders || this.loadVocabFolders(),
+      idx?.links || this.loadVocabEntryFolderLinks(),
+      idx?.srsByDeck || this.loadVocabSrs(),
+      items
+    );
+    void VocabIdbStore.saveCategorizationExclusions(items).catch((err) =>
+      console.warn('VocabIdbStore saveCategorizationExclusions failed:', err)
+    );
+    safeWriteJson(KEYS.VOCAB_CATEGORIZATION_EXCLUSIONS, items);
+  },
+
   replaceVocabSnapshot(
     decks: VocabularyDeck[],
     folders: VocabularyFolder[],
     links: VocabularyEntryFolderLink[],
-    srsMap: Record<string, Record<string, FlashcardSrsState>>
+    srsMap: Record<string, Record<string, FlashcardSrsState>>,
+    categorizationExclusions?: VocabularyCategorizationExclusion[]
   ): void {
-    buildVocabMemoryIndex(decks, folders, links, srsMap);
-    void VocabIdbStore.replaceSnapshotInDb(null, decks, folders, links, srsMap, true).catch((err) =>
+    const resolvedExclusions =
+      categorizationExclusions ?? this.loadVocabCategorizationExclusions();
+    buildVocabMemoryIndex(decks, folders, links, srsMap, resolvedExclusions);
+    void VocabIdbStore.replaceSnapshotInDb(
+      null,
+      decks,
+      folders,
+      links,
+      srsMap,
+      true,
+      resolvedExclusions
+    ).catch((err) =>
       console.warn('VocabIdbStore replaceSnapshotInDb failed:', err)
     );
     safeWriteJson(KEYS.VOCAB_DECKS, decks);
     safeWriteJson(KEYS.VOCAB_FOLDERS, folders);
     safeWriteJson(KEYS.VOCAB_ENTRY_LINKS, links);
     safeWriteJson(KEYS.VOCAB_SRS, srsMap);
+    safeWriteJson(KEYS.VOCAB_CATEGORIZATION_EXCLUSIONS, resolvedExclusions);
   },
 
   loadEnglishVariant(): string {

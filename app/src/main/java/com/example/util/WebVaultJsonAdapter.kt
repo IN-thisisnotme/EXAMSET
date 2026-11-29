@@ -804,6 +804,25 @@ object WebVaultJsonAdapter {
                 appPrefs.saveDismissedWordKeys(appPrefs.getDismissedWordKeys() + incomingKeys)
             }
         }
+
+        val exclusionsArr = vocabSec.optJSONArray("vocabCategorizationExclusions")
+        if (overwriteAll) {
+            val incomingExclusions = if (exclusionsArr != null) {
+                com.example.model.VocabularyCategorizationExclusion.deserializeList(exclusionsArr.toString())
+            } else emptyList()
+            appPrefs.saveVocabCategorizationExclusions(incomingExclusions)
+        } else if (exclusionsArr != null) {
+            val incomingExclusions = com.example.model.VocabularyCategorizationExclusion.deserializeList(exclusionsArr.toString())
+            if (incomingExclusions.isNotEmpty()) {
+                appPrefs.saveVocabCategorizationExclusions(
+                    com.example.model.VocabularyCategorizationExclusion.mergeForRestore(
+                        existing = appPrefs.getVocabCategorizationExclusions(),
+                        incoming = incomingExclusions,
+                        entryIdRemap = entryIdRemap
+                    )
+                )
+            }
+        }
     }
 
     private fun restoreWebPresetsAndSettings(

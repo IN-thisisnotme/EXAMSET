@@ -225,17 +225,20 @@ data class VocabularyEntryFolderLink(
 }
 
 object VocabularyFolderPathHelper {
+    const val MAX_FOLDER_DEPTH = 6
     private val DELIMITER_REGEX = Regex("\\s*(?:>|»|->|/)\\s*")
 
-    fun parseSegments(rawPath: String): List<String> {
+    fun parseSegments(rawPath: String, maxDepth: Int = MAX_FOLDER_DEPTH): List<String> {
         val cleaned = rawPath.trim().replace(DELIMITER_REGEX, " > ")
         if (cleaned.isBlank()) return emptyList()
         return cleaned.split(">")
             .map { it.trim().replace(Regex("\\s+"), " ") }
             .filter { it.isNotBlank() }
+            .take(maxDepth.coerceAtLeast(1))
     }
 
-    fun normalizeDisplayPath(rawPath: String): String = parseSegments(rawPath).joinToString(" > ")
+    fun normalizeDisplayPath(rawPath: String, maxDepth: Int = MAX_FOLDER_DEPTH): String =
+        parseSegments(rawPath, maxDepth).joinToString(" > ")
 
     fun foldPluralSegmentForCanonicalKey(segment: String): String {
         val lower = segment.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
@@ -361,4 +364,108 @@ data class CompiledVocabularyFolderTree(
     val folderNotesByEntryId: Map<String, List<Pair<String, String>>>,
     val unlinkedUniqueWords: Int
 )
+
+/**
+ * Persisted exclusion lock for words deemed uncategorizable for topic folders.
+ * Prevents future AI categorization prompts from re-querying discarded words
+ * unless explicitly unlocked via user recheck permission.
+ * Discarding only excludes from topic folders; A1–C2 decks, SM-2 SRS & WOTD remain untouched.
+ */
+data class VocabularyCategorizationExclusion(
+    val id: String = UUID.randomUUID().toString(),
+    val entryId: String = "",
+    val language: String = "English",
+    val wordKey: String,
+    val word: String,
+    val reason: String = "",
+    val discardedAt: Long = System.currentTimeMillis(),
+    val recheckCount: Int = 0
+) {
+    fun canonicalKey(): String {
+        val lang = language.trim().ifBlank { "English" }.lowercase(Locale.ROOT)
+        val wKey = wordKey.trim().lowercase(Locale.ROOT).ifBlank { entryId.trim().lowercase(Locale.ROOT) }
+        return "$lang|$wKey"
+    }
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("id", id)
+        if (entryId.isNotBlank()) put("entryId", entryId)
+        put("language", language.trim().ifBlank { "English" })
+        put("wordKey", wordKey.trim())
+        put("word", word.trim())
+        if (reason.isNotBlank()) put("reason", reason.trim())
+        put("discardedAt", discardedAt)
+        put("recheckCount", recheckCount)
+    }
+
+    companion object {
+        fun fromJson(obj: JSONObject?): VocabularyCategorizationExclusion? {
+            if (obj == null) return null
+            val word = obj.optString("word", "").trim()
+            val rawWordKey = obj.optString("wordKey", "").trim()
+            val entryId = obj.optString("entryId", "").trim()
+            val wordKey = rawWordKey.ifBlank { VocabularyEntry.normalizeVocabularyWordKey(word) }
+            if (wordKey.isBlank() && entryId.isBlank()) return null
+            val now = System.currentTimeMillis()
+            return VocabularyCategorizationExclusion(
+                id = obj.optString("id", "").trim().ifBlank { UUID.randomUUID().toString() },
+                entryId = entryId,
+                language = obj.optString("language", "English").trim().ifBlank { "English" },
+                wordKey = wordKey,
+                word = word.ifBlank { wordKey },
+                reason = obj.optString("reason", "").trim(),
+                discardedAt = obj.optLong("discardedAt", now).takeIf { it > 0L } ?: now,
+                recheckCount = obj.optInt("recheckCount", 0).coerceAtLeast(0)
+            )
+        }
+
+        fun serializeList(items: List<VocabularyCategorizationExclusion>): String {
+            val arr = JSONArray()
+            items.forEach { arr.put(it.toJson()) }
+            return arr.toString()
+        }
+
+        fun deserializeList(raw: String?): List<VocabularyCategorizationExclusion> {
+            if (raw.isNullOrBlank()) return emptyList()
+            return runCatching {
+                val arr = JSONArray(raw)
+                buildList {
+                    for (i in 0 until arr.length()) {
+                        fromJson(arr.optJSONObject(i))?.let { add(it) }
+                    }
+                }
+            }.getOrDefault(emptyList())
+        }
+
+        fun mergeForRestore(
+            existing: List<VocabularyCategorizationExclusion>,
+            incoming: List<VocabularyCategorizationExclusion>,
+            entryIdRemap: Map<String, String> = emptyMap()
+        ): List<VocabularyCategorizationExclusion> {
+            val map = linkedMapOf<String, VocabularyCategorizationExclusion>()
+            existing.forEach { item ->
+                map[item.canonicalKey()] = item
+            }
+            incoming.forEach { rawInc ->
+                val remappedEntryId = rawInc.entryId.takeIf { it.isNotBlank() }?.let { entryIdRemap[it] ?: it }.orEmpty()
+                val inc = if (remappedEntryId != rawInc.entryId) rawInc.copy(entryId = remappedEntryId) else rawInc
+                val key = inc.canonicalKey()
+                val cur = map[key]
+                map[key] = if (cur == null) {
+                    inc
+                } else {
+                    val preferInc = inc.discardedAt > cur.discardedAt
+                    cur.copy(
+                        entryId = cur.entryId.ifBlank { inc.entryId },
+                        word = cur.word.ifBlank { inc.word },
+                        reason = if (preferInc) inc.reason.ifBlank { cur.reason } else cur.reason.ifBlank { inc.reason },
+                        discardedAt = maxOf(cur.discardedAt, inc.discardedAt),
+                        recheckCount = maxOf(cur.recheckCount, inc.recheckCount)
+                    )
+                }
+            }
+            return map.values.sortedByDescending { it.discardedAt }
+        }
+    }
+}
 
