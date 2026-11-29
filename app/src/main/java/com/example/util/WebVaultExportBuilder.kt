@@ -9,6 +9,7 @@ import com.example.data.ExamSetPreferences
 import com.example.data.PaperEntity
 import com.example.data.StudyNoteEntity
 import com.example.data.ThemePreferences
+import com.example.data.VocabularyRepository
 import com.example.data.toQuestionPaper
 import com.example.model.BackupCounts
 import com.example.model.MsqScoringPolicy
@@ -43,7 +44,11 @@ object WebVaultExportBuilder {
         }
         val attempts = paperDao.getAllAttemptsOnce()
         val analytics = paperDao.getAllDailyAnalyticsOnce()
-        val vocabDecks = appPrefs.getVocabularyDecks()
+        val vocabSnapshot = VocabularyRepository.loadSnapshot(db, appPrefs)
+        val vocabDecks = vocabSnapshot.decks
+        val vocabFolders = vocabSnapshot.folders
+        val vocabLinks = vocabSnapshot.links
+        val vocabSrsByDeck = vocabSnapshot.srsByDeck
         val promptPresets = appPrefs.getPromptPresets()
         val countdowns = appPrefs.getExamCountdowns()
         val todos = appPrefs.getStudyTodos()
@@ -136,9 +141,7 @@ object WebVaultExportBuilder {
         val vocabDecksArr = JSONArray().apply {
             vocabDecks.forEach { deck -> put(deck.toJson()) }
         }
-        val vocabSrsObj = runCatching {
-            JSONObject(appPrefs.getVocabularySrsRawJson().ifBlank { "{}" })
-        }.getOrDefault(JSONObject())
+        val vocabSrsObj = VaultArchiveEngine.serializeVocabSrsToJsonObject(vocabSrsByDeck)
         val headwordArr = runCatching {
             JSONArray(appPrefs.getHeadwordInboxRawJson().ifBlank { "[]" })
         }.getOrDefault(JSONArray())
@@ -152,6 +155,12 @@ object WebVaultExportBuilder {
         val vocabularySection = JSONObject().apply {
             put("vocabDecks", vocabDecksArr)
             put("vocabSrs", vocabSrsObj)
+            if (vocabFolders.isNotEmpty()) {
+                put("vocabFolders", JSONArray().apply { vocabFolders.forEach { put(it.toJson()) } })
+            }
+            if (vocabLinks.isNotEmpty()) {
+                put("vocabEntryFolderLinks", JSONArray().apply { vocabLinks.forEach { put(it.toJson()) } })
+            }
             put("englishVariant", appPrefs.getPreferredEnglishVariant())
             put("headwordInbox", headwordArr)
             put("dismissedHeadwords", dismissedArr)

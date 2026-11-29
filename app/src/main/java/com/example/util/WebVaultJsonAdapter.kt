@@ -12,6 +12,7 @@ import com.example.data.PaperEntity
 import com.example.data.StudyNoteEntity
 import com.example.data.ThemeMode
 import com.example.data.ThemePreferences
+import com.example.data.VocabularyRepository
 import com.example.model.BackupCounts
 import com.example.model.BackupManifest
 import com.example.model.BrainLabSettings
@@ -36,6 +37,9 @@ import com.example.model.StudyTodoItem
 import com.example.model.TodoLinkType
 import com.example.model.TodoPriority
 import com.example.model.VocabularyDeck
+import com.example.model.VocabularyEntryFolderLink
+import com.example.model.VocabularyFolder
+import com.example.model.VocabularyFolderPathHelper
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -125,7 +129,7 @@ object WebVaultJsonAdapter {
             ?: coursesObj?.length() ?: 0
 
         val vocabSec = sectionsObj.optJSONObject("vocabulary")
-        val vocabDecksArr = vocabSec?.optJSONArray("vocabDecks")
+        val vocabDecksArr = vocabSec?.optJSONArray("vocabDecks") ?: vocabSec?.optJSONArray("decks")
         var detectedWords = c.optInt("vocabWordsCount", 0)
         if (detectedWords == 0 && vocabDecksArr != null) {
             for (i in 0 until vocabDecksArr.length()) {
@@ -378,6 +382,16 @@ object WebVaultJsonAdapter {
             syncSettings = syncSettings,
             paperIdByWebId = paperIdByWebId,
             noteIdByWebId = noteIdByWebId
+        )
+
+        VocabularyRepository.replaceSnapshot(
+            db = db,
+            appPrefs = appPrefs,
+            decks = appPrefs.getVocabularyDecks(),
+            folders = appPrefs.getVocabularyFolders(),
+            links = appPrefs.getVocabularyEntryFolderLinks(),
+            srsByDeck = appPrefs.getAllVocabularySrsMaps(),
+            mirrorToPrefs = false
         )
 
         val currentDecks = appPrefs.getVocabularyDecks()
@@ -679,7 +693,25 @@ object WebVaultJsonAdapter {
 
         val deckIdRemap = mutableMapOf<String, String>()
         val entryIdRemap = mutableMapOf<String, String>()
-        val decksArr = vocabSec.optJSONArray("vocabDecks")
+        val folderIdRemap = mutableMapOf<String, String>()
+
+        val foldersArr = vocabSec.optJSONArray("vocabFolders")
+        if (overwriteAll) {
+            val incomingFolders = if (foldersArr != null) VocabularyFolder.deserializeList(foldersArr.toString()) else emptyList()
+            appPrefs.saveVocabularyFolders(incomingFolders)
+        } else if (foldersArr != null) {
+            val incomingFolders = VocabularyFolder.deserializeList(foldersArr.toString())
+            if (incomingFolders.isNotEmpty()) {
+                val mergedFolders = VocabularyFolderPathHelper.mergeFoldersForRestore(
+                    existing = appPrefs.getVocabularyFolders(),
+                    incoming = incomingFolders,
+                    folderIdRemap = folderIdRemap
+                )
+                appPrefs.saveVocabularyFolders(mergedFolders)
+            }
+        }
+
+        val decksArr = vocabSec.optJSONArray("vocabDecks") ?: vocabSec.optJSONArray("decks")
         if (decksArr != null) {
             val incomingDecks = VocabularyDeck.deserializeList(decksArr.toString())
             if (overwriteAll) {
@@ -690,13 +722,32 @@ object WebVaultJsonAdapter {
                         existingDecks = appPrefs.getVocabularyDecks(),
                         incomingDecks = incomingDecks,
                         deckIdRemap = deckIdRemap,
-                        entryIdRemap = entryIdRemap
+                        entryIdRemap = entryIdRemap,
+                        folderIdRemap = folderIdRemap
                     )
                 )
             }
         }
 
-        val srsObj = vocabSec.optJSONObject("vocabSrs")
+        val linksArr = vocabSec.optJSONArray("vocabEntryFolderLinks")
+        if (overwriteAll) {
+            val incomingLinks = if (linksArr != null) VocabularyEntryFolderLink.deserializeList(linksArr.toString()) else emptyList()
+            appPrefs.saveVocabularyEntryFolderLinks(incomingLinks)
+        } else if (linksArr != null) {
+            val incomingLinks = VocabularyEntryFolderLink.deserializeList(linksArr.toString())
+            if (incomingLinks.isNotEmpty()) {
+                appPrefs.saveVocabularyEntryFolderLinks(
+                    VocabularyFolderPathHelper.mergeEntryFolderLinksForRestore(
+                        existing = appPrefs.getVocabularyEntryFolderLinks(),
+                        incoming = incomingLinks,
+                        entryIdRemap = entryIdRemap,
+                        folderIdRemap = folderIdRemap
+                    )
+                )
+            }
+        }
+
+        val srsObj = vocabSec.optJSONObject("vocabSrs") ?: vocabSec.optJSONObject("srs")
         if (srsObj != null) {
             val incomingSrs = appPrefs.parseVocabSrsRootJson(srsObj.toString())
             if (overwriteAll) {

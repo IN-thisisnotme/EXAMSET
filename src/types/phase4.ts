@@ -304,6 +304,34 @@ export interface VocabularyExample {
   translation: string;
 }
 
+export interface VocabularyGlossaryDetails {
+  categoryLabel?: string;
+  domain?: string;
+  attributes?: Record<string, string>;
+  relatedTerms?: string[];
+}
+
+export interface VocabularyFolder {
+  id: string;
+  language: string;
+  parentId: string | null;
+  name: string;
+  canonicalPathKey: string;
+  aliases?: string[];
+  description?: string;
+  sortOrder?: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface VocabularyEntryFolderLink {
+  entryId: string;
+  folderId: string;
+  isPrimary?: boolean;
+  folderNote?: string;
+  assignedAt: number;
+}
+
 export interface VocabularyEntry {
   id: string;
   word: string;
@@ -322,6 +350,8 @@ export interface VocabularyEntry {
   collocations: string[];
   usageNote: string;
   isBookmarked: boolean;
+  folderIds?: string[];
+  glossaryDetails?: VocabularyGlossaryDetails;
   createdAt: number;
   updatedAt: number;
 }

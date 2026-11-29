@@ -329,6 +329,8 @@ data class VocabularyEntry(
     val collocations: List<String> = emptyList(),
     val usageNote: String = "",
     val isBookmarked: Boolean = false,
+    val folderIds: List<String> = emptyList(),
+    val glossaryDetails: VocabularyGlossaryDetails = VocabularyGlossaryDetails(),
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 ) {
@@ -370,6 +372,13 @@ data class VocabularyEntry(
         put("collocations", JSONArray().apply { collocations.forEach { put(it) } })
         put("usageNote", usageNote.trim())
         put("isBookmarked", isBookmarked)
+        val cleanFolderIds = folderIds.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        if (cleanFolderIds.isNotEmpty()) {
+            put("folderIds", JSONArray().apply { cleanFolderIds.forEach { put(it) } })
+        }
+        if (!glossaryDetails.isEmpty()) {
+            put("glossaryDetails", glossaryDetails.toJson())
+        }
         put("createdAt", createdAt)
         put("updatedAt", updatedAt)
     }
@@ -438,6 +447,8 @@ data class VocabularyEntry(
                 collocations = parseStringList(obj.optJSONArray("collocations")),
                 usageNote = obj.optString("usageNote", "").trim(),
                 isBookmarked = obj.optBoolean("isBookmarked", false),
+                folderIds = parseStringList(obj.optJSONArray("folderIds")).distinct(),
+                glossaryDetails = VocabularyGlossaryDetails.fromJson(obj.optJSONObject("glossaryDetails")),
                 createdAt = obj.optLong("createdAt", System.currentTimeMillis()),
                 updatedAt = obj.optLong("updatedAt", System.currentTimeMillis())
             )

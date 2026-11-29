@@ -12,6 +12,7 @@ import com.example.data.PaperEntity
 import com.example.data.StudyNoteEntity
 import com.example.data.ThemeMode
 import com.example.data.ThemePreferences
+import com.example.data.VocabularyRepository
 import com.example.model.BackupCounts
 import com.example.model.BackupManifest
 import com.example.model.BrainLabSettings
@@ -534,7 +535,9 @@ internal object WebVaultBridge {
         // 3. Vocabulary & Prompt Presets
         val vpObj = sections.optJSONObject("vocabAndPresets") ?: JSONObject()
         val compatVocabObj = JSONObject().apply {
+            vpObj.optJSONArray("vocabFolders")?.let { put("vocabularyFoldersJson", it.toString()) }
             vpObj.optJSONArray("vocabDecks")?.let { put("vocabularyDecksJson", it.toString()) }
+            vpObj.optJSONArray("vocabEntryFolderLinks")?.let { put("vocabularyEntryFolderLinksJson", it.toString()) }
             vpObj.optJSONObject("vocabSrs")?.let { put("vocabularySrsJson", it.toString()) }
             vpObj.optString("englishVariant", "").takeIf { it.isNotBlank() }?.let {
                 put("preferredEnglishVariant", it)
@@ -544,6 +547,15 @@ internal object WebVaultBridge {
             vpObj.optJSONArray("dismissedHeadwords")?.let { put("dismissedWordKeysJson", it.toString()) }
         }
         VaultArchiveEngine.applyVocabularyFieldsPublic(compatVocabObj, appPrefs, overwriteAll, mergeAppSettings)
+        VocabularyRepository.replaceSnapshot(
+            db = db,
+            appPrefs = appPrefs,
+            decks = appPrefs.getVocabularyDecks(),
+            folders = appPrefs.getVocabularyFolders(),
+            links = appPrefs.getVocabularyEntryFolderLinks(),
+            srsByDeck = appPrefs.getAllVocabularySrsMaps(),
+            mirrorToPrefs = false
+        )
 
         val presetsArr = vpObj.optJSONArray("promptPresets")
         if (presetsArr != null) {

@@ -16,8 +16,15 @@ import type {
   StudyNoteRecord,
   VocabularyDeck,
   VocabularyEntry,
+  VocabularyEntryFolderLink,
   VocabularyExample,
+  VocabularyFolder,
 } from '../types/phase4';
+import {
+  mergeEntryFolderLinksForRestore,
+  mergeGlossaryDetails,
+  mergeVocabularyFoldersForRestore,
+} from './vocabularyFolderUtils';
 import type {
   BackupCounts,
   BackupManifest,
@@ -55,6 +62,8 @@ export interface WorkspaceBackupState {
   studyNotes: StudyNoteRecord[];
   knowledgeCourses?: KnowledgeCoursesMap;
   vocabDecks: VocabularyDeck[];
+  vocabFolders?: VocabularyFolder[];
+  vocabEntryFolderLinks?: VocabularyEntryFolderLink[];
   vocabSrs: Record<string, Record<string, FlashcardSrsState>>;
   englishVariant: string;
   headwordInbox: HeadwordQueueItem[];
@@ -83,6 +92,8 @@ export interface VaultArchiveDocument {
     studyNotes: StudyNoteRecord[];
     vocabulary: {
       decks: VocabularyDeck[];
+      vocabFolders?: VocabularyFolder[];
+      vocabEntryFolderLinks?: VocabularyEntryFolderLink[];
       srs: Record<string, Record<string, FlashcardSrsState>>;
       englishVariant: string;
       headwordInbox: HeadwordQueueItem[];
@@ -185,6 +196,9 @@ export function computeBackupCounts(state: WorkspaceBackupState): BackupCounts {
     analyticsDaysCount: Object.keys(state.dailyAnalytics).length,
     vocabDecksCount: state.vocabDecks.length,
     vocabWordsCount: state.vocabDecks.reduce((sum, d) => sum + d.entries.length, 0),
+    ...(state.vocabFolders && state.vocabFolders.length > 0
+      ? { vocabFoldersCount: state.vocabFolders.length }
+      : {}),
     promptPresetsCount: state.promptPresets.length,
     todosCount: state.studyTodos.length,
     countdownsCount: state.countdowns.length,
@@ -198,6 +212,8 @@ export function buildVaultArchive(
 ): { document: VaultArchiveDocument; rawJson: string } {
   const normalizedCourses = normalizeCourseMapForBackup(state.knowledgeCourses || {});
   const normalizedNotes = state.studyNotes.map(normalizeStudyNoteForBackup);
+  const vocabFolders = state.vocabFolders || [];
+  const vocabEntryFolderLinks = state.vocabEntryFolderLinks || [];
   const sections: VaultArchiveDocument['sections'] = {
     papers: state.papers,
     folders: state.folders,
@@ -206,6 +222,8 @@ export function buildVaultArchive(
     studyNotes: normalizedNotes,
     vocabulary: {
       decks: state.vocabDecks,
+      ...(vocabFolders.length > 0 ? { vocabFolders } : {}),
+      ...(vocabEntryFolderLinks.length > 0 ? { vocabEntryFolderLinks } : {}),
       srs: state.vocabSrs,
       englishVariant: state.englishVariant,
       headwordInbox: state.headwordInbox,
@@ -387,6 +405,9 @@ export function inspectVaultArchiveText(rawText: string, sourceLabel: string): R
         (s, d) => s + (d.entries?.length || 0),
         0
       ),
+      ...(doc.sections.vocabulary?.vocabFolders?.length
+        ? { vocabFoldersCount: doc.sections.vocabulary.vocabFolders.length }
+        : {}),
       promptPresetsCount: doc.sections.presetsAndDictation?.promptPresets?.length || 0,
       todosCount: doc.sections.plannerAndAnalytics?.studyTodos?.length || 0,
       countdownsCount: Array.isArray(doc.sections.countdowns) ? doc.sections.countdowns.length : 0,
@@ -532,6 +553,8 @@ export function applyVaultRestoreToState(
       }),
       knowledgeCourses: normalizeCourseMapForBackup(s.brainAndPreferences?.knowledgeCourses || {}),
       vocabDecks: s.vocabulary?.decks || [],
+      vocabFolders: s.vocabulary?.vocabFolders || [],
+      vocabEntryFolderLinks: s.vocabulary?.vocabEntryFolderLinks || [],
       vocabSrs: s.vocabulary?.srs || {},
       englishVariant: s.vocabulary?.englishVariant || 'UK',
       headwordInbox: s.vocabulary?.headwordInbox || [],
@@ -694,12 +717,26 @@ export function applyVaultRestoreToState(
     if (!deckIdxByBucket.has(bKey)) deckIdxByBucket.set(bKey, idx);
   }
 
+  const folderIdRemap = new Map<string, string>();
+  const mergedVocabFolders = mergeVocabularyFoldersForRestore(
+    current.vocabFolders || [],
+    s.vocabulary?.vocabFolders || [],
+    folderIdRemap
+  );
+  const validVocabFolderIds = new Set(mergedVocabFolders.map((f) => f.id));
+
   for (const incDeck of s.vocabulary?.decks || []) {
     const bKey = canonicalBucketKey(incDeck);
     const matchIdx = deckIdxById.get(incDeck.id) ?? deckIdxByBucket.get(bKey);
     if (matchIdx === undefined) {
+      const remappedEntries = (incDeck.entries || []).map((e) => {
+        const remappedFolderIds = (e.folderIds || [])
+          .map((fId) => folderIdRemap.get(fId) || fId)
+          .filter((fId) => validVocabFolderIds.has(fId));
+        return remappedFolderIds.length > 0 ? { ...e, folderIds: remappedFolderIds } : e;
+      });
       const idx = deckList.length;
-      deckList.push(incDeck);
+      deckList.push({ ...incDeck, entries: remappedEntries });
       deckIdxById.set(incDeck.id, idx);
       deckIdxByBucket.set(bKey, idx);
     } else {
@@ -712,11 +749,21 @@ export function applyVaultRestoreToState(
       for (const incEntry of incDeck.entries || []) {
         const wKey = `${incEntry.word.trim().toLowerCase()}|${incEntry.partOfSpeech.trim().toLowerCase()}`;
         const existingEntry = wordMap.get(wKey);
+        const remappedIncFolderIds = (incEntry.folderIds || [])
+          .map((fId) => folderIdRemap.get(fId) || fId)
+          .filter((fId) => validVocabFolderIds.has(fId));
         if (!existingEntry) {
-          wordMap.set(wKey, incEntry);
+          wordMap.set(wKey, remappedIncFolderIds.length > 0 ? { ...incEntry, folderIds: remappedIncFolderIds } : incEntry);
         } else {
           entryIdRemap.set(incEntry.id, existingEntry.id);
           const preferInc = (incEntry.updatedAt || 0) > (existingEntry.updatedAt || 0);
+          const mergedFolderIds = Array.from(
+            new Set([...(existingEntry.folderIds || []), ...remappedIncFolderIds])
+          );
+          const mergedGlossary = mergeGlossaryDetails(
+            existingEntry.glossaryDetails,
+            incEntry.glossaryDetails
+          );
           wordMap.set(wKey, {
             ...(preferInc ? incEntry : existingEntry),
             id: existingEntry.id,
@@ -724,6 +771,8 @@ export function applyVaultRestoreToState(
             synonyms: mergeStringListUnion(existingEntry.synonyms, incEntry.synonyms),
             antonyms: mergeStringListUnion(existingEntry.antonyms, incEntry.antonyms),
             collocations: mergeStringListUnion(existingEntry.collocations, incEntry.collocations),
+            ...(mergedFolderIds.length > 0 ? { folderIds: mergedFolderIds } : {}),
+            ...(mergedGlossary ? { glossaryDetails: mergedGlossary } : {}),
             isBookmarked: Boolean(existingEntry.isBookmarked || incEntry.isBookmarked),
           });
         }
@@ -735,6 +784,14 @@ export function applyVaultRestoreToState(
       };
     }
   }
+
+  const mergedVocabLinks = mergeEntryFolderLinksForRestore(
+    current.vocabEntryFolderLinks || [],
+    s.vocabulary?.vocabEntryFolderLinks || [],
+    entryIdRemap,
+    folderIdRemap,
+    validVocabFolderIds
+  );
 
   const mergedVocabSrs: Record<string, Record<string, FlashcardSrsState>> = {};
   for (const [deckId, map] of Object.entries(current.vocabSrs)) {
@@ -810,6 +867,8 @@ export function applyVaultRestoreToState(
     studyNotes: Array.from(noteMap.values()).sort((a, b) => b.updatedAt - a.updatedAt),
     knowledgeCourses: mergedKnowledgeCourses,
     vocabDecks: deckList,
+    vocabFolders: mergedVocabFolders,
+    vocabEntryFolderLinks: mergedVocabLinks,
     vocabSrs: mergedVocabSrs,
     englishVariant: current.englishVariant || s.vocabulary?.englishVariant || 'UK',
     headwordInbox: Array.from(inboxMap.values()),

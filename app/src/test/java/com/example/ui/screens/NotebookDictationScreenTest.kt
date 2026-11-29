@@ -92,9 +92,10 @@ class NotebookDictationScreenTest {
         composeTestRule.onNodeWithText("30 → 60 WPM").assertIsDisplayed()
 
         // Verify 3-way Punctuation Mode selector
+        composeTestRule.onNodeWithText("Dictation Voice Language").performScrollTo()
         composeTestRule.onNodeWithTag("dictation_punctuation_mode_verbatim").performScrollTo().performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText(DictationPunctuationMode.FULL_VERBATIM.summary).assertIsDisplayed()
+        composeTestRule.onNodeWithText(DictationPunctuationMode.FULL_VERBATIM.summary).performScrollTo().assertIsDisplayed()
 
         // Exit screen triggers onDismiss cleanly
         composeTestRule.onNodeWithTag("dictation_back_button").performClick()

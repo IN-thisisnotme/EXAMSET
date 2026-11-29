@@ -15,7 +15,16 @@ import {
   PromptPreset,
   StudyNoteRecord,
   VocabularyDeck,
+  VocabularyEntryFolderLink,
+  VocabularyFolder,
 } from '../types/phase4';
+import {
+  buildVocabMemoryIndex,
+  getCachedVocabIndex,
+  isVocabIdbHydrated,
+  VocabIdbStore,
+  type VocabHydratedState,
+} from './vocabIdbStore';
 import {
   DEFAULT_BRAIN_LAB_SETTINGS,
   DEFAULT_POMODORO_CONFIG,
@@ -46,6 +55,8 @@ const KEYS = {
   KNOWLEDGE_COURSES: 'examset_knowledge_courses_v1',
   VOCAB_DECKS: 'examset_vocab_decks_v1',
   VOCAB_SRS: 'examset_vocab_srs_v1',
+  VOCAB_FOLDERS: 'examset_vocab_folders_v1',
+  VOCAB_ENTRY_LINKS: 'examset_vocab_entry_links_v1',
   VOCAB_VARIANT: 'examset_vocab_variant_v1',
   HEADWORD_INBOX: 'examset_headword_inbox_v1',
   HEADWORD_DISMISSED: 'examset_headword_dismissed_v1',
@@ -574,7 +585,19 @@ export const ExamStore = {
     );
   },
 
+  async hydrateVocabState(): Promise<VocabHydratedState> {
+    const legacyDecks = safeReadJson<VocabularyDeck[] | null>(KEYS.VOCAB_DECKS, null) || [];
+    const legacyFolders = safeReadJson<VocabularyFolder[] | null>(KEYS.VOCAB_FOLDERS, null) || [];
+    const legacyLinks = safeReadJson<VocabularyEntryFolderLink[] | null>(KEYS.VOCAB_ENTRY_LINKS, null) || [];
+    const legacySrs = safeReadJson<Record<string, Record<string, FlashcardSrsState>>>(KEYS.VOCAB_SRS, {});
+    return VocabIdbStore.hydrateWithMigration(legacyDecks, legacyFolders, legacyLinks, legacySrs);
+  },
+
   loadVocabDecks(_seedDecks: VocabularyDeck[] = []): VocabularyDeck[] {
+    if (isVocabIdbHydrated()) {
+      const idx = getCachedVocabIndex();
+      if (idx) return idx.decks;
+    }
     const stored = safeReadJson<VocabularyDeck[] | null>(KEYS.VOCAB_DECKS, null);
     if (stored && Array.isArray(stored) && stored.length > 0) {
       return stored;
@@ -583,14 +606,107 @@ export const ExamStore = {
   },
 
   saveVocabDecks(decks: VocabularyDeck[]): void {
+    const idx = getCachedVocabIndex();
+    buildVocabMemoryIndex(
+      decks,
+      idx?.folders || this.loadVocabFolders(),
+      idx?.links || this.loadVocabEntryFolderLinks(),
+      idx?.srsByDeck || this.loadVocabSrs()
+    );
+    void VocabIdbStore.saveDecks(decks).catch((err) =>
+      console.warn('VocabIdbStore saveDecks failed:', err)
+    );
     safeWriteJson(KEYS.VOCAB_DECKS, decks);
   },
 
+  loadVocabFolders(): VocabularyFolder[] {
+    if (isVocabIdbHydrated()) {
+      const idx = getCachedVocabIndex();
+      if (idx) return idx.folders;
+    }
+    return safeReadJson<VocabularyFolder[]>(KEYS.VOCAB_FOLDERS, []);
+  },
+
+  loadVocabEntryFolderLinks(): VocabularyEntryFolderLink[] {
+    if (isVocabIdbHydrated()) {
+      const idx = getCachedVocabIndex();
+      if (idx) return idx.links;
+    }
+    return safeReadJson<VocabularyEntryFolderLink[]>(KEYS.VOCAB_ENTRY_LINKS, []);
+  },
+
+  saveVocabFoldersAndLinks(
+    folders: VocabularyFolder[],
+    links: VocabularyEntryFolderLink[]
+  ): void {
+    const idx = getCachedVocabIndex();
+    buildVocabMemoryIndex(
+      idx?.decks || this.loadVocabDecks(),
+      folders,
+      links,
+      idx?.srsByDeck || this.loadVocabSrs()
+    );
+    void VocabIdbStore.saveFoldersAndLinks(folders, links).catch((err) =>
+      console.warn('VocabIdbStore saveFoldersAndLinks failed:', err)
+    );
+    safeWriteJson(KEYS.VOCAB_FOLDERS, folders);
+    safeWriteJson(KEYS.VOCAB_ENTRY_LINKS, links);
+  },
+
   loadVocabSrs(): Record<string, Record<string, FlashcardSrsState>> {
+    if (isVocabIdbHydrated()) {
+      const idx = getCachedVocabIndex();
+      if (idx) return idx.srsByDeck;
+    }
     return safeReadJson<Record<string, Record<string, FlashcardSrsState>>>(KEYS.VOCAB_SRS, {});
   },
 
   saveVocabSrs(srsMap: Record<string, Record<string, FlashcardSrsState>>): void {
+    const idx = getCachedVocabIndex();
+    buildVocabMemoryIndex(
+      idx?.decks || this.loadVocabDecks(),
+      idx?.folders || this.loadVocabFolders(),
+      idx?.links || this.loadVocabEntryFolderLinks(),
+      srsMap
+    );
+    void VocabIdbStore.saveAllSrs(srsMap).catch((err) =>
+      console.warn('VocabIdbStore saveAllSrs failed:', err)
+    );
+    safeWriteJson(KEYS.VOCAB_SRS, srsMap);
+  },
+
+  saveSingleVocabSrs(
+    deckId: string,
+    entryId: string,
+    state: FlashcardSrsState,
+    fullSrsMap: Record<string, Record<string, FlashcardSrsState>>
+  ): void {
+    const idx = getCachedVocabIndex();
+    buildVocabMemoryIndex(
+      idx?.decks || this.loadVocabDecks(),
+      idx?.folders || this.loadVocabFolders(),
+      idx?.links || this.loadVocabEntryFolderLinks(),
+      fullSrsMap
+    );
+    void VocabIdbStore.putSingleSrs(deckId, entryId, state).catch((err) =>
+      console.warn('VocabIdbStore putSingleSrs failed:', err)
+    );
+    safeWriteJson(KEYS.VOCAB_SRS, fullSrsMap);
+  },
+
+  replaceVocabSnapshot(
+    decks: VocabularyDeck[],
+    folders: VocabularyFolder[],
+    links: VocabularyEntryFolderLink[],
+    srsMap: Record<string, Record<string, FlashcardSrsState>>
+  ): void {
+    buildVocabMemoryIndex(decks, folders, links, srsMap);
+    void VocabIdbStore.replaceSnapshotInDb(null, decks, folders, links, srsMap, true).catch((err) =>
+      console.warn('VocabIdbStore replaceSnapshotInDb failed:', err)
+    );
+    safeWriteJson(KEYS.VOCAB_DECKS, decks);
+    safeWriteJson(KEYS.VOCAB_FOLDERS, folders);
+    safeWriteJson(KEYS.VOCAB_ENTRY_LINKS, links);
     safeWriteJson(KEYS.VOCAB_SRS, srsMap);
   },
 

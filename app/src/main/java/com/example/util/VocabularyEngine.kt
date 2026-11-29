@@ -1,13 +1,18 @@
 package com.example.util
 
 import com.example.model.CompiledMixedVocabularyDeck
+import com.example.model.CompiledVocabularyFolderTree
 import com.example.model.DeckSrsStats
 import com.example.model.FlashcardSrsState
 import com.example.model.FlashcardSrsStatus
 import com.example.model.VocabularyCompiledSource
 import com.example.model.VocabularyDeck
 import com.example.model.VocabularyEntry
+import com.example.model.VocabularyEntryFolderLink
 import com.example.model.VocabularyExample
+import com.example.model.VocabularyFolder
+import com.example.model.VocabularyFolderNodeSummary
+import com.example.model.VocabularyFolderPathHelper
 import com.example.model.VocabularyLanguageFolderSummary
 import com.example.model.VocabularyLanguageVariants
 import com.example.model.VocabularyLevel
@@ -2341,7 +2346,8 @@ object VocabularyEngine {
     fun searchEntriesAcrossDecks(
         decks: List<VocabularyDeck>,
         query: String,
-        limit: Int = 40
+        limit: Int = 40,
+        folderNamesByEntryId: Map<String, List<String>> = emptyMap()
     ): List<GlobalWordSearchHit> {
         val q = query.trim().lowercase(Locale.ROOT)
         if (q.isBlank()) return emptyList()
@@ -2355,9 +2361,7 @@ object VocabularyEngine {
             )
         ).forEach { deck ->
             deck.entries.forEach { entry ->
-                val matches = entry.word.lowercase(Locale.ROOT).contains(q) ||
-                    entry.meaning.lowercase(Locale.ROOT).contains(q) ||
-                    entry.translation.lowercase(Locale.ROOT).contains(q)
+                val matches = entryMatchesQuery(entry, q, folderNamesByEntryId[entry.id].orEmpty())
                 if (matches) {
                     val dedupKey = "${deck.language.trim().lowercase(Locale.ROOT)}::${entry.normalizedWordKey()}"
                     if (seenKeys.add(dedupKey)) {
@@ -2368,6 +2372,427 @@ object VocabularyEngine {
             }
         }
         return hits
+    }
+
+    fun entryMatchesQuery(
+        entry: VocabularyEntry,
+        rawQuery: String,
+        linkedFolderNames: List<String> = emptyList()
+    ): Boolean {
+        val q = rawQuery.trim().lowercase(Locale.ROOT)
+        if (q.isBlank()) return true
+        if (entry.word.lowercase(Locale.ROOT).contains(q) ||
+            entry.meaning.lowercase(Locale.ROOT).contains(q) ||
+            entry.translation.lowercase(Locale.ROOT).contains(q) ||
+            entry.partOfSpeech.lowercase(Locale.ROOT).contains(q)
+        ) {
+            return true
+        }
+        val gd = entry.glossaryDetails
+        if (gd.categoryLabel.lowercase(Locale.ROOT).contains(q) ||
+            gd.domain.lowercase(Locale.ROOT).contains(q) ||
+            gd.relatedTerms.any { it.lowercase(Locale.ROOT).contains(q) } ||
+            gd.attributes.any { (k, v) ->
+                k.lowercase(Locale.ROOT).contains(q) || v.lowercase(Locale.ROOT).contains(q)
+            }
+        ) {
+            return true
+        }
+        return linkedFolderNames.any { it.lowercase(Locale.ROOT).contains(q) }
+    }
+
+    fun compileVocabularyFolderTree(
+        language: String,
+        decks: List<VocabularyDeck>,
+        folders: List<VocabularyFolder>,
+        links: List<VocabularyEntryFolderLink>,
+        srsByDeck: Map<String, Map<String, FlashcardSrsState>>,
+        nowMillis: Long = TrustedTimeManager.getTrustedTimeMillis()
+    ): CompiledVocabularyFolderTree {
+        val cleanLang = language.trim().ifBlank { "English" }
+        val langDecks = decks.filter { it.language.trim().ifBlank { "English" }.equals(cleanLang, ignoreCase = true) }
+
+        val entryStatusById = mutableMapOf<String, FlashcardSrsStatus>()
+        val validEntryIds = mutableSetOf<String>()
+        langDecks.forEach { deck ->
+            val deckSrs = srsByDeck[deck.id].orEmpty()
+            deck.entries.forEach { entry ->
+                validEntryIds.add(entry.id)
+                val status = SpacedRepetitionEngine.statusOf(deckSrs[entry.id], nowMillis)
+                if (!entryStatusById.containsKey(entry.id)) {
+                    entryStatusById[entry.id] = status
+                }
+            }
+        }
+
+        val langFolders = folders
+            .filter { it.language.trim().ifBlank { "English" }.equals(cleanLang, ignoreCase = true) }
+            .sortedWith(
+                compareBy<VocabularyFolder>(
+                    { it.sortOrder },
+                    { it.name.trim().lowercase(Locale.ROOT) },
+                    { it.createdAt }
+                )
+            )
+        val rawFolderById = langFolders.associateBy { it.id }
+
+        // Break orphan or cyclic parentId pointers safely so tree traversal always terminates
+        val safeParentById = mutableMapOf<String, String?>()
+        langFolders.forEach { folder ->
+            val parent = folder.parentId?.takeIf { it.isNotBlank() && it != folder.id && rawFolderById.containsKey(it) }
+            if (parent == null) {
+                safeParentById[folder.id] = null
+            } else {
+                val visited = mutableSetOf(folder.id)
+                var cursor: String? = parent
+                var hasCycle = false
+                while (cursor != null) {
+                    if (!visited.add(cursor)) {
+                        hasCycle = true
+                        break
+                    }
+                    cursor = rawFolderById[cursor]?.parentId?.takeIf { rawFolderById.containsKey(it) }
+                }
+                safeParentById[folder.id] = if (hasCycle) null else parent
+            }
+        }
+
+        val rawChildrenByParent = mutableMapOf<String?, MutableList<VocabularyFolder>>()
+        langFolders.forEach { folder ->
+            val pId = safeParentById[folder.id]
+            rawChildrenByParent.getOrPut(pId) { mutableListOf() }.add(folder)
+        }
+
+        val directEntryIdsByFolder = mutableMapOf<String, MutableSet<String>>()
+        val entryFolderIdsMap = mutableMapOf<String, MutableList<String>>()
+        val folderNotesMap = mutableMapOf<String, MutableList<Pair<String, String>>>()
+
+        links.forEach { link ->
+            if (link.entryId in validEntryIds && rawFolderById.containsKey(link.folderId)) {
+                directEntryIdsByFolder.getOrPut(link.folderId) { mutableSetOf() }.add(link.entryId)
+                val list = entryFolderIdsMap.getOrPut(link.entryId) { mutableListOf() }
+                if (link.folderId !in list) list.add(link.folderId)
+                if (link.folderNote.isNotBlank()) {
+                    val fName = rawFolderById[link.folderId]?.name.orEmpty()
+                    folderNotesMap.getOrPut(link.entryId) { mutableListOf() }.add(fName to link.folderNote)
+                }
+            }
+        }
+
+        // Also respect entry.folderIds if links weren't yet materialized for an entry
+        langDecks.forEach { deck ->
+            deck.entries.forEach { entry ->
+                entry.folderIds.forEach { fId ->
+                    if (rawFolderById.containsKey(fId)) {
+                        directEntryIdsByFolder.getOrPut(fId) { mutableSetOf() }.add(entry.id)
+                        val list = entryFolderIdsMap.getOrPut(entry.id) { mutableListOf() }
+                        if (fId !in list) list.add(fId)
+                    }
+                }
+            }
+        }
+
+        val nodeById = linkedMapOf<String, VocabularyFolderNodeSummary>()
+        val allNodesOrdered = mutableListOf<VocabularyFolderNodeSummary>()
+
+        fun buildNode(
+            folder: VocabularyFolder,
+            depth: Int,
+            ancestors: List<String>
+        ): VocabularyFolderNodeSummary {
+            val breadcrumbs = ancestors + folder.name.trim()
+            val directIds = directEntryIdsByFolder[folder.id]?.toSet().orEmpty()
+            val children = rawChildrenByParent[folder.id].orEmpty()
+            val childSummaries = children.map { child -> buildNode(child, depth + 1, breadcrumbs) }
+
+            val cumulativeIds = linkedSetOf<String>().apply {
+                addAll(directIds)
+                childSummaries.forEach { addAll(it.cumulativeEntryIds) }
+            }
+            val subIds = buildList {
+                childSummaries.forEach { child ->
+                    add(child.folder.id)
+                    addAll(child.subFolderIds)
+                }
+            }
+
+            var dueCount = 0
+            var masteredCount = 0
+            cumulativeIds.forEach { eId ->
+                when (entryStatusById[eId] ?: FlashcardSrsStatus.NEW) {
+                    FlashcardSrsStatus.DUE, FlashcardSrsStatus.NEW -> dueCount++
+                    FlashcardSrsStatus.MASTERED -> masteredCount++
+                    FlashcardSrsStatus.LEARNING -> Unit
+                }
+            }
+
+            val summary = VocabularyFolderNodeSummary(
+                folder = folder.copy(parentId = safeParentById[folder.id]),
+                depth = depth,
+                breadcrumbNames = breadcrumbs,
+                breadcrumbDisplay = breadcrumbs.joinToString(" > "),
+                directEntryIds = directIds,
+                cumulativeEntryIds = cumulativeIds,
+                subFolderIds = subIds,
+                childCount = childSummaries.size,
+                dueCount = dueCount,
+                masteredCount = masteredCount
+            )
+            nodeById[folder.id] = summary
+            return summary
+        }
+
+        val roots = rawChildrenByParent[null].orEmpty().map { root -> buildNode(root, 0, emptyList()) }
+        fun collectPreOrder(node: VocabularyFolderNodeSummary) {
+            allNodesOrdered.add(node)
+            rawChildrenByParent[node.folder.id].orEmpty().forEach { child ->
+                nodeById[child.id]?.let { collectPreOrder(it) }
+            }
+        }
+        roots.forEach { collectPreOrder(it) }
+
+        val childrenByParentSummary = mutableMapOf<String?, List<VocabularyFolderNodeSummary>>()
+        childrenByParentSummary[null] = roots
+        allNodesOrdered.forEach { parentNode ->
+            childrenByParentSummary[parentNode.folder.id] = rawChildrenByParent[parentNode.folder.id]
+                .orEmpty()
+                .mapNotNull { nodeById[it.id] }
+        }
+
+        val linkedEntryIds = entryFolderIdsMap.keys
+        val unlinkedCount = validEntryIds.count { it !in linkedEntryIds }
+
+        return CompiledVocabularyFolderTree(
+            language = cleanLang,
+            roots = roots,
+            allNodesOrdered = allNodesOrdered,
+            nodeById = nodeById,
+            childrenByParentId = childrenByParentSummary,
+            entryFolderIdsByEntryId = entryFolderIdsMap.mapValues { it.value.toList() },
+            folderNotesByEntryId = folderNotesMap.mapValues { it.value.toList() },
+            unlinkedUniqueWords = unlinkedCount
+        )
+    }
+
+    fun compileCustomFolderVocabularyDeck(
+        language: String,
+        folderId: String,
+        decks: List<VocabularyDeck>,
+        folders: List<VocabularyFolder>,
+        links: List<VocabularyEntryFolderLink>,
+        srsByDeck: Map<String, Map<String, FlashcardSrsState>>,
+        includeSubfolders: Boolean = true
+    ): CompiledMixedVocabularyDeck {
+        val cleanLang = language.trim().ifBlank { "English" }
+        val tree = compileVocabularyFolderTree(
+            language = cleanLang,
+            decks = decks,
+            folders = folders,
+            links = links,
+            srsByDeck = srsByDeck
+        )
+        val node = tree.nodeById[folderId]
+        val targetEntryIds = if (node == null) {
+            emptySet()
+        } else if (includeSubfolders) {
+            node.cumulativeEntryIds
+        } else {
+            node.directEntryIds
+        }
+
+        val langDecks = decks
+            .filter { it.language.trim().ifBlank { "English" }.equals(cleanLang, ignoreCase = true) }
+            .sortedWith(compareBy<VocabularyDeck>({ it.resolvedLevel().sortRank }, { -it.updatedAt }))
+
+        val dedupedByKey = linkedMapOf<String, Pair<VocabularyEntry, VocabularyCompiledSource>>()
+        val srsByEntryId = mutableMapOf<String, FlashcardSrsState>()
+        val levelKeys = mutableSetOf<String>()
+        val contributingDecks = mutableSetOf<String>()
+
+        langDecks.forEach { deck ->
+            val deckSrs = srsByDeck[deck.id].orEmpty()
+            deck.entries.forEach { entry ->
+                if (entry.id in targetEntryIds) {
+                    val wordKey = entry.normalizedWordKey().ifBlank { entry.id }
+                    if (!dedupedByKey.containsKey(wordKey)) {
+                        dedupedByKey[wordKey] = entry to VocabularyCompiledSource(
+                            originDeckId = deck.id,
+                            originDeckTitle = deck.title,
+                            originLevelCode = deck.levelCode,
+                            originCustomLevelLabel = deck.customLevelLabel
+                        )
+                        deckSrs[entry.id]?.let { srsByEntryId[entry.id] = it }
+                        levelKeys.add(entry.effectiveLevelBadge())
+                        contributingDecks.add(deck.id)
+                    } else {
+                        val existingId = dedupedByKey.getValue(wordKey).first.id
+                        if (!srsByEntryId.containsKey(existingId)) {
+                            deckSrs[entry.id]?.let { srsByEntryId[existingId] = it }
+                        }
+                    }
+                }
+            }
+        }
+
+        val sortedEntries = dedupedByKey.values
+            .map { it.first }
+            .sortedWith(
+                compareBy<VocabularyEntry>(
+                    { it.word.trim().lowercase(Locale.ROOT) },
+                    { it.partOfSpeech.trim().lowercase(Locale.ROOT) },
+                    { it.createdAt }
+                )
+            )
+        val sourceMap = dedupedByKey.values.associate { (entry, src) -> entry.id to src }
+        val displayTitle = node?.folder?.name ?: "Custom Folder"
+        val breadcrumbSub = node?.breadcrumbDisplay?.takeIf { it.isNotBlank() } ?: displayTitle
+
+        val virtualDeck = VocabularyDeck(
+            id = "__vocab_folder_${folderId}_${if (includeSubfolders) "tree" else "direct"}",
+            title = displayTitle,
+            language = cleanLang,
+            languageVariant = langDecks.firstOrNull { it.languageVariant.isNotBlank() }?.languageVariant.orEmpty(),
+            translationLanguage = "",
+            levelCode = VocabularyLevel.MIXED.code,
+            customLevelLabel = "",
+            domain = if (includeSubfolders && (node?.childCount ?: 0) > 0) {
+                "$breadcrumbSub (Cumulative • ${node?.childCount} Sub-folder(s))"
+            } else {
+                breadcrumbSub
+            },
+            entries = sortedEntries
+        )
+
+        return CompiledMixedVocabularyDeck(
+            language = cleanLang,
+            virtualDeck = virtualDeck,
+            sourceByEntryId = sourceMap,
+            srsByEntryId = srsByEntryId,
+            compiledLevelCount = levelKeys.size,
+            compiledDeckCount = contributingDecks.size
+        )
+    }
+
+    fun ensureFolderPath(
+        language: String,
+        rawPath: String,
+        existingFolders: List<VocabularyFolder>,
+        description: String = "",
+        nowMillis: Long = System.currentTimeMillis()
+    ): Pair<VocabularyFolder, List<VocabularyFolder>>? {
+        val cleanLang = language.trim().ifBlank { "English" }
+        val segments = VocabularyFolderPathHelper.parseSegments(rawPath)
+        if (segments.isEmpty()) return null
+
+        val mutable = existingFolders.toMutableList()
+        var currentParentId: String? = null
+        val pathPrefix = mutableListOf<String>()
+        var targetFolder: VocabularyFolder? = null
+
+        segments.forEachIndexed { idx, segName ->
+            pathPrefix.add(segName)
+            val canonicalPath = VocabularyFolderPathHelper.buildCanonicalPathKey(pathPrefix)
+            val existingIdx = mutable.indexOfFirst { f ->
+                f.language.trim().ifBlank { "English" }.equals(cleanLang, ignoreCase = true) &&
+                    (f.canonicalPathKey.equals(canonicalPath, ignoreCase = true) ||
+                        (f.parentId == currentParentId &&
+                            VocabularyFolderPathHelper.canonicalSegmentKey(f.name) ==
+                            VocabularyFolderPathHelper.canonicalSegmentKey(segName)))
+            }
+            if (existingIdx >= 0) {
+                val existing = mutable[existingIdx]
+                val updated = if (idx == segments.lastIndex && description.isNotBlank() && existing.description.isBlank()) {
+                    existing.copy(description = description.trim(), updatedAt = nowMillis)
+                } else {
+                    existing
+                }
+                mutable[existingIdx] = updated
+                currentParentId = updated.id
+                targetFolder = updated
+            } else {
+                val siblingSort = mutable.count {
+                    it.language.trim().ifBlank { "English" }.equals(cleanLang, ignoreCase = true) &&
+                        it.parentId == currentParentId
+                }
+                val created = VocabularyFolder(
+                    language = cleanLang,
+                    parentId = currentParentId,
+                    name = segName,
+                    canonicalPathKey = canonicalPath,
+                    description = if (idx == segments.lastIndex) description.trim() else "",
+                    sortOrder = siblingSort,
+                    createdAt = nowMillis,
+                    updatedAt = nowMillis
+                )
+                mutable.add(created)
+                currentParentId = created.id
+                targetFolder = created
+            }
+        }
+
+        return targetFolder?.let { it to mutable.toList() }
+    }
+
+    fun collectFolderSubtreeIds(
+        rootFolderId: String,
+        folders: List<VocabularyFolder>
+    ): Set<String> {
+        val result = linkedSetOf<String>()
+        val queue = ArrayDeque<String>()
+        queue.addLast(rootFolderId)
+        while (queue.isNotEmpty()) {
+            val current = queue.removeFirst()
+            if (!result.add(current)) continue
+            folders.forEach { child ->
+                if (child.parentId == current && child.id !in result) {
+                    queue.addLast(child.id)
+                }
+            }
+        }
+        return result
+    }
+
+    fun renameFolderAndRebuildPaths(
+        folderId: String,
+        newName: String,
+        newDescription: String,
+        folders: List<VocabularyFolder>,
+        nowMillis: Long = System.currentTimeMillis()
+    ): List<VocabularyFolder> {
+        val cleanName = newName.trim().replace(Regex("\\s+"), " ")
+        if (cleanName.isBlank()) return folders
+        val byId = folders.associateBy { it.id }.toMutableMap()
+        val target = byId[folderId] ?: return folders
+        byId[folderId] = target.copy(
+            name = cleanName,
+            description = newDescription.trim(),
+            updatedAt = nowMillis
+        )
+
+        fun buildSegmentsFor(id: String): List<String> {
+            val segs = mutableListOf<String>()
+            val visited = mutableSetOf<String>()
+            var cur: VocabularyFolder? = byId[id]
+            while (cur != null && visited.add(cur.id)) {
+                segs.add(0, cur.name)
+                cur = cur.parentId?.let { byId[it] }
+            }
+            return segs
+        }
+
+        val subtreeIds = collectFolderSubtreeIds(folderId, folders)
+        return folders.map { orig ->
+            if (orig.id in subtreeIds) {
+                val base = byId.getValue(orig.id)
+                val segs = buildSegmentsFor(orig.id)
+                base.copy(
+                    canonicalPathKey = VocabularyFolderPathHelper.buildCanonicalPathKey(segs),
+                    updatedAt = nowMillis
+                )
+            } else {
+                orig
+            }
+        }
     }
 
     fun compileAllDueVocabularyDeck(

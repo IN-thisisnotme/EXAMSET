@@ -25,6 +25,7 @@ import com.example.data.ThemeMode
 import com.example.data.ThemePreferences
 import com.example.data.ColorSchemePreset
 import com.example.data.AppFontScaleMode
+import com.example.data.VocabularyRepository
 import com.example.model.AutoBackupSchedule
 import com.example.model.AutoSaveStatus
 import com.example.model.BackupOperationState
@@ -62,6 +63,10 @@ import com.example.model.RestorePreview
 import com.example.model.SrsRating
 import com.example.model.VocabularyDeck
 import com.example.model.VocabularyEntry
+import com.example.model.VocabularyEntryFolderLink
+import com.example.model.VocabularyFolder
+import com.example.model.VocabularyFolderPathHelper
+import com.example.model.VocabularyGlossaryDetails
 import com.example.model.VocabularyLanguageVariants
 import com.example.model.VocabularyLevel
 import com.example.model.VocabularyPromptConfig
@@ -289,6 +294,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // Dedicated Vocabulary Hub state (completely separate from Knowledge Sets)
     private val _vocabularyDecks = MutableStateFlow(appPreferences.getVocabularyDecks())
     val vocabularyDecks: StateFlow<List<VocabularyDeck>> = _vocabularyDecks.asStateFlow()
+
+    private val _vocabularyFolders = MutableStateFlow(appPreferences.getVocabularyFolders())
+    val vocabularyFolders: StateFlow<List<VocabularyFolder>> = _vocabularyFolders.asStateFlow()
+
+    private val _vocabularyEntryFolderLinks = MutableStateFlow(appPreferences.getVocabularyEntryFolderLinks())
+    val vocabularyEntryFolderLinks: StateFlow<List<VocabularyEntryFolderLink>> = _vocabularyEntryFolderLinks.asStateFlow()
 
     private val _vocabularySrsByDeck = MutableStateFlow(appPreferences.getAllVocabularySrsMaps())
     val vocabularySrsByDeck: StateFlow<Map<String, Map<String, FlashcardSrsState>>> = _vocabularySrsByDeck.asStateFlow()
@@ -538,6 +549,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             .sortedBy { it.lowercase() }
     }
 
+    private fun persistVocabDecksSnapshotAsync(decks: List<VocabularyDeck>) {
+        val validIds = decks.asSequence().flatMap { it.entries.asSequence() }.map { it.id }.toSet()
+        val prunedLinks = _vocabularyEntryFolderLinks.value.filter { it.entryId in validIds }
+        if (prunedLinks.size != _vocabularyEntryFolderLinks.value.size) {
+            _vocabularyEntryFolderLinks.value = prunedLinks
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            VocabularyRepository.saveDecksSnapshot(db, appPreferences, decks)
+        }
+    }
+
+    private fun persistFullVocabStateAsync(
+        decks: List<VocabularyDeck> = _vocabularyDecks.value,
+        folders: List<VocabularyFolder> = _vocabularyFolders.value,
+        links: List<VocabularyEntryFolderLink> = _vocabularyEntryFolderLinks.value,
+        srsByDeck: Map<String, Map<String, FlashcardSrsState>> = _vocabularySrsByDeck.value
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            VocabularyRepository.replaceSnapshot(
+                db = db,
+                appPrefs = appPreferences,
+                decks = decks,
+                folders = folders,
+                links = links,
+                srsByDeck = srsByDeck,
+                mirrorToPrefs = false
+            )
+        }
+    }
+
     fun commitVocabularyImport(
         targetDeckId: String?,
         title: String,
@@ -643,8 +684,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         decksMutable[finalTargetIdx] = updatedTargetDeck
 
-        _vocabularyDecks.value = decksMutable
-        appPreferences.saveVocabularyDecks(decksMutable)
+        val finalDecks = decksMutable.toList()
+        _vocabularyDecks.value = finalDecks
+        persistVocabDecksSnapshotAsync(finalDecks)
         graduateHeadwordsForEntries(newEntriesToAdd + analysis.duplicateItems.map { it.incoming }, cleanLang)
         refreshActiveWordOfTheDay()
         _statusMessage.value = "Saved \"${updatedTargetDeck.title}\" (${updatedTargetDeck.entries.size} words)"
@@ -803,8 +845,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
 
-        _vocabularyDecks.value = decksMutable
-        appPreferences.saveVocabularyDecks(decksMutable)
+        val finalDecks = decksMutable.toList()
+        _vocabularyDecks.value = finalDecks
+        persistVocabDecksSnapshotAsync(finalDecks)
         val routedEntries = addedEntriesByDeckId.values.flatten() + analysis.duplicateItems.map { it.incoming }
         graduateHeadwordsForEntries(routedEntries, fallbackLanguage = "")
         refreshActiveWordOfTheDay()
@@ -840,31 +883,46 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             } else deck
         }
         _vocabularyDecks.value = updated
-        appPreferences.saveVocabularyDecks(updated)
+        persistVocabDecksSnapshotAsync(updated)
         refreshActiveWordOfTheDay()
     }
 
     fun deleteVocabularyDeck(deckId: String) {
         val updated = _vocabularyDecks.value.filterNot { it.id == deckId }
+        val validIds = updated.asSequence().flatMap { it.entries.asSequence() }.map { it.id }.toSet()
+        val updatedLinks = _vocabularyEntryFolderLinks.value.filter { it.entryId in validIds }
+        val updatedSrs = _vocabularySrsByDeck.value.toMutableMap().apply { remove(deckId) }.toMap()
         _vocabularyDecks.value = updated
-        appPreferences.saveVocabularyDecks(updated)
-        val updatedSrs = _vocabularySrsByDeck.value.toMutableMap().apply { remove(deckId) }
+        _vocabularyEntryFolderLinks.value = updatedLinks
         _vocabularySrsByDeck.value = updatedSrs
-        appPreferences.saveAllVocabularySrsMaps(updatedSrs)
+        persistFullVocabStateAsync(
+            decks = updated,
+            links = updatedLinks,
+            srsByDeck = updatedSrs
+        )
         refreshActiveWordOfTheDay()
     }
 
     fun toggleVocabularyEntryBookmark(deckId: String, entryId: String) {
+        var nextBookmarked: Boolean? = null
+        val now = System.currentTimeMillis()
         val updated = _vocabularyDecks.value.map { deck ->
             if (deck.id != deckId) deck else deck.copy(
                 entries = deck.entries.map { e ->
-                    if (e.id == entryId) e.copy(isBookmarked = !e.isBookmarked) else e
+                    if (e.id == entryId) {
+                        val toggled = !e.isBookmarked
+                        nextBookmarked = toggled
+                        e.copy(isBookmarked = toggled, updatedAt = now)
+                    } else e
                 },
-                updatedAt = System.currentTimeMillis()
+                updatedAt = now
             )
         }
+        val targetBookmarked = nextBookmarked ?: return
         _vocabularyDecks.value = updated
-        appPreferences.saveVocabularyDecks(updated)
+        viewModelScope.launch(Dispatchers.IO) {
+            VocabularyRepository.toggleEntryBookmark(db, appPreferences, entryId, targetBookmarked, now)
+        }
     }
 
     fun deleteVocabularyEntry(deckId: String, entryId: String) {
@@ -877,21 +935,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (remaining.isEmpty()) null else deck.copy(entries = remaining, updatedAt = now)
             }
         }
+        val updatedLinks = _vocabularyEntryFolderLinks.value.filterNot { it.entryId == entryId }
         _vocabularyDecks.value = updated
-        appPreferences.saveVocabularyDecks(updated)
+        _vocabularyEntryFolderLinks.value = updatedLinks
         val deckStillExists = updated.any { it.id == deckId }
         val allSrs = _vocabularySrsByDeck.value.toMutableMap()
+        var srsChanged = false
         if (!deckStillExists) {
-            if (allSrs.remove(deckId) != null) {
-                _vocabularySrsByDeck.value = allSrs
-                appPreferences.saveAllVocabularySrsMaps(allSrs)
-            }
+            if (allSrs.remove(deckId) != null) srsChanged = true
         } else {
             val deckSrs = allSrs[deckId]?.toMutableMap()
             if (deckSrs != null && deckSrs.remove(entryId) != null) {
                 if (deckSrs.isEmpty()) allSrs.remove(deckId) else allSrs[deckId] = deckSrs
-                _vocabularySrsByDeck.value = allSrs
-                appPreferences.saveAllVocabularySrsMaps(allSrs)
+                srsChanged = true
+            }
+        }
+        if (srsChanged) {
+            _vocabularySrsByDeck.value = allSrs.toMap()
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            VocabularyRepository.saveDecksSnapshot(db, appPreferences, updated)
+            if (!deckStillExists) {
+                VocabularyRepository.deleteSrsForDeck(db, deckId)
+            } else if (srsChanged) {
+                VocabularyRepository.deleteSrsForEntry(db, deckId, entryId)
             }
         }
         refreshActiveWordOfTheDay()
@@ -909,15 +976,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
         deckSrs[entryId] = nextState
         allSrs[deckId] = deckSrs
-        _vocabularySrsByDeck.value = allSrs
-        appPreferences.saveAllVocabularySrsMaps(allSrs)
+        _vocabularySrsByDeck.value = allSrs.toMap()
+        viewModelScope.launch(Dispatchers.IO) {
+            VocabularyRepository.upsertSrsState(db, appPreferences, deckId, entryId, nextState)
+        }
     }
 
     fun resetVocabularyDeckSrs(deckId: String) {
         val allSrs = _vocabularySrsByDeck.value.toMutableMap()
         allSrs.remove(deckId)
-        _vocabularySrsByDeck.value = allSrs
-        appPreferences.saveAllVocabularySrsMaps(allSrs)
+        _vocabularySrsByDeck.value = allSrs.toMap()
+        viewModelScope.launch(Dispatchers.IO) {
+            VocabularyRepository.deleteSrsForDeck(db, deckId)
+        }
     }
 
     fun resetVocabularyLevelSrs(
@@ -931,12 +1002,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             ?: VocabularyLevel.INTERMEDIATE
         val cleanCustom = if (targetLevel == VocabularyLevel.CUSTOM) customLevelLabel.trim() else ""
 
-        val allSrs = _vocabularySrsByDeck.value.toMutableMap()
+        val allSrs = _vocabularySrsByDeck.value.mapValues { it.value.toMutableMap() }.toMutableMap()
         var changed = false
         _vocabularyDecks.value
             .filter { it.language.trim().ifBlank { "English" }.equals(cleanLang, ignoreCase = true) }
             .forEach { deck ->
-                val deckSrs = allSrs[deck.id]?.toMutableMap() ?: return@forEach
+                val deckSrs = allSrs[deck.id] ?: return@forEach
                 val matchingIds = deck.entries.filter { entry ->
                     val (entryLvl, entryCustom) = VocabularyEngine.resolveEffectiveEntryLevel(entry, deck)
                     if (targetLevel == VocabularyLevel.CUSTOM) {
@@ -951,8 +1022,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (deckSrs.isEmpty()) allSrs.remove(deck.id) else allSrs[deck.id] = deckSrs
             }
         if (changed) {
-            _vocabularySrsByDeck.value = allSrs
-            appPreferences.saveAllVocabularySrsMaps(allSrs)
+            val snapshotSrs = allSrs.mapValues { it.value.toMap() }
+            _vocabularySrsByDeck.value = snapshotSrs
+            persistFullVocabStateAsync(srsByDeck = snapshotSrs)
         }
         _statusMessage.value = "Reset spaced repetition progress for $cleanLang • ${targetLevel.displayTitle(cleanCustom)}"
     }
@@ -968,7 +1040,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             ?: VocabularyLevel.INTERMEDIATE
         val cleanCustom = if (targetLevel == VocabularyLevel.CUSTOM) customLevelLabel.trim() else ""
         val now = System.currentTimeMillis()
-        val allSrs = _vocabularySrsByDeck.value.toMutableMap()
+        val allSrs = _vocabularySrsByDeck.value.mapValues { it.value.toMutableMap() }.toMutableMap()
         var removedCount = 0
 
         val updatedDecks = _vocabularyDecks.value.mapNotNull { deck ->
@@ -994,7 +1066,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     deck
                 } else {
                     removedCount += removedIds.size
-                    val deckSrs = allSrs[deck.id]?.toMutableMap()
+                    val deckSrs = allSrs[deck.id]
                     if (deckSrs != null) {
                         removedIds.forEach { deckSrs.remove(it) }
                         if (deckSrs.isEmpty()) allSrs.remove(deck.id) else allSrs[deck.id] = deckSrs
@@ -1005,13 +1077,182 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         if (removedCount > 0) {
+            val validIds = updatedDecks.asSequence().flatMap { it.entries.asSequence() }.map { it.id }.toSet()
+            val updatedLinks = _vocabularyEntryFolderLinks.value.filter { it.entryId in validIds }
+            val snapshotSrs = allSrs.mapValues { it.value.toMap() }
             _vocabularyDecks.value = updatedDecks
-            appPreferences.saveVocabularyDecks(updatedDecks)
-            _vocabularySrsByDeck.value = allSrs
-            appPreferences.saveAllVocabularySrsMaps(allSrs)
+            _vocabularyEntryFolderLinks.value = updatedLinks
+            _vocabularySrsByDeck.value = snapshotSrs
+            persistFullVocabStateAsync(
+                decks = updatedDecks,
+                links = updatedLinks,
+                srsByDeck = snapshotSrs
+            )
             refreshActiveWordOfTheDay()
             _statusMessage.value = "Removed $removedCount word(s) from $cleanLang • ${targetLevel.displayTitle(cleanCustom)}"
         }
+    }
+
+    fun upsertVocabularyFolderPath(
+        language: String,
+        rawPath: String,
+        description: String = "",
+        parentFolderId: String? = null
+    ): VocabularyFolder? {
+        val cleanLang = language.trim().ifBlank { "English" }
+        val cleanInput = rawPath.trim()
+        if (cleanInput.isBlank()) return null
+        val fullPath = if (parentFolderId != null) {
+            val tree = VocabularyEngine.compileVocabularyFolderTree(
+                language = cleanLang,
+                decks = _vocabularyDecks.value,
+                folders = _vocabularyFolders.value,
+                links = _vocabularyEntryFolderLinks.value,
+                srsByDeck = _vocabularySrsByDeck.value
+            )
+            val parentNode = tree.nodeById[parentFolderId]
+            if (parentNode != null) {
+                "${parentNode.breadcrumbDisplay} > $cleanInput"
+            } else {
+                cleanInput
+            }
+        } else {
+            cleanInput
+        }
+        val res = VocabularyEngine.ensureFolderPath(
+            language = cleanLang,
+            rawPath = fullPath,
+            existingFolders = _vocabularyFolders.value,
+            description = description
+        ) ?: return null
+
+        val (targetFolder, updatedFolders) = res
+        _vocabularyFolders.value = updatedFolders
+        val currentLinks = _vocabularyEntryFolderLinks.value
+        viewModelScope.launch(Dispatchers.IO) {
+            VocabularyRepository.saveFoldersAndLinks(db, appPreferences, updatedFolders, currentLinks)
+        }
+        _statusMessage.value = "Saved folder \"${targetFolder.name}\""
+        return targetFolder
+    }
+
+    fun renameVocabularyFolder(
+        folderId: String,
+        newName: String,
+        description: String = ""
+    ) {
+        val updatedFolders = VocabularyEngine.renameFolderAndRebuildPaths(
+            folderId = folderId,
+            newName = newName,
+            newDescription = description,
+            folders = _vocabularyFolders.value
+        )
+        if (updatedFolders == _vocabularyFolders.value) return
+        _vocabularyFolders.value = updatedFolders
+        val currentLinks = _vocabularyEntryFolderLinks.value
+        viewModelScope.launch(Dispatchers.IO) {
+            VocabularyRepository.saveFoldersAndLinks(db, appPreferences, updatedFolders, currentLinks)
+        }
+        _statusMessage.value = "Updated folder \"${newName.trim()}\""
+    }
+
+    fun deleteVocabularyFolder(folderId: String) {
+        val currentFolders = _vocabularyFolders.value
+        val target = currentFolders.firstOrNull { it.id == folderId } ?: return
+        val idsToDelete = VocabularyEngine.collectFolderSubtreeIds(folderId, currentFolders)
+        val remainingFolders = currentFolders.filterNot { it.id in idsToDelete }
+        val remainingLinks = _vocabularyEntryFolderLinks.value.filterNot { it.folderId in idsToDelete }
+        val now = System.currentTimeMillis()
+        val updatedDecks = _vocabularyDecks.value.map { deck ->
+            var touched = false
+            val nextEntries = deck.entries.map { entry ->
+                val filteredFolderIds = entry.folderIds.filterNot { it in idsToDelete }
+                if (filteredFolderIds.size != entry.folderIds.size) {
+                    touched = true
+                    entry.copy(folderIds = filteredFolderIds, updatedAt = now)
+                } else entry
+            }
+            if (touched) deck.copy(entries = nextEntries, updatedAt = now) else deck
+        }
+        _vocabularyFolders.value = remainingFolders
+        _vocabularyEntryFolderLinks.value = remainingLinks
+        _vocabularyDecks.value = updatedDecks
+        persistFullVocabStateAsync(
+            decks = updatedDecks,
+            folders = remainingFolders,
+            links = remainingLinks
+        )
+        _statusMessage.value = "Removed folder \"${target.name}\" (all A1–C2 cards & SRS preserved)"
+    }
+
+    fun unlinkVocabularyEntryFromFolder(entryId: String, folderId: String) {
+        val currentLinks = _vocabularyEntryFolderLinks.value
+        val nextLinks = currentLinks.filterNot { it.entryId == entryId && it.folderId == folderId }
+        if (nextLinks.size == currentLinks.size) return
+        val now = System.currentTimeMillis()
+        val remainingFolderIds = nextLinks.filter { it.entryId == entryId }.map { it.folderId }
+        val updatedDecks = _vocabularyDecks.value.map { deck ->
+            var touched = false
+            val nextEntries = deck.entries.map { e ->
+                if (e.id == entryId) {
+                    touched = true
+                    e.copy(folderIds = remainingFolderIds, updatedAt = now)
+                } else e
+            }
+            if (touched) deck.copy(entries = nextEntries, updatedAt = now) else deck
+        }
+        _vocabularyEntryFolderLinks.value = nextLinks
+        _vocabularyDecks.value = updatedDecks
+        persistFullVocabStateAsync(decks = updatedDecks, links = nextLinks)
+        _statusMessage.value = "Unlinked word from folder (A1–C2 card kept)"
+    }
+
+    fun assignVocabularyEntryFoldersAndGlossary(
+        deckId: String,
+        entryId: String,
+        selectedFolderIds: List<String>,
+        folderNotesByFolderId: Map<String, String>,
+        glossaryDetails: VocabularyGlossaryDetails
+    ) {
+        val now = System.currentTimeMillis()
+        val validFolderIds = _vocabularyFolders.value.map { it.id }.toSet()
+        val cleanSelected = selectedFolderIds.distinct().filter { it in validFolderIds }
+        val otherLinks = _vocabularyEntryFolderLinks.value.filterNot { it.entryId == entryId }
+        val oldLinksForEntry = _vocabularyEntryFolderLinks.value
+            .filter { it.entryId == entryId }
+            .associateBy { it.folderId }
+        val newEntryLinks = cleanSelected.mapIndexed { idx, fId ->
+            val old = oldLinksForEntry[fId]
+            VocabularyEntryFolderLink(
+                entryId = entryId,
+                folderId = fId,
+                isPrimary = idx == 0,
+                folderNote = folderNotesByFolderId[fId]?.trim().orEmpty(),
+                assignedAt = old?.assignedAt ?: now
+            )
+        }
+        val nextLinks = otherLinks + newEntryLinks
+        val updatedDecks = _vocabularyDecks.value.map { deck ->
+            val hasEntry = deck.id == deckId || deck.entries.any { it.id == entryId }
+            if (!hasEntry) deck else {
+                var changed = false
+                val nextEntries = deck.entries.map { e ->
+                    if (e.id == entryId) {
+                        changed = true
+                        e.copy(
+                            folderIds = cleanSelected,
+                            glossaryDetails = glossaryDetails,
+                            updatedAt = now
+                        )
+                    } else e
+                }
+                if (changed) deck.copy(entries = nextEntries, updatedAt = now) else deck
+            }
+        }
+        _vocabularyEntryFolderLinks.value = nextLinks
+        _vocabularyDecks.value = updatedDecks
+        persistFullVocabStateAsync(decks = updatedDecks, links = nextLinks)
+        _statusMessage.value = "Updated folders & glossary details"
     }
 
     fun resetVocabularyLanguageSrs(language: String) {
@@ -1023,8 +1264,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (langDeckIds.isEmpty()) return
         val allSrs = _vocabularySrsByDeck.value.toMutableMap()
         langDeckIds.forEach { allSrs.remove(it) }
-        _vocabularySrsByDeck.value = allSrs
-        appPreferences.saveAllVocabularySrsMaps(allSrs)
+        val snapshotSrs = allSrs.toMap()
+        _vocabularySrsByDeck.value = snapshotSrs
+        viewModelScope.launch(Dispatchers.IO) {
+            langDeckIds.forEach { VocabularyRepository.deleteSrsForDeck(db, it) }
+        }
         _statusMessage.value = "Reset spaced repetition progress for $cleanLang"
     }
 
@@ -1042,7 +1286,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         _vocabularyDecks.value = updated
-        appPreferences.saveVocabularyDecks(updated)
+        persistVocabDecksSnapshotAsync(updated)
         refreshActiveWordOfTheDay()
         _statusMessage.value = "Applied ${findings.size} vocabulary audit fix(es)"
     }
@@ -1069,7 +1313,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         _vocabularyDecks.value = updated
-        appPreferences.saveVocabularyDecks(updated)
+        persistVocabDecksSnapshotAsync(updated)
         refreshActiveWordOfTheDay()
         _statusMessage.value = "Applied ${findings.size} vocabulary audit fix(es)"
     }
@@ -1314,7 +1558,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
         val finalDecks = updatedDecks.map { if (it.id == withEntry.id) withEntry else it }
         _vocabularyDecks.value = finalDecks
-        appPreferences.saveVocabularyDecks(finalDecks)
+        persistVocabDecksSnapshotAsync(finalDecks)
 
         if (!queueItemId.isNullOrBlank()) {
             removeHeadwordFromInbox(queueItemId)
@@ -2453,6 +2697,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     appPreferences.setLegacySamplesCleaned(true)
                 } catch (e: Exception) {
                     // Ignore
+                }
+            }
+
+            val migratedVocab = runCatching {
+                VocabularyRepository.loadSnapshot(db, appPreferences)
+            }.getOrNull()
+            if (migratedVocab != null) {
+                withContext(Dispatchers.Main) {
+                    _vocabularyDecks.value = migratedVocab.decks
+                    _vocabularyFolders.value = migratedVocab.folders
+                    _vocabularyEntryFolderLinks.value = migratedVocab.links
+                    _vocabularySrsByDeck.value = migratedVocab.srsByDeck
+                    refreshActiveWordOfTheDay()
                 }
             }
 
@@ -5910,8 +6167,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
                 val refreshedFolders = appPreferences.getCustomFolders()
                 val refreshedPresets = appPreferences.getPromptPresets()
-                val refreshedVocabDecks = appPreferences.getVocabularyDecks()
-                val refreshedVocabSrs = appPreferences.getAllVocabularySrsMaps()
+                val refreshedVocabSnapshot = VocabularyRepository.loadSnapshot(db, appPreferences)
+                val refreshedVocabDecks = refreshedVocabSnapshot.decks
+                val refreshedVocabFolders = refreshedVocabSnapshot.folders
+                val refreshedVocabLinks = refreshedVocabSnapshot.links
+                val refreshedVocabSrs = refreshedVocabSnapshot.srsByDeck
                 val refreshedFlashcardSrs = appPreferences.getAllFlashcardSrsMaps()
                 val refreshedVariant = appPreferences.getPreferredEnglishVariant()
                 val refreshedReminder = appPreferences.isVocabularyReminderEnabled()
@@ -5941,6 +6201,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     activeFlashcardPresetId = refreshedFPresetId
                     activeVocabularyPresetId = refreshedVPresetId
                     _vocabularyDecks.value = refreshedVocabDecks
+                    _vocabularyFolders.value = refreshedVocabFolders
+                    _vocabularyEntryFolderLinks.value = refreshedVocabLinks
                     _vocabularySrsByDeck.value = refreshedVocabSrs
                     _flashcardSrsByNote.value = refreshedFlashcardSrs
                     _preferredEnglishVariant.value = refreshedVariant

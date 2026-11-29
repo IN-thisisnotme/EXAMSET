@@ -310,11 +310,64 @@ class ExamSetPreferences(context: Context) {
     }
 
     fun saveVocabularyDecks(decks: List<com.example.model.VocabularyDeck>) {
-        prefs.edit().putString(KEY_VOCABULARY_DECKS, com.example.model.VocabularyDeck.serializeList(decks)).apply()
+        val nextEpoch = getVocabPrefsEpoch() + 1L
+        prefs.edit()
+            .putString(KEY_VOCABULARY_DECKS, com.example.model.VocabularyDeck.serializeList(decks))
+            .putLong(KEY_VOCAB_PREFS_EPOCH, nextEpoch)
+            .apply()
     }
 
     fun getVocabularyDecksRawJson(): String {
         return prefs.getString(KEY_VOCABULARY_DECKS, "[]") ?: "[]"
+    }
+
+    fun getVocabularyFolders(): List<com.example.model.VocabularyFolder> {
+        val raw = prefs.getString(KEY_VOCABULARY_FOLDERS, null)
+        return com.example.model.VocabularyFolder.deserializeList(raw)
+    }
+
+    fun saveVocabularyFolders(folders: List<com.example.model.VocabularyFolder>) {
+        val nextEpoch = getVocabPrefsEpoch() + 1L
+        prefs.edit()
+            .putString(KEY_VOCABULARY_FOLDERS, com.example.model.VocabularyFolder.serializeList(folders))
+            .putLong(KEY_VOCAB_PREFS_EPOCH, nextEpoch)
+            .apply()
+    }
+
+    fun getVocabularyFoldersRawJson(): String {
+        return prefs.getString(KEY_VOCABULARY_FOLDERS, "[]") ?: "[]"
+    }
+
+    fun getVocabularyEntryFolderLinks(): List<com.example.model.VocabularyEntryFolderLink> {
+        val raw = prefs.getString(KEY_VOCABULARY_ENTRY_LINKS, null)
+        return com.example.model.VocabularyEntryFolderLink.deserializeList(raw)
+    }
+
+    fun saveVocabularyEntryFolderLinks(links: List<com.example.model.VocabularyEntryFolderLink>) {
+        val nextEpoch = getVocabPrefsEpoch() + 1L
+        prefs.edit()
+            .putString(
+                KEY_VOCABULARY_ENTRY_LINKS,
+                com.example.model.VocabularyEntryFolderLink.serializeList(links)
+            )
+            .putLong(KEY_VOCAB_PREFS_EPOCH, nextEpoch)
+            .apply()
+    }
+
+    fun getVocabularyEntryFolderLinksRawJson(): String {
+        return prefs.getString(KEY_VOCABULARY_ENTRY_LINKS, "[]") ?: "[]"
+    }
+
+    fun getVocabPrefsEpoch(): Long {
+        return prefs.getLong(KEY_VOCAB_PREFS_EPOCH, 0L)
+    }
+
+    fun getVocabRoomSyncedEpoch(): Long {
+        return prefs.getLong(KEY_VOCAB_ROOM_SYNCED_EPOCH, -1L)
+    }
+
+    fun setVocabRoomSyncedEpoch(epoch: Long) {
+        prefs.edit().putLong(KEY_VOCAB_ROOM_SYNCED_EPOCH, epoch).apply()
     }
 
     fun getHeadwordInbox(): List<com.example.model.HeadwordQueueItem> {
@@ -400,7 +453,11 @@ class ExamSetPreferences(context: Context) {
                 root.put(deckId, deckObj)
             }
         }
-        prefs.edit().putString(KEY_VOCABULARY_SRS, root.toString()).apply()
+        val nextEpoch = getVocabPrefsEpoch() + 1L
+        prefs.edit()
+            .putString(KEY_VOCABULARY_SRS, root.toString())
+            .putLong(KEY_VOCAB_PREFS_EPOCH, nextEpoch)
+            .apply()
     }
 
     fun parseVocabSrsRootJson(raw: String): Map<String, Map<String, com.example.model.FlashcardSrsState>> {
@@ -871,5 +928,9 @@ class ExamSetPreferences(context: Context) {
         private const val KEY_BRAIN_LAB_STATS = "key_brain_lab_stats_v1"
         private const val KEY_BRAIN_LAB_SETTINGS = "key_brain_lab_settings_v1"
         private const val KEY_KNOWLEDGE_COURSES_MAP = "key_knowledge_courses_map_v1"
+        private const val KEY_VOCABULARY_FOLDERS = "key_vocabulary_folders_v1"
+        private const val KEY_VOCABULARY_ENTRY_LINKS = "key_vocabulary_entry_links_v1"
+        private const val KEY_VOCAB_PREFS_EPOCH = "key_vocab_prefs_epoch_v1"
+        private const val KEY_VOCAB_ROOM_SYNCED_EPOCH = "key_vocab_room_synced_epoch_v1"
     }
 }

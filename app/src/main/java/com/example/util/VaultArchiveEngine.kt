@@ -16,6 +16,7 @@ import com.example.data.StudyNoteEntity
 import com.example.data.ThemeMode
 import com.example.data.ThemePreferences
 import com.example.data.ColorSchemePreset
+import com.example.data.VocabularyRepository
 import com.example.model.BackupCounts
 import com.example.model.BackupManifest
 import com.example.model.FlashcardSrsState
@@ -28,6 +29,9 @@ import com.example.model.RestorePreview
 import com.example.model.SrsRating
 import com.example.model.VocabularyDeck
 import com.example.model.VocabularyEntry
+import com.example.model.VocabularyEntryFolderLink
+import com.example.model.VocabularyFolder
+import com.example.model.VocabularyFolderPathHelper
 import com.example.model.VocabularyLevel
 import org.json.JSONArray
 import org.json.JSONObject
@@ -140,7 +144,11 @@ object VaultArchiveEngine {
         }
         val attempts = paperDao.getAllAttemptsOnce()
         val analytics = paperDao.getAllDailyAnalyticsOnce()
-        val vocabDecks = appPrefs.getVocabularyDecks()
+        val vocabSnapshot = VocabularyRepository.loadSnapshot(db, appPrefs)
+        val vocabDecks = vocabSnapshot.decks
+        val vocabFolders = vocabSnapshot.folders
+        val vocabLinks = vocabSnapshot.links
+        val vocabSrsByDeck = vocabSnapshot.srsByDeck
         val vocabWordsCount = vocabDecks.sumOf { it.entries.size }
         val promptPresets = appPrefs.getPromptPresets()
         val countdowns = appPrefs.getExamCountdowns()
@@ -205,19 +213,33 @@ object VaultArchiveEngine {
             onProgress("Packing daily study analytics…", 0.8f)
             checksums[ENTRY_ANALYTICS] = writeStringEntryWithSha256(zos, ENTRY_ANALYTICS, serializeAnalyticsJson(analytics))
 
-            // 6. Dedicated Vocabulary Archive (decks, entries, SM-2 SRS, WOTD, variants)
+            // 6. Dedicated Vocabulary Archive (decks, entries, folders, links, SM-2 SRS, WOTD, variants)
             onProgress("Packing ${vocabDecks.size} vocabulary sets ($vocabWordsCount words)…", 0.9f)
             checksums[ENTRY_VOCABULARY] = writeStringEntryWithSha256(
                 zos,
                 ENTRY_VOCABULARY,
-                serializeVocabularyArchiveJson(appPrefs, vocabDecks)
+                serializeVocabularyArchiveJson(
+                    appPrefs = appPrefs,
+                    decks = vocabDecks,
+                    folders = vocabFolders,
+                    links = vocabLinks,
+                    srsByDeck = vocabSrsByDeck
+                )
             )
 
             // 7. Preferences, Flashcard SRS, Prompt Presets & Drafts (+ legacy vocab keys for compatibility)
             checksums[ENTRY_PREFERENCES] = writeStringEntryWithSha256(
                 zos,
                 ENTRY_PREFERENCES,
-                serializePreferencesJson(appPrefs, themePrefs, noteUidById)
+                serializePreferencesJson(
+                    appPrefs = appPrefs,
+                    themePrefs = themePrefs,
+                    noteUidById = noteUidById,
+                    vocabDecks = vocabDecks,
+                    vocabFolders = vocabFolders,
+                    vocabLinks = vocabLinks,
+                    vocabSrsByDeck = vocabSrsByDeck
+                )
             )
 
             // 8. Manifest (always written last with entry checksums)
@@ -744,6 +766,16 @@ object VaultArchiveEngine {
                 applyVocabularyArchiveJson(vocabObj, appPrefs, overwriteAll, mergeAppSettings)
             }
 
+            VocabularyRepository.replaceSnapshot(
+                db = db,
+                appPrefs = appPrefs,
+                decks = appPrefs.getVocabularyDecks(),
+                folders = appPrefs.getVocabularyFolders(),
+                links = appPrefs.getVocabularyEntryFolderLinks(),
+                srsByDeck = appPrefs.getAllVocabularySrsMaps(),
+                mirrorToPrefs = false
+            )
+
             val currentDecks = appPrefs.getVocabularyDecks()
             val currentPresets = appPrefs.getPromptPresets()
             val currentCountdowns = appPrefs.getExamCountdowns()
@@ -1145,16 +1177,56 @@ object VaultArchiveEngine {
         }
     }
 
+    internal fun serializeVocabSrsToJsonObject(
+        allMaps: Map<String, Map<String, FlashcardSrsState>>
+    ): JSONObject {
+        val root = JSONObject()
+        allMaps.forEach { (deckId, entryMap) ->
+            if (deckId.isNotBlank() && entryMap.isNotEmpty()) {
+                val deckObj = JSONObject()
+                entryMap.forEach { (entryId, st) ->
+                    if (entryId.isNotBlank()) {
+                        deckObj.put(
+                            entryId,
+                            JSONObject().apply {
+                                put("repetitions", st.repetitions)
+                                put("easeFactor", st.easeFactor.toDouble())
+                                put("intervalDays", st.intervalDays)
+                                put("dueAtMillis", st.dueAtMillis)
+                                put("lastReviewedAtMillis", st.lastReviewedAtMillis)
+                                put("lapses", st.lapses)
+                                put("lastRating", st.lastRating?.name ?: "")
+                                put("reviewCount", st.reviewCount)
+                                put("correctCount", st.correctCount)
+                            }
+                        )
+                    }
+                }
+                root.put(deckId, deckObj)
+            }
+        }
+        return root
+    }
+
     private fun serializeVocabularyArchiveJson(
         appPrefs: ExamSetPreferences,
-        decks: List<VocabularyDeck>
+        decks: List<VocabularyDeck>,
+        folders: List<VocabularyFolder> = emptyList(),
+        links: List<VocabularyEntryFolderLink> = emptyList(),
+        srsByDeck: Map<String, Map<String, FlashcardSrsState>> = appPrefs.getAllVocabularySrsMaps()
     ): String {
         return JSONObject().apply {
             put("schemaVersion", 2)
             put("vocabDecksCount", decks.size)
             put("vocabWordsCount", decks.sumOf { it.entries.size })
             put("vocabularyDecksJson", VocabularyDeck.serializeList(decks))
-            put("vocabularySrsJson", appPrefs.getVocabularySrsRawJson())
+            put("vocabularySrsJson", serializeVocabSrsToJsonObject(srsByDeck).toString())
+            if (folders.isNotEmpty()) {
+                put("vocabularyFoldersJson", VocabularyFolder.serializeList(folders))
+            }
+            if (links.isNotEmpty()) {
+                put("vocabularyEntryFolderLinksJson", VocabularyEntryFolderLink.serializeList(links))
+            }
             put("preferredEnglishVariant", appPrefs.getPreferredEnglishVariant())
             put("languageWordOfTheDayStatesJson", appPrefs.getLanguageWordOfTheDayStatesJson() ?: "{}")
             appPrefs.getWordOfTheDayCacheJson()?.let { put("wordOfTheDayCacheJson", it) }
@@ -1176,7 +1248,11 @@ object VaultArchiveEngine {
     private fun serializePreferencesJson(
         appPrefs: ExamSetPreferences,
         themePrefs: ThemePreferences,
-        noteUidById: Map<Long, String>
+        noteUidById: Map<Long, String>,
+        vocabDecks: List<VocabularyDeck> = appPrefs.getVocabularyDecks(),
+        vocabFolders: List<VocabularyFolder> = appPrefs.getVocabularyFolders(),
+        vocabLinks: List<VocabularyEntryFolderLink> = appPrefs.getVocabularyEntryFolderLinks(),
+        vocabSrsByDeck: Map<String, Map<String, FlashcardSrsState>> = appPrefs.getAllVocabularySrsMaps()
     ): String {
         val allFlashcardSrs = appPrefs.getAllFlashcardSrsMaps()
         val srsByUidObj = JSONObject()
@@ -1220,8 +1296,14 @@ object VaultArchiveEngine {
             appPrefs.getVocabularyPromptDraft()?.let { put("vocabularyPromptDraft", it.toJson().toString()) }
             put("flashcardSrsByNoteUid", srsByUidObj)
             // Keep vocabulary keys in preferences.json too for seamless downgrade compatibility
-            put("vocabularyDecksJson", appPrefs.getVocabularyDecksRawJson())
-            put("vocabularySrsJson", appPrefs.getVocabularySrsRawJson())
+            put("vocabularyDecksJson", VocabularyDeck.serializeList(vocabDecks))
+            put("vocabularySrsJson", serializeVocabSrsToJsonObject(vocabSrsByDeck).toString())
+            if (vocabFolders.isNotEmpty()) {
+                put("vocabularyFoldersJson", VocabularyFolder.serializeList(vocabFolders))
+            }
+            if (vocabLinks.isNotEmpty()) {
+                put("vocabularyEntryFolderLinksJson", VocabularyEntryFolderLink.serializeList(vocabLinks))
+            }
             put("preferredEnglishVariant", appPrefs.getPreferredEnglishVariant())
             put("languageWordOfTheDayStatesJson", appPrefs.getLanguageWordOfTheDayStatesJson() ?: "{}")
             appPrefs.getWordOfTheDayCacheJson()?.let { put("wordOfTheDayCacheJson", it) }
@@ -1706,6 +1788,25 @@ object VaultArchiveEngine {
 
         val deckIdRemap = mutableMapOf<String, String>()
         val entryIdRemap = mutableMapOf<String, String>()
+        val folderIdRemap = mutableMapOf<String, String>()
+
+        val incomingVocabFoldersRaw = obj.optString("vocabularyFoldersJson", "")
+        if (overwriteAll) {
+            val incomingFolders = if (incomingVocabFoldersRaw.isNotBlank()) {
+                VocabularyFolder.deserializeList(incomingVocabFoldersRaw)
+            } else emptyList()
+            appPrefs.saveVocabularyFolders(incomingFolders)
+        } else if (incomingVocabFoldersRaw.isNotBlank()) {
+            val incomingFolders = VocabularyFolder.deserializeList(incomingVocabFoldersRaw)
+            if (incomingFolders.isNotEmpty()) {
+                val mergedFolders = VocabularyFolderPathHelper.mergeFoldersForRestore(
+                    existing = appPrefs.getVocabularyFolders(),
+                    incoming = incomingFolders,
+                    folderIdRemap = folderIdRemap
+                )
+                appPrefs.saveVocabularyFolders(mergedFolders)
+            }
+        }
 
         val incomingVocabDecksRaw = obj.optString("vocabularyDecksJson", "")
         if (incomingVocabDecksRaw.isNotBlank()) {
@@ -1717,9 +1818,29 @@ object VaultArchiveEngine {
                     existingDecks = appPrefs.getVocabularyDecks(),
                     incomingDecks = incomingDecks,
                     deckIdRemap = deckIdRemap,
-                    entryIdRemap = entryIdRemap
+                    entryIdRemap = entryIdRemap,
+                    folderIdRemap = folderIdRemap
                 )
                 appPrefs.saveVocabularyDecks(mergedDecks)
+            }
+        }
+
+        val incomingVocabLinksRaw = obj.optString("vocabularyEntryFolderLinksJson", "")
+        if (overwriteAll) {
+            val incomingLinks = if (incomingVocabLinksRaw.isNotBlank()) {
+                VocabularyEntryFolderLink.deserializeList(incomingVocabLinksRaw)
+            } else emptyList()
+            appPrefs.saveVocabularyEntryFolderLinks(incomingLinks)
+        } else if (incomingVocabLinksRaw.isNotBlank()) {
+            val incomingLinks = VocabularyEntryFolderLink.deserializeList(incomingVocabLinksRaw)
+            if (incomingLinks.isNotEmpty()) {
+                val mergedLinks = VocabularyFolderPathHelper.mergeEntryFolderLinksForRestore(
+                    existing = appPrefs.getVocabularyEntryFolderLinks(),
+                    incoming = incomingLinks,
+                    entryIdRemap = entryIdRemap,
+                    folderIdRemap = folderIdRemap
+                )
+                appPrefs.saveVocabularyEntryFolderLinks(mergedLinks)
             }
         }
 
@@ -1808,7 +1929,8 @@ object VaultArchiveEngine {
         existingDecks: List<VocabularyDeck>,
         incomingDecks: List<VocabularyDeck>,
         deckIdRemap: MutableMap<String, String>,
-        entryIdRemap: MutableMap<String, String>
+        entryIdRemap: MutableMap<String, String>,
+        folderIdRemap: Map<String, String> = emptyMap()
     ): List<VocabularyDeck> {
         val result = existingDecks.toMutableList()
         for (incoming in incomingDecks) {
@@ -1817,7 +1939,18 @@ object VaultArchiveEngine {
                 existing.id == incoming.id || canonicalDeckBucketKey(existing) == incomingBucketKey
             }
             if (matchIdx < 0) {
-                result.add(incoming)
+                val remappedDeck = if (folderIdRemap.isEmpty()) {
+                    incoming
+                } else {
+                    incoming.copy(
+                        entries = incoming.entries.map { e ->
+                            if (e.folderIds.isEmpty()) e else e.copy(
+                                folderIds = e.folderIds.map { folderIdRemap[it] ?: it }.distinct()
+                            )
+                        }
+                    )
+                }
+                result.add(remappedDeck)
                 deckIdRemap[incoming.id] = incoming.id
             } else {
                 val existing = result[matchIdx]
@@ -1834,12 +1967,17 @@ object VaultArchiveEngine {
                     val existingEntryIdx = idxByWordKey[wordKey]
                         ?: existingEntries.indexOfFirst { it.id == incEntry.id }.takeIf { it >= 0 }
                     if (existingEntryIdx == null) {
-                        existingEntries.add(incEntry)
+                        val normalizedEntry = if (folderIdRemap.isEmpty() || incEntry.folderIds.isEmpty()) {
+                            incEntry
+                        } else {
+                            incEntry.copy(folderIds = incEntry.folderIds.map { folderIdRemap[it] ?: it }.distinct())
+                        }
+                        existingEntries.add(normalizedEntry)
                         idxByWordKey[wordKey] = existingEntries.lastIndex
                     } else {
                         val curEntry = existingEntries[existingEntryIdx]
                         entryIdRemap[incEntry.id] = curEntry.id
-                        existingEntries[existingEntryIdx] = mergeVocabularyEntryForRestore(curEntry, incEntry)
+                        existingEntries[existingEntryIdx] = mergeVocabularyEntryForRestore(curEntry, incEntry, folderIdRemap)
                     }
                 }
 
@@ -1864,7 +2002,8 @@ object VaultArchiveEngine {
 
     private fun mergeVocabularyEntryForRestore(
         existing: VocabularyEntry,
-        incoming: VocabularyEntry
+        incoming: VocabularyEntry,
+        folderIdRemap: Map<String, String> = emptyMap()
     ): VocabularyEntry {
         val preferIncoming = incoming.updatedAt > existing.updatedAt
         val mergedExamples = (existing.examples + incoming.examples)
@@ -1875,6 +2014,13 @@ object VaultArchiveEngine {
             .map { it.trim() }.filter { it.isNotBlank() }.distinctBy { it.lowercase(Locale.ROOT) }
         val mergedCollocations = (existing.collocations + incoming.collocations)
             .map { it.trim() }.filter { it.isNotBlank() }.distinctBy { it.lowercase(Locale.ROOT) }
+        val mergedFolderIds = (existing.folderIds + incoming.folderIds.map { folderIdRemap[it] ?: it })
+            .map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        val mergedGlossary = if (preferIncoming) {
+            incoming.glossaryDetails.mergedWith(existing.glossaryDetails)
+        } else {
+            existing.glossaryDetails.mergedWith(incoming.glossaryDetails)
+        }
 
         return existing.copy(
             pronunciation = if (preferIncoming && incoming.pronunciation.isNotBlank()) incoming.pronunciation else existing.pronunciation.ifBlank { incoming.pronunciation },
@@ -1888,6 +2034,8 @@ object VaultArchiveEngine {
             antonyms = mergedAntonyms,
             collocations = mergedCollocations,
             isBookmarked = existing.isBookmarked || incoming.isBookmarked,
+            folderIds = mergedFolderIds,
+            glossaryDetails = mergedGlossary,
             updatedAt = maxOf(existing.updatedAt, incoming.updatedAt)
         )
     }

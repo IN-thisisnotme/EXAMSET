@@ -380,6 +380,7 @@ export interface BackupCounts {
   analyticsDaysCount: number;
   vocabDecksCount: number;
   vocabWordsCount: number;
+  vocabFoldersCount?: number;
   promptPresetsCount: number;
   todosCount: number;
   countdownsCount: number;

@@ -108,6 +108,7 @@ class AppDatabaseMigrationTest {
         MIGRATION_9_10.migrate(rawDb)
         MIGRATION_10_11.migrate(rawDb)
         MIGRATION_11_12.migrate(rawDb)
+        MIGRATION_12_13.migrate(rawDb)
 
         val indexCursor = rawDb.query(
             "SELECT name FROM sqlite_master WHERE type = 'index' AND name IN (" +
@@ -136,7 +137,7 @@ class AppDatabaseMigrationTest {
         )
         rawDb.close()
 
-        // Step 3: Open migrated database with Room at Version 12 (triggers RoomOpenDelegate.onValidateSchema)
+        // Step 3: Open migrated database with Room at Version 13 (triggers RoomOpenDelegate.onValidateSchema)
         val roomDb = Room.databaseBuilder(context, AppDatabase::class.java, testDbName)
             .addMigrations(
                 MIGRATION_1_2,
@@ -149,7 +150,8 @@ class AppDatabaseMigrationTest {
                 MIGRATION_8_9,
                 MIGRATION_9_10,
                 MIGRATION_10_11,
-                MIGRATION_11_12
+                MIGRATION_11_12,
+                MIGRATION_12_13
             )
             .build()
 

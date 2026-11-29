@@ -18,7 +18,9 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.MainActivity
 import com.example.R
+import com.example.data.AppDatabase
 import com.example.data.ExamSetPreferences
+import com.example.data.VocabularyRepository
 import java.util.concurrent.TimeUnit
 
 class VocabularyDailyReminderWorker(
@@ -46,10 +48,11 @@ class VocabularyDailyReminderWorker(
 
             TrustedTimeManager.initPersistence(context)
             val nowMillis = TrustedTimeManager.getTrustedTimeMillis()
-            val decks = prefs.getVocabularyDecks()
+            val vocabSnapshot = VocabularyRepository.loadSnapshot(AppDatabase.getDatabase(context), prefs)
+            val decks = vocabSnapshot.decks
             if (decks.isEmpty()) return Result.success()
 
-            val srsByDeck = prefs.getAllVocabularySrsMaps()
+            val srsByDeck = vocabSnapshot.srsByDeck
             val summaries = VocabularyEngine.buildLanguageFolderSummaries(
                 decks = decks,
                 srsByDeck = srsByDeck,

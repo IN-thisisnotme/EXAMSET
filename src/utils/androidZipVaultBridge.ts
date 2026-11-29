@@ -16,6 +16,8 @@ import {
   type SrsRating,
   type StudyNoteRecord,
   type VocabularyDeck,
+  type VocabularyEntryFolderLink,
+  type VocabularyFolder,
 } from '../types/phase4';
 import {
   DEFAULT_BRAIN_LAB_SETTINGS,
@@ -308,6 +310,8 @@ export async function buildAndroidZipVaultArchive(
     vocabWordsCount: state.vocabDecks.reduce((s, d) => s + d.entries.length, 0),
     vocabularyDecksJson: JSON.stringify(state.vocabDecks),
     vocabularySrsJson: JSON.stringify(state.vocabSrs || {}),
+    vocabularyFoldersJson: JSON.stringify(state.vocabFolders || []),
+    vocabularyEntryFolderLinksJson: JSON.stringify(state.vocabEntryFolderLinks || []),
     preferredEnglishVariant: state.englishVariant || 'UK',
     languageWordOfTheDayStatesJson: JSON.stringify(state.wotdStates || {}),
     vocabReminderEnabled: false,
@@ -751,6 +755,11 @@ export async function inspectAndroidZipBytes(
     ? parseJsonObjectSafe<Record<string, unknown>>(entries.get('vocabulary.json'), {})
     : prefsObj;
   const vocabDecks = parseJsonObjectSafe<VocabularyDeck[]>(vocabSource.vocabularyDecksJson, []);
+  const vocabFolders = parseJsonObjectSafe<VocabularyFolder[]>(vocabSource.vocabularyFoldersJson, []);
+  const vocabEntryFolderLinks = parseJsonObjectSafe<VocabularyEntryFolderLink[]>(
+    vocabSource.vocabularyEntryFolderLinksJson,
+    []
+  );
   const vocabSrs = parseJsonObjectSafe<Record<string, Record<string, FlashcardSrsState>>>(
     vocabSource.vocabularySrsJson,
     {}
@@ -859,6 +868,8 @@ export async function inspectAndroidZipBytes(
       studyNotes,
       vocabulary: {
         decks: vocabDecks,
+        ...(vocabFolders.length > 0 ? { vocabFolders } : {}),
+        ...(vocabEntryFolderLinks.length > 0 ? { vocabEntryFolderLinks } : {}),
         srs: vocabSrs,
         englishVariant,
         headwordInbox,

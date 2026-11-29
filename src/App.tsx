@@ -41,6 +41,8 @@ import {
   PromptPreset,
   StudyNoteRecord,
   VocabularyDeck,
+  VocabularyEntryFolderLink,
+  VocabularyFolder,
 } from './types/phase4';
 import {
   type AutoBackupSchedule,
@@ -269,9 +271,32 @@ const ExamSetWorkspace: React.FC = () => {
   const [vocabDecks, setVocabDecks] = useState<VocabularyDeck[]>(() =>
     ExamStore.loadVocabDecks()
   );
+  const [vocabFolders, setVocabFolders] = useState<VocabularyFolder[]>(() =>
+    ExamStore.loadVocabFolders()
+  );
+  const [vocabEntryFolderLinks, setVocabEntryFolderLinks] = useState<VocabularyEntryFolderLink[]>(() =>
+    ExamStore.loadVocabEntryFolderLinks()
+  );
   const [vocabSrs, setVocabSrs] = useState<Record<string, Record<string, FlashcardSrsState>>>(() =>
     ExamStore.loadVocabSrs()
   );
+  const vocabIdbHydratedRef = useRef(false);
+  useEffect(() => {
+    let active = true;
+    void ExamStore.hydrateVocabState().then((hydrated) => {
+      if (!active) return;
+      vocabIdbHydratedRef.current = true;
+      if (hydrated.fromIdb) {
+        setVocabDecks(hydrated.decks);
+        setVocabFolders(hydrated.folders);
+        setVocabEntryFolderLinks(hydrated.links);
+        setVocabSrs(hydrated.srsByDeck);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
   const [englishVariant, setEnglishVariant] = useState<string>(() =>
     ExamStore.loadEnglishVariant()
   );
@@ -736,6 +761,8 @@ const ExamSetWorkspace: React.FC = () => {
       studyNotes,
       knowledgeCourses,
       vocabDecks,
+      vocabFolders,
+      vocabEntryFolderLinks,
       vocabSrs,
       englishVariant,
       headwordInbox,
@@ -761,6 +788,8 @@ const ExamSetWorkspace: React.FC = () => {
       studyNotes,
       knowledgeCourses,
       vocabDecks,
+      vocabFolders,
+      vocabEntryFolderLinks,
       vocabSrs,
       englishVariant,
       headwordInbox,
@@ -950,10 +979,17 @@ const ExamSetWorkspace: React.FC = () => {
     ExamStore.saveKnowledgeCoursesMap(restoredCourses);
 
     setVocabDecks(merged.vocabDecks);
-    ExamStore.saveVocabDecks(merged.vocabDecks);
-
+    const nextVocabFolders = merged.vocabFolders || [];
+    const nextVocabLinks = merged.vocabEntryFolderLinks || [];
+    setVocabFolders(nextVocabFolders);
+    setVocabEntryFolderLinks(nextVocabLinks);
     setVocabSrs(merged.vocabSrs);
-    ExamStore.saveVocabSrs(merged.vocabSrs);
+    ExamStore.replaceVocabSnapshot(
+      merged.vocabDecks,
+      nextVocabFolders,
+      nextVocabLinks,
+      merged.vocabSrs
+    );
 
     setEnglishVariant(merged.englishVariant);
     ExamStore.saveEnglishVariant(merged.englishVariant);

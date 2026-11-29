@@ -383,21 +383,136 @@ val MIGRATION_11_12 = object : Migration(11, 12) {
     }
 }
 
+val MIGRATION_12_13 = object : Migration(12, 13) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `vocab_decks` (" +
+                "`id` TEXT NOT NULL, " +
+                "`title` TEXT NOT NULL, " +
+                "`language` TEXT NOT NULL, " +
+                "`languageVariant` TEXT NOT NULL, " +
+                "`translationLanguage` TEXT NOT NULL, " +
+                "`levelCode` TEXT NOT NULL, " +
+                "`customLevelLabel` TEXT NOT NULL, " +
+                "`domain` TEXT NOT NULL, " +
+                "`createdAt` INTEGER NOT NULL, " +
+                "`updatedAt` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`id`)" +
+            ")"
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_vocab_decks_language_level` ON `vocab_decks` (`language`, `levelCode`)"
+        )
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `vocab_entries` (" +
+                "`id` TEXT NOT NULL, " +
+                "`deckId` TEXT NOT NULL, " +
+                "`language` TEXT NOT NULL, " +
+                "`languageVariant` TEXT NOT NULL, " +
+                "`translationLanguage` TEXT NOT NULL, " +
+                "`levelCode` TEXT NOT NULL, " +
+                "`customLevelLabel` TEXT NOT NULL, " +
+                "`word` TEXT NOT NULL, " +
+                "`normalizedWordKey` TEXT NOT NULL, " +
+                "`canonicalSpellingKey` TEXT NOT NULL, " +
+                "`pronunciation` TEXT NOT NULL, " +
+                "`partOfSpeech` TEXT NOT NULL, " +
+                "`meaning` TEXT NOT NULL, " +
+                "`translation` TEXT NOT NULL, " +
+                "`examplesJson` TEXT NOT NULL, " +
+                "`synonymsJson` TEXT NOT NULL, " +
+                "`antonymsJson` TEXT NOT NULL, " +
+                "`collocationsJson` TEXT NOT NULL, " +
+                "`usageNote` TEXT NOT NULL, " +
+                "`glossaryDetailsJson` TEXT NOT NULL, " +
+                "`isBookmarked` INTEGER NOT NULL, " +
+                "`createdAt` INTEGER NOT NULL, " +
+                "`updatedAt` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`id`), " +
+                "FOREIGN KEY(`deckId`) REFERENCES `vocab_decks`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE" +
+            ")"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_vocab_entries_deckId` ON `vocab_entries` (`deckId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_vocab_entries_language_level` ON `vocab_entries` (`language`, `levelCode`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_vocab_entries_wordKey` ON `vocab_entries` (`normalizedWordKey`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_vocab_entries_spellingKey` ON `vocab_entries` (`canonicalSpellingKey`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `vocab_folders` (" +
+                "`id` TEXT NOT NULL, " +
+                "`language` TEXT NOT NULL, " +
+                "`parentId` TEXT, " +
+                "`name` TEXT NOT NULL, " +
+                "`canonicalPathKey` TEXT NOT NULL, " +
+                "`aliasesJson` TEXT NOT NULL, " +
+                "`description` TEXT NOT NULL, " +
+                "`sortOrder` INTEGER NOT NULL, " +
+                "`createdAt` INTEGER NOT NULL, " +
+                "`updatedAt` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`id`)" +
+            ")"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_vocab_folders_lang_parent` ON `vocab_folders` (`language`, `parentId`)")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_vocab_folders_lang_canonical` ON `vocab_folders` (`language`, `canonicalPathKey`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `vocab_entry_folders` (" +
+                "`entryId` TEXT NOT NULL, " +
+                "`folderId` TEXT NOT NULL, " +
+                "`isPrimary` INTEGER NOT NULL, " +
+                "`folderNote` TEXT NOT NULL, " +
+                "`assignedAt` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`entryId`, `folderId`), " +
+                "FOREIGN KEY(`entryId`) REFERENCES `vocab_entries`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE, " +
+                "FOREIGN KEY(`folderId`) REFERENCES `vocab_folders`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE" +
+            ")"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_vocab_entry_folders_entryId` ON `vocab_entry_folders` (`entryId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_vocab_entry_folders_folderId` ON `vocab_entry_folders` (`folderId`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `vocab_srs` (" +
+                "`deckId` TEXT NOT NULL, " +
+                "`entryId` TEXT NOT NULL, " +
+                "`repetitions` INTEGER NOT NULL, " +
+                "`easeFactor` REAL NOT NULL, " +
+                "`intervalDays` INTEGER NOT NULL, " +
+                "`dueAtMillis` INTEGER NOT NULL, " +
+                "`lastReviewedAtMillis` INTEGER NOT NULL, " +
+                "`lapses` INTEGER NOT NULL, " +
+                "`lastRating` TEXT NOT NULL, " +
+                "`reviewCount` INTEGER NOT NULL, " +
+                "`correctCount` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`deckId`, `entryId`)" +
+            ")"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_vocab_srs_dueAt` ON `vocab_srs` (`dueAtMillis`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_vocab_srs_entryId` ON `vocab_srs` (`entryId`)")
+    }
+}
+
 @Database(
     entities = [
         PaperEntity::class,
         AttemptEntity::class,
         DailyStudyAnalyticsEntity::class,
         StudyNoteEntity::class,
-        BackupSnapshotEntity::class
+        BackupSnapshotEntity::class,
+        VocabDeckEntity::class,
+        VocabEntryEntity::class,
+        VocabFolderEntity::class,
+        VocabEntryFolderCrossRef::class,
+        VocabSrsEntity::class
     ],
-    version = 12,
+    version = 13,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun paperDao(): PaperDao
     abstract fun studyNoteDao(): StudyNoteDao
     abstract fun backupSnapshotDao(): BackupSnapshotDao
+    abstract fun vocabularyDao(): VocabularyDao
 
     companion object {
         @Volatile
@@ -421,7 +536,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_8_9,
                         MIGRATION_9_10,
                         MIGRATION_10_11,
-                        MIGRATION_11_12
+                        MIGRATION_11_12,
+                        MIGRATION_12_13
                     )
                     .fallbackToDestructiveMigrationOnDowngrade()
                     .build()
