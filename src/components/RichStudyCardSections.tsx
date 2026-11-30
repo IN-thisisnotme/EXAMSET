@@ -36,7 +36,8 @@ export const SemanticCalloutBox: React.FC<{
   body: string;
   className?: string;
 }> = ({ label, body, className = '' }) => {
-  const { colors, scalePx } = useTheme();
+  const { colors, isDark, scalePx } = useTheme();
+  const readableAccent = isDark ? colors.inkBold : colors.tealDark;
   const tone = classifyCalloutTone(label);
 
   const tonePalette =
@@ -57,7 +58,7 @@ export const SemanticCalloutBox: React.FC<{
       : {
           bg: colors.blueLight,
           accent: colors.teal,
-          labelColor: colors.tealDark,
+          labelColor: readableAccent,
           Icon: Sparkles,
         };
 
@@ -106,19 +107,14 @@ export const SubheadingBanner: React.FC<{
   const { colors, scalePx } = useTheme();
   const cleanLabel = label.trim().replace(/:+$/, '');
   return (
-    <div
-      className={`rounded-lg border-l-[3.5px] px-2.5 py-1.5 mt-1.5 ${className}`}
-      style={{
-        backgroundColor: colors.tealLight,
-        borderLeftColor: colors.teal,
-      }}
-    >
+    <div className={`pt-2 pb-0.5 ${className}`}>
       <span
         className="font-bold underline decoration-2 underline-offset-2"
         style={{
           fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
-          fontSize: scalePx(13.5),
-          color: colors.tealDark,
+          fontSize: scalePx(16),
+          color: colors.inkBold,
+          lineHeight: 1.4,
         }}
       >
         {cleanLabel}:
@@ -131,7 +127,8 @@ export const HierarchyParagraph: React.FC<{
   text: string;
   className?: string;
 }> = ({ text, className = '' }) => {
-  const { colors, scalePx } = useTheme();
+  const { colors, isDark, scalePx } = useTheme();
+  const readableAccent = isDark ? colors.inkBold : colors.tealDark;
   const trimmed = (text || '').trim();
   const isDisplayMath =
     (trimmed.startsWith('$$') && trimmed.endsWith('$$')) ||
@@ -144,7 +141,7 @@ export const HierarchyParagraph: React.FC<{
         style={{
           backgroundColor: colors.blueLight,
           borderColor: colors.border,
-          color: colors.tealDark,
+          color: readableAccent,
         }}
       >
         <LatexText text={trimmed} />
@@ -152,37 +149,53 @@ export const HierarchyParagraph: React.FC<{
     );
   }
 
-  const colonSplit = extractColonHeadingOrLead(trimmed, true);
-  if (colonSplit && colonSplit.isStandaloneHeading) {
-    return <SubheadingBanner label={colonSplit.label} className={className} />;
-  }
+  const lines = (text || '')
+    .split('\n')
+    .map((ln) => ln.trim())
+    .filter(Boolean);
 
-  if (colonSplit && !colonSplit.label.includes('$')) {
-    return (
-      <div
-        className={`leading-relaxed ${className}`}
-        style={{ fontSize: scalePx(13.5), color: colors.ink }}
-      >
-        <span
-          className="font-bold underline decoration-1 underline-offset-2 mr-1.5"
-          style={{
-            fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
-            color: colors.tealDark,
-          }}
-        >
-          {colonSplit.label.trim().replace(/:+$/, '')}:
-        </span>
-        <LatexText text={colonSplit.body} />
-      </div>
-    );
-  }
+  if (lines.length === 0) return null;
 
   return (
-    <div
-      className={`leading-relaxed ${className}`}
-      style={{ fontSize: scalePx(13.5), color: colors.ink }}
-    >
-      <LatexText text={text} />
+    <div className={`space-y-1.5 ${className}`}>
+      {lines.map((line, idx) => {
+        const colonSplit = extractColonHeadingOrLead(line, false);
+        if (colonSplit && colonSplit.isStandaloneHeading) {
+          return <SubheadingBanner key={idx} label={colonSplit.label} className={idx === 0 ? 'pt-0.5' : ''} />;
+        }
+
+        if (colonSplit && !colonSplit.label.includes('$')) {
+          return (
+            <div
+              key={idx}
+              className="leading-relaxed"
+              style={{ fontSize: scalePx(13.5), color: colors.ink }}
+            >
+              <span
+                className="font-bold underline decoration-2 underline-offset-2 mr-1.5"
+                style={{
+                  fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+                  fontSize: scalePx(15),
+                  color: colors.inkBold,
+                }}
+              >
+                {colonSplit.label.trim().replace(/:+$/, '')}:
+              </span>
+              <LatexText text={colonSplit.body} />
+            </div>
+          );
+        }
+
+        return (
+          <div
+            key={idx}
+            className="leading-relaxed"
+            style={{ fontSize: scalePx(13.5), color: colors.ink }}
+          >
+            <LatexText text={line} />
+          </div>
+        );
+      })}
     </div>
   );
 };
@@ -194,8 +207,8 @@ export const HierarchyBulletRow: React.FC<{
   const { colors, scalePx } = useTheme();
   const clampedLevel = Math.max(1, Math.min(3, level));
   const indentPx = (clampedLevel - 1) * 14;
-  const split = extractColonHeadingOrLead(text.trim(), false);
-  const hasLead = Boolean(split && split.body.trim().length > 0 && !split.label.includes('$'));
+  const rawSplit = extractColonHeadingOrLead(text.trim(), false);
+  const split = rawSplit && !rawSplit.label.includes('$') ? rawSplit : null;
 
   return (
     <div
@@ -210,16 +223,115 @@ export const HierarchyBulletRow: React.FC<{
         {clampedLevel <= 1 ? '•' : '◦'}
       </span>
       <div className="flex-1 min-w-0">
-        {hasLead && split ? (
+        {split && split.isStandaloneHeading ? (
+          <span
+            className="font-bold underline decoration-2 underline-offset-2"
+            style={{
+              fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+              fontSize: scalePx(14.5),
+              color: colors.inkBold,
+            }}
+          >
+            {split.label.trim().replace(/:+$/, '')}:
+          </span>
+        ) : split && split.body.trim().length > 0 ? (
           <>
-            <strong className="font-bold mr-1.5" style={{ color: colors.inkBold }}>
+            <span
+              className="font-bold underline decoration-2 underline-offset-2 mr-1.5"
+              style={{
+                fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+                fontSize: scalePx(14.5),
+                color: colors.inkBold,
+              }}
+            >
               {split.label.trim().replace(/:+$/, '')}:
-            </strong>
+            </span>
             <LatexText text={split.body} />
           </>
         ) : (
           <LatexText text={text} />
         )}
+      </div>
+    </div>
+  );
+};
+
+const KeyTakeawayBox: React.FC<{ text: string }> = ({ text }) => {
+  const { colors, isDark, scalePx } = useTheme();
+  const readableAccent = isDark ? colors.inkBold : colors.tealDark;
+  const cleanLines = text
+    .replace(/\s+-\s+\(([A-Ea-e])\)/g, '\n($1)')
+    .split('\n')
+    .map((ln) => ln.trim())
+    .filter(Boolean);
+
+  return (
+    <div
+      className="rounded-xl border px-3 py-2.5 space-y-1.5"
+      style={{
+        backgroundColor: colors.surfaceVariant,
+        borderColor: colors.border,
+      }}
+    >
+      <div
+        className="font-extrabold uppercase tracking-wider"
+        style={{
+          fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+          fontSize: scalePx(10.5),
+          color: readableAccent,
+        }}
+      >
+        Key Takeaway &amp; Solution
+      </div>
+      <div className="space-y-1">
+        {cleanLines.map((line, idx) => {
+          const lineColon = extractColonHeadingOrLead(line, false);
+          if (lineColon && !lineColon.label.includes('$')) {
+            if (lineColon.isStandaloneHeading) {
+              return (
+                <div
+                  key={idx}
+                  className="font-bold underline decoration-2 underline-offset-2"
+                  style={{
+                    fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+                    fontSize: scalePx(14),
+                    color: colors.inkBold,
+                  }}
+                >
+                  {lineColon.label.trim().replace(/:+$/, '')}:
+                </div>
+              );
+            }
+            return (
+              <div
+                key={idx}
+                className="leading-relaxed"
+                style={{ fontSize: scalePx(12.5), color: colors.ink }}
+              >
+                <span
+                  className="font-bold underline decoration-2 underline-offset-2 mr-1.5"
+                  style={{
+                    fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+                    fontSize: scalePx(13.5),
+                    color: colors.inkBold,
+                  }}
+                >
+                  {lineColon.label.trim().replace(/:+$/, '')}:
+                </span>
+                <LatexText text={lineColon.body} />
+              </div>
+            );
+          }
+          return (
+            <div
+              key={idx}
+              className="leading-relaxed"
+              style={{ fontSize: scalePx(12.5), color: colors.ink }}
+            >
+              <LatexText text={line} />
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -231,7 +343,8 @@ export const RichStudyCardSections: React.FC<{
   block: MultiLinerBlock;
   hideExtras?: boolean;
 }> = ({ block, hideExtras = false }) => {
-  const { colors, scalePx } = useTheme();
+  const { colors, isDark, scalePx } = useTheme();
+  const formulaInk = isDark ? colors.inkBold : colors.tealDark;
   const sections: StudyNoteCardSection[] | undefined =
     block.richSections && block.richSections.length > 0 ? block.richSections : undefined;
 
@@ -268,13 +381,13 @@ export const RichStudyCardSections: React.FC<{
                 style={{
                   backgroundColor: colors.blueLight,
                   borderColor: colors.border,
-                  color: colors.tealDark,
+                  color: formulaInk,
                   fontSize: scalePx(12.5),
                 }}
               >
                 <span
                   className="block text-[0.625rem] font-extrabold uppercase tracking-wider mb-0.5"
-                  style={{ color: colors.tealDark }}
+                  style={{ color: formulaInk }}
                 >
                   Formula
                 </span>
@@ -295,7 +408,7 @@ export const RichStudyCardSections: React.FC<{
               style={{
                 backgroundColor: colors.blueLight,
                 borderColor: colors.border,
-                color: colors.tealDark,
+                color: formulaInk,
                 fontSize: scalePx(12.5),
               }}
             >
@@ -314,7 +427,7 @@ export const RichStudyCardSections: React.FC<{
       )}
 
       {!hideExtras && block.keyTakeaway && (
-        <SemanticCalloutBox label="Key Takeaway" body={block.keyTakeaway} />
+        <KeyTakeawayBox text={block.keyTakeaway} />
       )}
     </div>
   );

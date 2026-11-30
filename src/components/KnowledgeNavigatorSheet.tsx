@@ -39,7 +39,8 @@ export const KnowledgeNavigatorSheet: React.FC<KnowledgeNavigatorSheetProps> = (
   onScrollToTop,
   onClose,
 }) => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+  const readableAccent = isDark ? colors.inkBold : colors.tealDark;
   const [filter, setFilter] = useState<NavigatorFilter>('ALL');
 
   const headings = useMemo(
@@ -96,13 +97,13 @@ export const KnowledgeNavigatorSheet: React.FC<KnowledgeNavigatorSheetProps> = (
       onClick={onClose}
     >
       <div
-        className="w-full max-w-sm h-full border-l shadow-2xl flex flex-col"
+        className="w-full max-w-sm h-[100dvh] border-l shadow-2xl flex flex-col overflow-hidden"
         style={{ backgroundColor: colors.surface, borderColor: colors.border }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div
-          className="px-4 py-3.5 border-b flex items-center justify-between gap-2"
+          className="px-4 py-3.5 pt-[max(0.875rem,env(safe-area-inset-top))] border-b flex items-center justify-between gap-2 flex-shrink-0"
           style={{ borderColor: colors.border }}
         >
           <div className="min-w-0">
@@ -143,7 +144,7 @@ export const KnowledgeNavigatorSheet: React.FC<KnowledgeNavigatorSheetProps> = (
                 onClose();
               }}
               className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold text-[0.6875rem]"
-              style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.tealDark }}
+              style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: readableAccent }}
             >
               <ArrowUp className="w-3.5 h-3.5" />
               Scroll to Top
@@ -171,7 +172,7 @@ export const KnowledgeNavigatorSheet: React.FC<KnowledgeNavigatorSheetProps> = (
                     style={{
                       backgroundColor: colors.tealLight,
                       borderColor: colors.border,
-                      color: colors.tealDark,
+                      color: readableAccent,
                     }}
                     title={h.text}
                   >
@@ -273,7 +274,7 @@ export const KnowledgeNavigatorSheet: React.FC<KnowledgeNavigatorSheetProps> = (
 
         {/* Sticky Footer */}
         <div
-          className="px-4 py-2.5 border-t flex items-center justify-between gap-2 text-xs"
+          className="px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t flex items-center justify-between gap-2 text-xs flex-shrink-0"
           style={{ borderColor: colors.border, backgroundColor: colors.surfaceVariant }}
         >
           <button
@@ -283,7 +284,7 @@ export const KnowledgeNavigatorSheet: React.FC<KnowledgeNavigatorSheetProps> = (
               onClose();
             }}
             className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold text-[0.6875rem] whitespace-nowrap min-h-[38px]"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.tealDark }}
+            style={{ backgroundColor: colors.surface, borderColor: colors.border, color: readableAccent }}
           >
             <ArrowUp className="w-3.5 h-3.5" />
             Top of Notes

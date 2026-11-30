@@ -59,7 +59,8 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
   onClose,
   onRegisterCloseRequest,
 }) => {
-  const { colors } = useTheme();
+  const { colors, isDark, scalePx } = useTheme();
+  const readableAccent = isDark ? colors.inkBold : colors.tealDark;
   const [title, setTitle] = useState<string>('');
   const [course, setCourse] = useState<string>('');
   const [subject, setSubject] = useState<string>('');
@@ -734,7 +735,7 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
                 {sourceHint && (
                   <span
                     className="px-2 py-0.5 rounded-full font-bold border"
-                    style={{ backgroundColor: colors.tealLight, color: colors.tealDark, borderColor: colors.teal }}
+                    style={{ backgroundColor: colors.tealLight, color: readableAccent, borderColor: colors.teal }}
                   >
                     {sourceHint}
                   </span>
@@ -777,9 +778,20 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
                 ) : (
                   parsedBlocks.map((b) => {
                     if (b.kind === 'heading') {
+                      const trimmedHeading = b.text.trim();
+                      const hasTrailingColon = trimmedHeading.endsWith(':');
                       return (
-                        <h4 key={b.blockIndex} className="text-sm font-black border-b pb-1" style={{ borderColor: colors.teal, color: colors.inkBold }}>
-                          <LatexText text={b.text} />
+                        <h4
+                          key={b.blockIndex}
+                          className={`font-extrabold pb-1 ${b.level <= 2 ? 'border-b' : ''} ${hasTrailingColon ? 'underline decoration-2 underline-offset-2' : ''}`}
+                          style={{
+                            fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+                            fontSize: scalePx(b.level <= 2 ? 17 : 15.5),
+                            borderColor: isDark ? colors.border : 'rgba(23, 126, 137, 0.35)',
+                            color: colors.inkBold,
+                          }}
+                        >
+                          <LatexText text={trimmedHeading} />
                         </h4>
                       );
                     }
@@ -791,29 +803,64 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
                     }
                     if (b.kind === 'one_liner') {
                       return (
-                        <div key={b.blockIndex} className="p-2.5 rounded-lg border" style={{ backgroundColor: colors.surface, borderColor: colors.border }}>
-                          <strong className="font-mono tabular-nums" style={{ color: colors.teal }}>{b.displayIndex}.</strong>{' '}
-                          {b.leadTerm && (
-                            <>
-                              <strong><LatexText text={b.leadTerm} /></strong> →{' '}
-                            </>
-                          )}
-                          <LatexText text={b.detail} />
+                        <div key={b.blockIndex} className="p-2.5 rounded-lg border flex items-start gap-2" style={{ backgroundColor: colors.surface, borderColor: colors.border }}>
+                          <span
+                            className="px-1.5 py-0.5 rounded-md font-mono font-bold tabular-nums flex-shrink-0"
+                            style={{
+                              fontSize: scalePx(11),
+                              backgroundColor: isDark ? colors.surfaceVariant : colors.tealLight,
+                              color: isDark ? colors.inkBold : colors.navyBanner,
+                              border: `1px solid ${colors.border}`,
+                            }}
+                          >
+                            {b.displayIndex}
+                          </span>
+                          <div className="flex-1 min-w-0" style={{ fontSize: scalePx(13.5), color: colors.ink }}>
+                            {b.leadTerm && (
+                              <div className="font-bold mb-0.5" style={{ color: colors.inkBold, fontSize: scalePx(14.5) }}>
+                                <LatexText text={b.leadTerm} />
+                              </div>
+                            )}
+                            <LatexText text={b.detail} />
+                          </div>
                         </div>
                       );
                     }
                     if (b.kind === 'multi_liner_card') {
                       return (
                         <div key={b.blockIndex} className="p-3 rounded-lg border space-y-2" style={{ backgroundColor: colors.surface, borderColor: colors.border }}>
-                          <div
-                            className="font-bold"
-                            style={{
-                              fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
-                              color: colors.inkBold,
-                            }}
-                          >
-                            <span className="font-mono tabular-nums mr-1.5" style={{ color: colors.teal }}>{b.displayIndex}</span>
-                            <LatexText text={b.title} />
+                          <div className="space-y-1.5">
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className="px-2 py-0.5 rounded-md font-extrabold font-mono tabular-nums"
+                                style={{
+                                  fontSize: scalePx(11),
+                                  backgroundColor: b.isQuestionCard ? colors.navyBanner : colors.surfaceVariant,
+                                  color: b.isQuestionCard ? colors.navyBannerText : colors.inkBold,
+                                  border: b.isQuestionCard ? 'none' : `1px solid ${colors.border}`,
+                                }}
+                              >
+                                {b.displayIndex}
+                              </span>
+                              {(b.badge || b.questionType) && (
+                                <span
+                                  className="px-2 py-0.5 rounded text-[0.625rem] font-bold border"
+                                  style={{ backgroundColor: colors.blueLight, color: readableAccent, borderColor: colors.border }}
+                                >
+                                  {b.badge || b.questionType}
+                                </span>
+                              )}
+                            </div>
+                            <div
+                              className="font-bold leading-snug"
+                              style={{
+                                fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+                                fontSize: scalePx(15.5),
+                                color: colors.inkBold,
+                              }}
+                            >
+                              <LatexText text={b.title} />
+                            </div>
                           </div>
                           <RichStudyCardSections block={b} />
                         </div>

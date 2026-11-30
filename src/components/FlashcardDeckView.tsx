@@ -48,7 +48,8 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
   onFocusBlockIndex,
   onToggleMastered,
 }) => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+  const readableAccent = isDark ? colors.inkBold : colors.tealDark;
   const [internalActiveRecall, setInternalActiveRecall] = useState<boolean>(false);
   const isActiveRecall = activeRecall ?? internalActiveRecall;
   const setActiveRecall = useCallback(
@@ -251,7 +252,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
         <div className="space-y-2 text-center">
           <span
             className="inline-block px-2.5 py-0.5 rounded-full text-[0.625rem] font-bold border"
-            style={{ backgroundColor: colors.tealLight, color: colors.tealDark, borderColor: colors.teal }}
+            style={{ backgroundColor: colors.tealLight, color: readableAccent, borderColor: colors.teal }}
           >
             Item #{card.displayIndex} • {reverseSides ? 'Reverse Clue' : 'Front Prompt'}
           </span>
@@ -274,7 +275,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
         <div className="es-scroll-row min-w-0 max-w-full justify-center gap-1.5">
           <span
             className="px-2.5 py-0.5 rounded-full text-[0.625rem] font-bold border"
-            style={{ backgroundColor: colors.tealLight, color: colors.tealDark, borderColor: colors.teal }}
+            style={{ backgroundColor: colors.tealLight, color: readableAccent, borderColor: colors.teal }}
           >
             {card.displayIndex} • {card.questionType || 'Concept Card'}
           </span>
@@ -394,7 +395,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
               className="px-2.5 py-1.5 rounded-lg border font-bold whitespace-nowrap"
               style={
                 reverseSides
-                  ? { backgroundColor: colors.tealLight, color: colors.tealDark, borderColor: colors.teal }
+                  ? { backgroundColor: colors.tealLight, color: readableAccent, borderColor: colors.teal }
                   : { backgroundColor: colors.surface, color: colors.ink, borderColor: colors.border }
               }
             >
@@ -423,7 +424,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
         >
           {/* Card Progress & Status Actions */}
           <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="font-mono font-bold tabular-nums" style={{ color: colors.tealDark }}>
+            <span className="font-mono font-bold tabular-nums" style={{ color: readableAccent }}>
               Card #{browseIndex + 1} • SRS: {SpacedRepetitionEngine.statusOf(note.srsStates?.[browseCard.blockIndex])}
             </span>
             <div className="flex items-center gap-1.5">
@@ -526,7 +527,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
               disabled={browseIndex >= studyCards.length - 1}
               onClick={() => goToBrowseIndex(browseIndex + 1)}
               className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-bold disabled:opacity-40"
-              style={{ backgroundColor: colors.tealLight, borderColor: colors.teal, color: colors.tealDark }}
+              style={{ backgroundColor: colors.tealLight, borderColor: colors.teal, color: readableAccent }}
             >
               Next
               <ArrowRight className="w-3.5 h-3.5" />
@@ -550,7 +551,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
             type="button"
             onClick={() => setActiveRecall(false)}
             className="flex items-center gap-1 px-2.5 py-1 rounded-lg border font-bold whitespace-nowrap"
-            style={{ backgroundColor: colors.surface, borderColor: colors.teal, color: colors.tealDark }}
+            style={{ backgroundColor: colors.surface, borderColor: colors.teal, color: readableAccent }}
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             Browse Deck
@@ -613,7 +614,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
             className="px-2.5 py-1.5 rounded-lg border font-bold whitespace-nowrap"
             style={
               reverseSides
-                ? { backgroundColor: colors.tealLight, color: colors.tealDark, borderColor: colors.teal }
+                ? { backgroundColor: colors.tealLight, color: readableAccent, borderColor: colors.teal }
                 : { backgroundColor: colors.surface, color: colors.ink, borderColor: colors.border }
             }
           >
@@ -704,7 +705,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
               type="button"
               onClick={() => setActiveRecall(false)}
               className="px-4 py-2 rounded-lg border text-xs font-bold"
-              style={{ backgroundColor: colors.surface, borderColor: colors.teal, color: colors.tealDark }}
+              style={{ backgroundColor: colors.surface, borderColor: colors.teal, color: readableAccent }}
             >
               Back to Browse Deck
             </button>
@@ -789,7 +790,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
                   [
                     { rating: 'AGAIN' as SrsRating, label: 'Again (1)', bg: colors.redLight, fg: colors.red, bd: colors.red },
                     { rating: 'HARD' as SrsRating, label: 'Hard (2)', bg: colors.amberLight, fg: colors.amber, bd: colors.amber },
-                    { rating: 'GOOD' as SrsRating, label: 'Good (3)', bg: colors.tealLight, fg: colors.tealDark, bd: colors.teal },
+                    { rating: 'GOOD' as SrsRating, label: 'Good (3)', bg: colors.tealLight, fg: readableAccent, bd: colors.teal },
                     { rating: 'EASY' as SrsRating, label: 'Easy (4)', bg: colors.greenLight, fg: colors.greenDark, bd: colors.green },
                   ]
                 ).map((btn) => (

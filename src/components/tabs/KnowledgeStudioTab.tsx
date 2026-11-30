@@ -90,7 +90,8 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
   onNotify,
   registerBackHandler,
 }) => {
-  const { colors, scalePx } = useTheme();
+  const { colors, isDark, scalePx } = useTheme();
+  const readableAccent = isDark ? colors.inkBold : colors.tealDark;
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
   const [selectedCourse, setSelectedCourse] = useState<string | null>(null);
   const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
@@ -579,7 +580,7 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
               <div className="es-scroll-row min-w-0 max-w-full gap-1.5">
                 <span
                   className="px-2 py-0.5 rounded-md text-[0.625rem] font-black border"
-                  style={{ backgroundColor: colors.tealLight, color: colors.tealDark, borderColor: colors.teal }}
+                  style={{ backgroundColor: colors.tealLight, color: readableAccent, borderColor: colors.teal }}
                 >
                   {badgeLabel}
                 </span>
@@ -636,7 +637,7 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                 type="button"
                 onClick={() => setShowNavigator(true)}
                 className="flex items-center gap-1 px-3 py-1.5 rounded-lg border font-bold whitespace-nowrap"
-                style={{ backgroundColor: colors.surface, borderColor: colors.teal, color: colors.tealDark }}
+                style={{ backgroundColor: colors.surface, borderColor: colors.teal, color: readableAccent }}
               >
                 <Grid className="w-3.5 h-3.5" />
                 Navigator
@@ -647,7 +648,7 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
               type="button"
               onClick={() => setAppendTargetNote(selectedNote)}
               className="flex items-center gap-1 px-3 py-1.5 rounded-lg border font-bold whitespace-nowrap"
-              style={{ backgroundColor: colors.tealLight, borderColor: colors.teal, color: colors.tealDark }}
+              style={{ backgroundColor: colors.tealLight, borderColor: colors.teal, color: readableAccent }}
             >
               <FilePlus2 className="w-3.5 h-3.5" />
               + Append
@@ -657,7 +658,7 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
               type="button"
               onClick={() => onSendNoteToDictation(selectedNote.id)}
               className="flex items-center gap-1 px-3 py-1.5 rounded-lg border font-bold whitespace-nowrap"
-              style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.tealDark }}
+              style={{ backgroundColor: colors.surface, borderColor: colors.border, color: readableAccent }}
             >
               <Mic className="w-3.5 h-3.5" />
               Dictation
@@ -821,21 +822,28 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                   }));
 
                 if (block.kind === 'heading') {
+                  const trimmedHeading = block.text.trim();
+                  const hasTrailingColon = trimmedHeading.endsWith(':');
                   return (
                     <div
                       key={block.blockIndex}
                       id={`knowledge-block-${block.blockIndex}`}
-                      className="pt-3 pb-1 border-b-2"
-                      style={{ borderColor: colors.teal }}
+                      className={`pt-2 pb-1 ${block.level <= 2 ? 'border-b' : ''}`}
+                      style={
+                        block.level <= 2
+                          ? { borderColor: isDark ? colors.border : 'rgba(23, 126, 137, 0.35)' }
+                          : undefined
+                      }
                     >
                       <h4
-                        className="font-black"
+                        className={`font-extrabold leading-snug ${hasTrailingColon ? 'underline decoration-2 underline-offset-2' : ''}`}
                         style={{
+                          fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
                           color: colors.inkBold,
-                          fontSize: scalePx(block.level <= 2 ? 16 : 14),
+                          fontSize: scalePx(block.level <= 2 ? 17 : 15.5),
                         }}
                       >
-                        <LatexText text={block.text} />
+                        <LatexText text={trimmedHeading} />
                       </h4>
                     </div>
                   );
@@ -896,35 +904,40 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                         borderWidth: isHighlighted ? '2px' : '1px',
                       }}
                     >
-                      <div className="flex-1 text-sm leading-relaxed" style={{ color: colors.ink }}>
-                        <span className="font-black mr-2" style={{ color: colors.teal }}>
-                          {block.displayIndex}.
+                      <div className="flex-1 min-w-0 flex items-start gap-2">
+                        <span
+                          className="px-1.5 py-0.5 rounded-md font-mono font-bold tabular-nums flex-shrink-0 mt-0.5"
+                          style={{
+                            fontSize: scalePx(11),
+                            backgroundColor: isDark ? colors.surfaceVariant : colors.tealLight,
+                            color: isDark ? colors.inkBold : colors.navyBanner,
+                            border: `1px solid ${colors.border}`,
+                          }}
+                        >
+                          {block.displayIndex}
                         </span>
-                        {block.leadTerm && (
-                          <>
-                            <span className="font-bold" style={{ color: colors.inkBold }}>
+                        <div className="flex-1 min-w-0 leading-relaxed" style={{ color: colors.ink, fontSize: scalePx(13.5) }}>
+                          {block.leadTerm && (
+                            <div className="font-bold mb-0.5" style={{ color: colors.inkBold, fontSize: scalePx(14.5) }}>
                               {hideLead ? '[ • • • Hidden Term • • • ]' : <LatexText text={block.leadTerm} />}
-                            </span>
-                            <span className="mx-1.5" style={{ color: colors.muted }}>
-                              →
-                            </span>
-                          </>
-                        )}
-                        {hideDetail ? (
-                          <button
-                            type="button"
-                            onClick={togglePeek}
-                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border text-xs font-bold"
-                            style={{ backgroundColor: colors.surface, borderColor: colors.teal, color: colors.tealDark }}
-                          >
-                            <Eye className="w-3 h-3" />
-                            Tap to Reveal Answer
-                          </button>
-                        ) : (
-                          <span>
-                            <LatexText text={block.detail} />
-                          </span>
-                        )}
+                            </div>
+                          )}
+                          {hideDetail ? (
+                            <button
+                              type="button"
+                              onClick={togglePeek}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-xs font-bold mt-0.5"
+                              style={{ backgroundColor: colors.surface, borderColor: colors.teal, color: readableAccent }}
+                            >
+                              <Eye className="w-3 h-3" />
+                              Tap to Reveal Answer
+                            </button>
+                          ) : (
+                            <div>
+                              <LatexText text={block.detail} />
+                            </div>
+                          )}
+                        </div>
                       </div>
 
                       <div className="flex items-center gap-1 flex-shrink-0">
@@ -1009,78 +1022,88 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                       borderWidth: isHighlighted ? '2px' : '1px',
                     }}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex-1 min-w-0">
-                        <div className="es-scroll-row min-w-0 max-w-full gap-1.5 mb-1">
-                          <span className="text-xs font-black font-mono tabular-nums" style={{ color: colors.teal }}>
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="es-scroll-row flex-1 min-w-0 max-w-full gap-1.5">
+                          <span
+                            className="px-2 py-0.5 rounded-md font-extrabold font-mono tabular-nums flex-shrink-0"
+                            style={{
+                              fontSize: scalePx(11.5),
+                              backgroundColor: block.isQuestionCard ? colors.navyBanner : colors.surfaceVariant,
+                              color: block.isQuestionCard ? colors.navyBannerText : colors.inkBold,
+                              border: block.isQuestionCard ? 'none' : `1px solid ${colors.border}`,
+                            }}
+                          >
                             {block.displayIndex}
                           </span>
                           {(block.badge || block.questionType) && (
                             <span
-                              className="px-2 py-0.5 rounded text-[0.625rem] font-bold border"
-                              style={{ backgroundColor: colors.tealLight, color: colors.tealDark, borderColor: colors.border }}
+                              className="px-2 py-0.5 rounded text-[0.625rem] font-bold border whitespace-nowrap flex-shrink-0"
+                              style={{ backgroundColor: colors.blueLight, color: readableAccent, borderColor: colors.border }}
                             >
                               {block.badge || block.questionType}
                             </span>
                           )}
                           {block.statusTag && (
                             <span
-                              className="px-2 py-0.5 rounded text-[0.625rem] font-bold"
+                              className="px-2 py-0.5 rounded text-[0.625rem] font-bold whitespace-nowrap flex-shrink-0"
                               style={{ backgroundColor: colors.redLight, color: colors.red }}
                             >
                               {block.statusTag}
                             </span>
                           )}
                         </div>
-                        <div
-                          className="text-sm font-bold leading-snug"
-                          style={{
-                            fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
-                            color: colors.inkBold,
-                          }}
-                        >
-                          {hideLead ? '[ • • • Recall Title/Concept • • • ]' : <LatexText text={block.title} />}
+
+                        <div className="flex items-center gap-1 flex-shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleMastered(selectedNote, block.blockIndex)}
+                            className="p-1.5 rounded-lg border"
+                            style={{
+                              backgroundColor: isMastered ? colors.green : colors.surfaceVariant,
+                              borderColor: isMastered ? colors.green : colors.border,
+                              color: isMastered ? '#ffffff' : colors.muted,
+                            }}
+                            title={isMastered ? 'Marked Mastered' : 'Mark Understood / Mastered'}
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                          </button>
+                          {maskMode !== 'NONE' && (
+                            <button
+                              type="button"
+                              onClick={togglePeek}
+                              className="p-1.5 rounded-lg border"
+                              style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.ink }}
+                            >
+                              {isPeeked ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleToggleBookmark(selectedNote, block.blockIndex)}
+                            className="p-1.5 rounded-lg border"
+                            style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+                          >
+                            <Star
+                              className="w-3.5 h-3.5"
+                              style={{
+                                color: isStarred ? colors.amber : colors.muted,
+                                fill: isStarred ? colors.amber : 'none',
+                              }}
+                            />
+                          </button>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1 flex-shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleMastered(selectedNote, block.blockIndex)}
-                          className="p-1.5 rounded-lg border"
-                          style={{
-                            backgroundColor: isMastered ? colors.green : colors.surfaceVariant,
-                            borderColor: isMastered ? colors.green : colors.border,
-                            color: isMastered ? '#ffffff' : colors.muted,
-                          }}
-                          title={isMastered ? 'Marked Mastered' : 'Mark Understood / Mastered'}
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                        </button>
-                        {maskMode !== 'NONE' && (
-                          <button
-                            type="button"
-                            onClick={togglePeek}
-                            className="p-1.5 rounded-lg border"
-                            style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.ink }}
-                          >
-                            {isPeeked ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => handleToggleBookmark(selectedNote, block.blockIndex)}
-                          className="p-1.5 rounded-lg border"
-                          style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
-                        >
-                          <Star
-                            className="w-3.5 h-3.5"
-                            style={{
-                              color: isStarred ? colors.amber : colors.muted,
-                              fill: isStarred ? colors.amber : 'none',
-                            }}
-                          />
-                        </button>
+                      <div
+                        className="w-full font-bold leading-snug"
+                        style={{
+                          fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+                          fontSize: scalePx(15.5),
+                          color: colors.inkBold,
+                        }}
+                      >
+                        {hideLead ? '[ • • • Recall Title/Concept • • • ]' : <LatexText text={block.title} />}
                       </div>
                     </div>
 
@@ -1099,7 +1122,7 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                         type="button"
                         onClick={togglePeek}
                         className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold"
-                        style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.teal, color: colors.tealDark }}
+                        style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.teal, color: readableAccent }}
                       >
                         <Eye className="w-3.5 h-3.5" />
                         Tap to Reveal Card Body &amp; Answer
@@ -1120,7 +1143,7 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                             type="button"
                             onClick={togglePeek}
                             className="text-xs font-bold underline"
-                            style={{ color: colors.tealDark }}
+                            style={{ color: readableAccent }}
                           >
                             Show Formula, Bullets &amp; Key Takeaway
                           </button>

@@ -92,7 +92,8 @@ export const StudentPortalTab: React.FC<StudentPortalTabProps> = ({
   onNavigateToVault,
   registerBackHandler,
 }) => {
-  const { colors, scalePx } = useTheme();
+  const { colors, isDark, scalePx } = useTheme();
+  const readableAccent = isDark ? colors.inkBold : colors.tealDark;
 
   // Internal fallback store if parent props not provided
   const [localAttempts, setLocalAttempts] = useState<AttemptRecord[]>(() =>
@@ -1532,104 +1533,144 @@ export const StudentPortalTab: React.FC<StudentPortalTabProps> = ({
     return 'NOT_VISITED';
   });
 
-  const renderPaletteCard = () => (
+  const renderPaletteCard = (isMobileDrawer: boolean = false) => (
     <div
-      className="rounded-xl border p-4 space-y-3"
+      className={
+        isMobileDrawer
+          ? 'w-full max-w-sm h-[100dvh] border-l shadow-2xl flex flex-col overflow-hidden'
+          : 'rounded-xl border p-4 space-y-3'
+      }
       style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+      onClick={isMobileDrawer ? (e) => e.stopPropagation() : undefined}
     >
-      <div className="flex items-center justify-between">
-        <div>
+      <div
+        className={
+          isMobileDrawer
+            ? 'px-4 py-3.5 pt-[max(0.875rem,env(safe-area-inset-top))] border-b flex items-center justify-between gap-2 flex-shrink-0'
+            : 'flex items-center justify-between'
+        }
+        style={isMobileDrawer ? { borderColor: colors.border } : undefined}
+      >
+        <div className="min-w-0">
           <h4 className="text-xs font-bold uppercase tracking-wider" style={{ color: colors.inkBold }}>
             Question Palette
           </h4>
-          <p className="text-[0.625rem] font-mono" style={{ color: colors.muted }}>
+          <p className="text-[0.625rem] font-mono truncate" style={{ color: colors.muted }}>
             Roll {currentPaper.metadata.rollNumber || '0000000001'} • Set {currentPaper.metadata.setNumber || '01'}
           </p>
         </div>
-        {paletteOpen && (
+        {isMobileDrawer && (
           <button
+            type="button"
             onClick={() => setPaletteOpen(false)}
-            className="lg:hidden p-1 rounded border"
-            style={{ borderColor: colors.border }}
+            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border"
+            style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+            aria-label="Close Question Palette"
           >
             <X className="w-4 h-4" />
           </button>
         )}
       </div>
 
-      {/* 5-state legend */}
-      <div className="grid grid-cols-2 gap-1.5 text-[0.625rem]" style={{ color: colors.ink }}>
-        <div className="flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded-sm bg-emerald-600 inline-block" />
-          <span>Answered ({paletteStates.filter((s) => s === 'ANSWERED').length})</span>
+      <div className={isMobileDrawer ? 'flex-1 overflow-y-auto p-4 space-y-3' : 'space-y-3'}>
+        {/* 5-state legend */}
+        <div className="grid grid-cols-2 gap-1.5 text-[0.625rem]" style={{ color: colors.ink }}>
+          <div className="flex items-center gap-1.5">
+            <span className="w-3 h-3 rounded-sm bg-emerald-600 inline-block" />
+            <span>Answered ({paletteStates.filter((s) => s === 'ANSWERED').length})</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="w-3 h-3 rounded-sm bg-rose-500 inline-block" />
+            <span>Not Answered ({paletteStates.filter((s) => s === 'NOT_ANSWERED').length})</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="w-3 h-3 rounded-full bg-purple-600 inline-block" />
+            <span>Marked ({paletteStates.filter((s) => s === 'MARKED').length})</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span className="w-3 h-3 rounded-full bg-purple-600 ring-2 ring-emerald-400 inline-block" />
+            <span>Ans & Marked ({paletteStates.filter((s) => s === 'ANSWERED_MARKED').length})</span>
+          </div>
+          <div className="flex items-center gap-1.5 col-span-2">
+            <span className="w-3 h-3 rounded-sm border inline-block" style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }} />
+            <span>Not Visited ({paletteStates.filter((s) => s === 'NOT_VISITED').length})</span>
+          </div>
         </div>
-        <div className="flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded-sm bg-rose-500 inline-block" />
-          <span>Not Answered ({paletteStates.filter((s) => s === 'NOT_ANSWERED').length})</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded-full bg-purple-600 inline-block" />
-          <span>Marked ({paletteStates.filter((s) => s === 'MARKED').length})</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <span className="w-3 h-3 rounded-full bg-purple-600 ring-2 ring-emerald-400 inline-block" />
-          <span>Ans & Marked ({paletteStates.filter((s) => s === 'ANSWERED_MARKED').length})</span>
-        </div>
-        <div className="flex items-center gap-1.5 col-span-2">
-          <span className="w-3 h-3 rounded-sm border inline-block" style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }} />
-          <span>Not Visited ({paletteStates.filter((s) => s === 'NOT_VISITED').length})</span>
+
+        <div
+          className={`grid grid-cols-4 sm:grid-cols-5 gap-1.5 ${
+            isMobileDrawer ? '' : 'max-h-[380px] overflow-y-auto pr-1'
+          }`}
+        >
+          {activeQuestions.map((q, idx) => {
+            const st = paletteStates[idx];
+            const isCur = idx === currentIndex;
+            let bg = colors.surfaceVariant;
+            let fg = colors.inkBold;
+            let border = colors.border;
+            let rounded = 'rounded-lg';
+
+            if (st === 'ANSWERED') {
+              bg = '#059669';
+              fg = '#FFFFFF';
+              border = '#047857';
+            } else if (st === 'NOT_ANSWERED') {
+              bg = '#E11D48';
+              fg = '#FFFFFF';
+              border = '#BE123C';
+            } else if (st === 'MARKED') {
+              bg = '#7C3AED';
+              fg = '#FFFFFF';
+              border = '#6D28D9';
+              rounded = 'rounded-full';
+            } else if (st === 'ANSWERED_MARKED') {
+              bg = '#7C3AED';
+              fg = '#FFFFFF';
+              border = '#10B981';
+              rounded = 'rounded-full';
+            }
+
+            return (
+              <button
+                key={q.id}
+                type="button"
+                onClick={() => {
+                  setCurrentIndex(idx);
+                  setPaletteOpen(false);
+                }}
+                className={`min-h-[42px] border text-xs font-bold flex items-center justify-center relative transition ${rounded} ${
+                  isCur ? 'ring-2 ring-offset-1 ring-sky-500' : ''
+                }`}
+                style={{ backgroundColor: bg, color: fg, borderColor: border }}
+              >
+                {q.num}
+                {st === 'ANSWERED_MARKED' && (
+                  <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border border-white" />
+                )}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      <div className="grid grid-cols-4 sm:grid-cols-5 gap-1.5 max-h-[50dvh] lg:max-h-[380px] overflow-y-auto pr-1">
-        {activeQuestions.map((q, idx) => {
-          const st = paletteStates[idx];
-          const isCur = idx === currentIndex;
-          let bg = colors.surfaceVariant;
-          let fg = colors.ink;
-          let border = colors.border;
-          let rounded = 'rounded-lg';
-
-          if (st === 'ANSWERED') {
-            bg = '#059669';
-            fg = '#FFFFFF';
-            border = '#047857';
-          } else if (st === 'NOT_ANSWERED') {
-            bg = '#E11D48';
-            fg = '#FFFFFF';
-            border = '#BE123C';
-          } else if (st === 'MARKED') {
-            bg = '#7C3AED';
-            fg = '#FFFFFF';
-            border = '#6D28D9';
-            rounded = 'rounded-full';
-          } else if (st === 'ANSWERED_MARKED') {
-            bg = '#7C3AED';
-            fg = '#FFFFFF';
-            border = '#10B981';
-            rounded = 'rounded-full';
-          }
-
-          return (
-            <button
-              key={q.id}
-              onClick={() => {
-                setCurrentIndex(idx);
-                setPaletteOpen(false);
-              }}
-              className={`h-9 border text-xs font-bold flex items-center justify-center relative transition ${rounded} ${
-                isCur ? 'ring-2 ring-offset-1 ring-sky-500' : ''
-              }`}
-              style={{ backgroundColor: bg, color: fg, borderColor: border }}
-            >
-              {q.num}
-              {st === 'ANSWERED_MARKED' && (
-                <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border border-white" />
-              )}
-            </button>
-          );
-        })}
-      </div>
+      {isMobileDrawer && (
+        <div
+          className="px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t flex items-center justify-between gap-2 text-xs flex-shrink-0"
+          style={{ borderColor: colors.border, backgroundColor: colors.surfaceVariant }}
+        >
+          <span className="text-[0.6875rem] font-semibold" style={{ color: colors.muted }}>
+            {answeredCount}/{activeQuestions.length} Answered
+          </span>
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(false)}
+            className="px-3 py-1.5 rounded-lg border font-bold text-xs min-h-[38px]"
+            style={{ backgroundColor: colors.surface, borderColor: colors.border, color: readableAccent }}
+          >
+            Back to Question
+          </button>
+        </div>
+      )}
     </div>
   );
 
@@ -1757,7 +1798,7 @@ export const StudentPortalTab: React.FC<StudentPortalTabProps> = ({
                 <div className="flex items-center gap-2">
                   <span
                     className="px-2.5 py-1 rounded-md text-xs font-bold"
-                    style={{ backgroundColor: colors.tealLight, color: colors.tealDark }}
+                    style={{ backgroundColor: colors.tealLight, color: readableAccent }}
                   >
                     Question {currentQuestion.num}
                   </span>
@@ -1908,10 +1949,20 @@ export const StudentPortalTab: React.FC<StudentPortalTabProps> = ({
             </div>
           </div>
 
-          {/* Desktop Side Palette & Mobile Slide-Over */}
-          <div className={`${paletteOpen ? 'block' : 'hidden'} lg:block lg:col-span-4`}>
-            {renderPaletteCard()}
+          {/* Desktop Side Palette */}
+          <div className="hidden lg:block lg:col-span-4">
+            {renderPaletteCard(false)}
           </div>
+
+          {/* Mobile Full-Height Slide-Over Palette */}
+          {paletteOpen && (
+            <div
+              className="fixed inset-0 z-50 flex justify-end bg-black/50 lg:hidden"
+              onClick={() => setPaletteOpen(false)}
+            >
+              {renderPaletteCard(true)}
+            </div>
+          )}
         </div>
       )}
 

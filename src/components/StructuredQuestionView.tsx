@@ -30,7 +30,8 @@ export const StructuredQuestionView: React.FC<StructuredQuestionViewProps> = ({
   isNeutralized,
   className = '',
 }) => {
-  const { colors, scalePx } = useTheme();
+  const { colors, isDark, scalePx } = useTheme();
+  const readableAccent = isDark ? colors.inkBold : colors.tealDark;
   const arParts = parseAssertionReason(questionText);
   const dualMatch = !arParts ? parseDualMatchData(questionText) : null;
   const stParts = !arParts && !dualMatch ? parseStatementQuestion(questionText) : null;
@@ -49,7 +50,7 @@ export const StructuredQuestionView: React.FC<StructuredQuestionViewProps> = ({
         >
           <Calculator className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: colors.teal }} />
           <div className="min-w-0 flex-1">
-            <div className="text-[0.625rem] font-bold uppercase tracking-wider" style={{ color: colors.tealDark }}>
+            <div className="text-[0.625rem] font-bold uppercase tracking-wider" style={{ color: readableAccent }}>
               Reference Formula
             </div>
             <div className="text-xs font-mono font-semibold mt-0.5" style={{ color: colors.inkBold }}>
@@ -194,7 +195,7 @@ export const StructuredQuestionView: React.FC<StructuredQuestionViewProps> = ({
             <div key={idx} className="flex items-start gap-2">
               <span
                 className="px-1.5 py-0.5 rounded text-[0.6875rem] font-bold flex-shrink-0"
-                style={{ backgroundColor: colors.tealLight, color: colors.tealDark }}
+                style={{ backgroundColor: colors.tealLight, color: readableAccent }}
               >
                 {st.label}
               </span>

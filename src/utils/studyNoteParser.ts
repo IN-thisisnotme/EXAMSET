@@ -213,7 +213,7 @@ const STANDALONE_CALLOUT_LABEL_ONLY_REGEX =
   /^(?:\*\*|__)?(Exam Tip|Exam Trap|Common Mistake|Pitfall|Trick|Mnemonic|Memory Hook|Key Idea|Important Note|Quick Recap|PYQ Note|Warning)(?:\*\*|__)?\s*:\s*$/i;
 
 const STRUCTURAL_LABEL_REGEX =
-  /^(?:Introduction|Background|Historical Background|Context|Overview|Definition|Meaning|Concept|Objectives?|Features?|Characteristics|Principles?|Scope|Structure|Architecture|Framework|Institutional Framework|Institutional Mechanism|Constitutional Provisions?|Statutory Basis|Legal Framework|National Level|State Level|District Level|Local Level|Role of [^:]+|Functions?|Powers?|Methodology|Mechanism|Components?|Dimensions?|Impact|Significance|Importance|Applications?|Advantages?|Benefits?|Limitations?|Challenges?|Issues?|Gaps?|Criticism|Critical Appraisal|Critical Evaluation|Evaluation|Analysis|Conclusion|Way Forward|Recommendations?|Key Takeaways?|Summary|Examples?)$/i;
+  /^(?:Introduction|Background|Historical Background|Context|Overview|Definition|Meaning|Concept|Objectives?|Features?|Characteristics|Principles?|Scope|Structure|Architecture|Framework|Institutional Framework|Institutional Mechanism|Constitutional Provisions?|Statutory Basis|Legal Framework|National Level|State Level|District Level|Local Level|Role of [^:]+|Functions?|Powers?|Methodology|Mechanism|Components?|Dimensions?|Impact|Significance|Importance|Applications?|Advantages?|Benefits?|Limitations?|Challenges?|Issues?|Gaps?|Criticism|Critical Appraisal|Critical Evaluation|Evaluation|Analysis|Conclusion|Way Forward|Recommendations?|Key Takeaways?|Summary|Examples?)(?:\s*\/\s*(?:Introduction|Background|Overview|Significance|Importance|Advantages?|Benefits?|Limitations?|Challenges?|Issues?|Criticism|Evaluation|Analysis|Conclusion|Way Forward|Recommendations?|Key Takeaways?|Summary|Examples?))?$/i;
 
 function matchStandaloneCallout(line: string): { label: string; body: string } | null {
   const t = (line || '').trim();
@@ -1381,8 +1381,8 @@ export const StudyNoteParser = {
                     for (const sec of block.richSections) {
                       if (sec.kind === 'subheading') {
                         closeList();
-                        htmlOut += `<div style="margin:10px 0 4px 0;padding-left:8px;border-left:3px solid #177E89;font-weight:700;text-decoration:underline;color:#0F5C64;">${formatRichHtml(
-                          sec.text
+                        htmlOut += `<div style="margin:12px 0 4px 0;font-size:15.5px;font-weight:700;text-decoration:underline;color:#0F172A;">${formatRichHtml(
+                          sec.text.replace(/:+$/, '')
                         )}:</div>`;
                       } else if (sec.kind === 'paragraph') {
                         closeList();
@@ -1474,8 +1474,8 @@ export const StudyNoteParser = {
     .header { border-bottom: 2px solid #177E89; padding-bottom: 12px; margin-bottom: 18px; }
     .badge { display: inline-block; background: #EAF6F6; color: #0F5C64; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; margin-left: 6px; }
     h1 { margin: 6px 0 4px 0; font-size: 20px; }
-    h2 { font-size: 15px; color: #17324D; margin: 18px 0 8px 0; border-left: 4px solid #177E89; padding-left: 8px; }
-    h3 { font-size: 13.5px; color: #334155; margin: 12px 0 6px 0; }
+    h2 { font-size: 16px; color: #0F172A; font-weight: 800; margin: 18px 0 8px 0; border-bottom: 1px solid #CBD5E1; padding-bottom: 4px; }
+    h3 { font-size: 14px; color: #334155; font-weight: 700; margin: 12px 0 6px 0; }
     .oneliner, .multicard { padding: 10px 13px; margin: 9px 0; background: #F8FAFC; border: 1px solid #D5E1E7; border-radius: 6px; break-inside: avoid; }
     .oneliner.star, .multicard.star { border-left: 4px solid #F59E0B; background: #FFFBEB; }
     .idx { font-weight: 700; color: #177E89; margin-right: 6px; }
