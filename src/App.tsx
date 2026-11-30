@@ -109,6 +109,23 @@ import { ShareSystemTab } from './components/tabs/ShareSystemTab';
 import { StudyPlannerTab } from './components/tabs/StudyPlannerTab';
 import { BrainLabTab } from './components/tabs/BrainLabTab';
 import { BackupVaultTab } from './components/tabs/BackupVaultTab';
+import { useRouteScrollMemory } from './hooks/useRouteScrollMemory';
+import {
+  markRouteBack,
+  markRouteForward,
+  markRouteTabRestore,
+} from './utils/routeScrollMemory';
+
+const SIMPLE_SCROLL_TABS = new Set<ActiveTab>([
+  'creator',
+  'print',
+  'dictation',
+  'prompt_generator',
+  'study_planner',
+  'brain_lab',
+  'backup_vault',
+  'share',
+]);
 
 export type ActiveTab =
   | 'creator'
@@ -251,6 +268,11 @@ const ExamSetWorkspace: React.FC = () => {
   const registerStudyNoteCloseRequest = useCallback((fn: (() => void) | null) => {
     studyNoteRequestCloseRef.current = fn;
   }, []);
+
+  useRouteScrollMemory({
+    routeKey: `tab:${activeTab}`,
+    enabled: SIMPLE_SCROLL_TABS.has(activeTab),
+  });
 
   const [papers, setPapers] = useState<QuestionPaper[]>(() => {
     ExamStore.cleanLegacySamplesOnce();
@@ -405,6 +427,9 @@ const ExamSetWorkspace: React.FC = () => {
         if (prev === nextTab) return prev;
         if (pushHistory) {
           setTabHistory((hist) => [...hist.slice(-19), prev]);
+        }
+        if (SIMPLE_SCROLL_TABS.has(nextTab)) {
+          markRouteTabRestore(`tab:${nextTab}`);
         }
         return nextTab;
       });
@@ -1288,7 +1313,10 @@ const ExamSetWorkspace: React.FC = () => {
         navigateTab('student_portal');
       }
     } else if (sugg.category === 'FLASHCARDS') {
-      if (sugg.noteId) setRequestedStudyNoteId(sugg.noteId);
+      if (sugg.noteId) {
+        markRouteForward(`knowledge:NOTE:${sugg.noteId}:READER`);
+        setRequestedStudyNoteId(sugg.noteId);
+      }
       navigateTab('knowledge_studio');
     } else if (sugg.category === 'VOCABULARY') {
       navigateTab('vocabulary_hub');
@@ -1306,7 +1334,10 @@ const ExamSetWorkspace: React.FC = () => {
         navigateTab('student_portal');
       }
     } else if (todo.linkedType === 'NOTE') {
-      if (todo.linkedNoteId) setRequestedStudyNoteId(todo.linkedNoteId);
+      if (todo.linkedNoteId) {
+        markRouteForward(`knowledge:NOTE:${todo.linkedNoteId}:READER`);
+        setRequestedStudyNoteId(todo.linkedNoteId);
+      }
       navigateTab('knowledge_studio');
     } else if (todo.linkedType === 'VOCAB_DECK') {
       navigateTab('vocabulary_hub');
@@ -1464,6 +1495,9 @@ const ExamSetWorkspace: React.FC = () => {
       }
       if (allowTabPop && tabHistory.length > 0) {
         const prevTab = tabHistory[tabHistory.length - 1];
+        if (SIMPLE_SCROLL_TABS.has(prevTab)) {
+          markRouteBack(`tab:${prevTab}`);
+        }
         setTabHistory((hist) => hist.slice(0, -1));
         setActiveTab(prevTab);
         return true;
@@ -1580,6 +1614,7 @@ const ExamSetWorkspace: React.FC = () => {
 
       {/* Top Sticky Header */}
       <header
+        data-sticky-header="app"
         className="sticky top-0 z-40 border-b backdrop-blur-md pt-[env(safe-area-inset-top,0px)]"
         style={{
           backgroundColor: colors.surface,
@@ -1960,6 +1995,7 @@ const ExamSetWorkspace: React.FC = () => {
               onTogglePaperCompleted={handleTogglePaperCompleted}
               studyNotes={studyNotes}
               onOpenKnowledgeNote={(noteId) => {
+                markRouteForward(`knowledge:NOTE:${noteId}:READER`);
                 setRequestedStudyNoteId(noteId);
                 navigateTab('knowledge_studio');
               }}
@@ -2036,6 +2072,7 @@ const ExamSetWorkspace: React.FC = () => {
               }}
               onOpenHeadwordInbox={() => setShowHeadwordInboxModal(true)}
               onOpenAuditModal={(deck) => setAuditVocabDeck(deck)}
+              registerBackHandler={registerTabBackHandler}
             />
           )}
 

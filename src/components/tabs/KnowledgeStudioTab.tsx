@@ -46,6 +46,12 @@ import {
   RichStudyCardSections,
   SemanticCalloutBox,
 } from '../RichStudyCardSections';
+import { useRouteScrollMemory } from '../../hooks/useRouteScrollMemory';
+import {
+  captureAndSaveRouteScroll,
+  markRouteBack,
+  markRouteForward,
+} from '../../utils/routeScrollMemory';
 
 type ReaderMaskMode =
   | 'NONE'
@@ -143,6 +149,88 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
     [notes, selectedNoteId]
   );
 
+  const knowledgeRouteKey = useMemo(() => {
+    if (selectedNote) return `knowledge:NOTE:${selectedNote.id}:${viewMode}`;
+    if (selectedCourse && selectedSubject) return `knowledge:SUBJECT:${selectedCourse}:${selectedSubject}`;
+    if (selectedCourse) return `knowledge:COURSE:${selectedCourse}`;
+    return 'knowledge:COURSES';
+  }, [selectedNote, viewMode, selectedCourse, selectedSubject]);
+
+  const knowledgeFilterSignature = useMemo(() => {
+    if (selectedNote) return `${unitFilter}`;
+    return `${searchQuery.trim()}|${filterType}`;
+  }, [selectedNote, unitFilter, searchQuery, filterType]);
+
+  useRouteScrollMemory({
+    routeKey: knowledgeRouteKey,
+    filterSignature: knowledgeFilterSignature,
+    onBeforeProgrammaticScroll: (targetY) => {
+      programmaticScrollRef.current = true;
+      lastScrollYRef.current = targetY;
+      setIsHeaderCondensed(false);
+      if (scrollGuardTimerRef.current !== null) {
+        window.clearTimeout(scrollGuardTimerRef.current);
+      }
+      scrollGuardTimerRef.current = window.setTimeout(() => {
+        programmaticScrollRef.current = false;
+      }, 300);
+    },
+  });
+
+  const handleSelectCourseRoute = (nextCourse: string | null) => {
+    captureAndSaveRouteScroll(knowledgeRouteKey, knowledgeFilterSignature);
+    if (nextCourse === null) {
+      markRouteBack('knowledge:COURSES');
+      setSelectedSubject(null);
+      setSelectedCourse(null);
+    } else {
+      markRouteForward(`knowledge:COURSE:${nextCourse}`);
+      setSelectedCourse(nextCourse);
+      setSelectedSubject(null);
+    }
+  };
+
+  const handleSelectSubjectRoute = (nextSubject: string | null) => {
+    captureAndSaveRouteScroll(knowledgeRouteKey, knowledgeFilterSignature);
+    if (nextSubject === null) {
+      const parentKey = selectedCourse ? `knowledge:COURSE:${selectedCourse}` : 'knowledge:COURSES';
+      markRouteBack(parentKey);
+      setSelectedSubject(null);
+    } else {
+      const cKey = selectedCourse || DEFAULT_UNCATEGORIZED_COURSE;
+      markRouteForward(`knowledge:SUBJECT:${cKey}:${nextSubject}`);
+      setSelectedSubject(nextSubject);
+    }
+  };
+
+  const handleOpenStudyNoteRoute = (note: StudyNoteRecord, mode: 'READER' | 'FLASHCARDS') => {
+    captureAndSaveRouteScroll(knowledgeRouteKey, knowledgeFilterSignature);
+    markRouteForward(`knowledge:NOTE:${note.id}:${mode}`);
+    setSelectedNoteId(note.id);
+    setViewMode(mode);
+    setDeckActiveRecall(false);
+  };
+
+  const handleBackFromNoteOrDeck = () => {
+    captureAndSaveRouteScroll(knowledgeRouteKey, knowledgeFilterSignature);
+    if (viewMode === 'FLASHCARDS' && selectedNote) {
+      markRouteBack(`knowledge:NOTE:${selectedNote.id}:READER`);
+      setViewMode('READER');
+      setDeckActiveRecall(false);
+      return;
+    }
+    const parentKey =
+      selectedCourse && selectedSubject
+        ? `knowledge:SUBJECT:${selectedCourse}:${selectedSubject}`
+        : selectedCourse
+        ? `knowledge:COURSE:${selectedCourse}`
+        : 'knowledge:COURSES';
+    markRouteBack(parentKey);
+    setSelectedNoteId(null);
+    setRevealedIndices({});
+    setHighlightedBlockIndex(null);
+  };
+
   // Register hierarchical Back Handler with App shell
   useEffect(() => {
     if (!registerBackHandler) return;
@@ -169,13 +257,7 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
         return true;
       }
       if (selectedNote) {
-        if (viewMode === 'FLASHCARDS') {
-          setViewMode('READER');
-          return true;
-        }
-        setSelectedNoteId(null);
-        setRevealedIndices({});
-        setHighlightedBlockIndex(null);
+        handleBackFromNoteOrDeck();
         return true;
       }
       if (showWeakCompiler) {
@@ -187,16 +269,17 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
         return true;
       }
       if (selectedSubject) {
-        setSelectedSubject(null);
+        handleSelectSubjectRoute(null);
         return true;
       }
       if (selectedCourse) {
-        setSelectedCourse(null);
+        handleSelectCourseRoute(null);
         return true;
       }
       return false;
     });
     return () => registerBackHandler(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     registerBackHandler,
     showNavigator,
@@ -207,6 +290,8 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
     searchQuery,
     selectedSubject,
     selectedCourse,
+    knowledgeRouteKey,
+    knowledgeFilterSignature,
   ]);
 
   const parsedBlocks = useMemo<StudyNoteBlock[]>(() => {
@@ -490,8 +575,7 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
     };
     onSaveNote(newNote);
     setShowWeakCompiler(false);
-    setSelectedNoteId(newNote.id);
-    setViewMode('READER');
+    handleOpenStudyNoteRoute(newNote, 'READER');
   };
 
   const handlePrintNote = (note: StudyNoteRecord) => {
@@ -620,16 +704,7 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
-              onClick={() => {
-                if (viewMode === 'FLASHCARDS') {
-                  setViewMode('READER');
-                  setDeckActiveRecall(false);
-                } else {
-                  setSelectedNoteId(null);
-                  setRevealedIndices({});
-                  setHighlightedBlockIndex(null);
-                }
-              }}
+              onClick={handleBackFromNoteOrDeck}
               className="min-h-[36px] flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold flex-shrink-0"
               style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
             >
@@ -668,8 +743,11 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    setViewMode('READER');
-                    setDeckActiveRecall(false);
+                    if (viewMode !== 'READER') {
+                      handleBackFromNoteOrDeck();
+                    } else {
+                      setDeckActiveRecall(false);
+                    }
                   }}
                   className="min-h-[30px] px-2.5 py-1 rounded-md font-bold transition whitespace-nowrap flex items-center gap-1"
                   style={
@@ -683,6 +761,10 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                 <button
                   type="button"
                   onClick={() => {
+                    if (selectedNote && viewMode !== 'FLASHCARDS') {
+                      captureAndSaveRouteScroll(knowledgeRouteKey, knowledgeFilterSignature);
+                      markRouteForward(`knowledge:NOTE:${selectedNote.id}:FLASHCARDS`);
+                    }
                     setViewMode('FLASHCARDS');
                     setDeckActiveRecall(false);
                   }}
@@ -914,6 +996,10 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                 <button
                   type="button"
                   onClick={() => {
+                    if (selectedNote) {
+                      captureAndSaveRouteScroll(knowledgeRouteKey, knowledgeFilterSignature);
+                      markRouteForward(`knowledge:NOTE:${selectedNote.id}:FLASHCARDS`);
+                    }
                     setViewMode('FLASHCARDS');
                     setDeckActiveRecall(false);
                   }}
@@ -1015,6 +1101,7 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                     <div
                       key={block.blockIndex}
                       id={`knowledge-block-${block.blockIndex}`}
+                      data-scroll-anchor={`k-block-${block.blockIndex}`}
                       className={`pt-2 pb-1 ${block.level <= 2 ? 'border-b' : ''}`}
                       style={
                         block.level <= 2
@@ -1038,7 +1125,11 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
 
                 if (block.kind === 'table') {
                   return (
-                    <div key={block.blockIndex} id={`knowledge-block-${block.blockIndex}`}>
+                    <div
+                      key={block.blockIndex}
+                      id={`knowledge-block-${block.blockIndex}`}
+                      data-scroll-anchor={`k-block-${block.blockIndex}`}
+                    >
                       <MarkdownTableCard table={{ headers: block.headers, rows: block.rows }} />
                     </div>
                   );
@@ -1046,7 +1137,11 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
 
                 if (block.kind === 'callout') {
                   return (
-                    <div key={block.blockIndex} id={`knowledge-block-${block.blockIndex}`}>
+                    <div
+                      key={block.blockIndex}
+                      id={`knowledge-block-${block.blockIndex}`}
+                      data-scroll-anchor={`k-block-${block.blockIndex}`}
+                    >
                       <SemanticCalloutBox label={block.label} body={block.body} />
                     </div>
                   );
@@ -1057,6 +1152,7 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                     <div
                       key={block.blockIndex}
                       id={`knowledge-block-${block.blockIndex}`}
+                      data-scroll-anchor={`k-block-${block.blockIndex}`}
                       className="p-3.5 rounded-xl border"
                       style={{ backgroundColor: colors.surface, borderColor: colors.border }}
                     >
@@ -1072,6 +1168,7 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                     <div
                       key={block.blockIndex}
                       id={`knowledge-block-${block.blockIndex}`}
+                      data-scroll-anchor={`k-block-${block.blockIndex}`}
                       data-study-unit="true"
                       data-block-index={block.blockIndex}
                       className="p-3.5 rounded-xl border flex items-start justify-between gap-3 transition"
@@ -1200,6 +1297,7 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                   <div
                     key={block.blockIndex}
                     id={`knowledge-block-${block.blockIndex}`}
+                    data-scroll-anchor={`k-block-${block.blockIndex}`}
                     data-study-unit="true"
                     data-block-index={block.blockIndex}
                     className="p-4 rounded-xl border space-y-2.5 transition"
@@ -1501,8 +1599,8 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
         selectedSubject={selectedSubject}
         searchQuery={searchQuery}
         filterType={filterType}
-        onSelectCourse={setSelectedCourse}
-        onSelectSubject={setSelectedSubject}
+        onSelectCourse={handleSelectCourseRoute}
+        onSelectSubject={handleSelectSubjectRoute}
         onSearchQueryChange={setSearchQuery}
         onFilterTypeChange={setFilterType}
         onCreateCourse={handleCreateCourse}
@@ -1510,16 +1608,8 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
         onRenameCourse={handleRenameCourse}
         onRenameSubject={handleRenameSubject}
         onAssignNoteCourseSubject={handleAssignNoteCourseSubject}
-        onOpenStudy={(note) => {
-          setSelectedNoteId(note.id);
-          setViewMode('READER');
-          setDeckActiveRecall(false);
-        }}
-        onOpenSm2={(note) => {
-          setSelectedNoteId(note.id);
-          setViewMode('FLASHCARDS');
-          setDeckActiveRecall(false);
-        }}
+        onOpenStudy={(note) => handleOpenStudyNoteRoute(note, 'READER')}
+        onOpenSm2={(note) => handleOpenStudyNoteRoute(note, 'FLASHCARDS')}
         onOpenAppend={(note) => setAppendTargetNote(note)}
         onOpenEditor={(note, prefill) => onOpenEditor(note, prefill)}
         onSendNoteToDictation={onSendNoteToDictation}

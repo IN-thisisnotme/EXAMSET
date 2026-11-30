@@ -42,6 +42,12 @@ import { LatexText } from '../LatexText';
 import { AttemptHistoryModal } from '../AttemptHistoryModal';
 import { PsychometricAnalysisModal } from '../PsychometricAnalysisModal';
 import { EmptyPaperPromptCard } from '../EmptyPaperPromptCard';
+import { useRouteScrollMemory } from '../../hooks/useRouteScrollMemory';
+import {
+  captureAndSaveRouteScroll,
+  markRouteBack,
+  markRouteForward,
+} from '../../utils/routeScrollMemory';
 
 interface StudentPortalTabProps {
   currentPaper: QuestionPaper | null;
@@ -57,6 +63,22 @@ interface StudentPortalTabProps {
 type PortalStage = 'OVERVIEW' | 'ACTIVE' | 'RESULTS';
 type ReviewFilter = 'all' | 'correct' | 'partial' | 'incorrect' | 'unanswered' | 'marked';
 type ResultsSubTab = 'solutions' | 'diagnostics';
+
+function getPortalRouteKey(
+  paperId: string | undefined,
+  stage: PortalStage,
+  interfaceMode: ExamInterfaceMode,
+  resultsSubTab: ResultsSubTab
+): string {
+  if (!paperId) return 'student:empty';
+  const suffix =
+    stage === 'RESULTS'
+      ? resultsSubTab
+      : stage === 'ACTIVE'
+      ? interfaceMode
+      : 'overview';
+  return `student:${paperId}:${stage}:${suffix}`;
+}
 
 function seededShuffle<T>(items: T[], seed: number): T[] {
   const arr = [...items];
@@ -149,6 +171,39 @@ export const StudentPortalTab: React.FC<StudentPortalTabProps> = ({
   const [showHistoryModal, setShowHistoryModal] = useState<boolean>(false);
   const [showPsychometricModal, setShowPsychometricModal] = useState<boolean>(false);
 
+  const portalRouteKey = getPortalRouteKey(
+    currentPaper?.metadata.id,
+    stage,
+    interfaceMode,
+    resultsSubTab
+  );
+  const portalFilterSignature =
+    stage === 'RESULTS' && resultsSubTab === 'solutions' ? reviewFilter : '';
+
+  useRouteScrollMemory({
+    routeKey: portalRouteKey,
+    filterSignature: portalFilterSignature,
+  });
+
+  const navigateStage = useCallback(
+    (nextStage: PortalStage, isBack: boolean, overrideInterfaceMode?: ExamInterfaceMode) => {
+      captureAndSaveRouteScroll(portalRouteKey, portalFilterSignature);
+      const nextKey = getPortalRouteKey(
+        currentPaper?.metadata.id,
+        nextStage,
+        overrideInterfaceMode ?? interfaceMode,
+        resultsSubTab
+      );
+      if (isBack) {
+        markRouteBack(nextKey);
+      } else {
+        markRouteForward(nextKey);
+      }
+      setStage(nextStage);
+    },
+    [portalRouteKey, portalFilterSignature, currentPaper?.metadata.id, interfaceMode, resultsSubTab]
+  );
+
   // Sync when paper switches
   useEffect(() => {
     setStage('OVERVIEW');
@@ -197,18 +252,18 @@ export const StudentPortalTab: React.FC<StudentPortalTabProps> = ({
       }
       if (stage === 'ACTIVE') {
         if (window.confirm('Pause this active test and return to the Test Overview? Your answers are saved.')) {
-          setStage('OVERVIEW');
+          navigateStage('OVERVIEW', true);
         }
         return true;
       }
       if (stage === 'RESULTS') {
-        setStage('OVERVIEW');
+        navigateStage('OVERVIEW', true);
         return true;
       }
       return false;
     });
     return () => registerBackHandler(null);
-  }, [registerBackHandler, showHistoryModal, showPsychometricModal, showSubmitModal, paletteOpen, stage]);
+  }, [registerBackHandler, showHistoryModal, showPsychometricModal, showSubmitModal, paletteOpen, stage, navigateStage]);
 
   const activeQuestions: QuestionItem[] = useMemo(() => {
     const qs = currentPaper?.questions || [];
@@ -363,7 +418,7 @@ export const StudentPortalTab: React.FC<StudentPortalTabProps> = ({
     setLastSubmittedRecord(record);
     setResultsSubTab('solutions');
     setReviewFilter('all');
-    setStage('RESULTS');
+    navigateStage('RESULTS', false);
   }, [
     activeQuestions,
     activeSubsetNums,
@@ -512,7 +567,7 @@ export const StudentPortalTab: React.FC<StudentPortalTabProps> = ({
     setElapsedSeconds(0);
     setStartedAt(Date.now());
     setCountdownOverlay(3);
-    setStage('ACTIVE');
+    navigateStage('ACTIVE', false);
   };
 
   const handleResumeSession = () => {
@@ -534,7 +589,7 @@ export const StudentPortalTab: React.FC<StudentPortalTabProps> = ({
     setTargetDurationSeconds(savedSession.targetDurationSeconds);
     setStartedAt(savedSession.startedAt);
     setCountdownOverlay(0);
-    setStage('ACTIVE');
+    navigateStage('ACTIVE', false, savedSession.interfaceMode);
   };
 
   const handleClearResponse = (qNum: number) => {
@@ -1116,7 +1171,7 @@ export const StudentPortalTab: React.FC<StudentPortalTabProps> = ({
               Retake Full
             </button>
             <button
-              onClick={() => setStage('OVERVIEW')}
+              onClick={() => navigateStage('OVERVIEW', true)}
               className="px-3.5 py-2.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 transition"
             >
               Portal Home
@@ -1288,6 +1343,7 @@ export const StudentPortalTab: React.FC<StudentPortalTabProps> = ({
                 return (
                   <div
                     key={q.id}
+                    data-scroll-anchor={`student-review-q-${q.num}`}
                     className="p-4 rounded-xl border space-y-3"
                     style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
                   >
@@ -1769,7 +1825,7 @@ export const StudentPortalTab: React.FC<StudentPortalTabProps> = ({
           )}
 
           <button
-            onClick={() => setStage('OVERVIEW')}
+            onClick={() => navigateStage('OVERVIEW', true)}
             className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold"
             title="Pause & return to lobby (progress preserved)"
           >
@@ -1978,6 +2034,7 @@ export const StudentPortalTab: React.FC<StudentPortalTabProps> = ({
             return (
               <div
                 key={q.id}
+                data-scroll-anchor={`student-active-q-${q.num}`}
                 onClick={() => setCurrentIndex(idx)}
                 className="p-5 rounded-2xl border space-y-3"
                 style={{ backgroundColor: colors.surface, borderColor: colors.border }}

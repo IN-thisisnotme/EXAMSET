@@ -296,6 +296,7 @@ export const KnowledgeCourseBrowser: React.FC<KnowledgeCourseBrowserProps> = ({
     return (
       <div
         key={note.id}
+        data-scroll-anchor={`k-note-${note.id}`}
         className="rounded-xl border p-4 flex flex-col justify-between gap-3 transition"
         style={{ backgroundColor: colors.surface, borderColor: colors.border }}
       >
@@ -694,7 +695,6 @@ export const KnowledgeCourseBrowser: React.FC<KnowledgeCourseBrowserProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  onSelectSubject(null);
                   onSelectCourse(null);
                 }}
                 className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold"
@@ -823,6 +823,7 @@ export const KnowledgeCourseBrowser: React.FC<KnowledgeCourseBrowserProps> = ({
               return (
                 <div
                   key={sub.subjectName}
+                  data-scroll-anchor={`k-sub-${sub.courseName}-${sub.subjectName}`}
                   onClick={() => onSelectSubject(sub.subjectName)}
                   className="p-4 rounded-xl border cursor-pointer transition hover:shadow-sm flex flex-col justify-between gap-2.5"
                   style={{ backgroundColor: colors.surface, borderColor: colors.border }}
@@ -982,9 +983,9 @@ export const KnowledgeCourseBrowser: React.FC<KnowledgeCourseBrowserProps> = ({
                 return (
                   <div
                     key={cb.courseName}
+                    data-scroll-anchor={`k-course-${cb.courseName}`}
                     onClick={() => {
                       onSelectCourse(cb.courseName);
-                      onSelectSubject(null);
                     }}
                     className="p-4 rounded-xl border cursor-pointer transition hover:shadow-sm flex flex-col justify-between gap-3"
                     style={{ backgroundColor: colors.surface, borderColor: colors.border }}

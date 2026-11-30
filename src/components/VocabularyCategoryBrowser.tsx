@@ -234,6 +234,7 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
               return (
                 <div
                   key={node.folder.id}
+                  data-scroll-anchor={`vocab-folder-${node.folder.id}`}
                   style={{
                     marginLeft: `${indentPx}px`,
                     backgroundColor: node.depth === 0 ? colors.surfaceVariant : colors.surface,

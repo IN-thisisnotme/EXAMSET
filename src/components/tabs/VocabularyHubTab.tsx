@@ -61,6 +61,12 @@ import {
   VocabQueueEntry,
   VocabularyRecallView,
 } from '../VocabularyRecallView';
+import { useRouteScrollMemory } from '../../hooks/useRouteScrollMemory';
+import {
+  captureAndSaveRouteScroll,
+  markRouteBack,
+  markRouteForward,
+} from '../../utils/routeScrollMemory';
 
 interface VocabularyHubTabProps {
   decks: VocabularyDeck[];
@@ -94,6 +100,7 @@ interface VocabularyHubTabProps {
   onOpenImportModal: (defaultLanguage?: string) => void;
   onOpenHeadwordInbox: () => void;
   onOpenAuditModal: (deck: VocabularyDeck) => void;
+  registerBackHandler?: (handler: (() => boolean) | null) => void;
 }
 
 type HubView =
@@ -102,6 +109,21 @@ type HubView =
   | { kind: 'DECK_DETAIL'; language: string; deckId: string }
   | { kind: 'FOLDER_DETAIL'; language: string; folderId: string; includeSubfolders: boolean }
   | { kind: 'VIRTUAL_COLLECTION'; title: string; subtitle: string; decks: VocabularyDeck[]; backLanguage?: string };
+
+function getVocabRouteKey(view: HubView, deckSubTab: 'WORDS' | 'RECALL'): string {
+  switch (view.kind) {
+    case 'LANGUAGES':
+      return 'vocab:LANGUAGES';
+    case 'LEVELS':
+      return `vocab:LEVELS:${view.language}`;
+    case 'DECK_DETAIL':
+      return `vocab:DECK:${view.deckId}:${deckSubTab}`;
+    case 'FOLDER_DETAIL':
+      return `vocab:FOLDER:${view.folderId}:${view.includeSubfolders ? 'tree' : 'direct'}:${deckSubTab}`;
+    case 'VIRTUAL_COLLECTION':
+      return `vocab:VIRTUAL:${view.backLanguage || 'all'}:${view.title}:${deckSubTab}`;
+  }
+}
 
 export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
   decks,
@@ -130,6 +152,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
   onOpenImportModal,
   onOpenHeadwordInbox,
   onOpenAuditModal,
+  registerBackHandler,
 }) => {
   const { colors } = useTheme();
   const [view, setView] = useState<HubView>({ kind: 'LANGUAGES' });
@@ -147,6 +170,78 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
     initialTab: 'ORGANIZER' | 'DISCARDED';
     subcategorizeParentFolderId: string | null;
   } | null>(null);
+
+  const vocabRouteKey = getVocabRouteKey(view, deckSubTab);
+  const vocabFilterSignature = useMemo(() => {
+    if (view.kind === 'LANGUAGES') return globalSearch.trim();
+    if ((view.kind === 'DECK_DETAIL' || view.kind === 'FOLDER_DETAIL') && deckSubTab === 'WORDS') {
+      return `${deckSearch.trim()}|${starredOnly ? 1 : 0}|${selectedCategoryFilter}|${selectedPosFilter}`;
+    }
+    return '';
+  }, [view.kind, globalSearch, deckSubTab, deckSearch, starredOnly, selectedCategoryFilter, selectedPosFilter]);
+
+  useRouteScrollMemory({
+    routeKey: vocabRouteKey,
+    filterSignature: vocabFilterSignature,
+  });
+
+  const navigateVocabView = (
+    nextView: HubView,
+    options?: { isBack?: boolean; nextSubTab?: 'WORDS' | 'RECALL' }
+  ) => {
+    const targetSubTab = options?.nextSubTab ?? deckSubTab;
+    captureAndSaveRouteScroll(vocabRouteKey, vocabFilterSignature);
+    const targetKey = getVocabRouteKey(nextView, targetSubTab);
+    if (options?.isBack) {
+      markRouteBack(targetKey);
+    } else {
+      markRouteForward(targetKey);
+    }
+    if (options?.nextSubTab !== undefined) {
+      setDeckSubTab(options.nextSubTab);
+    }
+    setView(nextView);
+  };
+
+  useEffect(() => {
+    if (!registerBackHandler) return;
+    const hasSubBack = Boolean(catModalState || globalSearch.trim() || view.kind !== 'LANGUAGES');
+    if (!hasSubBack) {
+      registerBackHandler(null);
+      return;
+    }
+    registerBackHandler(() => {
+      if (catModalState) {
+        setCatModalState(null);
+        return true;
+      }
+      if (view.kind === 'DECK_DETAIL' || view.kind === 'FOLDER_DETAIL') {
+        setSelectedCategoryFilter('');
+        setSelectedPosFilter('');
+        setDeckSearch('');
+        navigateVocabView({ kind: 'LEVELS', language: view.language }, { isBack: true });
+        return true;
+      }
+      if (view.kind === 'VIRTUAL_COLLECTION') {
+        navigateVocabView(
+          view.backLanguage ? { kind: 'LEVELS', language: view.backLanguage } : { kind: 'LANGUAGES' },
+          { isBack: true }
+        );
+        return true;
+      }
+      if (view.kind === 'LEVELS') {
+        navigateVocabView({ kind: 'LANGUAGES' }, { isBack: true });
+        return true;
+      }
+      if (globalSearch.trim()) {
+        setGlobalSearch('');
+        return true;
+      }
+      return false;
+    });
+    return () => registerBackHandler(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [registerBackHandler, catModalState, globalSearch, view, vocabRouteKey, vocabFilterSignature]);
 
   const languageStats = useMemo(
     () => VocabularyEngine.computeLanguageStats(decks, srsByDeck),
@@ -250,7 +345,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
     onUpdateDecks(remaining);
     setPendingDeleteDeckId(null);
     if (view.kind === 'DECK_DETAIL' && view.deckId === deckId) {
-      setView({ kind: 'LEVELS', language: view.language });
+      navigateVocabView({ kind: 'LEVELS', language: view.language }, { isBack: true });
     }
   };
 
@@ -316,6 +411,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
     return (
       <div
         key={`${deckId}-${entry.id}`}
+        data-scroll-anchor={`vocab-word-${deckId}-${entry.id}`}
         className="p-4 rounded-xl border space-y-2"
         style={{
           backgroundColor: entry.isBookmarked ? colors.amberLight : colors.surfaceVariant,
@@ -600,7 +696,10 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
             <button
               type="button"
               onClick={() =>
-                setView(view.backLanguage ? { kind: 'LEVELS', language: view.backLanguage } : { kind: 'LANGUAGES' })
+                navigateVocabView(
+                  view.backLanguage ? { kind: 'LEVELS', language: view.backLanguage } : { kind: 'LANGUAGES' },
+                  { isBack: true }
+                )
               }
               className="flex items-center gap-1 px-3 py-1.5 rounded-lg border text-xs font-bold"
               style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
@@ -704,7 +803,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                 setSelectedCategoryFilter('');
                 setSelectedPosFilter('');
                 setDeckSearch('');
-                setView({ kind: 'LEVELS', language: view.language });
+                navigateVocabView({ kind: 'LEVELS', language: view.language }, { isBack: true });
               }}
               className="flex items-center gap-1 px-3 py-2 rounded-lg border text-xs font-bold"
               style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
@@ -969,7 +1068,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
               onClick={() => {
                 setSelectedCategoryFilter('');
                 setSelectedPosFilter('');
-                setView({ kind: 'LEVELS', language: view.language });
+                navigateVocabView({ kind: 'LEVELS', language: view.language }, { isBack: true });
               }}
               className="flex items-center gap-1 px-3 py-2 rounded-lg border text-xs font-bold"
               style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
@@ -1202,7 +1301,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
           <div className="flex items-center gap-3 flex-shrink-0">
             <button
               type="button"
-              onClick={() => setView({ kind: 'LANGUAGES' })}
+              onClick={() => navigateVocabView({ kind: 'LANGUAGES' }, { isBack: true })}
               className="flex items-center gap-1 px-3 py-1.5 rounded-lg border text-xs font-bold"
               style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
             >
@@ -1224,14 +1323,16 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
               <button
                 type="button"
                 onClick={() => {
-                  setDeckSubTab('RECALL');
-                  setView({
-                    kind: 'VIRTUAL_COLLECTION',
-                    title: `${lang} — Mixed Compilation`,
-                    subtitle: `All ${langDecks.reduce((s, d) => s + d.entries.length, 0)} words across ${lang} levels`,
-                    decks: langDecks,
-                    backLanguage: lang,
-                  });
+                  navigateVocabView(
+                    {
+                      kind: 'VIRTUAL_COLLECTION',
+                      title: `${lang} — Mixed Compilation`,
+                      subtitle: `All ${langDecks.reduce((s, d) => s + d.entries.length, 0)} words across ${lang} levels`,
+                      decks: langDecks,
+                      backLanguage: lang,
+                    },
+                    { nextSubTab: 'RECALL' }
+                  );
                 }}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold"
                 style={{ backgroundColor: colors.tealLight, color: colors.tealDark, borderColor: colors.teal }}
@@ -1374,16 +1475,18 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
             folderTree={activeFolderTree}
             queueStats={activeQueueStats}
             onOpenFolder={(folderId, includeSubfolders) => {
-              setDeckSubTab('WORDS');
               setDeckSearch('');
               setSelectedCategoryFilter('');
               setSelectedPosFilter('');
-              setView({
-                kind: 'FOLDER_DETAIL',
-                language: lang,
-                folderId,
-                includeSubfolders,
-              });
+              navigateVocabView(
+                {
+                  kind: 'FOLDER_DETAIL',
+                  language: lang,
+                  folderId,
+                  includeSubfolders,
+                },
+                { nextSubTab: 'WORDS' }
+              );
             }}
             onOpenAiCategorize={() =>
               setCatModalState({
@@ -1422,6 +1525,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
             return (
               <div
                 key={code}
+                data-scroll-anchor={`vocab-level-${code}`}
                 className="rounded-xl border p-4 space-y-3"
                 style={{ backgroundColor: colors.surface, borderColor: colors.border }}
               >
@@ -1455,6 +1559,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                       return (
                         <div
                           key={deck.id}
+                          data-scroll-anchor={`vocab-deck-${deck.id}`}
                           className="p-2.5 rounded-lg border space-y-2"
                           style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.borderLight }}
                         >
@@ -1475,8 +1580,10 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  setDeckSubTab('WORDS');
-                                  setView({ kind: 'DECK_DETAIL', language: lang, deckId: deck.id });
+                                  navigateVocabView(
+                                    { kind: 'DECK_DETAIL', language: lang, deckId: deck.id },
+                                    { nextSubTab: 'WORDS' }
+                                  );
                                 }}
                                 className="px-2.5 py-1 rounded text-[0.6875rem] font-bold"
                                 style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
@@ -1486,8 +1593,10 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  setDeckSubTab('RECALL');
-                                  setView({ kind: 'DECK_DETAIL', language: lang, deckId: deck.id });
+                                  navigateVocabView(
+                                    { kind: 'DECK_DETAIL', language: lang, deckId: deck.id },
+                                    { nextSubTab: 'RECALL' }
+                                  );
                                 }}
                                 className="px-2.5 py-1 rounded border text-[0.6875rem] font-bold"
                                 style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.tealDark }}
@@ -1609,13 +1718,15 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
             <button
               type="button"
               onClick={() => {
-                setDeckSubTab('RECALL');
-                setView({
-                  kind: 'VIRTUAL_COLLECTION',
-                  title: 'Cross-Language Active Recall',
-                  subtitle: `${totalDueAcrossAll} due/new words across ${languageStats.length} language(s)`,
-                  decks,
-                });
+                navigateVocabView(
+                  {
+                    kind: 'VIRTUAL_COLLECTION',
+                    title: 'Cross-Language Active Recall',
+                    subtitle: `${totalDueAcrossAll} due/new words across ${languageStats.length} language(s)`,
+                    decks,
+                  },
+                  { nextSubTab: 'RECALL' }
+                );
               }}
               className="flex items-center gap-1.5 px-3 py-2 rounded-lg border font-bold"
               style={{ backgroundColor: colors.tealLight, borderColor: colors.teal, color: colors.tealDark }}
@@ -1692,6 +1803,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
           {languageStats.map((ls) => (
             <div
               key={ls.language}
+              data-scroll-anchor={`vocab-lang-${ls.language}`}
               className="p-5 rounded-xl border space-y-4 transition"
               style={{ backgroundColor: colors.surface, borderColor: colors.border }}
             >
@@ -1725,7 +1837,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
 
               <button
                 type="button"
-                onClick={() => setView({ kind: 'LEVELS', language: ls.language })}
+                onClick={() => navigateVocabView({ kind: 'LEVELS', language: ls.language })}
                 className="w-full py-2.5 rounded-lg text-xs font-bold transition"
                 style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
               >

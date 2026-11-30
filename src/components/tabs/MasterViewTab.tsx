@@ -24,6 +24,7 @@ import { StructuredQuestionView } from '../StructuredQuestionView';
 import { LatexText } from '../LatexText';
 import { computeQuestionDiffs, ReviewChangesModal } from '../ReviewChangesModal';
 import { EmptyPaperPromptCard } from '../EmptyPaperPromptCard';
+import { useRouteScrollMemory } from '../../hooks/useRouteScrollMemory';
 
 interface MasterViewTabProps {
   currentPaper: QuestionPaper | null;
@@ -51,6 +52,11 @@ export const MasterViewTab: React.FC<MasterViewTabProps> = ({
   const { colors, scalePx } = useTheme();
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [filterMode, setFilterMode] = useState<MasterFilter>('all');
+
+  useRouteScrollMemory({
+    routeKey: currentPaper ? `master:${currentPaper.metadata.id}` : 'master:empty',
+    filterSignature: `${searchQuery.trim()}|${filterMode}`,
+  });
 
   // Protected Edit Mode state with rollback snapshot & Review Changes modal
   const [isEditMode, setIsEditMode] = useState<boolean>(false);
@@ -450,8 +456,10 @@ export const MasterViewTab: React.FC<MasterViewTabProps> = ({
             <div
               key={q.id}
               id={`master-q-${q.num}`}
+              data-scroll-anchor={`master-q-${q.num}`}
               className="p-5 rounded-2xl space-y-3.5"
               style={{
+                scrollMarginTop: '76px',
                 backgroundColor: colors.surface,
                 border: `1.5px solid ${q.isNeutralized ? colors.purple : colors.border}`,
               }}

@@ -29,6 +29,12 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { ExamNumberGenerator } from '../../utils/examNumberGenerator';
 import { PaperLanguageDetector } from '../../utils/paperLanguageDetector';
 import { StudyDateUtils } from '../../utils/studyPlannerEngine';
+import { useRouteScrollMemory } from '../../hooks/useRouteScrollMemory';
+import {
+  captureAndSaveRouteScroll,
+  markRouteBack,
+  markRouteForward,
+} from '../../utils/routeScrollMemory';
 
 interface FolderManagerTabProps {
   currentPaper: QuestionPaper | null;
@@ -95,6 +101,26 @@ export const FolderManagerTab: React.FC<FolderManagerTabProps> = ({
 
   const folderById = useMemo(() => new Map(folders.map((f) => [f.id, f])), [folders]);
 
+  const folderRouteKey = `folders:${activeFolderId}`;
+  const folderFilterSignature = `${searchQuery.trim()}|${stageFilter}|${categoryFilter}`;
+
+  useRouteScrollMemory({
+    routeKey: folderRouteKey,
+    filterSignature: folderFilterSignature,
+  });
+
+  const navigateFolder = (targetFolderId: string, isBack: boolean) => {
+    if (targetFolderId === activeFolderId) return;
+    captureAndSaveRouteScroll(folderRouteKey, folderFilterSignature);
+    const nextKey = `folders:${targetFolderId}`;
+    if (isBack) {
+      markRouteBack(nextKey);
+    } else {
+      markRouteForward(nextKey);
+    }
+    setActiveFolderId(targetFolderId);
+  };
+
   useEffect(() => {
     if (!registerBackHandler) return;
     const hasSubBack = Boolean(isCreatingFolder || searchQuery.trim() || activeFolderId !== 'default');
@@ -113,13 +139,14 @@ export const FolderManagerTab: React.FC<FolderManagerTabProps> = ({
       }
       if (activeFolderId !== 'default') {
         const cur = folderById.get(activeFolderId);
-        setActiveFolderId(cur?.parentId || 'default');
+        navigateFolder(cur?.parentId || 'default', true);
         return true;
       }
       return false;
     });
     return () => registerBackHandler(null);
-  }, [registerBackHandler, isCreatingFolder, searchQuery, activeFolderId, folderById]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [registerBackHandler, isCreatingFolder, searchQuery, activeFolderId, folderById, folderRouteKey, folderFilterSignature]);
 
   // Breadcrumb path for active folder
   const breadcrumbs = useMemo(() => {
@@ -388,7 +415,7 @@ export const FolderManagerTab: React.FC<FolderManagerTabProps> = ({
               {idx > 0 && <ChevronRight className="w-3.5 h-3.5" style={{ color: colors.muted }} />}
               <button
                 type="button"
-                onClick={() => setActiveFolderId(bc.id)}
+                onClick={() => navigateFolder(bc.id, true)}
                 className="px-2.5 py-1 rounded-lg font-bold transition"
                 style={{
                   backgroundColor: bc.id === activeFolderId ? colors.navyBanner : colors.surfaceVariant,
@@ -406,7 +433,8 @@ export const FolderManagerTab: React.FC<FolderManagerTabProps> = ({
             {childFolders.map((f) => (
               <div
                 key={f.id}
-                onClick={() => setActiveFolderId(f.id)}
+                data-scroll-anchor={`folder-${f.id}`}
+                onClick={() => navigateFolder(f.id, false)}
                 className="p-3 rounded-xl flex items-center justify-between gap-2 cursor-pointer transition hover:shadow-sm"
                 style={{ backgroundColor: colors.surfaceVariant, border: `1px solid ${colors.border}` }}
               >
@@ -433,7 +461,7 @@ export const FolderManagerTab: React.FC<FolderManagerTabProps> = ({
                       e.stopPropagation();
                       if (window.confirm(`Delete folder "${f.name}"? Contained papers will move to parent.`)) {
                         onDeleteFolder(f.id);
-                        if (activeFolderId === f.id) setActiveFolderId(f.parentId || 'default');
+                        if (activeFolderId === f.id) navigateFolder(f.parentId || 'default', true);
                       }
                     }}
                     className="p-1.5 rounded hover:opacity-80"
@@ -590,6 +618,7 @@ export const FolderManagerTab: React.FC<FolderManagerTabProps> = ({
             return (
               <div
                 key={p.metadata.id}
+                data-scroll-anchor={`paper-${p.metadata.id}`}
                 className="p-4 rounded-xl flex flex-col md:flex-row md:items-center justify-between gap-3 transition"
                 style={{
                   backgroundColor: isActive ? colors.tealLight : colors.surfaceVariant,
@@ -719,6 +748,7 @@ export const FolderManagerTab: React.FC<FolderManagerTabProps> = ({
             {filteredFolderNotes.map((note) => (
               <div
                 key={note.id}
+                data-scroll-anchor={`folder-note-${note.id}`}
                 onClick={() => onOpenKnowledgeNote?.(note.id)}
                 className={`p-3 rounded-xl border flex items-center justify-between gap-2 transition ${
                   onOpenKnowledgeNote ? 'cursor-pointer hover:shadow-sm' : ''
