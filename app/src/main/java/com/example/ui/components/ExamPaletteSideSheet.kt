@@ -116,10 +116,116 @@ fun ExamPaletteSideSheet(
     visitedQuestions: Set<Int> = emptySet(),
     modifier: Modifier = Modifier
 ) {
-    if (!isOpen) return
+    val overlayHost = LocalExamSetOverlayHost.current
+    val sheetKey = remember(isCbtMode) { if (isCbtMode) "exam_palette_cbt" else "exam_palette_master" }
 
-    val colors = ExamTheme.colors
+    val panelContent: @Composable (PaddingValues) -> Unit = { safePadding ->
+        ExamPaletteSheetContent(
+            isOpen = isOpen,
+            onDismiss = onDismiss,
+            questions = questions,
+            currentQuestionNum = currentQuestionNum,
+            paperTitle = paperTitle,
+            setNumber = setNumber,
+            isEditMode = isEditMode,
+            modifiedQuestionNums = modifiedQuestionNums,
+            onQuestionClick = onQuestionClick,
+            onScrollToTop = onScrollToTop,
+            onScrollToAnswerKey = onScrollToAnswerKey,
+            isCbtMode = isCbtMode,
+            candidateName = candidateName,
+            rollNumber = rollNumber,
+            systemNodeId = systemNodeId,
+            answers = answers,
+            markedForReview = markedForReview,
+            visitedQuestions = visitedQuestions,
+            safePadding = safePadding,
+            modifier = modifier
+        )
+    }
+
+    if (overlayHost != null) {
+        androidx.compose.runtime.DisposableEffect(overlayHost, sheetKey) {
+            onDispose { overlayHost.remove(sheetKey) }
+        }
+        SideEffect {
+            overlayHost.updateSheet(
+                key = sheetKey,
+                visible = isOpen,
+                testTag = "exam_palette_side_sheet_container",
+                onDismiss = onDismiss,
+                content = { safePadding ->
+                    if (isOpen) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .testTag("exam_palette_side_sheet_container"),
+                            contentAlignment = Alignment.CenterEnd
+                        ) {
+                            panelContent(safePadding)
+                        }
+                    }
+                }
+            )
+        }
+        return
+    }
+
+    if (!isOpen) return
     BackHandler(enabled = isOpen) { onDismiss() }
+
+    // [DEPRECATED 2026-11-30] Reason: Secondary Dialog windows suppress or mis-dispatch bottom WindowInsets on HyperOS/MIUI, clipping Top & Answer Key footers. Hosted via ExamSetOverlayHost in Activity window instead. Restore if: rendered outside Activity content.
+    // Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) { ... }
+    val safePadding = rememberStableSafeDrawingPadding()
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("exam_palette_side_sheet_container")
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.55f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss
+                )
+        )
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.CenterEnd
+        ) {
+            panelContent(safePadding)
+        }
+    }
+}
+
+@Composable
+private fun ExamPaletteSheetContent(
+    isOpen: Boolean,
+    onDismiss: () -> Unit,
+    questions: List<McqQuestion>,
+    currentQuestionNum: Int?,
+    paperTitle: String,
+    setNumber: String,
+    isEditMode: Boolean,
+    modifiedQuestionNums: Set<Int>,
+    onQuestionClick: (questionIndex: Int, questionNum: Int) -> Unit,
+    onScrollToTop: (() -> Unit)?,
+    onScrollToAnswerKey: (() -> Unit)?,
+    isCbtMode: Boolean,
+    candidateName: String,
+    rollNumber: String,
+    systemNodeId: String,
+    answers: Map<Int, String>,
+    markedForReview: Set<Int>,
+    visitedQuestions: Set<Int>,
+    safePadding: PaddingValues,
+    modifier: Modifier = Modifier
+) {
+    val colors = ExamTheme.colors
+    val layoutDirection = LocalLayoutDirection.current
 
     var masterFilter by remember { mutableStateOf(MasterFilterMode.ALL) }
 
@@ -161,73 +267,18 @@ fun ExamPaletteSideSheet(
 
     val readableAccent = if (colors.isDark) colors.inkBold else colors.tealDark
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
-        )
+    Surface(
+        shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp),
+        color = colors.surface,
+        border = BorderStroke(1.dp, colors.border),
+        shadowElevation = 16.dp,
+        modifier = modifier
+            .fillMaxWidth(0.88f)
+            .widthIn(max = 400.dp)
+            .fillMaxHeight()
+            .testTag("exam_palette_side_sheet_panel")
     ) {
-        val view = LocalView.current
-        val isDark = colors.isDark
-        val layoutDirection = LocalLayoutDirection.current
-        val safePadding = rememberSideSheetSafePadding()
-        SideEffect {
-            val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
-            WindowCompat.setDecorFitsSystemWindows(window, false)
-            window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
-            window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-            // [DEPRECATED 2026-11-30] Reason: FLAG_LAYOUT_IN_SCREEN inside Dialog suppresses bottom system-bar WindowInsets dispatch on some OEM Android builds (MIUI/HyperOS). Restore if: an OEM requires explicit full-screen layout flag.
-            // window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
-            @Suppress("DEPRECATION")
-            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-            @Suppress("DEPRECATION")
-            window.statusBarColor = android.graphics.Color.TRANSPARENT
-            @Suppress("DEPRECATION")
-            window.navigationBarColor = android.graphics.Color.TRANSPARENT
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                window.isNavigationBarContrastEnforced = false
-                window.isStatusBarContrastEnforced = false
-            }
-            val controller = WindowCompat.getInsetsController(window, view)
-            controller.isAppearanceLightStatusBars = !isDark
-            controller.isAppearanceLightNavigationBars = !isDark
-            ViewCompat.requestApplyInsets(view)
-        }
-
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .testTag("exam_palette_side_sheet_container")
-        ) {
-        // Scrim backdrop
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.55f))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismiss
-                )
-        )
-
-        // Slide-out panel aligned to the right edge with full edge-to-edge safeDrawing insets
-        Surface(
-            shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp),
-            color = colors.surface,
-            border = BorderStroke(1.dp, colors.border),
-            shadowElevation = 16.dp,
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .fillMaxWidth(0.88f)
-                .widthIn(max = 400.dp)
-                .fillMaxHeight()
-                .testTag("exam_palette_side_sheet_panel")
-        ) {
-            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val isCompactHeight = maxHeight < 480.dp
             val availableGridWidthDp = (maxWidth.value - 32f).coerceAtLeast(180f)
             val gridColumns = ((availableGridWidthDp + 8f) / (48f + 8f)).toInt().coerceIn(3, 6)
@@ -245,7 +296,7 @@ fun ExamPaletteSideSheet(
                     .fillMaxSize()
                     .padding(end = safePadding.calculateEndPadding(layoutDirection))
             ) {
-                // Top Header Row (respects top status bar / cutout inset with Activity fallback)
+                // Top Header Row (respects top status bar / cutout inset)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -737,10 +788,8 @@ fun ExamPaletteSideSheet(
                     )
                 }
             }
-            }
         }
     }
-}
 }
 
 @Composable

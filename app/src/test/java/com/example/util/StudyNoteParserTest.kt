@@ -790,5 +790,77 @@ class StudyNoteParserTest {
         assertTrue(cards[3].richSections.any { it is StudyNoteCardSection.Paragraph && it.text.contains("Hazard Monitoring → Forecasting") })
         assertTrue(cards[4].richSections.any { it is StudyNoteCardSection.Paragraph && it.text.startsWith("4. Enhancing Preparedness:") })
     }
+
+    @Test
+    fun `parseBlocks parses spaceless ## headings while keeping #1 prose unsplit`() {
+        val raw = """
+            #Introduction
+            ##Governance
+            ###Constitutional Framework
+            ##1. Key Dates
+            1. **Fiscal Deficit Target** -> Rule #1 and #2 stay inside prose, and #AI tag stays text.
+        """.trimIndent()
+
+        val rule = KnowledgeFormatRule(collectionType = KnowledgeCollectionType.ONE_LINERS)
+        val blocks = StudyNoteParser.parseBlocks(raw, rule)
+        val headings = blocks.filterIsInstance<StudyNoteBlock.Heading>()
+        val oneLiners = blocks.filterIsInstance<StudyNoteBlock.OneLiner>()
+
+        assertEquals(
+            listOf("Introduction", "Governance", "Constitutional Framework", "1. Key Dates"),
+            headings.map { it.text }
+        )
+        assertEquals(1, oneLiners.size)
+        assertTrue(oneLiners[0].detail.contains("#1"))
+        assertTrue(oneLiners[0].detail.contains("#2"))
+        assertTrue(oneLiners[0].detail.contains("#AI"))
+
+        val standaloneProseWithHashTag = """
+            #1 priority is institutional reform.
+            #2 priority is fiscal consolidation.
+            #AI regulation must protect privacy.
+        """.trimIndent()
+        val proseBlocks = StudyNoteParser.parseBlocks(standaloneProseWithHashTag, rule)
+        assertEquals(0, proseBlocks.filterIsInstance<StudyNoteBlock.Heading>().size)
+    }
+
+    @Test
+    fun `countAnswerWords counts answer body only and avoids richSections double counting`() {
+        val cardWithRichSections = StudyNoteBlock.MultiLinerCard(
+            blockIndex = 0,
+            displayIndex = "1",
+            title = "What is the bending moment at midspan of a simply supported beam?",
+            paragraphs = listOf("**Bending moment** equals `wL^2/8` at midspan."),
+            nestedBullets = listOf(0 to "Shear force: zero at midspan"),
+            formula = "${'$'}${'$'}M = \\frac{w L^2}{8}${'$'}${'$'}",
+            optionsList = listOf("A" to "wL^2/4", "B" to "wL^2/8", "C" to "wL^2/2", "D" to "Zero"),
+            richSections = listOf(
+                StudyNoteCardSection.Paragraph("**Bending moment** equals `wL^2/8` at midspan."),
+                StudyNoteCardSection.Bullet(level = 0, text = "Shear force: zero at midspan"),
+                StudyNoteCardSection.Formula("${'$'}${'$'}M = \\frac{w L^2}{8}${'$'}${'$'}"),
+                StudyNoteCardSection.Callout(label = "Exam Tip", body = "Remember [uniform load](https://example.com) factor")
+            )
+        )
+
+        val counted = StudyNoteParser.countAnswerWords(cardWithRichSections)
+        // Paragraph: "Bending moment equals wL^2/8 at midspan." = 6 words
+        // Bullet: "Shear force: zero at midspan" = 5 words
+        // Formula: "M = \frac{w L^2}{8}" = 4 whitespace tokens
+        // Callout: "Exam Tip Remember uniform load factor" = 6 words
+        // Excludes title (12 words), excludes optionsList, and avoids double counting paragraphs/bullets/formula!
+        assertEquals(21, counted)
+
+        val fallbackCardWithoutRichSections = StudyNoteBlock.MultiLinerCard(
+            blockIndex = 1,
+            displayIndex = "2",
+            title = "Question title words must never be counted here",
+            paragraphs = listOf("One two three"),
+            nestedBullets = listOf(0 to "Four five"),
+            optionsList = listOf("A" to "Alpha", "B" to "Beta"),
+            richSections = emptyList()
+        )
+        assertEquals(5, StudyNoteParser.countAnswerWords(fallbackCardWithoutRichSections))
+    }
 }
+
 

@@ -146,7 +146,9 @@ import com.example.ui.components.StudentPracticeCard
 import com.example.ui.components.AttemptHistoryDialog
 import com.example.ui.components.LatexText
 import com.example.ui.components.ExamPaletteSideSheet
+import com.example.ui.components.KnowledgeChromeTokens
 import com.example.ui.components.PerQuestionPacingCard
+import com.example.ui.components.ReaderJumpChip
 import com.example.ui.components.StudentHistoricalAnalysisDialog
 import com.example.ui.theme.ExamTheme
 import com.example.util.AnswerKeyMatcher
@@ -1997,8 +1999,8 @@ private fun ActiveExamView(
                 LazyRow(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = if (isWideLandscape) 4.dp else 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        .padding(horizontal = 10.dp, vertical = if (isWideLandscape) 2.dp else 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(KnowledgeChromeTokens.JumpChipSpacing),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     itemsIndexed(activeQuestions, key = { idx, q -> "cbt_strip_${idx}_${q.num}" }) { idx, q ->
@@ -2015,38 +2017,20 @@ private fun ActiveExamView(
                             else -> Pair(unvisitedBg, unvisitedText)
                         }
 
-                        Surface(
+                        ReaderJumpChip(
+                            label = "${q.num}",
+                            isFocused = isCurrent,
+                            containerColor = bg,
+                            contentColor = textCol,
+                            borderColor = if (isCurrent) currentStripBorder else Color.Transparent,
+                            borderWidth = if (isCurrent) 2.dp else 0.8.dp,
+                            cornerRadius = 6.dp,
+                            badgeDotColor = if (isAnsMarked) Color(0xFF22C55E) else null,
                             onClick = {
                                 currentIndex = idx
                                 if (!visitedQuestions.contains(q.num)) visitedQuestions.add(q.num)
-                            },
-                            shape = RoundedCornerShape(6.dp),
-                            color = bg,
-                            border = BorderStroke(
-                                width = if (isCurrent) 2.5.dp else 0.8.dp,
-                                color = if (isCurrent) currentStripBorder else Color.Transparent
-                            ),
-                            modifier = Modifier.size(if (isWideLandscape) 28.dp else 32.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                                Text(
-                                    text = "${q.num}",
-                                    fontSize = 11.5.sp,
-                                    fontWeight = if (isCurrent) FontWeight.ExtraBold else FontWeight.Bold,
-                                    color = textCol
-                                )
-                                if (isAnsMarked) {
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.BottomEnd)
-                                            .padding(2.dp)
-                                            .size(6.dp)
-                                            .background(Color(0xFF22C55E), CircleShape)
-                                            .border(0.5.dp, Color.White, CircleShape)
-                                    )
-                                }
                             }
-                        }
+                        )
                     }
                 }
             }
@@ -2628,8 +2612,8 @@ private fun ActiveExamView(
                 LazyRow(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = if (isWideLandscape) 4.dp else 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        .padding(horizontal = 10.dp, vertical = if (isWideLandscape) 2.dp else 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(KnowledgeChromeTokens.JumpChipSpacing),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     itemsIndexed(activeQuestions, key = { idx, q -> "scroll_strip_${idx}_${q.num}" }) { idx, q ->
@@ -2642,25 +2626,20 @@ private fun ActiveExamView(
                         }
                         val textCol = if (isAnswered || isMarked) Color.White else unvisitedText
 
-                        Surface(
+                        ReaderJumpChip(
+                            label = "${q.num}",
+                            isFocused = false,
+                            containerColor = bg,
+                            contentColor = textCol,
+                            borderColor = Color.Transparent,
+                            borderWidth = 0.8.dp,
+                            cornerRadius = 6.dp,
                             onClick = {
                                 coroutineScope.launch {
                                     scrollListState.animateScrollToItem(idx)
                                 }
-                            },
-                            shape = RoundedCornerShape(6.dp),
-                            color = bg,
-                            modifier = Modifier.size(if (isWideLandscape) 28.dp else 32.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                                Text(
-                                    text = "${q.num}",
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = textCol
-                                )
                             }
-                        }
+                        )
                     }
                 }
             }

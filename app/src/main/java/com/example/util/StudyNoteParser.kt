@@ -2031,9 +2031,17 @@ object StudyNoteParser {
     fun matchMarkdownHeading(line: String): Pair<Int, String>? {
         val t = line.trim()
         if (!t.startsWith("#")) return null
-        val match = Regex("""^(#{1,4})(?:\s+(.+)|([A-Za-z\p{L}].*))$""").find(t) ?: return null
-        val level = match.groupValues[1].length
-        val rawTitle = match.groupValues[2].ifBlank { match.groupValues[3] }
+        // [DEPRECATED 2026-11-30] Reason: Short #A/#AI tokens could false-match H1; enforce multi-hash or spaced H1 or >=3-char alpha H1 matching Web parity. Restore if: single-word 2-char #H1 syntax is required.
+        // val match = Regex("""^(#{1,4})(?:\s+(.+)|([A-Za-z\p{L}].*))$""").find(t) ?: return null
+        val match = Regex(
+            """(?:^(#{2,4})\s*([^#\s].*)$)|(?:^(#)\s+(.+)$)|(?:^(#)([A-Za-z][A-Za-z0-9\s,&'()/:+-]{2,})$)"""
+        ).find(t) ?: return null
+        val (hashes, rawTitle) = when {
+            match.groupValues[1].isNotEmpty() -> match.groupValues[1] to match.groupValues[2]
+            match.groupValues[3].isNotEmpty() -> match.groupValues[3] to match.groupValues[4]
+            else -> match.groupValues[5] to match.groupValues[6]
+        }
+        val level = hashes.length
         val cleanTitle = cleanMarkdownDecorators(rawTitle)
         if (cleanTitle.isBlank()) return null
         return level to cleanTitle
@@ -2042,6 +2050,7 @@ object StudyNoteParser {
     private fun stripFormattingForWordCount(raw: String): String {
         if (raw.isBlank()) return ""
         return raw
+            .replace(Regex("""```[\s\S]*?```"""), " ")
             .replace(Regex("""\[([^\]]+)\]\([^)]+\)"""), "$1")
             .replace("$$", " ")
             .replace("\\[", " ")
@@ -2052,6 +2061,7 @@ object StudyNoteParser {
             .replace("***", "")
             .replace("**", "")
             .replace("__", "")
+            .replace("~~", "")
             .replace("`", "")
             .replace(Regex("""(?<!\S)\*(?=\S)|(?<=\S)\*(?!\S)"""), "")
             .replace(Regex("""\s+"""), " ")
@@ -2062,6 +2072,7 @@ object StudyNoteParser {
         val parts = mutableListOf<String>()
         if (block.richSections.isNotEmpty()) {
             // Canonical path: richSections already mirrors paragraphs, nestedBullets, and formula when populated.
+            var formulaAlreadyInRich = false
             block.richSections.forEach { sec ->
                 when (sec) {
                     is StudyNoteCardSection.Subheading -> parts.add(sec.text)
@@ -2071,12 +2082,18 @@ object StudyNoteParser {
                         parts.add(sec.label)
                         parts.add(sec.body)
                     }
-                    is StudyNoteCardSection.Formula -> parts.add(sec.text)
+                    is StudyNoteCardSection.Formula -> {
+                        formulaAlreadyInRich = true
+                        parts.add(sec.text)
+                    }
                     is StudyNoteCardSection.Table -> {
                         parts.addAll(sec.headers)
                         sec.rows.forEach { row -> parts.addAll(row) }
                     }
                 }
+            }
+            if (!formulaAlreadyInRich && block.formula.isNotBlank()) {
+                parts.add(block.formula)
             }
         } else {
             parts.addAll(block.paragraphs)

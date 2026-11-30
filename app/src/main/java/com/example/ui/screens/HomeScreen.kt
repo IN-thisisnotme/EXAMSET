@@ -139,6 +139,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -161,6 +163,7 @@ import com.example.model.TodoLinkType
 import com.example.ui.MainViewModel
 import com.example.ui.components.EditMetadataDialog
 import com.example.ui.components.ExamCountdownsDialog
+import com.example.ui.components.ExamSetOverlayHost
 import com.example.ui.components.HeadwordInboxDialog
 import com.example.ui.components.InputBottomSheet
 import com.example.ui.components.OmrScannerDialog
@@ -172,6 +175,7 @@ import com.example.ui.components.FontSizeSelectorDialog
 import com.example.ui.components.SavedPapersDialog
 import com.example.ui.components.StudentHistoricalAnalysisDialog
 import com.example.ui.components.SubjectFolderDialog
+import com.example.ui.components.rememberStableSafeDrawingTopDp
 import com.example.ui.theme.ExamTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -352,7 +356,8 @@ fun HomeScreen(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    ExamSetOverlayHost(modifier = modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize()) {
     ModalNavigationDrawer(
         drawerState = drawerState,
         gesturesEnabled = !isFullScreenTestActive && !showPsychometricDialog && !showInputSheet && knowledgeEditorDraft == null && activeKnowledgeReaderNoteId == null && !isEditMetadataOverlayOpen && !isAddQuestionOverlayOpen && !viewModel.showAppGuide && !viewModel.showStudyPlanner && !viewModel.showBrainLab && !viewModel.showVoicePractice && !viewModel.showHeadwordInboxOverlay && !showCountdownsDialog && !showRootKnowledgeLibrary,
@@ -360,11 +365,13 @@ fun HomeScreen(
             ModalDrawerSheet(
                 drawerContainerColor = colors.surface,
                 drawerContentColor = colors.inkBold,
+                windowInsets = WindowInsets(0, 0, 0, 0),
                 modifier = Modifier.widthIn(max = 310.dp)
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        .safeDrawingPadding()
                         .verticalScroll(rememberScrollState())
                         .padding(vertical = 12.dp)
                 ) {
@@ -679,6 +686,7 @@ fun HomeScreen(
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isRailLayout = maxWidth >= 600.dp
         val isCompactHeightLandscape = maxWidth >= 600.dp && maxHeight < 500.dp
+        val stableTopInset = rememberStableSafeDrawingTopDp(isLandscape = maxWidth > maxHeight)
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = colors.background,
@@ -702,10 +710,11 @@ fun HomeScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
+                            // [DEPRECATED 2026-11-30] Reason: Raw .statusBarsPadding() can transiently read 0dp on OEM/rotation frames; use remembered per-orientation non-zero safeDrawing top floor. Restore if: reverting to raw statusBarsPadding.
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .statusBarsPadding()
+                                    .padding(top = stableTopInset)
                                     .heightIn(min = if (isCompactHeightLandscape) 48.dp else 56.dp)
                                     .padding(horizontal = 4.dp, vertical = if (isCompactHeightLandscape) 2.dp else 4.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -808,24 +817,46 @@ fun HomeScreen(
                                     )
                                 }
 
-                                if (currentPaper != null) {
-                                    Box {
-                                        IconButton(
-                                            onClick = { showTopBarOverflowMenu = true },
-                                            modifier = Modifier
-                                                .size(48.dp)
-                                                .testTag("topbar_overflow_menu_button")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.MoreVert,
-                                                contentDescription = "Paper options",
-                                                tint = colors.inkBold
-                                            )
-                                        }
-                                        DropdownMenu(
-                                            expanded = showTopBarOverflowMenu,
-                                            onDismissRequest = { showTopBarOverflowMenu = false }
-                                        ) {
+                                Box {
+                                    IconButton(
+                                        onClick = { showTopBarOverflowMenu = true },
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .testTag("topbar_overflow_menu_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.MoreVert,
+                                            contentDescription = "Settings and options",
+                                            tint = colors.inkBold
+                                        )
+                                    }
+                                    DropdownMenu(
+                                        expanded = showTopBarOverflowMenu,
+                                        onDismissRequest = { showTopBarOverflowMenu = false }
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text("Typography & Font Size", fontSize = 13.sp) },
+                                            onClick = {
+                                                showTopBarOverflowMenu = false
+                                                showFontSizeDialog = true
+                                            },
+                                            leadingIcon = {
+                                                Icon(Icons.Default.FormatSize, contentDescription = null, tint = colors.teal, modifier = Modifier.size(18.dp))
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Theme & Dark Mode", fontSize = 13.sp) },
+                                            onClick = {
+                                                showTopBarOverflowMenu = false
+                                                showThemePaletteDialog = true
+                                            },
+                                            leadingIcon = {
+                                                Icon(Icons.Default.Palette, contentDescription = null, tint = colors.teal, modifier = Modifier.size(18.dp))
+                                            }
+                                        )
+                                        val activePaper = currentPaper
+                                        if (activePaper != null) {
+                                            HorizontalDivider(color = colors.border.copy(alpha = 0.6f))
                                             DropdownMenuItem(
                                                 text = { Text("Edit Paper Details", fontSize = 13.sp) },
                                                 onClick = {
@@ -836,29 +867,26 @@ fun HomeScreen(
                                                     Icon(Icons.Default.Edit, contentDescription = null, tint = colors.teal, modifier = Modifier.size(18.dp))
                                                 }
                                             )
-                                            val activePaper = currentPaper
-                                            if (activePaper != null) {
-                                                DropdownMenuItem(
-                                                    text = { Text("Share Question Set", fontSize = 13.sp) },
-                                                    onClick = {
-                                                        showTopBarOverflowMenu = false
-                                                        val safeName = activePaper.metadata.title
-                                                            .replace(Regex("[^a-zA-Z0-9_-]"), "_")
-                                                            .take(36)
-                                                            .ifBlank { "examset" }
-                                                        viewModel.shareTextAsFile(
-                                                            context = context,
-                                                            content = activePaper.rawText,
-                                                            fileName = "${safeName}.txt",
-                                                            title = activePaper.metadata.title,
-                                                            mimeType = "text/plain"
-                                                        )
-                                                    },
-                                                    leadingIcon = {
-                                                        Icon(Icons.Default.Share, contentDescription = null, tint = colors.inkBold, modifier = Modifier.size(18.dp))
-                                                    }
-                                                )
-                                            }
+                                            DropdownMenuItem(
+                                                text = { Text("Share Question Set", fontSize = 13.sp) },
+                                                onClick = {
+                                                    showTopBarOverflowMenu = false
+                                                    val safeName = activePaper.metadata.title
+                                                        .replace(Regex("[^a-zA-Z0-9_-]"), "_")
+                                                        .take(36)
+                                                        .ifBlank { "examset" }
+                                                    viewModel.shareTextAsFile(
+                                                        context = context,
+                                                        content = activePaper.rawText,
+                                                        fileName = "${safeName}.txt",
+                                                        title = activePaper.metadata.title,
+                                                        mimeType = "text/plain"
+                                                    )
+                                                },
+                                                leadingIcon = {
+                                                    Icon(Icons.Default.Share, contentDescription = null, tint = colors.inkBold, modifier = Modifier.size(18.dp))
+                                                }
+                                            )
                                         }
                                     }
                                 }
@@ -1833,6 +1861,8 @@ fun HomeScreen(
                     }
                 },
                 onGenerateMcqDraft = { note -> viewModel.openMcqDraftFromKnowledgeSet(note) },
+                onOpenFontSize = { showFontSizeDialog = true },
+                onOpenThemePalette = { showThemePaletteDialog = true },
                 onDismiss = { viewModel.closeKnowledgeReader() }
             )
         }
@@ -2362,6 +2392,7 @@ fun HomeScreen(
             onParsePaper = { entity -> viewModel.parsePaperForVoicePractice(entity) },
             onDismiss = { viewModel.closeVoicePractice() }
         )
+    }
     }
     }
 }

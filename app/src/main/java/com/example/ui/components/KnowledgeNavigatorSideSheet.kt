@@ -115,10 +115,102 @@ fun KnowledgeNavigatorSideSheet(
     onScrollToTop: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (!isOpen) return
+    val overlayHost = LocalExamSetOverlayHost.current
+    val sheetKey = remember { "knowledge_navigator_side_sheet" }
 
-    val colors = ExamTheme.colors
+    val panelContent: @Composable (PaddingValues) -> Unit = { safePadding ->
+        KnowledgeNavigatorSheetContent(
+            isOpen = isOpen,
+            onDismiss = onDismiss,
+            noteTitle = noteTitle,
+            badgeLabel = badgeLabel,
+            allBlocks = allBlocks,
+            bookmarkedIndices = bookmarkedIndices,
+            masteredIndices = masteredIndices,
+            srsMap = srsMap,
+            currentBlockIndex = currentBlockIndex,
+            onJumpToBlock = onJumpToBlock,
+            onScrollToTop = onScrollToTop,
+            safePadding = safePadding,
+            modifier = modifier
+        )
+    }
+
+    if (overlayHost != null) {
+        androidx.compose.runtime.DisposableEffect(overlayHost, sheetKey) {
+            onDispose { overlayHost.remove(sheetKey) }
+        }
+        SideEffect {
+            overlayHost.updateSheet(
+                key = sheetKey,
+                visible = isOpen,
+                testTag = "knowledge_navigator_side_sheet",
+                onDismiss = onDismiss,
+                content = { safePadding ->
+                    if (isOpen) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .testTag("knowledge_navigator_side_sheet"),
+                            contentAlignment = Alignment.CenterEnd
+                        ) {
+                            panelContent(safePadding)
+                        }
+                    }
+                }
+            )
+        }
+        return
+    }
+
+    if (!isOpen) return
     BackHandler(enabled = isOpen) { onDismiss() }
+
+    // [DEPRECATED 2026-11-30] Reason: Secondary Dialog windows suppress or mis-dispatch bottom WindowInsets on HyperOS/MIUI, clipping sheet footers. Hosted via ExamSetOverlayHost in Activity window instead (or in-window Box fallback in standalone tests). Restore if: rendered outside Activity content.
+    // Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) { ... }
+    val safePadding = rememberStableSafeDrawingPadding()
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("knowledge_navigator_side_sheet")
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.55f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onDismiss
+                )
+        )
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.CenterEnd
+        ) {
+            panelContent(safePadding)
+        }
+    }
+}
+
+@Composable
+private fun KnowledgeNavigatorSheetContent(
+    isOpen: Boolean,
+    onDismiss: () -> Unit,
+    noteTitle: String,
+    badgeLabel: String,
+    allBlocks: List<StudyNoteBlock>,
+    bookmarkedIndices: Set<Int>,
+    masteredIndices: Set<Int>,
+    srsMap: Map<Int, FlashcardSrsState>,
+    currentBlockIndex: Int?,
+    onJumpToBlock: (blockIndex: Int) -> Unit,
+    onScrollToTop: () -> Unit,
+    safePadding: PaddingValues,
+    modifier: Modifier = Modifier
+) {
+    val colors = ExamTheme.colors
+    val layoutDirection = LocalLayoutDirection.current
 
     val nowMillis = remember(isOpen, srsMap) { System.currentTimeMillis() }
     val headings = remember(allBlocks) {
@@ -156,93 +248,40 @@ fun KnowledgeNavigatorSideSheet(
 
     val readableAccent = if (colors.isDark) colors.inkBold else colors.tealDark
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false
-        )
+    Surface(
+        shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp),
+        color = colors.surface,
+        border = BorderStroke(1.dp, colors.border),
+        shadowElevation = 16.dp,
+        modifier = modifier
+            .fillMaxWidth(0.88f)
+            .widthIn(max = 400.dp)
+            .fillMaxHeight()
     ) {
-        val view = LocalView.current
-        val isDark = colors.isDark
-        val layoutDirection = LocalLayoutDirection.current
-        val safePadding = rememberSideSheetSafePadding()
-        SideEffect {
-            val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
-            WindowCompat.setDecorFitsSystemWindows(window, false)
-            window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
-            window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-            // [DEPRECATED 2026-11-30] Reason: FLAG_LAYOUT_IN_SCREEN inside Dialog suppresses bottom system-bar WindowInsets dispatch on some OEM Android builds (MIUI/HyperOS). Restore if: an OEM requires explicit full-screen layout flag.
-            // window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
-            @Suppress("DEPRECATION")
-            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-            @Suppress("DEPRECATION")
-            window.statusBarColor = android.graphics.Color.TRANSPARENT
-            @Suppress("DEPRECATION")
-            window.navigationBarColor = android.graphics.Color.TRANSPARENT
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                window.isNavigationBarContrastEnforced = false
-                window.isStatusBarContrastEnforced = false
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val isCompactHeight = maxHeight < 480.dp
+            val availableGridWidthDp = (maxWidth.value - 32f).coerceAtLeast(180f)
+            val gridColumns = ((availableGridWidthDp + 8f) / (48f + 8f)).toInt().coerceIn(3, 6)
+            val navGridState = rememberLazyGridState()
+            LaunchedEffect(isOpen, currentBlockIndex, filter, filteredUnits.size) {
+                if (isOpen && currentBlockIndex != null) {
+                    val idx = filteredUnits.indexOfFirst { it.second.blockIndex == currentBlockIndex }
+                    if (idx >= 0) {
+                        navGridState.scrollToItem(idx)
+                    }
+                }
             }
-            val controller = WindowCompat.getInsetsController(window, view)
-            controller.isAppearanceLightStatusBars = !isDark
-            controller.isAppearanceLightNavigationBars = !isDark
-            ViewCompat.requestApplyInsets(view)
-        }
-
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .testTag("knowledge_navigator_side_sheet")
-        ) {
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.55f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onDismiss
-                    )
-            )
-
-            Surface(
-                shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp),
-                color = colors.surface,
-                border = BorderStroke(1.dp, colors.border),
-                shadowElevation = 16.dp,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .fillMaxWidth(0.88f)
-                    .widthIn(max = 400.dp)
-                    .fillMaxHeight()
+                    .padding(end = safePadding.calculateEndPadding(layoutDirection))
             ) {
-                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                    val isCompactHeight = maxHeight < 480.dp
-                    val availableGridWidthDp = (maxWidth.value - 32f).coerceAtLeast(180f)
-                    val gridColumns = ((availableGridWidthDp + 8f) / (48f + 8f)).toInt().coerceIn(3, 6)
-                    val navGridState = rememberLazyGridState()
-                    LaunchedEffect(isOpen, currentBlockIndex, filter, filteredUnits.size) {
-                        if (isOpen && currentBlockIndex != null) {
-                            val idx = filteredUnits.indexOfFirst { it.second.blockIndex == currentBlockIndex }
-                            if (idx >= 0) {
-                                navGridState.scrollToItem(idx)
-                            }
-                        }
-                    }
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(end = safePadding.calculateEndPadding(layoutDirection))
-                    ) {
-                        // Top Header (respects top status bar / cutout inset with Activity fallback)
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = safePadding.calculateTopPadding() + if (isCompactHeight) 6.dp else 10.dp)
-                        ) {
+                // Top Header (respects top status bar / cutout inset)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = safePadding.calculateTopPadding() + if (isCompactHeight) 6.dp else 10.dp)
+                ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -597,12 +636,12 @@ fun KnowledgeNavigatorSideSheet(
                                 }
                             }
                         }
-                    }
-                }
             }
         }
     }
 }
+
+
 
 @Composable
 private fun LegendDot(color: Color, label: String, textColor: Color) {
@@ -617,41 +656,6 @@ private fun LegendDot(color: Color, label: String, textColor: Color) {
     }
 }
 
+// [DEPRECATED 2026-11-30] Reason: Consolidated into rememberStableSafeDrawingPadding() inside ExamSetOverlayHost.kt. Restore if: decoupled from ExamSetOverlayHost.
 @Composable
-internal fun rememberSideSheetSafePadding(): PaddingValues {
-    val view = LocalView.current
-    val density = LocalDensity.current
-    val layoutDirection = LocalLayoutDirection.current
-    val composeSafe = WindowInsets.safeDrawing.asPaddingValues()
-
-    val hostInsets = remember(view) {
-        var ctx: Context? = view.context
-        var activity: Activity? = null
-        while (ctx is ContextWrapper) {
-            if (ctx is Activity) {
-                activity = ctx
-                break
-            }
-            ctx = ctx.baseContext
-        }
-        val rootView = activity?.window?.decorView ?: view
-        ViewCompat.getRootWindowInsets(rootView)?.getInsets(
-            WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
-        )
-    }
-
-    val hostTop = hostInsets?.let { with(density) { it.top.toDp() } } ?: 0.dp
-    val hostBottom = hostInsets?.let { with(density) { it.bottom.toDp() } } ?: 0.dp
-    val hostLeft = hostInsets?.let { with(density) { it.left.toDp() } } ?: 0.dp
-    val hostRight = hostInsets?.let { with(density) { it.right.toDp() } } ?: 0.dp
-
-    val hostStart = if (layoutDirection == LayoutDirection.Rtl) hostRight else hostLeft
-    val hostEnd = if (layoutDirection == LayoutDirection.Rtl) hostLeft else hostRight
-
-    return PaddingValues(
-        start = maxOf(composeSafe.calculateStartPadding(layoutDirection), hostStart),
-        top = maxOf(composeSafe.calculateTopPadding(), hostTop),
-        end = maxOf(composeSafe.calculateEndPadding(layoutDirection), hostEnd),
-        bottom = maxOf(composeSafe.calculateBottomPadding(), hostBottom)
-    )
-}
+internal fun rememberSideSheetSafePadding(): PaddingValues = rememberStableSafeDrawingPadding()

@@ -13,6 +13,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AllInclusive
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CheckCircleOutline
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Replay
@@ -155,202 +157,344 @@ fun FlashcardSpacedDeckView(
         }
 
         val safePage = pagerState.currentPage.coerceIn(0, deckItems.lastIndex)
+        val activeDeckBlock = deckItems[safePage]
+        val isActiveMastered = activeDeckBlock.blockIndex in mastered
 
-        Column(modifier = modifier.fillMaxWidth()) {
-            // Compact Browse Header (progress + Active Recall opt-in trigger)
-            Surface(
-                color = colors.surface,
-                border = BorderStroke(0.6.dp, colors.border.copy(alpha = 0.65f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Browse Deck • Card ${safePage + 1} of ${deckItems.size}",
-                                style = TabularIndexTextStyle.copy(fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold),
-                                color = colors.tealDark,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "Swipe cards or tap index above • Active Recall runs SM-2",
-                                fontSize = 10.5.sp,
-                                color = colors.inkMuted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Button(
-                            onClick = onStartActiveRecall,
-                            shape = RoundedCornerShape(9.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = colors.teal,
-                                contentColor = Color.White
-                            ),
-                            contentPadding = PaddingValues(horizontal = 11.dp, vertical = 6.dp),
-                            modifier = Modifier
-                                .heightIn(min = 38.dp)
-                                .testTag("deck_start_active_recall_button")
-                        ) {
-                            Icon(Icons.Default.Style, contentDescription = null, modifier = Modifier.size(14.dp))
-                            Spacer(modifier = Modifier.width(5.dp))
-                            Text(
-                                text = "Active Recall",
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    }
+        BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+            val isCompactLandscape = maxHeight < 500.dp
 
-                    Spacer(modifier = Modifier.height(6.dp))
-                    LinearProgressIndicator(
-                        progress = { (safePage + 1).toFloat() / deckItems.size.toFloat() },
+            Column(modifier = Modifier.fillMaxSize()) {
+                // In Portrait, show full Browse Deck banner; in Landscape (<500dp) omit duplicate top banner to restore card viewport height (~80-85%)
+                if (!isCompactLandscape) {
+                    Surface(
+                        color = colors.surface,
+                        border = BorderStroke(0.6.dp, colors.border.copy(alpha = 0.65f)),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(4.dp)
-                            .clip(RoundedCornerShape(2.dp)),
-                        color = colors.teal,
-                        trackColor = colors.border.copy(alpha = 0.4f)
-                    )
+                            .testTag("browse_deck_top_banner")
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Browse Deck • Card ${safePage + 1} of ${deckItems.size}",
+                                        style = TabularIndexTextStyle.copy(fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold),
+                                        color = colors.tealDark,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "Swipe cards or tap index above • Active Recall runs SM-2",
+                                        fontSize = 10.5.sp,
+                                        color = colors.inkMuted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Button(
+                                    onClick = onStartActiveRecall,
+                                    shape = RoundedCornerShape(9.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = colors.teal,
+                                        contentColor = Color.White
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 11.dp, vertical = 6.dp),
+                                    modifier = Modifier
+                                        .heightIn(min = 38.dp)
+                                        .testTag("deck_start_active_recall_button")
+                                ) {
+                                    Icon(Icons.Default.Style, contentDescription = null, modifier = Modifier.size(14.dp))
+                                    Spacer(modifier = Modifier.width(5.dp))
+                                    Text(
+                                        text = "Active Recall",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(6.dp))
+                            LinearProgressIndicator(
+                                progress = { (safePage + 1).toFloat() / deckItems.size.toFloat() },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(2.dp)),
+                                color = colors.teal,
+                                trackColor = colors.border.copy(alpha = 0.4f)
+                            )
+                        }
+                    }
                 }
-            }
 
-            // Horizontally Swipeable Card Pager
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .testTag("browse_deck_pager")
-            ) { pageIdx ->
-                val pageBlock = deckItems[pageIdx]
-                val isStarred = pageBlock.blockIndex in bookmarked
-                val isMastered = pageBlock.blockIndex in mastered
-                val isRecallable = (pageBlock is StudyNoteBlock.OneLiner && pageBlock.hasRecallTarget) ||
-                    pageBlock is StudyNoteBlock.MultiLinerCard
-                val isHiddenBrowse = browseMaskAnswer && isRecallable && pageBlock.blockIndex !in revealedIndices
-
-                Column(
+                // Horizontally Swipeable Card Pager
+                HorizontalPager(
+                    state = pagerState,
                     modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    LinkedPaperDeckBanner(
-                        linkedPaperId = note.linkedPaperId,
-                        linkedPaperTitle = linkedPaperTitle,
-                        onOpenLinkedPaper = onOpenLinkedPaper,
-                        colors = colors
-                    )
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .testTag("browse_deck_pager")
+                ) { pageIdx ->
+                    val pageBlock = deckItems[pageIdx]
+                    val isStarred = pageBlock.blockIndex in bookmarked
+                    val isMastered = pageBlock.blockIndex in mastered
+                    val isRecallable = (pageBlock is StudyNoteBlock.OneLiner && pageBlock.hasRecallTarget) ||
+                        pageBlock is StudyNoteBlock.MultiLinerCard
+                    val isHiddenBrowse = browseMaskAnswer && isRecallable && pageBlock.blockIndex !in revealedIndices
 
-                    KnowledgeBlockItemView(
-                        block = pageBlock,
-                        isStarred = isStarred,
-                        isMastered = isMastered,
-                        isHiddenRecall = isHiddenBrowse,
-                        recallMode = false,
-                        maskMode = maskMode,
-                        flipPair = flipPair,
-                        showTypeBadges = showTypeBadges,
-                        showOptionsBeforeReveal = showOptionsBeforeReveal,
-                        selectedSelfOption = selfSelectedOptions[pageBlock.blockIndex],
-                        onSelectSelfOption = { chosen ->
-                            onSelectSelfOption(pageBlock.blockIndex, chosen)
-                        },
-                        isExpanded = true,
-                        onReveal = { onRevealBlock(pageBlock.blockIndex) },
-                        onHide = { onHideBlock(pageBlock.blockIndex) },
-                        onToggleExpand = null,
-                        onToggleStar = { onToggleBookmark(pageBlock.blockIndex) },
-                        onToggleMastered = { onToggleMastered(pageBlock.blockIndex) }
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(
+                                horizontal = 14.dp,
+                                vertical = if (isCompactLandscape) 6.dp else 10.dp
+                            ),
+                        verticalArrangement = Arrangement.spacedBy(if (isCompactLandscape) 6.dp else 10.dp)
+                    ) {
+                        LinkedPaperDeckBanner(
+                            linkedPaperId = note.linkedPaperId,
+                            linkedPaperTitle = linkedPaperTitle,
+                            onOpenLinkedPaper = onOpenLinkedPaper,
+                            colors = colors
+                        )
+
+                        KnowledgeBlockItemView(
+                            block = pageBlock,
+                            isStarred = isStarred,
+                            isMastered = isMastered,
+                            isHiddenRecall = isHiddenBrowse,
+                            recallMode = false,
+                            maskMode = maskMode,
+                            flipPair = flipPair,
+                            showTypeBadges = showTypeBadges,
+                            showOptionsBeforeReveal = showOptionsBeforeReveal,
+                            selectedSelfOption = selfSelectedOptions[pageBlock.blockIndex],
+                            onSelectSelfOption = { chosen ->
+                                onSelectSelfOption(pageBlock.blockIndex, chosen)
+                            },
+                            isExpanded = true,
+                            onReveal = { onRevealBlock(pageBlock.blockIndex) },
+                            onHide = { onHideBlock(pageBlock.blockIndex) },
+                            onToggleExpand = null,
+                            onToggleStar = { onToggleBookmark(pageBlock.blockIndex) },
+                            onToggleMastered = { onToggleMastered(pageBlock.blockIndex) }
+                        )
+                    }
                 }
-            }
 
-            // Bottom Pinned Browse Dock (48dp touch targets)
-            Surface(
-                color = colors.surface,
-                shadowElevation = 6.dp,
-                border = BorderStroke(0.6.dp, colors.border.copy(alpha = 0.6f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("deck_browse_dock")
-            ) {
-                Row(
+                // Bottom Pinned Browse Dock
+                Surface(
+                    color = colors.surface,
+                    shadowElevation = 6.dp,
+                    border = BorderStroke(0.6.dp, colors.border.copy(alpha = 0.6f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .then(if (isCompactLandscape) Modifier.height(48.dp) else Modifier)
+                        .testTag("deck_browse_dock")
                 ) {
-                    OutlinedButton(
-                        onClick = {
-                            if (safePage > 0) {
-                                coroutineScope.launch { pagerState.animateScrollToPage(safePage - 1) }
-                            }
-                        },
-                        enabled = safePage > 0,
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("browse_deck_prev_button")
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous Card", modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Prev", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                    }
+                    if (isCompactLandscape) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            LinearProgressIndicator(
+                                progress = { (safePage + 1).toFloat() / deckItems.size.toFloat() },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(2.dp),
+                                color = colors.teal,
+                                trackColor = colors.border.copy(alpha = 0.35f)
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(horizontal = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Card ${safePage + 1}/${deckItems.size}",
+                                    style = TabularIndexTextStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.ExtraBold),
+                                    color = colors.tealDark,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                OutlinedButton(
+                                    onClick = {
+                                        if (safePage > 0) {
+                                            coroutineScope.launch { pagerState.animateScrollToPage(safePage - 1) }
+                                        }
+                                    },
+                                    enabled = safePage > 0,
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                    modifier = Modifier
+                                        .height(36.dp)
+                                        .testTag("browse_deck_prev_button")
+                                ) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous Card", modifier = Modifier.size(14.dp))
+                                    Spacer(modifier = Modifier.width(3.dp))
+                                    Text("Prev", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                }
 
-                    OutlinedButton(
-                        onClick = { browseMaskAnswer = !browseMaskAnswer },
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .testTag("browse_deck_mask_toggle")
-                    ) {
-                        Icon(
-                            imageVector = if (browseMaskAnswer) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = if (browseMaskAnswer) "Show Answers" else "Hide Answers",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
+                                OutlinedButton(
+                                    onClick = { browseMaskAnswer = !browseMaskAnswer },
+                                    shape = RoundedCornerShape(8.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                    modifier = Modifier
+                                        .height(36.dp)
+                                        .testTag("browse_deck_mask_toggle")
+                                ) {
+                                    Icon(
+                                        imageVector = if (browseMaskAnswer) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = if (browseMaskAnswer) "Show" else "Mask",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
 
-                    Button(
-                        onClick = {
-                            if (safePage < deckItems.lastIndex) {
-                                coroutineScope.launch { pagerState.animateScrollToPage(safePage + 1) }
+                                OutlinedButton(
+                                    onClick = { onToggleMastered(activeDeckBlock.blockIndex) },
+                                    shape = RoundedCornerShape(8.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = if (isActiveMastered) colors.greenLight else Color.Transparent,
+                                        contentColor = if (isActiveMastered) colors.green else colors.inkBold
+                                    ),
+                                    border = BorderStroke(1.dp, if (isActiveMastered) colors.green else colors.border),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                    modifier = Modifier
+                                        .height(36.dp)
+                                        .testTag("browse_deck_mastered_button")
+                                ) {
+                                    Icon(
+                                        imageVector = if (isActiveMastered) Icons.Default.CheckCircle else Icons.Default.CheckCircleOutline,
+                                        contentDescription = "Toggle Mastered",
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Mastered", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                }
+
+                                Button(
+                                    onClick = onStartActiveRecall,
+                                    shape = RoundedCornerShape(8.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = colors.teal.copy(alpha = 0.14f),
+                                        contentColor = colors.tealDark
+                                    ),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                                    modifier = Modifier
+                                        .height(36.dp)
+                                        .testTag("deck_start_active_recall_button")
+                                ) {
+                                    Icon(Icons.Default.Style, contentDescription = null, modifier = Modifier.size(14.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Recall", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                }
+
+                                Button(
+                                    onClick = {
+                                        if (safePage < deckItems.lastIndex) {
+                                            coroutineScope.launch { pagerState.animateScrollToPage(safePage + 1) }
+                                        }
+                                    },
+                                    enabled = safePage < deckItems.lastIndex,
+                                    shape = RoundedCornerShape(8.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                    modifier = Modifier
+                                        .height(36.dp)
+                                        .testTag("browse_deck_next_button")
+                                ) {
+                                    Text("Next", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                    Spacer(modifier = Modifier.width(3.dp))
+                                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next Card", modifier = Modifier.size(14.dp))
+                                }
                             }
-                        },
-                        enabled = safePage < deckItems.lastIndex,
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
-                        contentPadding = PaddingValues(horizontal = 14.dp),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("browse_deck_next_button")
-                    ) {
-                        Text("Next", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next Card", modifier = Modifier.size(16.dp))
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    if (safePage > 0) {
+                                        coroutineScope.launch { pagerState.animateScrollToPage(safePage - 1) }
+                                    }
+                                },
+                                enabled = safePage > 0,
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("browse_deck_prev_button")
+                            ) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous Card", modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Prev", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                            }
+
+                            OutlinedButton(
+                                onClick = { browseMaskAnswer = !browseMaskAnswer },
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("browse_deck_mask_toggle")
+                            ) {
+                                Icon(
+                                    imageVector = if (browseMaskAnswer) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = if (browseMaskAnswer) "Show Answers" else "Hide Answers",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+
+                            Button(
+                                onClick = {
+                                    if (safePage < deckItems.lastIndex) {
+                                        coroutineScope.launch { pagerState.animateScrollToPage(safePage + 1) }
+                                    }
+                                },
+                                enabled = safePage < deckItems.lastIndex,
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
+                                contentPadding = PaddingValues(horizontal = 14.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("browse_deck_next_button")
+                            ) {
+                                Text("Next", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next Card", modifier = Modifier.size(16.dp))
+                            }
+                        }
                     }
                 }
             }
@@ -437,124 +581,198 @@ fun FlashcardSpacedDeckView(
         )
     }
 
-    Column(modifier = modifier.fillMaxWidth()) {
-        // SRS Telemetry & Queue Controls Strip
-        Surface(
-            color = colors.surface,
-            border = BorderStroke(0.6.dp, colors.border.copy(alpha = 0.65f)),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    SrsMetricBadge(
-                        label = "Due",
-                        value = "${stats.dueCount}",
-                        containerColor = if (stats.dueCount > 0) colors.amberLight else colors.surfaceVariant,
-                        textColor = if (stats.dueCount > 0) colors.amber else colors.inkMuted
-                    )
-                    SrsMetricBadge(
-                        label = "New",
-                        value = "${stats.newCount}",
-                        containerColor = if (stats.newCount > 0) colors.blueLight else colors.surfaceVariant,
-                        textColor = if (stats.newCount > 0) colors.tealDark else colors.inkMuted
-                    )
-                    SrsMetricBadge(
-                        label = "Mastered",
-                        value = "${stats.masteredCount}/${stats.totalCount}",
-                        containerColor = colors.greenLight,
-                        textColor = colors.green
-                    )
-                    if (stats.retentionPercent > 0 || reviewedCount > 0) {
-                        val displayRetention = if (reviewedCount > 0) {
-                            (((reviewedCount - againCount).toFloat() / reviewedCount.toFloat()) * 100f)
-                                .toInt()
-                                .coerceIn(0, 100)
-                        } else {
-                            stats.retentionPercent
-                        }
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val isCompactLandscape = maxHeight < 500.dp
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            // SRS Telemetry & Queue Controls Strip (single slim row in Landscape < 500dp)
+            Surface(
+                color = colors.surface,
+                border = BorderStroke(0.6.dp, colors.border.copy(alpha = 0.65f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (isCompactLandscape) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 10.dp, vertical = 3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         SrsMetricBadge(
-                            label = "Retention",
-                            value = "$displayRetention%",
-                            containerColor = colors.tealLight,
-                            textColor = colors.tealDark
+                            label = "Due",
+                            value = "${stats.dueCount}",
+                            containerColor = if (stats.dueCount > 0) colors.amberLight else colors.surfaceVariant,
+                            textColor = if (stats.dueCount > 0) colors.amber else colors.inkMuted
                         )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(6.dp))
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    FilterChip(
-                        selected = cramAll,
-                        onClick = { cramAll = !cramAll },
-                        leadingIcon = { Icon(Icons.Default.AllInclusive, contentDescription = null, modifier = Modifier.size(14.dp)) },
-                        label = {
-                            Text(
-                                text = if (cramAll) "Cram All ON" else "Practice All (Cram)",
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = colors.tealLight,
-                            selectedLabelColor = colors.tealDark
-                        ),
-                        modifier = Modifier.testTag("srs_cram_toggle_chip")
-                    )
-
-                    FilterChip(
-                        selected = shuffleSeed != 0,
-                        onClick = {
-                            shuffleSeed = if (shuffleSeed == 0) (System.currentTimeMillis() % 100_000L).toInt().coerceAtLeast(1) else 0
-                        },
-                        leadingIcon = { Icon(Icons.Default.Shuffle, contentDescription = null, modifier = Modifier.size(14.dp)) },
-                        label = {
-                            Text(
-                                text = if (shuffleSeed != 0) "Shuffled" else "Shuffle",
-                                fontSize = 11.sp,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = colors.blueLight,
-                            selectedLabelColor = colors.tealDark
-                        ),
-                        modifier = Modifier.testTag("srs_shuffle_chip")
-                    )
-
-                    if (srsMap.isNotEmpty()) {
+                        SrsMetricBadge(
+                            label = "New",
+                            value = "${stats.newCount}",
+                            containerColor = if (stats.newCount > 0) colors.blueLight else colors.surfaceVariant,
+                            textColor = if (stats.newCount > 0) colors.tealDark else colors.inkMuted
+                        )
                         FilterChip(
-                            selected = false,
-                            onClick = { showResetConfirm = true },
-                            leadingIcon = { Icon(Icons.Default.Replay, contentDescription = null, modifier = Modifier.size(14.dp)) },
+                            selected = cramAll,
+                            onClick = { cramAll = !cramAll },
+                            leadingIcon = { Icon(Icons.Default.AllInclusive, contentDescription = null, modifier = Modifier.size(13.dp)) },
                             label = {
                                 Text(
-                                    text = "Reset SRS",
-                                    fontSize = 11.sp,
+                                    text = if (cramAll) "Cram ON" else "Cram",
+                                    fontSize = 10.5.sp,
                                     maxLines = 1,
                                     softWrap = false
                                 )
                             },
-                            modifier = Modifier.testTag("srs_reset_button")
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = colors.tealLight,
+                                selectedLabelColor = colors.tealDark
+                            ),
+                            modifier = Modifier.height(30.dp).testTag("srs_cram_toggle_chip")
                         )
+                        FilterChip(
+                            selected = shuffleSeed != 0,
+                            onClick = {
+                                shuffleSeed = if (shuffleSeed == 0) (System.currentTimeMillis() % 100_000L).toInt().coerceAtLeast(1) else 0
+                            },
+                            leadingIcon = { Icon(Icons.Default.Shuffle, contentDescription = null, modifier = Modifier.size(13.dp)) },
+                            label = {
+                                Text(
+                                    text = if (shuffleSeed != 0) "Shuffled" else "Shuffle",
+                                    fontSize = 10.5.sp,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = colors.blueLight,
+                                selectedLabelColor = colors.tealDark
+                            ),
+                            modifier = Modifier.height(30.dp).testTag("srs_shuffle_chip")
+                        )
+                        if (srsMap.isNotEmpty()) {
+                            FilterChip(
+                                selected = false,
+                                onClick = { showResetConfirm = true },
+                                leadingIcon = { Icon(Icons.Default.Replay, contentDescription = null, modifier = Modifier.size(13.dp)) },
+                                label = { Text("Reset", fontSize = 10.5.sp, maxLines = 1, softWrap = false) },
+                                modifier = Modifier.height(30.dp).testTag("srs_reset_button")
+                            )
+                        }
+                    }
+                } else {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            SrsMetricBadge(
+                                label = "Due",
+                                value = "${stats.dueCount}",
+                                containerColor = if (stats.dueCount > 0) colors.amberLight else colors.surfaceVariant,
+                                textColor = if (stats.dueCount > 0) colors.amber else colors.inkMuted
+                            )
+                            SrsMetricBadge(
+                                label = "New",
+                                value = "${stats.newCount}",
+                                containerColor = if (stats.newCount > 0) colors.blueLight else colors.surfaceVariant,
+                                textColor = if (stats.newCount > 0) colors.tealDark else colors.inkMuted
+                            )
+                            SrsMetricBadge(
+                                label = "Mastered",
+                                value = "${stats.masteredCount}/${stats.totalCount}",
+                                containerColor = colors.greenLight,
+                                textColor = colors.green
+                            )
+                            if (stats.retentionPercent > 0 || reviewedCount > 0) {
+                                val displayRetention = if (reviewedCount > 0) {
+                                    (((reviewedCount - againCount).toFloat() / reviewedCount.toFloat()) * 100f)
+                                        .toInt()
+                                        .coerceIn(0, 100)
+                                } else {
+                                    stats.retentionPercent
+                                }
+                                SrsMetricBadge(
+                                    label = "Retention",
+                                    value = "$displayRetention%",
+                                    containerColor = colors.tealLight,
+                                    textColor = colors.tealDark
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            FilterChip(
+                                selected = cramAll,
+                                onClick = { cramAll = !cramAll },
+                                leadingIcon = { Icon(Icons.Default.AllInclusive, contentDescription = null, modifier = Modifier.size(14.dp)) },
+                                label = {
+                                    Text(
+                                        text = if (cramAll) "Cram All ON" else "Practice All (Cram)",
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = colors.tealLight,
+                                    selectedLabelColor = colors.tealDark
+                                ),
+                                modifier = Modifier.testTag("srs_cram_toggle_chip")
+                            )
+
+                            FilterChip(
+                                selected = shuffleSeed != 0,
+                                onClick = {
+                                    shuffleSeed = if (shuffleSeed == 0) (System.currentTimeMillis() % 100_000L).toInt().coerceAtLeast(1) else 0
+                                },
+                                leadingIcon = { Icon(Icons.Default.Shuffle, contentDescription = null, modifier = Modifier.size(14.dp)) },
+                                label = {
+                                    Text(
+                                        text = if (shuffleSeed != 0) "Shuffled" else "Shuffle",
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = colors.blueLight,
+                                    selectedLabelColor = colors.tealDark
+                                ),
+                                modifier = Modifier.testTag("srs_shuffle_chip")
+                            )
+
+                            if (srsMap.isNotEmpty()) {
+                                FilterChip(
+                                    selected = false,
+                                    onClick = { showResetConfirm = true },
+                                    leadingIcon = { Icon(Icons.Default.Replay, contentDescription = null, modifier = Modifier.size(14.dp)) },
+                                    label = {
+                                        Text(
+                                            text = "Reset SRS",
+                                            fontSize = 11.sp,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    },
+                                    modifier = Modifier.testTag("srs_reset_button")
+                                )
+                            }
+                        }
                     }
                 }
             }
-        }
 
         if (deckItems.isEmpty()) {
             EmptyDeckFilterState(
@@ -722,34 +940,45 @@ fun FlashcardSpacedDeckView(
 
             val cardHintText = remember(activeBlock) { extractCardHint(activeBlock) }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "${if (cramAll) "Cram Deck" else "SRS Queue"} • Card ${safeQueueIndex + 1} of ${sessionQueue.size}",
-                    style = TabularIndexTextStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
-                    color = colors.tealDark
+            if (!isCompactLandscape) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${if (cramAll) "Cram Deck" else "SRS Queue"} • Card ${safeQueueIndex + 1} of ${sessionQueue.size}",
+                        style = TabularIndexTextStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                        color = colors.tealDark
+                    )
+                    Text(
+                        text = maskMode.shortLabel,
+                        fontSize = 11.sp,
+                        color = colors.inkMuted
+                    )
+                }
+                LinearProgressIndicator(
+                    progress = { (safeQueueIndex + 1).toFloat() / sessionQueue.size.toFloat() },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp)),
+                    color = colors.teal,
+                    trackColor = colors.border.copy(alpha = 0.4f)
                 )
-                Text(
-                    text = maskMode.shortLabel,
-                    fontSize = 11.sp,
-                    color = colors.inkMuted
+            } else {
+                LinearProgressIndicator(
+                    progress = { (safeQueueIndex + 1).toFloat() / sessionQueue.size.toFloat() },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.5.dp),
+                    color = colors.teal,
+                    trackColor = colors.border.copy(alpha = 0.35f)
                 )
             }
-            LinearProgressIndicator(
-                progress = { (safeQueueIndex + 1).toFloat() / sessionQueue.size.toFloat() },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp)),
-                color = colors.teal,
-                trackColor = colors.border.copy(alpha = 0.4f)
-            )
 
             Column(
                 modifier = Modifier
@@ -1097,6 +1326,7 @@ fun FlashcardSpacedDeckView(
                     }
                 }
             }
+        }
         }
     }
 }

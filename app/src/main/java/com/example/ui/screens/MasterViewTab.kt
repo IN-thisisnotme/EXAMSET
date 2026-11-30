@@ -116,6 +116,8 @@ import com.example.ui.components.AttachmentEditorSection
 import com.example.ui.components.QuestionAttachmentView
 import com.example.ui.components.EditMetadataDialog
 import com.example.ui.components.ExamPaletteSideSheet
+import com.example.ui.components.KnowledgeChromeTokens
+import com.example.ui.components.ReaderJumpChip
 import com.example.ui.components.ReviewChangesDialog
 import com.example.ui.components.computeQuestionDiffs
 import androidx.compose.runtime.Composable
@@ -823,49 +825,42 @@ fun MasterViewTab(
                     Spacer(modifier = Modifier.height(6.dp))
 
                     LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(KnowledgeChromeTokens.JumpChipSpacing),
+                        verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         itemsIndexed(filteredQuestions) { qIdx, q ->
                             val hasKey = q.correctAnswer != null
                             val isChanged = currentDiffs.any { it.questionNum == q.num }
 
-                            Surface(
+                            ReaderJumpChip(
+                                label = "${q.num}",
+                                isFocused = false,
+                                containerColor = when {
+                                    isChanged -> colors.amberLight
+                                    hasKey -> colors.surfaceVariant
+                                    else -> Color(0xFFFEF3C7).copy(alpha = if (colors.isDark) 0.2f else 1f)
+                                },
+                                contentColor = when {
+                                    isChanged -> colors.amber
+                                    hasKey -> colors.tealDark
+                                    else -> Color(0xFFB45309)
+                                },
+                                borderColor = when {
+                                    isChanged -> colors.amber
+                                    hasKey -> colors.teal.copy(alpha = 0.5f)
+                                    else -> Color(0xFFD97706).copy(alpha = 0.5f)
+                                },
+                                borderWidth = 1.dp,
+                                cornerRadius = 6.dp,
                                 onClick = {
                                     coroutineScope.launch {
                                         // 0: spacer, 1: banner, 2: toolbar, 3: inline palette. Questions start at item 4.
                                         listState.animateScrollToItem(qIdx + 4)
                                     }
                                 },
-                                shape = RoundedCornerShape(6.dp),
-                                color = when {
-                                    isChanged -> colors.amberLight
-                                    hasKey -> colors.surfaceVariant
-                                    else -> Color(0xFFFEF3C7).copy(alpha = if (colors.isDark) 0.2f else 1f)
-                                },
-                                border = BorderStroke(
-                                    1.dp,
-                                    when {
-                                        isChanged -> colors.amber
-                                        hasKey -> colors.teal.copy(alpha = 0.5f)
-                                        else -> Color(0xFFD97706).copy(alpha = 0.5f)
-                                    }
-                                ),
-                                modifier = Modifier.size(34.dp).testTag("inline_palette_q_${q.num}")
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = "${q.num}",
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = when {
-                                            isChanged -> colors.amber
-                                            hasKey -> colors.tealDark
-                                            else -> Color(0xFFB45309)
-                                        }
-                                    )
-                                }
-                            }
+                                modifier = Modifier.testTag("inline_palette_q_${q.num}")
+                            )
                         }
                     }
                 }
