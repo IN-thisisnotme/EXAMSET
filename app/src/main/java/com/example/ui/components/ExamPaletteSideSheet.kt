@@ -10,6 +10,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,22 +19,28 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -53,6 +60,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -178,7 +186,7 @@ fun ExamPaletteSideSheet(
                 )
         )
 
-        // Slide-out panel aligned to the right edge
+        // Slide-out panel aligned to the right edge with full safeDrawing vertical+end insets
         Surface(
             shape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp),
             color = colors.surface,
@@ -186,18 +194,31 @@ fun ExamPaletteSideSheet(
             shadowElevation = 16.dp,
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .widthIn(min = 300.dp, max = 380.dp)
-                .fillMaxWidth(0.86f)
+                .fillMaxWidth(0.88f)
+                .widthIn(max = 400.dp)
                 .fillMaxHeight()
                 .testTag("exam_palette_side_sheet_panel")
         ) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val isCompactHeight = maxHeight < 480.dp
+            val availableGridWidthDp = (maxWidth.value - 32f).coerceAtLeast(180f)
+            val gridColumns = ((availableGridWidthDp + 8f) / (48f + 8f)).toInt().coerceIn(3, 6)
+            val paletteGridState = rememberLazyGridState()
+            LaunchedEffect(isOpen, currentQuestionNum, masterFilter, filteredQuestionsWithOriginalIndex.size) {
+                if (isOpen && currentQuestionNum != null) {
+                    val idx = filteredQuestionsWithOriginalIndex.indexOfFirst { it.second.num == currentQuestionNum }
+                    if (idx >= 0) {
+                        paletteGridState.scrollToItem(idx)
+                    }
+                }
+            }
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .navigationBarsPadding()
-                    .padding(vertical = if (isCompactHeight) 6.dp else 12.dp)
+                    .windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.End)
+                    )
+                    .padding(vertical = if (isCompactHeight) 6.dp else 10.dp)
             ) {
                 // Top Header Row
                 Row(
@@ -228,7 +249,9 @@ fun ExamPaletteSideSheet(
                                 text = if (isCbtMode) "Exam Question Palette" else "Question Navigator",
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = colors.inkBold
+                                color = colors.inkBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         Text(
@@ -244,7 +267,7 @@ fun ExamPaletteSideSheet(
                     IconButton(
                         onClick = onDismiss,
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(48.dp)
                             .testTag("side_palette_close_button")
                     ) {
                         Icon(
@@ -390,7 +413,7 @@ fun ExamPaletteSideSheet(
                             FilterChip(
                                 selected = masterFilter == MasterFilterMode.ALL,
                                 onClick = { masterFilter = MasterFilterMode.ALL },
-                                label = { Text("All ($totalCount)", fontSize = 11.sp) },
+                                label = { Text("All ($totalCount)", fontSize = 11.sp, maxLines = 1, softWrap = false) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = colors.teal.copy(alpha = 0.15f),
                                     selectedLabelColor = colors.tealDark
@@ -401,7 +424,7 @@ fun ExamPaletteSideSheet(
                             FilterChip(
                                 selected = masterFilter == MasterFilterMode.MISSING_KEY,
                                 onClick = { masterFilter = MasterFilterMode.MISSING_KEY },
-                                label = { Text("No Key ($missingKeyCount)", fontSize = 11.sp) },
+                                label = { Text("No Key ($missingKeyCount)", fontSize = 11.sp, maxLines = 1, softWrap = false) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = colors.badgeDangerBg,
                                     selectedLabelColor = colors.badgeDangerText
@@ -412,7 +435,7 @@ fun ExamPaletteSideSheet(
                             FilterChip(
                                 selected = masterFilter == MasterFilterMode.MISSING_EXP,
                                 onClick = { masterFilter = MasterFilterMode.MISSING_EXP },
-                                label = { Text("No Exp ($missingExpCount)", fontSize = 11.sp) },
+                                label = { Text("No Exp ($missingExpCount)", fontSize = 11.sp, maxLines = 1, softWrap = false) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = colors.badgeWarningBg,
                                     selectedLabelColor = colors.badgeWarningText
@@ -423,7 +446,7 @@ fun ExamPaletteSideSheet(
                             FilterChip(
                                 selected = masterFilter == MasterFilterMode.MISSING_OPTION,
                                 onClick = { masterFilter = MasterFilterMode.MISSING_OPTION },
-                                label = { Text("No Option ($missingOptionCount)", fontSize = 11.sp) },
+                                label = { Text("No Option ($missingOptionCount)", fontSize = 11.sp, maxLines = 1, softWrap = false) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = colors.amberLight,
                                     selectedLabelColor = colors.amber
@@ -435,7 +458,7 @@ fun ExamPaletteSideSheet(
                                 FilterChip(
                                     selected = masterFilter == MasterFilterMode.MODIFIED,
                                     onClick = { masterFilter = MasterFilterMode.MODIFIED },
-                                    label = { Text("Edited (${modifiedQuestionNums.size})", fontSize = 11.sp) },
+                                    label = { Text("Edited (${modifiedQuestionNums.size})", fontSize = 11.sp, maxLines = 1, softWrap = false) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = colors.amberLight,
                                         selectedLabelColor = colors.amber
@@ -451,6 +474,7 @@ fun ExamPaletteSideSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
                             .padding(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -458,23 +482,23 @@ fun ExamPaletteSideSheet(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(modifier = Modifier.size(8.dp).background(Color(0xFF10B981), CircleShape))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Ready", fontSize = 10.5.sp, color = colors.muted)
+                            Text("Ready", fontSize = 10.5.sp, color = colors.muted, maxLines = 1, softWrap = false)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(modifier = Modifier.size(8.dp).background(Color(0xFFF59E0B), CircleShape))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("No Exp", fontSize = 10.5.sp, color = colors.muted)
+                            Text("No Exp", fontSize = 10.5.sp, color = colors.muted, maxLines = 1, softWrap = false)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(modifier = Modifier.size(8.dp).background(Color(0xFFEF4444), CircleShape))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("No Key", fontSize = 10.5.sp, color = colors.muted)
+                            Text("No Key", fontSize = 10.5.sp, color = colors.muted, maxLines = 1, softWrap = false)
                         }
                         if (isEditMode) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(modifier = Modifier.size(8.dp).background(colors.amber, CircleShape))
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Edited", fontSize = 10.5.sp, color = colors.muted)
+                                Text("Edited", fontSize = 10.5.sp, color = colors.muted, maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -484,9 +508,10 @@ fun ExamPaletteSideSheet(
                 HorizontalDivider(color = colors.border, thickness = 0.6.dp)
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Multi-Column Vertical Question Matrix (4-5 Columns)
+                // Adaptive Multi-Column Vertical Question Matrix (guaranteed >= 48dp cells with zero right clipping)
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(5),
+                    state = paletteGridState,
+                    columns = GridCells.Fixed(gridColumns),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
@@ -578,18 +603,23 @@ fun ExamPaletteSideSheet(
                             ),
                             shadowElevation = if (isCurrent) 4.dp else 0.dp,
                             modifier = Modifier
-                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
                                 .testTag("side_palette_bubble_${q.num}")
                         ) {
                             Box(
-                                modifier = Modifier.fillMaxSize(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = "${q.num}",
                                     fontSize = 13.sp,
                                     fontWeight = if (isCurrent) FontWeight.ExtraBold else FontWeight.Bold,
-                                    color = bubbleTextColor
+                                    color = bubbleTextColor,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
 
                                 if (isAnsMarked) {
@@ -610,11 +640,11 @@ fun ExamPaletteSideSheet(
                 // Footer Quick-Jump Actions (Master Mode)
                 if (!isCbtMode) {
                     HorizontalDivider(color = colors.border, thickness = 0.6.dp)
-                    Spacer(modifier = Modifier.height(4.dp))
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 2.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -628,7 +658,7 @@ fun ExamPaletteSideSheet(
                             ) {
                                 Icon(Icons.Default.KeyboardArrowUp, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.teal)
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Top", fontSize = 12.sp, color = colors.teal, fontWeight = FontWeight.SemiBold)
+                                Text("Top", fontSize = 12.sp, color = colors.teal, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                             }
                         }
 
@@ -642,7 +672,7 @@ fun ExamPaletteSideSheet(
                             ) {
                                 Icon(Icons.Default.TableChart, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.inkBold)
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("Answer Key", fontSize = 12.sp, color = colors.inkBold, fontWeight = FontWeight.SemiBold)
+                                Text("Answer Key", fontSize = 12.sp, color = colors.inkBold, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                             }
                         }
                     }

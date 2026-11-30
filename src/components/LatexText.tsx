@@ -34,6 +34,9 @@ const renderRichTokens = (raw: string, defaultBold: boolean, codeBg: string, key
     } else if (tok.sup) {
       content = <sup key={key} className="text-[0.75em]">{content}</sup>;
     }
+    if (tok.underline) {
+      content = <u key={key} className="underline decoration-2 underline-offset-2">{content}</u>;
+    }
 
     if (tok.bold && tok.italic) {
       return <strong key={key}><em>{content}</em></strong>;

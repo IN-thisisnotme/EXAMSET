@@ -1581,7 +1581,7 @@ export const StudentPortalTab: React.FC<StudentPortalTabProps> = ({
         </div>
       </div>
 
-      <div className="grid grid-cols-5 gap-1.5 max-h-[50dvh] lg:max-h-[380px] overflow-y-auto pr-1">
+      <div className="grid grid-cols-4 sm:grid-cols-5 gap-1.5 max-h-[50dvh] lg:max-h-[380px] overflow-y-auto pr-1">
         {activeQuestions.map((q, idx) => {
           const st = paletteStates[idx];
           const isCur = idx === currentIndex;

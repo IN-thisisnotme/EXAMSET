@@ -167,12 +167,13 @@ export const KnowledgeNavigatorSheet: React.FC<KnowledgeNavigatorSheetProps> = (
                       onJumpToBlock(h.blockIndex);
                       onClose();
                     }}
-                    className="px-2.5 py-1 rounded-lg border text-[0.6875rem] font-bold text-left whitespace-nowrap"
+                    className="px-2.5 py-1 rounded-lg border text-[0.6875rem] font-bold text-left whitespace-nowrap max-w-[240px] truncate flex-shrink-0"
                     style={{
                       backgroundColor: colors.tealLight,
                       borderColor: colors.border,
                       color: colors.tealDark,
                     }}
+                    title={h.text}
                   >
                     § {h.text}
                   </button>
@@ -197,7 +198,7 @@ export const KnowledgeNavigatorSheet: React.FC<KnowledgeNavigatorSheetProps> = (
                 key={chip.id}
                 type="button"
                 onClick={() => setFilter(chip.id)}
-                className="px-2.5 py-1 rounded-lg border text-[0.6875rem] font-bold"
+                className="px-2.5 py-1.5 rounded-lg border text-[0.6875rem] font-bold whitespace-nowrap flex-shrink-0 min-h-[36px]"
                 style={
                   filter === chip.id
                     ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText, borderColor: colors.primaryButtonBg }
@@ -218,7 +219,7 @@ export const KnowledgeNavigatorSheet: React.FC<KnowledgeNavigatorSheetProps> = (
               No items match this filter.
             </div>
           ) : (
-            <div className="grid grid-cols-5 gap-2">
+            <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
               {filteredUnits.map(({ ordinal, block }) => {
                 const isMastered = masteredSet.has(block.blockIndex);
                 const isStarred = bookmarkedSet.has(block.blockIndex);
@@ -268,6 +269,28 @@ export const KnowledgeNavigatorSheet: React.FC<KnowledgeNavigatorSheetProps> = (
               })}
             </div>
           )}
+        </div>
+
+        {/* Sticky Footer */}
+        <div
+          className="px-4 py-2.5 border-t flex items-center justify-between gap-2 text-xs"
+          style={{ borderColor: colors.border, backgroundColor: colors.surfaceVariant }}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              onScrollToTop();
+              onClose();
+            }}
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold text-[0.6875rem] whitespace-nowrap min-h-[38px]"
+            style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.tealDark }}
+          >
+            <ArrowUp className="w-3.5 h-3.5" />
+            Top of Notes
+          </button>
+          <span className="text-[0.6875rem] font-semibold whitespace-nowrap" style={{ color: colors.muted }}>
+            {filteredUnits.length} shown
+          </span>
         </div>
       </div>
     </div>

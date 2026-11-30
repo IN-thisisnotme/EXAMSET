@@ -172,6 +172,9 @@ object DictationEngine {
                     }
                     block.richSections.forEach { sec ->
                         when (sec) {
+                            is StudyNoteCardSection.Subheading -> {
+                                if (sec.text.isNotBlank()) sections.add(sec.text)
+                            }
                             is StudyNoteCardSection.Callout -> {
                                 val text = listOf(sec.label, sec.body).filter { it.isNotBlank() }.joinToString(": ")
                                 if (text.isNotBlank()) sections.add(text)

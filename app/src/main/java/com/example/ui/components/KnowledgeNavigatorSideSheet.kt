@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,23 +14,28 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -46,6 +52,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -162,18 +169,30 @@ fun KnowledgeNavigatorSideSheet(
                 shadowElevation = 16.dp,
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    .widthIn(min = 300.dp, max = 380.dp)
-                    .fillMaxWidth(0.86f)
+                    .fillMaxWidth(0.88f)
+                    .widthIn(max = 400.dp)
                     .fillMaxHeight()
             ) {
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     val isCompactHeight = maxHeight < 480.dp
+                    val availableGridWidthDp = (maxWidth.value - 32f).coerceAtLeast(180f)
+                    val gridColumns = ((availableGridWidthDp + 8f) / (48f + 8f)).toInt().coerceIn(3, 6)
+                    val navGridState = rememberLazyGridState()
+                    LaunchedEffect(isOpen, currentBlockIndex, filter, filteredUnits.size) {
+                        if (isOpen && currentBlockIndex != null) {
+                            val idx = filteredUnits.indexOfFirst { it.second.blockIndex == currentBlockIndex }
+                            if (idx >= 0) {
+                                navGridState.scrollToItem(idx)
+                            }
+                        }
+                    }
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .statusBarsPadding()
-                            .navigationBarsPadding()
-                            .padding(vertical = if (isCompactHeight) 6.dp else 12.dp)
+                            .windowInsetsPadding(
+                                WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.End)
+                            )
+                            .padding(vertical = if (isCompactHeight) 6.dp else 10.dp)
                     ) {
                         // Top Header
                         Row(
@@ -285,7 +304,9 @@ fun KnowledgeNavigatorSideSheet(
                                         shape = RoundedCornerShape(8.dp),
                                         color = colors.tealLight.copy(alpha = 0.55f),
                                         border = BorderStroke(0.8.dp, colors.teal.copy(alpha = 0.4f)),
-                                        modifier = Modifier.heightIn(min = 36.dp)
+                                        modifier = Modifier
+                                            .heightIn(min = 36.dp)
+                                            .widthIn(max = 250.dp)
                                     ) {
                                         Box(
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -319,7 +340,7 @@ fun KnowledgeNavigatorSideSheet(
                                 FilterChip(
                                     selected = filter == KnowledgeNavigatorFilter.ALL,
                                     onClick = { filter = KnowledgeNavigatorFilter.ALL },
-                                    label = { Text("All (${studyUnits.size})", fontSize = 11.sp) },
+                                    label = { Text("All (${studyUnits.size})", fontSize = 11.sp, maxLines = 1, softWrap = false) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = colors.tealLight,
                                         selectedLabelColor = colors.tealDark
@@ -330,7 +351,7 @@ fun KnowledgeNavigatorSideSheet(
                                 FilterChip(
                                     selected = filter == KnowledgeNavigatorFilter.UNMASTERED,
                                     onClick = { filter = KnowledgeNavigatorFilter.UNMASTERED },
-                                    label = { Text("Unmastered ($unmasteredCount)", fontSize = 11.sp) },
+                                    label = { Text("Unmastered ($unmasteredCount)", fontSize = 11.sp, maxLines = 1, softWrap = false) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = colors.blueLight,
                                         selectedLabelColor = colors.tealDark
@@ -341,7 +362,7 @@ fun KnowledgeNavigatorSideSheet(
                                 FilterChip(
                                     selected = filter == KnowledgeNavigatorFilter.STARRED,
                                     onClick = { filter = KnowledgeNavigatorFilter.STARRED },
-                                    label = { Text("Starred ($starredCount)", fontSize = 11.sp) },
+                                    label = { Text("Starred ($starredCount)", fontSize = 11.sp, maxLines = 1, softWrap = false) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = colors.amberLight,
                                         selectedLabelColor = colors.amber
@@ -353,7 +374,7 @@ fun KnowledgeNavigatorSideSheet(
                                     FilterChip(
                                         selected = filter == KnowledgeNavigatorFilter.DUE_SRS,
                                         onClick = { filter = KnowledgeNavigatorFilter.DUE_SRS },
-                                        label = { Text("SRS Due (${dueBlockIndices.size})", fontSize = 11.sp) },
+                                        label = { Text("SRS Due (${dueBlockIndices.size})", fontSize = 11.sp, maxLines = 1, softWrap = false) },
                                         colors = FilterChipDefaults.filterChipColors(
                                             selectedContainerColor = Color(0xFF7C3AED).copy(alpha = 0.16f),
                                             selectedLabelColor = Color(0xFF6D28D9)
@@ -367,6 +388,7 @@ fun KnowledgeNavigatorSideSheet(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
                                 .padding(horizontal = 16.dp, vertical = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -385,9 +407,10 @@ fun KnowledgeNavigatorSideSheet(
 
                         Spacer(modifier = Modifier.height(6.dp))
 
-                        // 5-Column Item Number Grid
+                        // Adaptive Item Number Grid (never clips right edge on portrait phones)
                         LazyVerticalGrid(
-                            columns = GridCells.Fixed(5),
+                            state = navGridState,
+                            columns = GridCells.Fixed(gridColumns),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
@@ -444,11 +467,14 @@ fun KnowledgeNavigatorSideSheet(
                                     ),
                                     shadowElevation = if (isCurrent) 3.dp else 0.dp,
                                     modifier = Modifier
-                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
                                         .testTag("knowledge_nav_bubble_${unit.blockIndex}")
                                 ) {
                                     Box(
-                                        modifier = Modifier.fillMaxSize(),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
@@ -456,7 +482,8 @@ fun KnowledgeNavigatorSideSheet(
                                             fontSize = 12.sp,
                                             fontWeight = if (isCurrent) FontWeight.ExtraBold else FontWeight.Bold,
                                             color = txtColor,
-                                            maxLines = 1
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                         if (isStarred) {
                                             Box(

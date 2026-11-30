@@ -4,9 +4,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.BaselineShift
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 
@@ -84,14 +86,16 @@ object RichTextHelper {
     /**
      * Builds a Jetpack Compose AnnotatedString supporting:
      * - Unicode subscripts (₀-₉) and superscripts (⁰-⁹)
-     * - HTML tags: <sub>, <sup>, <b>, <i>
+     * - HTML tags: <sub>, <sup>, <b>, <i>, <u>
      * - Markdown: **bold**, *italic*, `code`
      */
     fun buildRichText(
         text: String,
         baseColor: Color = Color.Unspecified,
         baseFontSize: TextUnit = 14.sp,
-        isBold: Boolean = false
+        isBold: Boolean = false,
+        codeFontFamily: FontFamily = FontFamily.Monospace,
+        codeBackground: Color = Color(0x18177E89)
     ): AnnotatedString {
         if (text.isEmpty()) return AnnotatedString("")
 
@@ -111,13 +115,15 @@ object RichTextHelper {
             val tagged = convertPairedDoubleUnderscoreBold(sanitizeSubSuper(prepared))
 
             buildAnnotatedString {
-                // Tokenize by HTML tags and Markdown delimiters (**bold**, *italic*, `code`)
-                val tokenRegex = Regex("""(<b>|</b>|<i>|</i>|<sub>|</sub>|<sup>|</sup>|\*\*|\*|`)""", RegexOption.IGNORE_CASE)
+                // Tokenize by HTML tags and Markdown delimiters (**bold**, *italic*, `code`, <u>)
+                val tokenRegex = Regex("""(<b>|</b>|<i>|</i>|<u>|</u>|<sub>|</sub>|<sup>|</sup>|\*\*|\*|`)""", RegexOption.IGNORE_CASE)
                 val tokens = tokenRegex.split(tagged)
                 val matches = tokenRegex.findAll(tagged).toList()
 
                 var currentBold = isBold
                 var currentItalic = false
+                var currentUnderline = false
+                var currentCode = false
                 var currentSub = false
                 var currentSup = false
 
@@ -127,11 +133,20 @@ object RichTextHelper {
                     append(content)
                     val end = length
 
+                    val resolvedSize = when {
+                        currentSub || currentSup -> (baseFontSize.value * 0.72f).sp
+                        currentCode -> (baseFontSize.value * 0.90f).sp
+                        else -> baseFontSize
+                    }
+
                     val style = SpanStyle(
                         color = baseColor,
+                        fontFamily = if (currentCode) codeFontFamily else null,
+                        background = if (currentCode) codeBackground else Color.Unspecified,
                         fontWeight = if (currentBold) FontWeight.Bold else FontWeight.Normal,
                         fontStyle = if (currentItalic) FontStyle.Italic else FontStyle.Normal,
-                        fontSize = if (currentSub || currentSup) (baseFontSize.value * 0.72f).sp else baseFontSize,
+                        textDecoration = if (currentUnderline) TextDecoration.Underline else null,
+                        fontSize = resolvedSize,
                         baselineShift = when {
                             currentSub -> BaselineShift(-0.22f)
                             currentSup -> BaselineShift(0.35f)
@@ -151,6 +166,9 @@ object RichTextHelper {
                             "</b>" -> currentBold = isBold
                             "<i>", "*" -> currentItalic = !currentItalic
                             "</i>" -> currentItalic = false
+                            "<u>" -> currentUnderline = true
+                            "</u>" -> currentUnderline = false
+                            "`" -> currentCode = !currentCode
                             "<sub>" -> currentSub = true
                             "</sub>" -> currentSub = false
                             "<sup>" -> currentSup = true

@@ -219,6 +219,7 @@ object VoiceFluencyEngine {
                         addAll(block.nestedBullets.map { it.second })
                         block.richSections.forEach { sec ->
                             when (sec) {
+                                is StudyNoteCardSection.Subheading -> add(sec.text)
                                 is StudyNoteCardSection.Callout -> add("${sec.label}: ${sec.body}")
                                 is StudyNoteCardSection.Table -> {
                                     if (sec.headers.isNotEmpty()) add(sec.headers.joinToString(", "))

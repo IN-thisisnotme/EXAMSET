@@ -105,12 +105,14 @@ import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -145,6 +147,7 @@ import com.example.model.PromptPresetMode
 import com.example.model.SrsRating
 import com.example.ui.KnowledgeEditorDraft
 import com.example.ui.components.AppendKnowledgeSheet
+import com.example.ui.components.KnowledgeBlockItemView
 import com.example.ui.components.KnowledgeNavigatorSideSheet
 import com.example.ui.components.LatexText
 import com.example.ui.components.MathFormulaParser
@@ -153,6 +156,7 @@ import com.example.ui.components.PromptPresetBar
 import com.example.ui.components.PromptPresetOverlays
 import com.example.ui.components.rememberPromptPresetDialogState
 import com.example.ui.theme.ExamTheme
+import com.example.ui.theme.TabularIndexTextStyle
 import com.example.util.SpacedRepetitionEngine
 import com.example.util.StudyNoteBlock
 import com.example.util.StudyNoteCardSection
@@ -853,8 +857,9 @@ fun KnowledgeStudioEditorScreen(
 
                 if (activeEditorTab == 0) {
                     // TAB 0: Paste / Input Notes + Setup + Transform + Live Preview
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        // Collapsible Metadata / Rename / Question-Set Linking Accordion
+                    // Whole-screen scrolling guarantees zero clipped metadata fields and zero cramped editor height.
+                    val editorHeaderContent: @Composable () -> Unit = {
+                        // Collapsible Metadata / Rename / Question-Set Linking Accordion (never height-capped!)
                         Surface(
                             color = colors.surfaceVariant.copy(alpha = 0.7f),
                             modifier = Modifier.fillMaxWidth()
@@ -864,7 +869,7 @@ fun KnowledgeStudioEditorScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable { showMetadataPanel = !showMetadataPanel }
-                                        .padding(horizontal = 16.dp, vertical = 9.dp),
+                                        .padding(horizontal = 16.dp, vertical = 10.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -895,9 +900,7 @@ fun KnowledgeStudioEditorScreen(
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .heightIn(max = 280.dp)
-                                            .verticalScroll(rememberScrollState())
-                                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                                            .padding(horizontal = 16.dp, vertical = 8.dp),
                                         verticalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         OutlinedTextField(
@@ -925,7 +928,7 @@ fun KnowledgeStudioEditorScreen(
                                                     {
                                                         IconButton(
                                                             onClick = { showCourseDropdown = true },
-                                                            modifier = Modifier.size(40.dp)
+                                                            modifier = Modifier.size(48.dp)
                                                         ) {
                                                             Icon(Icons.Default.ExpandMore, contentDescription = "Pick Course", tint = colors.teal)
                                                         }
@@ -967,7 +970,7 @@ fun KnowledgeStudioEditorScreen(
                                                     onClick = { showFolderDropdown = true },
                                                     modifier = Modifier.heightIn(min = 56.dp)
                                                 ) {
-                                                    Text(selectedFolderName, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                    Text(selectedFolderName, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                                                 }
                                                 DropdownMenu(expanded = showFolderDropdown, onDismissRequest = { showFolderDropdown = false }) {
                                                     DropdownMenuItem(
@@ -1056,6 +1059,7 @@ fun KnowledgeStudioEditorScreen(
                                                     text = if (linkedPaper != null) "Linked Question Set: ${linkedPaper.title}" else "Link to a Question Set (Optional)",
                                                     fontSize = 12.sp,
                                                     maxLines = 1,
+                                                    softWrap = false,
                                                     overflow = TextOverflow.Ellipsis,
                                                     modifier = Modifier.weight(1f)
                                                 )
@@ -1087,7 +1091,7 @@ fun KnowledgeStudioEditorScreen(
                             }
                         }
 
-                        // Toolbar: Write vs Live Preview + Paste + 1-Tap Transform Chips
+                        // Toolbar: Write vs Live Preview + Paste + 1-Tap Transform Chips (strictly single-line horizontalScroll)
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1097,93 +1101,85 @@ fun KnowledgeStudioEditorScreen(
                         ) {
                             val previewCount = if (factCount > 0) factCount else parsedBlocks.size
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    FilterChip(
-                                        selected = !isPreviewMode,
-                                        onClick = { isPreviewMode = false },
-                                        label = { Text("Write & Paste", fontSize = 11.5.sp, fontWeight = FontWeight.Bold) },
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = colors.navyBanner,
-                                            selectedLabelColor = colors.navyBannerText
-                                        ),
-                                        modifier = Modifier.testTag("knowledge_editor_write_mode_chip")
-                                    )
-                                    FilterChip(
-                                        selected = isPreviewMode,
-                                        onClick = { isPreviewMode = true },
-                                        label = { Text("Preview ($previewCount)", fontSize = 11.5.sp, fontWeight = FontWeight.Bold) },
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = colors.tealLight,
-                                            selectedLabelColor = colors.tealDark
-                                        ),
-                                        modifier = Modifier.testTag("knowledge_editor_preview_mode_chip")
-                                    )
-                                }
+                                FilterChip(
+                                    selected = !isPreviewMode,
+                                    onClick = { isPreviewMode = false },
+                                    label = {
+                                        Text(
+                                            text = "Write & Paste",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = colors.navyBanner,
+                                        selectedLabelColor = colors.navyBannerText
+                                    ),
+                                    modifier = Modifier.testTag("knowledge_editor_write_mode_chip")
+                                )
+                                FilterChip(
+                                    selected = isPreviewMode,
+                                    onClick = { isPreviewMode = true },
+                                    label = {
+                                        Text(
+                                            text = "Preview ($previewCount)",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = colors.tealLight,
+                                        selectedLabelColor = colors.tealDark
+                                    ),
+                                    modifier = Modifier.testTag("knowledge_editor_preview_mode_chip")
+                                )
 
                                 if (!isPreviewMode) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        if (previousContentBeforeTransform != null) {
-                                            OutlinedButton(
-                                                onClick = {
-                                                    rawContent = previousContentBeforeTransform!!
-                                                    previousContentBeforeTransform = null
-                                                },
-                                                shape = RoundedCornerShape(8.dp),
-                                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                                modifier = Modifier.heightIn(min = 38.dp)
-                                            ) {
-                                                Icon(Icons.Default.Undo, contentDescription = "Undo transform", modifier = Modifier.size(14.dp))
-                                                Spacer(modifier = Modifier.width(4.dp))
-                                                Text("Undo", fontSize = 11.sp)
-                                            }
+                                    if (previousContentBeforeTransform != null) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                rawContent = previousContentBeforeTransform!!
+                                                previousContentBeforeTransform = null
+                                            },
+                                            shape = RoundedCornerShape(8.dp),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                            modifier = Modifier.heightIn(min = 38.dp)
+                                        ) {
+                                            Icon(Icons.Default.Undo, contentDescription = "Undo transform", modifier = Modifier.size(14.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("Undo", fontSize = 11.sp, maxLines = 1, softWrap = false)
                                         }
-                                        if (rawContent.isNotBlank()) {
-                                            OutlinedButton(
-                                                onClick = {
-                                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                                    val clip = cm?.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
-                                                    if (clip.isNotBlank()) {
-                                                        previousContentBeforeTransform = rawContent
-                                                        val appended = StudyNoteParser.prepareAppendedContent(
-                                                            existingRaw = rawContent,
-                                                            newRaw = clip,
-                                                            rule = activeRule,
-                                                            skipDuplicates = true
-                                                        )
-                                                        rawContent = appended.combinedContent
-                                                        showMetadataPanel = false
-                                                        Toast.makeText(
-                                                            context,
-                                                            if (appended.addedUnitCount > 0) "Appended ${appended.addedUnitCount} item(s)" else "Appended clipboard text",
-                                                            Toast.LENGTH_SHORT
-                                                        ).show()
-                                                    } else {
-                                                        Toast.makeText(context, "Clipboard is empty", Toast.LENGTH_SHORT).show()
-                                                    }
-                                                },
-                                                shape = RoundedCornerShape(8.dp),
-                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                                modifier = Modifier
-                                                    .heightIn(min = 38.dp)
-                                                    .testTag("knowledge_editor_append_clipboard_button")
-                                            ) {
-                                                Icon(Icons.Default.PlaylistAdd, contentDescription = "Append from clipboard", modifier = Modifier.size(14.dp), tint = colors.teal)
-                                                Spacer(modifier = Modifier.width(4.dp))
-                                                Text("Append", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = colors.tealDark)
-                                            }
-                                        }
+                                    }
+                                    if (rawContent.isNotBlank()) {
                                         OutlinedButton(
                                             onClick = {
                                                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                                                 val clip = cm?.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
                                                 if (clip.isNotBlank()) {
-                                                    previousContentBeforeTransform = rawContent.ifBlank { null }
-                                                    rawContent = clip
+                                                    previousContentBeforeTransform = rawContent
+                                                    val appended = StudyNoteParser.prepareAppendedContent(
+                                                        existingRaw = rawContent,
+                                                        newRaw = clip,
+                                                        rule = activeRule,
+                                                        skipDuplicates = true
+                                                    )
+                                                    rawContent = appended.combinedContent
                                                     showMetadataPanel = false
+                                                    Toast.makeText(
+                                                        context,
+                                                        if (appended.addedUnitCount > 0) "Appended ${appended.addedUnitCount} item(s)" else "Appended clipboard text",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
                                                 } else {
                                                     Toast.makeText(context, "Clipboard is empty", Toast.LENGTH_SHORT).show()
                                                 }
@@ -1192,12 +1188,34 @@ fun KnowledgeStudioEditorScreen(
                                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                             modifier = Modifier
                                                 .heightIn(min = 38.dp)
-                                                .testTag("knowledge_paste_clipboard_button")
+                                                .testTag("knowledge_editor_append_clipboard_button")
                                         ) {
-                                            Icon(Icons.Default.ContentPaste, contentDescription = "Paste from clipboard", modifier = Modifier.size(14.dp))
+                                            Icon(Icons.Default.PlaylistAdd, contentDescription = "Append from clipboard", modifier = Modifier.size(14.dp), tint = colors.teal)
                                             Spacer(modifier = Modifier.width(4.dp))
-                                            Text("Paste", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                                            Text("Append", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = colors.tealDark, maxLines = 1, softWrap = false)
                                         }
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                            val clip = cm?.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
+                                            if (clip.isNotBlank()) {
+                                                previousContentBeforeTransform = rawContent.ifBlank { null }
+                                                rawContent = clip
+                                                showMetadataPanel = false
+                                            } else {
+                                                Toast.makeText(context, "Clipboard is empty", Toast.LENGTH_SHORT).show()
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(8.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier
+                                            .heightIn(min = 38.dp)
+                                            .testTag("knowledge_paste_clipboard_button")
+                                    ) {
+                                        Icon(Icons.Default.ContentPaste, contentDescription = "Paste from clipboard", modifier = Modifier.size(14.dp))
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Paste", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                                     }
                                 }
                             }
@@ -1223,7 +1241,7 @@ fun KnowledgeStudioEditorScreen(
                                             shape = RoundedCornerShape(8.dp),
                                             color = colors.blueLight,
                                             border = BorderStroke(0.7.dp, colors.teal.copy(alpha = 0.35f)),
-                                            modifier = Modifier.heightIn(min = 34.dp)
+                                            modifier = Modifier.heightIn(min = 36.dp)
                                         ) {
                                             Row(
                                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -1231,75 +1249,98 @@ fun KnowledgeStudioEditorScreen(
                                             ) {
                                                 Icon(Icons.Default.SwapHoriz, contentDescription = null, tint = colors.teal, modifier = Modifier.size(13.dp))
                                                 Spacer(modifier = Modifier.width(4.dp))
-                                                Text(action.label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = colors.tealDark)
+                                                Text(
+                                                    text = action.label,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = colors.tealDark,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
                                             }
                                         }
                                     }
                                 }
                             }
                         }
+                    }
 
-                        HorizontalDivider(color = colors.border.copy(alpha = 0.5f))
-
-                        // Main Unclipped Workspace (Weight 1f with NO outer verticalScroll -> zero bottom cutoff!)
-                        Box(
+                    if (!isPreviewMode) {
+                        Column(
                             modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
                         ) {
-                            if (!isPreviewMode) {
-                                OutlinedTextField(
-                                    value = rawContent,
-                                    onValueChange = { rawContent = it },
-                                    placeholder = {
-                                        Text(
-                                            text = "Write or paste any study format here...\n\nSupports:\n• Long-Form Subjective Q&A (`Q1: ...` / `A: ...` with multiple paragraphs, **bold** sections & bullets)\n• Crisp One-Liners (`1. **Article 32** -> Constitutional Remedies`) & Multi-Liner Cards\n• Inline `\$...\$` & display `\$\$...\$\$` LaTeX math, matrices & `\\ce{...}` chemistry\n• Markdown comparison tables & `> Exam Tip:` callouts",
-                                            fontSize = 12.5.sp,
-                                            color = colors.inkMuted,
-                                            lineHeight = 18.sp
-                                        )
-                                    },
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedBorderColor = colors.teal,
-                                        unfocusedBorderColor = colors.border,
-                                        focusedContainerColor = colors.surface,
-                                        unfocusedContainerColor = colors.surface
-                                    ),
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .testTag("study_note_content_input")
-                                )
-                            } else {
-                                if (parsedBlocks.isEmpty()) {
-                                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            editorHeaderContent()
+                            HorizontalDivider(color = colors.border.copy(alpha = 0.5f))
+                            OutlinedTextField(
+                                value = rawContent,
+                                onValueChange = { rawContent = it },
+                                placeholder = {
+                                    Text(
+                                        text = "Write or paste any study format here...\n\nSupports:\n• Long-Form Subjective Q&A (`Q1: ...` / `A: ...` with multiple paragraphs, **bold** sections & bullets)\n• Crisp One-Liners (`1. **Article 32** -> Constitutional Remedies`) & Multi-Liner Cards\n• Inline `\$...\$` & display `\$\$...\$\$` LaTeX math, matrices & `\\ce{...}` chemistry\n• Markdown comparison tables & `Exam Tip:` / `> Exam Tip:` callouts",
+                                        fontSize = 12.5.sp,
+                                        color = colors.inkMuted,
+                                        lineHeight = 18.sp
+                                    )
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = colors.teal,
+                                    unfocusedBorderColor = colors.border,
+                                    focusedContainerColor = colors.surface,
+                                    unfocusedContainerColor = colors.surface
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 320.dp)
+                                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                                    .testTag("study_note_content_input")
+                            )
+                            Spacer(modifier = Modifier.height(24.dp))
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = 24.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            item(key = "preview_editor_header") {
+                                Column {
+                                    editorHeaderContent()
+                                    HorizontalDivider(color = colors.border.copy(alpha = 0.5f))
+                                }
+                            }
+                            if (parsedBlocks.isEmpty()) {
+                                item(key = "preview_empty") {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 48.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
                                         Text(
                                             text = "Switch to Write & Paste to add content and preview live parsed blocks.",
                                             fontSize = 13.sp,
                                             color = colors.inkMuted
                                         )
                                     }
-                                } else {
-                                    LazyColumn(
-                                        modifier = Modifier.fillMaxSize(),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                                        contentPadding = PaddingValues(bottom = 24.dp)
-                                    ) {
-                                        items(parsedBlocks, key = { "preview_${it.blockIndex}" }) { block ->
-                                            KnowledgeBlockItemView(
-                                                block = block,
-                                                isStarred = false,
-                                                isMastered = false,
-                                                isHiddenRecall = false,
-                                                flipPair = false,
-                                                isExpanded = true,
-                                                onReveal = {},
-                                                onToggleExpand = null,
-                                                onToggleStar = null,
-                                                onToggleMastered = null
-                                            )
-                                        }
+                                }
+                            } else {
+                                items(parsedBlocks, key = { "preview_${it.blockIndex}" }) { block ->
+                                    Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                                        KnowledgeBlockItemView(
+                                            block = block,
+                                            isStarred = false,
+                                            isMastered = false,
+                                            isHiddenRecall = false,
+                                            flipPair = false,
+                                            isExpanded = true,
+                                            onReveal = {},
+                                            onToggleExpand = null,
+                                            onToggleStar = null,
+                                            onToggleMastered = null
+                                        )
                                     }
                                 }
                             }
@@ -1560,6 +1601,8 @@ fun KnowledgeStudioReaderScreen(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val readerListState = rememberLazyListState()
+    val indexRowState = rememberLazyListState()
+    var isProgrammaticScroll by remember { mutableStateOf(false) }
     val formatRule = remember(note.formatRuleJson, note.collectionType) { note.parsedFormatRule() }
     val isFlashcardDeckNote = remember(note.id, note.collectionType) {
         note.resolvedCollectionType() == KnowledgeCollectionType.FLASHCARDS
@@ -1665,6 +1708,7 @@ fun KnowledgeStudioReaderScreen(
                     block.nestedBullets.any { it.second.contains(searchQuery, ignoreCase = true) } ||
                     block.richSections.any { sec ->
                         when (sec) {
+                            is StudyNoteCardSection.Subheading -> sec.text.contains(searchQuery, ignoreCase = true)
                             is StudyNoteCardSection.Paragraph -> sec.text.contains(searchQuery, ignoreCase = true)
                             is StudyNoteCardSection.Bullet -> sec.text.contains(searchQuery, ignoreCase = true)
                             is StudyNoteCardSection.Formula -> sec.text.contains(searchQuery, ignoreCase = true)
@@ -1702,28 +1746,87 @@ fun KnowledgeStudioReaderScreen(
     val hasStudyFirstDeckBanner = isFlashcardDeckNote && studyUnits.isNotEmpty()
     val listHeaderOffset = (if (hasLinkedBanner) 1 else 0) + (if (hasStudyFirstDeckBanner) 1 else 0)
 
+    val activeUnitIndex = remember(studyUnits, focusedBlockIndex) {
+        studyUnits.indexOfFirst { it.blockIndex == focusedBlockIndex }.let { if (it >= 0) it else 0 }
+    }
+    val activeUnitPos = if (studyUnits.isNotEmpty()) activeUnitIndex + 1 else 0
+
     val jumpToBlock: (Int) -> Unit = { targetBlockIdx ->
         focusedBlockIndex = targetBlockIdx
-        if (isDeckMode) {
-            isDeckMode = false
-        }
-        val currentIdxInVisible = visibleBlocks.indexOfFirst { it.blockIndex == targetBlockIdx }
-        if (currentIdxInVisible >= 0) {
+        val targetUnitIdx = studyUnits.indexOfFirst { it.blockIndex == targetBlockIdx }
+        if (targetUnitIdx >= 0) {
             coroutineScope.launch {
-                readerListState.animateScrollToItem(listHeaderOffset + currentIdxInVisible)
+                indexRowState.animateScrollToItem((targetUnitIdx - 2).coerceAtLeast(0))
+            }
+        }
+        if (isDeckMode && !recallMode) {
+            if (deckItems.none { it.blockIndex == targetBlockIdx }) {
+                typeFilter = RecallTypeFilter.ALL
+                starredOnly = false
+                hideMastered = false
+                searchQuery = ""
             }
         } else {
-            // Reset active filters so the target block is visible, then scroll
-            typeFilter = RecallTypeFilter.ALL
-            starredOnly = false
-            hideMastered = false
-            searchQuery = ""
-            val fallbackIdx = blocks.indexOfFirst { it.blockIndex == targetBlockIdx }
-            if (fallbackIdx >= 0) {
+            if (isDeckMode) {
+                isDeckMode = false
+            }
+            val currentIdxInVisible = visibleBlocks.indexOfFirst { it.blockIndex == targetBlockIdx }
+            if (currentIdxInVisible >= 0) {
                 coroutineScope.launch {
-                    readerListState.animateScrollToItem(listHeaderOffset + fallbackIdx)
+                    isProgrammaticScroll = true
+                    try {
+                        readerListState.animateScrollToItem(listHeaderOffset + currentIdxInVisible)
+                    } finally {
+                        isProgrammaticScroll = false
+                    }
+                }
+            } else {
+                // Reset active filters so the target block is visible, then scroll
+                typeFilter = RecallTypeFilter.ALL
+                starredOnly = false
+                hideMastered = false
+                searchQuery = ""
+                val fallbackIdx = blocks.indexOfFirst { it.blockIndex == targetBlockIdx }
+                if (fallbackIdx >= 0) {
+                    coroutineScope.launch {
+                        isProgrammaticScroll = true
+                        try {
+                            readerListState.animateScrollToItem(listHeaderOffset + fallbackIdx)
+                        } finally {
+                            isProgrammaticScroll = false
+                        }
+                    }
                 }
             }
+        }
+    }
+
+    LaunchedEffect(readerListState, visibleBlocks, listHeaderOffset, isDeckMode, studyUnits) {
+        if (isDeckMode || visibleBlocks.isEmpty()) return@LaunchedEffect
+        snapshotFlow { readerListState.firstVisibleItemIndex to readerListState.firstVisibleItemScrollOffset }
+            .collect { (firstIdx, _) ->
+                if (isProgrammaticScroll || visibleBlocks.isEmpty()) return@collect
+                val blockPos = (firstIdx - listHeaderOffset).coerceAtLeast(0)
+                val candidate = visibleBlocks.drop(blockPos).firstOrNull {
+                    it is StudyNoteBlock.OneLiner || it is StudyNoteBlock.MultiLinerCard
+                } ?: visibleBlocks.take(blockPos + 1).lastOrNull {
+                    it is StudyNoteBlock.OneLiner || it is StudyNoteBlock.MultiLinerCard
+                }
+                if (candidate != null && candidate.blockIndex != focusedBlockIndex) {
+                    focusedBlockIndex = candidate.blockIndex
+                    val unitIdx = studyUnits.indexOfFirst { it.blockIndex == candidate.blockIndex }
+                    if (unitIdx >= 0) {
+                        indexRowState.animateScrollToItem((unitIdx - 2).coerceAtLeast(0))
+                    }
+                }
+            }
+    }
+
+    LaunchedEffect(focusedBlockIndex, isDeckMode, studyUnits) {
+        if (!isDeckMode) return@LaunchedEffect
+        val targetIdx = studyUnits.indexOfFirst { it.blockIndex == focusedBlockIndex }
+        if (targetIdx >= 0) {
+            indexRowState.animateScrollToItem((targetIdx - 2).coerceAtLeast(0))
         }
     }
 
@@ -2105,7 +2208,7 @@ fun KnowledgeStudioReaderScreen(
                             selected = flipPair,
                             onClick = {
                                 maskMode = if (flipPair) RecallMaskMode.ANSWER_AND_EXPLANATION else RecallMaskMode.REVERSE_PROMPT
-                                if (!recallMode && !flipPair) recallMode = true
+                                if (!recallMode && !flipPair && !isDeckMode) recallMode = true
                             },
                             leadingIcon = { Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(14.dp)) },
                             label = { Text("Flip Prompt", fontSize = 11.sp, maxLines = 1, softWrap = false) },
@@ -2153,8 +2256,8 @@ fun KnowledgeStudioReaderScreen(
                         )
                     }
 
-                    // Question / Concept Jump Strip + Side-Sheet Grid Launcher (always visible in List mode)
-                    if (!isDeckMode && studyUnits.isNotEmpty()) {
+                    // Compact Bidirectional-Synced Jump Strip + Navigator Launcher (visible in List mode AND Browse Deck mode)
+                    if (studyUnits.isNotEmpty() && (!isDeckMode || !recallMode)) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -2167,11 +2270,11 @@ fun KnowledgeStudioReaderScreen(
                                 shape = RoundedCornerShape(9.dp),
                                 color = colors.navyBanner,
                                 modifier = Modifier
-                                    .heightIn(min = 34.dp)
+                                    .heightIn(min = 32.dp)
                                     .testTag("reader_navigator_button")
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
@@ -2179,12 +2282,11 @@ fun KnowledgeStudioReaderScreen(
                                         imageVector = Icons.Default.GridView,
                                         contentDescription = "Open Navigator",
                                         tint = colors.navyBannerText,
-                                        modifier = Modifier.size(14.dp)
+                                        modifier = Modifier.size(13.5.dp)
                                     )
                                     Text(
-                                        text = "Index (${studyUnits.size})",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        text = "Index ($activeUnitPos/${studyUnits.size})",
+                                        style = TabularIndexTextStyle.copy(fontSize = 11.sp),
                                         color = colors.navyBannerText,
                                         maxLines = 1,
                                         softWrap = false
@@ -2193,14 +2295,15 @@ fun KnowledgeStudioReaderScreen(
                             }
 
                             LazyRow(
+                                state = indexRowState,
                                 modifier = Modifier.weight(1f),
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 itemsIndexed(studyUnits, key = { idx, unit -> "jump_${unit.blockIndex}_$idx" }) { idx, unit ->
                                     val isUnitMastered = unit.blockIndex in mastered
                                     val isUnitStarred = unit.blockIndex in bookmarked
-                                    val isFocused = unit.blockIndex == focusedBlockIndex
+                                    val isFocused = unit.blockIndex == (focusedBlockIndex ?: studyUnits.firstOrNull()?.blockIndex)
                                     val chipBg = when {
                                         isFocused -> colors.teal
                                         isUnitMastered -> colors.greenLight
@@ -2215,24 +2318,25 @@ fun KnowledgeStudioReaderScreen(
                                     }
                                     Surface(
                                         onClick = { jumpToBlock(unit.blockIndex) },
-                                        shape = RoundedCornerShape(8.dp),
+                                        shape = RoundedCornerShape(7.dp),
                                         color = chipBg,
                                         border = BorderStroke(
                                             width = if (isFocused) 1.2.dp else 0.7.dp,
                                             color = if (isFocused) colors.teal else colors.border
                                         ),
                                         modifier = Modifier
-                                            .heightIn(min = 32.dp)
+                                            .heightIn(min = 30.dp)
                                             .testTag("reader_jump_chip_${idx + 1}")
                                     ) {
                                         Box(
                                             contentAlignment = Alignment.Center,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                            modifier = Modifier
+                                                .widthIn(min = 30.dp)
+                                                .padding(horizontal = 6.dp, vertical = 4.dp)
                                         ) {
                                             Text(
                                                 text = "${idx + 1}",
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold,
+                                                style = TabularIndexTextStyle.copy(fontSize = 11.5.sp),
                                                 color = chipFg,
                                                 maxLines = 1,
                                                 softWrap = false
@@ -2378,6 +2482,9 @@ fun KnowledgeStudioReaderScreen(
                         hideMastered = false
                         searchQuery = ""
                     },
+                    selectedBlockIndex = focusedBlockIndex,
+                    onFocusBlockIndex = { focusedBlockIndex = it },
+                    onStartActiveRecall = { recallMode = true },
                     modifier = Modifier.weight(1f)
                 )
             } else {
@@ -2471,7 +2578,6 @@ fun KnowledgeStudioReaderScreen(
                                     }
                                     Button(
                                         onClick = {
-                                            recallMode = true
                                             isDeckMode = true
                                         },
                                         shape = RoundedCornerShape(9.dp),
@@ -2950,1030 +3056,5 @@ private fun ActiveRecallSettingsDialog(
     }
 }
 
-@Composable
-fun KnowledgeBlockItemView(
-    block: StudyNoteBlock,
-    isStarred: Boolean,
-    isMastered: Boolean,
-    isHiddenRecall: Boolean,
-    recallMode: Boolean = false,
-    maskMode: RecallMaskMode = RecallMaskMode.ANSWER_AND_EXPLANATION,
-    flipPair: Boolean,
-    showTypeBadges: Boolean = true,
-    showOptionsBeforeReveal: Boolean = true,
-    selectedSelfOption: String? = null,
-    onSelectSelfOption: ((String) -> Unit)? = null,
-    isExpanded: Boolean,
-    onReveal: () -> Unit,
-    onHide: (() -> Unit)? = null,
-    onToggleExpand: (() -> Unit)? = null,
-    onToggleStar: (() -> Unit)?,
-    onToggleMastered: (() -> Unit)?
-) {
-    val colors = ExamTheme.colors
+// DEPRECATED (2026-11-29): Extracted KnowledgeBlockItemView to com.example.ui.components.KnowledgeBlockViews.kt for modular clarity; restore from git/component if reverting modularization.
 
-    when (block) {
-        is StudyNoteBlock.Heading -> {
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = colors.tealLight.copy(alpha = 0.55f),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = block.text,
-                    fontSize = if (block.level <= 2) 15.5.sp else 14.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = colors.tealDark,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
-                )
-            }
-        }
-
-        is StudyNoteBlock.OneLiner -> {
-            val effectiveFlip = flipPair || (recallMode && maskMode == RecallMaskMode.REVERSE_PROMPT)
-            val lead = if (effectiveFlip && block.leadTerm.isNotBlank()) block.detail else block.leadTerm
-            val body = if (effectiveFlip && block.leadTerm.isNotBlank()) block.leadTerm else block.detail
-
-            Card(
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = when {
-                        isMastered -> colors.greenLight.copy(alpha = 0.35f)
-                        isStarred -> colors.amberLight.copy(alpha = 0.45f)
-                        else -> colors.surface
-                    }
-                ),
-                border = BorderStroke(
-                    0.9.dp,
-                    when {
-                        isMastered -> colors.green.copy(alpha = 0.55f)
-                        isStarred -> colors.amber
-                        else -> colors.border
-                    }
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = colors.navyBanner.copy(alpha = 0.1f),
-                        modifier = Modifier.padding(top = 2.dp)
-                    ) {
-                        Text(
-                            text = block.displayIndex,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.navyBanner,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        if (showTypeBadges) {
-                            Surface(
-                                shape = RoundedCornerShape(4.dp),
-                                color = colors.surfaceVariant,
-                                modifier = Modifier.padding(bottom = 3.dp)
-                            ) {
-                                Text(
-                                    text = if (effectiveFlip) "One-Liner • Clue First" else "One-Liner Fact",
-                                    fontSize = 9.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = colors.inkMuted,
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
-                                )
-                            }
-                        }
-                        if (lead.isNotBlank()) {
-                            LatexText(
-                                text = lead,
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = colors.inkBold
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                        }
-                        if (isHiddenRecall) {
-                            Surface(
-                                onClick = onReveal,
-                                shape = RoundedCornerShape(8.dp),
-                                color = colors.tealLight,
-                                border = BorderStroke(0.9.dp, colors.teal),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 44.dp)
-                                    .padding(top = 2.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(Icons.Default.Visibility, contentDescription = null, tint = colors.tealDark, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = if (effectiveFlip) "Tap to reveal key term / concept" else "Tap to reveal answer / fact detail",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = colors.tealDark
-                                    )
-                                }
-                            }
-                        } else {
-                            LatexText(
-                                text = body,
-                                fontSize = 13.5.sp,
-                                color = colors.ink
-                            )
-                        }
-                    }
-                    if (onToggleStar != null || onToggleMastered != null) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            if (onToggleStar != null) {
-                                IconButton(onClick = onToggleStar, modifier = Modifier.size(48.dp)) {
-                                    Icon(
-                                        imageVector = if (isStarred) Icons.Default.Star else Icons.Default.StarBorder,
-                                        contentDescription = if (isStarred) "Unstar fact" else "Star fact",
-                                        tint = if (isStarred) colors.amber else colors.inkMuted
-                                    )
-                                }
-                            }
-                            if (onToggleMastered != null) {
-                                IconButton(onClick = onToggleMastered, modifier = Modifier.size(48.dp)) {
-                                    Icon(
-                                        imageVector = if (isMastered) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
-                                        contentDescription = if (isMastered) "Mark unmastered" else "Mark mastered",
-                                        tint = if (isMastered) colors.green else colors.inkMuted
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        is StudyNoteBlock.MultiLinerCard -> {
-            val effectiveFlip = flipPair || (recallMode && maskMode == RecallMaskMode.REVERSE_PROMPT)
-            val isIncorrectStatus = block.statusTag.contains("Incorrect", ignoreCase = true)
-            val isSkippedStatus = block.statusTag.contains("Skipped", ignoreCase = true)
-            val statusColor = when {
-                isIncorrectStatus -> colors.red
-                isSkippedStatus -> colors.amber
-                else -> colors.tealDark
-            }
-            val statusBg = when {
-                isIncorrectStatus -> colors.redLight
-                isSkippedStatus -> colors.amberLight
-                else -> colors.tealLight
-            }
-
-            Card(
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = when {
-                        isMastered -> colors.greenLight.copy(alpha = 0.25f)
-                        isStarred -> colors.amberLight.copy(alpha = 0.30f)
-                        else -> colors.surface
-                    }
-                ),
-                border = BorderStroke(
-                    1.dp,
-                    when {
-                        isMastered -> colors.green.copy(alpha = 0.55f)
-                        isStarred -> colors.amber
-                        else -> colors.border
-                    }
-                ),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    // Card Header Row: Question/Item Index + Question Type Badge + Status Tag + Expand/Collapse
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .then(if (onToggleExpand != null) Modifier.clickable { onToggleExpand() } else Modifier),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(7.dp),
-                            color = if (block.isQuestionCard) colors.navyBanner else colors.teal.copy(alpha = 0.14f),
-                            modifier = Modifier.padding(top = 2.dp)
-                        ) {
-                            Text(
-                                text = block.displayIndex,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (block.isQuestionCard) colors.navyBannerText else colors.tealDark,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            if (showTypeBadges) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState())
-                                        .padding(bottom = 5.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    val displayType = block.questionType.ifBlank { block.badge.ifBlank { "Concept Card" } }
-                                    Surface(
-                                        shape = RoundedCornerShape(5.dp),
-                                        color = colors.blueLight,
-                                        border = BorderStroke(0.6.dp, colors.teal.copy(alpha = 0.3f))
-                                    ) {
-                                        Text(
-                                            text = displayType,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = colors.tealDark,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                    if (block.statusTag.isNotBlank()) {
-                                        Surface(
-                                            shape = RoundedCornerShape(5.dp),
-                                            color = statusBg,
-                                            border = BorderStroke(0.6.dp, statusColor.copy(alpha = 0.45f))
-                                        ) {
-                                            Text(
-                                                text = block.statusTag,
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = statusColor,
-                                                maxLines = 1,
-                                                softWrap = false,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                            )
-                                        }
-                                    }
-                                    if (!block.isQuestionCard && block.nestedBullets.isNotEmpty()) {
-                                        Surface(shape = RoundedCornerShape(5.dp), color = colors.surfaceVariant) {
-                                            Text(
-                                                text = "${block.nestedBullets.size} sub-points",
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                color = colors.inkMuted,
-                                                maxLines = 1,
-                                                softWrap = false,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                            )
-                                        }
-                                    }
-                                    if (!block.isQuestionCard && block.optionsList.isEmpty()) {
-                                        val answerWordCount = remember(block) {
-                                            val combined = buildString {
-                                                block.paragraphs.forEach { append(it).append(' ') }
-                                                block.nestedBullets.forEach { append(it.second).append(' ') }
-                                                append(block.keyTakeaway)
-                                            }.trim()
-                                            if (combined.isBlank()) 0 else combined.split(Regex("""\s+""")).size
-                                        }
-                                        if (answerWordCount >= 120) {
-                                            Surface(shape = RoundedCornerShape(5.dp), color = colors.surfaceVariant) {
-                                                Text(
-                                                    text = "~$answerWordCount words",
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Medium,
-                                                    color = colors.inkMuted,
-                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            // Prompt Title / Question Stem (visible unless Reverse/Flip mode is active!)
-                            if (!effectiveFlip) {
-                                LatexText(
-                                    text = block.title,
-                                    fontSize = if (block.isQuestionCard) 14.5.sp else 14.5.sp,
-                                    fontWeight = if (block.isQuestionCard) FontWeight.SemiBold else FontWeight.Bold,
-                                    color = colors.inkBold,
-                                    lineHeight = 21.sp
-                                )
-                            } else {
-                                // Reverse / Clue-First Prompt Header
-                                val reverseClue = when {
-                                    block.correctAnswer.isNotBlank() && block.keyTakeaway.isNotBlank() ->
-                                        "Answer: ${block.correctAnswer}\nTakeaway: ${block.keyTakeaway.take(320)}${if (block.keyTakeaway.length > 320) "…" else ""}"
-                                    block.correctAnswer.isNotBlank() -> "Answer: ${block.correctAnswer}"
-                                    block.paragraphs.isNotEmpty() -> block.paragraphs.first()
-                                    block.nestedBullets.isNotEmpty() -> block.nestedBullets.joinToString("\n• ", prefix = "• ") { it.second }
-                                    else -> "Clue: Recall the concept title"
-                                }
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = colors.blueLight.copy(alpha = 0.65f),
-                                    border = BorderStroke(0.7.dp, colors.teal.copy(alpha = 0.35f)),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(modifier = Modifier.padding(10.dp)) {
-                                        Text(
-                                            text = "CLUE / KEY ANSWER",
-                                            fontSize = 9.5.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = colors.tealDark,
-                                            letterSpacing = 0.5.sp
-                                        )
-                                        Spacer(modifier = Modifier.height(3.dp))
-                                        LatexText(
-                                            text = reverseClue,
-                                            fontSize = 13.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = colors.inkBold,
-                                            lineHeight = 19.sp
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        if (onToggleExpand != null) {
-                            IconButton(onClick = onToggleExpand, modifier = Modifier.size(48.dp)) {
-                                Icon(
-                                    imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                    contentDescription = if (isExpanded) "Collapse card" else "Expand card",
-                                    tint = colors.inkMuted
-                                )
-                            }
-                        }
-                    }
-
-                    if (isExpanded) {
-                        val correctLetter = Regex("""^\(?([A-E])\)?""").find(block.correctAnswer.trim().uppercase())?.groupValues?.get(1)
-                        val hideOptionsNow = isHiddenRecall && (
-                            effectiveFlip ||
-                                maskMode == RecallMaskMode.PURE_FREE_RECALL ||
-                                !showOptionsBeforeReveal
-                            )
-
-                        // Render MCQ Options (visible before reveal when showOptionsBeforeReveal & not PURE_FREE_RECALL)
-                        if (block.optionsList.isNotEmpty() && !hideOptionsNow) {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                block.optionsList.forEach { (optKey, optText) ->
-                                    val isCorrectOpt = correctLetter != null && optKey.equals(correctLetter, ignoreCase = true)
-                                    val isSelfPicked = selectedSelfOption.equals(optKey, ignoreCase = true)
-                                    val isCandidateWrong = block.candidateAnswer.equals(optKey, ignoreCase = true) && !isCorrectOpt
-
-                                    val optBg = when {
-                                        !isHiddenRecall && isCorrectOpt -> colors.greenLight.copy(alpha = 0.7f)
-                                        !isHiddenRecall && (isSelfPicked || isCandidateWrong) -> colors.redLight.copy(alpha = 0.65f)
-                                        isHiddenRecall && isSelfPicked -> colors.tealLight
-                                        else -> colors.surfaceVariant.copy(alpha = 0.55f)
-                                    }
-                                    val optBorder = when {
-                                        !isHiddenRecall && isCorrectOpt -> colors.green
-                                        !isHiddenRecall && (isSelfPicked || isCandidateWrong) -> colors.red
-                                        isHiddenRecall && isSelfPicked -> colors.teal
-                                        else -> colors.border
-                                    }
-                                    val optTextColor = when {
-                                        !isHiddenRecall && isCorrectOpt -> colors.green
-                                        !isHiddenRecall && (isSelfPicked || isCandidateWrong) -> colors.red
-                                        else -> colors.inkBold
-                                    }
-
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = optBg,
-                                        border = BorderStroke(if (isSelfPicked || (!isHiddenRecall && isCorrectOpt)) 1.1.dp else 0.7.dp, optBorder),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .then(
-                                                if (isHiddenRecall && onSelectSelfOption != null) {
-                                                    Modifier.clickable { onSelectSelfOption(optKey) }
-                                                } else Modifier
-                                            )
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Surface(
-                                                shape = RoundedCornerShape(5.dp),
-                                                color = optBorder.copy(alpha = 0.18f)
-                                            ) {
-                                                Text(
-                                                    text = optKey,
-                                                    fontSize = 11.sp,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    color = optTextColor,
-                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                                )
-                                            }
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            LatexText(
-                                                text = optText,
-                                                fontSize = 12.5.sp,
-                                                fontWeight = if (!isHiddenRecall && isCorrectOpt) FontWeight.Bold else FontWeight.Normal,
-                                                color = optTextColor,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            if (!isHiddenRecall && isCorrectOpt) {
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Surface(
-                                                    shape = RoundedCornerShape(5.dp),
-                                                    color = colors.green.copy(alpha = 0.16f)
-                                                ) {
-                                                    Row(
-                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                                        verticalAlignment = Alignment.CenterVertically
-                                                    ) {
-                                                        Icon(Icons.Default.Check, contentDescription = "Correct option", tint = colors.green, modifier = Modifier.size(13.dp))
-                                                        Spacer(modifier = Modifier.width(3.dp))
-                                                        Text(
-                                                            text = "Correct",
-                                                            fontSize = 10.sp,
-                                                            fontWeight = FontWeight.Bold,
-                                                            color = colors.green,
-                                                            maxLines = 1,
-                                                            softWrap = false
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        // Explanation-only mode: show Correct Answer when options aren't already highlighting it
-                        val optionsHighlightedCorrect = block.optionsList.isNotEmpty() &&
-                            !hideOptionsNow &&
-                            correctLetter != null &&
-                            block.optionsList.any { it.first.equals(correctLetter, ignoreCase = true) }
-
-                        if (isHiddenRecall && maskMode == RecallMaskMode.EXPLANATION_ONLY && block.correctAnswer.isNotBlank() && !optionsHighlightedCorrect) {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = colors.greenLight.copy(alpha = 0.65f),
-                                border = BorderStroke(0.9.dp, colors.green.copy(alpha = 0.5f)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = colors.green, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = "Correct Answer: ${block.correctAnswer}",
-                                        fontSize = 12.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = colors.green
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-                        if (isHiddenRecall) {
-                            val revealHint = when {
-                                effectiveFlip -> "Tap to reveal full question stem & context"
-                                maskMode == RecallMaskMode.EXPLANATION_ONLY -> "Tap to reveal formula, reasoning & key takeaway"
-                                maskMode == RecallMaskMode.PURE_FREE_RECALL && block.optionsList.isNotEmpty() ->
-                                    "Tap to reveal options, correct answer & explanation"
-                                block.isQuestionCard -> buildString {
-                                    append("Tap to reveal ")
-                                    val parts = mutableListOf<String>()
-                                    if (block.correctAnswer.isNotBlank()) parts.add("answer")
-                                    if (block.formula.isNotBlank()) parts.add("formula")
-                                    if (block.keyTakeaway.isNotBlank() || block.nestedBullets.isNotEmpty()) parts.add("explanation")
-                                    append(if (parts.isEmpty()) "solution" else parts.joinToString(", "))
-                                }
-                                else -> "Tap to reveal explanation, formula & ${block.nestedBullets.size.coerceAtLeast(1)} points"
-                            }
-                            Surface(
-                                onClick = onReveal,
-                                shape = RoundedCornerShape(10.dp),
-                                color = colors.tealLight.copy(alpha = 0.85f),
-                                border = BorderStroke(1.dp, colors.teal),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Visibility,
-                                        contentDescription = null,
-                                        tint = colors.tealDark,
-                                        modifier = Modifier.size(17.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = revealHint,
-                                        fontSize = 12.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = colors.tealDark
-                                    )
-                                }
-                            }
-                        } else {
-                            // Revealed Answer, Formula & Explanation
-                            if (effectiveFlip) {
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = colors.surfaceVariant,
-                                    border = BorderStroke(0.7.dp, colors.border),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(bottom = 8.dp)
-                                ) {
-                                    Column(modifier = Modifier.padding(10.dp)) {
-                                        Text(
-                                            text = if (block.isQuestionCard) "QUESTION PROMPT" else "CONCEPT TERM",
-                                            fontSize = 9.5.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = colors.inkMuted
-                                        )
-                                        Spacer(modifier = Modifier.height(3.dp))
-                                        LatexText(
-                                            text = block.title,
-                                            fontSize = 13.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = colors.inkBold
-                                        )
-                                    }
-                                }
-                            }
-
-                            // Show dedicated Correct Answer box ONLY if not already highlighted inside visible (A)-(E) options
-                            if (block.correctAnswer.isNotBlank() && !optionsHighlightedCorrect) {
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = colors.greenLight.copy(alpha = 0.7f),
-                                    border = BorderStroke(0.9.dp, colors.green.copy(alpha = 0.5f)),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(bottom = 8.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = colors.green, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        LatexText(
-                                            text = "Correct Answer: ${block.correctAnswer}",
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = colors.green
-                                        )
-                                    }
-                                }
-                            }
-
-                            if (block.richSections.isNotEmpty()) {
-                                block.richSections.forEachIndexed { sIdx, sec ->
-                                    when (sec) {
-                                        is StudyNoteCardSection.Paragraph -> {
-                                            val trimmedPara = sec.text.trim()
-                                            val isDisplayMathPara = (trimmedPara.startsWith("$$") && trimmedPara.endsWith("$$")) ||
-                                                (trimmedPara.startsWith("\\[") && trimmedPara.endsWith("\\]"))
-                                            if (isDisplayMathPara) {
-                                                Surface(
-                                                    shape = RoundedCornerShape(8.dp),
-                                                    color = colors.blueLight.copy(alpha = 0.7f),
-                                                    border = BorderStroke(0.7.dp, colors.teal.copy(alpha = 0.3f)),
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(top = if (sIdx == 0) 2.dp else 7.dp)
-                                                ) {
-                                                    Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                                                        if (MathFormulaParser.has2DMath(trimmedPara)) {
-                                                            MathFormulaView(formula = trimmedPara, color = colors.tealDark, fontSize = 14.sp)
-                                                        } else {
-                                                            LatexText(text = trimmedPara, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = colors.tealDark)
-                                                        }
-                                                    }
-                                                }
-                                            } else {
-                                                LatexText(
-                                                    text = sec.text,
-                                                    fontSize = 13.sp,
-                                                    color = colors.ink,
-                                                    lineHeight = 20.sp,
-                                                    modifier = Modifier.padding(top = if (sIdx == 0) 3.dp else 7.dp)
-                                                )
-                                            }
-                                        }
-                                        is StudyNoteCardSection.Bullet -> {
-                                            val indentDp = ((sec.level - 1).coerceIn(0, 2) * 14).dp
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(start = indentDp, top = 4.dp),
-                                                verticalAlignment = Alignment.Top
-                                            ) {
-                                                Text(
-                                                    text = if (sec.level <= 1) "•" else "◦",
-                                                    fontSize = 13.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = colors.teal,
-                                                    modifier = Modifier.padding(end = 6.dp)
-                                                )
-                                                LatexText(
-                                                    text = sec.text,
-                                                    fontSize = 12.5.sp,
-                                                    color = colors.ink,
-                                                    lineHeight = 19.sp,
-                                                    modifier = Modifier.weight(1f)
-                                                )
-                                            }
-                                        }
-                                        is StudyNoteCardSection.Formula -> {
-                                            Spacer(modifier = Modifier.height(7.dp))
-                                            Surface(
-                                                shape = RoundedCornerShape(8.dp),
-                                                color = colors.blueLight,
-                                                border = BorderStroke(0.8.dp, colors.teal.copy(alpha = 0.35f)),
-                                                modifier = Modifier.fillMaxWidth()
-                                            ) {
-                                                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                                                    Text(
-                                                        text = "FORMULA",
-                                                        fontSize = 9.5.sp,
-                                                        fontWeight = FontWeight.ExtraBold,
-                                                        color = colors.tealDark
-                                                    )
-                                                    Spacer(modifier = Modifier.height(2.dp))
-                                                    if (MathFormulaParser.has2DMath(sec.text)) {
-                                                        MathFormulaView(formula = sec.text, color = colors.tealDark, fontSize = 14.sp)
-                                                    } else {
-                                                        LatexText(text = sec.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.tealDark)
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        is StudyNoteCardSection.Table -> {
-                                            Spacer(modifier = Modifier.height(8.dp))
-                                            Card(
-                                                shape = RoundedCornerShape(10.dp),
-                                                colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant.copy(alpha = 0.45f)),
-                                                border = BorderStroke(0.8.dp, colors.border),
-                                                modifier = Modifier.fillMaxWidth()
-                                            ) {
-                                                Column(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .horizontalScroll(rememberScrollState())
-                                                        .padding(8.dp)
-                                                ) {
-                                                    Row(modifier = Modifier.background(colors.surfaceVariant)) {
-                                                        sec.headers.forEach { hdr ->
-                                                            Text(
-                                                                text = hdr,
-                                                                fontSize = 12.sp,
-                                                                fontWeight = FontWeight.Bold,
-                                                                color = colors.inkBold,
-                                                                modifier = Modifier
-                                                                    .width(140.dp)
-                                                                    .padding(8.dp)
-                                                            )
-                                                        }
-                                                    }
-                                                    sec.rows.forEachIndexed { rIdx, row ->
-                                                        Row(
-                                                            modifier = Modifier.background(
-                                                                if (rIdx % 2 == 1) colors.background else colors.surface
-                                                            )
-                                                        ) {
-                                                            sec.headers.indices.forEach { cIdx ->
-                                                                LatexText(
-                                                                    text = row.getOrNull(cIdx).orEmpty(),
-                                                                    fontSize = 12.sp,
-                                                                    color = colors.ink,
-                                                                    modifier = Modifier
-                                                                        .width(140.dp)
-                                                                        .padding(8.dp)
-                                                                )
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        is StudyNoteCardSection.Callout -> {
-                                            Spacer(modifier = Modifier.height(8.dp))
-                                            Surface(
-                                                shape = RoundedCornerShape(10.dp),
-                                                color = colors.blueLight.copy(alpha = 0.75f),
-                                                border = BorderStroke(0.9.dp, colors.teal.copy(alpha = 0.4f)),
-                                                modifier = Modifier.fillMaxWidth()
-                                            ) {
-                                                Column(modifier = Modifier.padding(10.dp)) {
-                                                    Text(
-                                                        text = sec.label,
-                                                        fontSize = 11.5.sp,
-                                                        fontWeight = FontWeight.ExtraBold,
-                                                        color = colors.tealDark
-                                                    )
-                                                    Spacer(modifier = Modifier.height(3.dp))
-                                                    LatexText(text = sec.body, fontSize = 12.5.sp, color = colors.inkBold)
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            } else {
-                                block.paragraphs.forEachIndexed { pIdx, para ->
-                                    val trimmedPara = para.trim()
-                                    val isDisplayMathPara = (trimmedPara.startsWith("$$") && trimmedPara.endsWith("$$")) ||
-                                        (trimmedPara.startsWith("\\[") && trimmedPara.endsWith("\\]"))
-                                    if (isDisplayMathPara) {
-                                        Surface(
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = colors.blueLight.copy(alpha = 0.7f),
-                                            border = BorderStroke(0.7.dp, colors.teal.copy(alpha = 0.3f)),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(top = if (pIdx == 0) 2.dp else 6.dp)
-                                        ) {
-                                            Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                                                if (MathFormulaParser.has2DMath(trimmedPara)) {
-                                                    MathFormulaView(
-                                                        formula = trimmedPara,
-                                                        color = colors.tealDark,
-                                                        fontSize = 14.sp
-                                                    )
-                                                } else {
-                                                    LatexText(
-                                                        text = trimmedPara,
-                                                        fontSize = 13.5.sp,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        color = colors.tealDark
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    } else {
-                                        LatexText(
-                                            text = para,
-                                            fontSize = 13.sp,
-                                            color = colors.ink,
-                                            lineHeight = 20.sp,
-                                            modifier = Modifier.padding(top = if (pIdx == 0) 3.dp else 7.dp)
-                                        )
-                                    }
-                                }
-
-                                if (block.formula.isNotBlank()) {
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = colors.blueLight,
-                                        border = BorderStroke(0.8.dp, colors.teal.copy(alpha = 0.35f)),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                                            Text(
-                                                text = "FORMULA",
-                                                fontSize = 9.5.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = colors.tealDark
-                                            )
-                                            Spacer(modifier = Modifier.height(2.dp))
-                                            if (MathFormulaParser.has2DMath(block.formula)) {
-                                                MathFormulaView(
-                                                    formula = block.formula,
-                                                    color = colors.tealDark,
-                                                    fontSize = 14.sp
-                                                )
-                                            } else {
-                                                LatexText(
-                                                    text = block.formula,
-                                                    fontSize = 13.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = colors.tealDark
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                if (block.keyTakeaway.isNotBlank()) {
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Surface(
-                                        shape = RoundedCornerShape(9.dp),
-                                        color = colors.surfaceVariant.copy(alpha = 0.65f),
-                                        border = BorderStroke(0.7.dp, colors.border),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text(
-                                                text = "KEY TAKEAWAY & SOLUTION",
-                                                fontSize = 10.sp,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = colors.tealDark,
-                                                letterSpacing = 0.4.sp
-                                            )
-                                            val cleanTakeawayLines = block.keyTakeaway
-                                                .replace(Regex("""\s+-\s+\(([A-Ea-e])\)"""), "\n($1)")
-                                                .lines()
-                                                .map { it.trim() }
-                                                .filter { it.isNotBlank() }
-                                            cleanTakeawayLines.forEach { line ->
-                                                LatexText(
-                                                    text = line,
-                                                    fontSize = 12.5.sp,
-                                                    color = colors.ink,
-                                                    lineHeight = 18.5.sp
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                if (block.nestedBullets.isNotEmpty()) {
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        block.nestedBullets.forEach { (level, bulletText) ->
-                                            val indentDp = ((level - 1).coerceIn(0, 2) * 14).dp
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(start = indentDp),
-                                                verticalAlignment = Alignment.Top
-                                            ) {
-                                                Text(
-                                                    text = if (level <= 1) "•" else "◦",
-                                                    fontSize = 13.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = colors.teal,
-                                                    modifier = Modifier.padding(end = 6.dp)
-                                                )
-                                                LatexText(
-                                                    text = bulletText,
-                                                    fontSize = 12.5.sp,
-                                                    color = colors.ink,
-                                                    lineHeight = 19.sp,
-                                                    modifier = Modifier.weight(1f)
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        if (onToggleStar != null || onToggleMastered != null || (recallMode && !isHiddenRecall && onHide != null)) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            HorizontalDivider(color = colors.border.copy(alpha = 0.45f))
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                if (recallMode && !isHiddenRecall && onHide != null) {
-                                    TextButton(onClick = onHide, modifier = Modifier.heightIn(min = 48.dp)) {
-                                        Icon(Icons.Default.VisibilityOff, contentDescription = null, tint = colors.inkMuted, modifier = Modifier.size(15.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Hide Answer", fontSize = 11.5.sp, color = colors.inkMuted, maxLines = 1, softWrap = false)
-                                    }
-                                }
-
-                                if (onToggleStar != null) {
-                                    TextButton(onClick = onToggleStar, modifier = Modifier.heightIn(min = 48.dp)) {
-                                        Icon(
-                                            imageVector = if (isStarred) Icons.Default.Star else Icons.Default.StarBorder,
-                                            contentDescription = null,
-                                            tint = if (isStarred) colors.amber else colors.inkMuted,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = if (isStarred) "Starred" else "Star",
-                                            fontSize = 11.5.sp,
-                                            color = if (isStarred) colors.amber else colors.inkMuted,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
-                                }
-                                if (onToggleMastered != null) {
-                                    TextButton(onClick = onToggleMastered, modifier = Modifier.heightIn(min = 48.dp)) {
-                                        Icon(
-                                            imageVector = if (isMastered) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
-                                            contentDescription = null,
-                                            tint = if (isMastered) colors.green else colors.inkMuted,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = if (isMastered) "Mastered" else "Mark Mastered",
-                                            fontSize = 11.5.sp,
-                                            color = if (isMastered) colors.green else colors.inkMuted,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        is StudyNoteBlock.Callout -> {
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = colors.blueLight.copy(alpha = 0.75f),
-                border = BorderStroke(1.dp, colors.teal.copy(alpha = 0.4f)),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text(
-                        text = block.label,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = colors.tealDark
-                    )
-                    Spacer(modifier = Modifier.height(3.dp))
-                    LatexText(text = block.body, fontSize = 13.sp, color = colors.inkBold)
-                }
-            }
-        }
-
-        is StudyNoteBlock.Table -> {
-            Card(
-                shape = RoundedCornerShape(10.dp),
-                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(0.8.dp, colors.border),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(8.dp)
-                ) {
-                    Row(modifier = Modifier.background(colors.surfaceVariant)) {
-                        block.headers.forEach { hdr ->
-                            Text(
-                                text = hdr,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = colors.inkBold,
-                                modifier = Modifier
-                                    .width(140.dp)
-                                    .padding(8.dp)
-                            )
-                        }
-                    }
-                    block.rows.forEachIndexed { idx, row ->
-                        Row(
-                            modifier = Modifier.background(
-                                if (idx % 2 == 1) colors.background else colors.surface
-                            )
-                        ) {
-                            block.headers.indices.forEach { cIdx ->
-                                LatexText(
-                                    text = row.getOrNull(cIdx).orEmpty(),
-                                    fontSize = 12.sp,
-                                    color = colors.ink,
-                                    modifier = Modifier
-                                        .width(140.dp)
-                                        .padding(8.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        is StudyNoteBlock.Paragraph -> {
-            Card(
-                shape = RoundedCornerShape(10.dp),
-                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(0.6.dp, colors.border),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                LatexText(
-                    text = block.text,
-                    fontSize = 13.5.sp,
-                    color = colors.ink,
-                    modifier = Modifier.padding(12.dp)
-                )
-            }
-        }
-    }
-}

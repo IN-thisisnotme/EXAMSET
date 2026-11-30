@@ -14,6 +14,7 @@ export interface RichTextToken {
   text: string;
   bold: boolean;
   italic: boolean;
+  underline: boolean;
   code: boolean;
   sub: boolean;
   sup: boolean;
@@ -51,12 +52,13 @@ export const RichTextHelper = {
   tokenize(text: string, defaultBold: boolean = false): RichTextToken[] {
     if (!text) return [];
     const tagged = this.prepareTaggedText(text);
-    const regex = /(<b>|<\/b>|<i>|<\/i>|<sub>|<\/sub>|<sup>|<\/sup>|\*\*|\*|`)/gi;
+    const regex = /(<b>|<\/b>|<i>|<\/i>|<u>|<\/u>|<sub>|<\/sub>|<sup>|<\/sup>|\*\*|\*|`)/gi;
     const parts = tagged.split(regex);
 
     const out: RichTextToken[] = [];
     let bold = defaultBold;
     let italic = false;
+    let underline = false;
     let code = false;
     let sub = false;
     let sup = false;
@@ -76,6 +78,10 @@ export const RichTextHelper = {
         italic = false;
       } else if (lower === '*') {
         italic = !italic;
+      } else if (lower === '<u>') {
+        underline = true;
+      } else if (lower === '</u>') {
+        underline = false;
       } else if (lower === '`') {
         code = !code;
       } else if (lower === '<sub>') {
@@ -87,7 +93,7 @@ export const RichTextHelper = {
       } else if (lower === '</sup>') {
         sup = false;
       } else {
-        out.push({ text: part, bold, italic, code, sub, sup });
+        out.push({ text: part, bold, italic, underline, code, sub, sup });
       }
     }
     return out;
@@ -110,6 +116,7 @@ export const RichTextHelper = {
         if (t.code) html = `<code style="font-family:monospace;background:var(--es-surface-variant,#f1f5f9);color:var(--es-ink-bold,#0f172a);border:1px solid var(--es-border,#d5e1e7);padding:0 4px;border-radius:4px;">${html}</code>`;
         if (t.bold) html = `<strong>${html}</strong>`;
         if (t.italic) html = `<em>${html}</em>`;
+        if (t.underline) html = `<u>${html}</u>`;
         if (t.sub) html = `<sub>${html}</sub>`;
         if (t.sup) html = `<sup>${html}</sup>`;
         return html;

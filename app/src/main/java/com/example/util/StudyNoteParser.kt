@@ -10,12 +10,19 @@ import com.example.model.KnowledgeTransformAction
 import com.example.model.QuestionPaper
 
 sealed interface StudyNoteCardSection {
+    data class Subheading(val text: String) : StudyNoteCardSection
     data class Paragraph(val text: String) : StudyNoteCardSection
     data class Bullet(val level: Int, val text: String) : StudyNoteCardSection
     data class Table(val headers: List<String>, val rows: List<List<String>>) : StudyNoteCardSection
     data class Callout(val label: String, val body: String) : StudyNoteCardSection
     data class Formula(val text: String) : StudyNoteCardSection
 }
+
+data class ColonHierarchySplit(
+    val label: String,
+    val body: String,
+    val isStandaloneHeading: Boolean
+)
 
 sealed interface StudyNoteBlock {
     val blockIndex: Int
@@ -158,6 +165,7 @@ object StudyNoteParser {
                 val nested = mutableListOf<Pair<Int, String>>()
                 val richSections = mutableListOf<StudyNoteCardSection>()
                 var formula = ""
+                var keyTakeaway = ""
                 var inDashGroup = false
                 var j = i + 1
                 while (j < lines.size) {
@@ -208,8 +216,13 @@ object StudyNoteParser {
                     val qaBulletMatch = Regex("""^([-*•‣▪])\s+(.+)$""").find(nextTrim)
                     if (aMatch != null) {
                         val ansText = aMatch.groupValues[1].trim()
-                        paragraphs.add(ansText)
-                        richSections.add(StudyNoteCardSection.Paragraph(ansText))
+                        val ansCallout = if (rule.includeCallouts) matchStandaloneCallout(ansText) else null
+                        if (ansCallout != null) {
+                            richSections.add(StudyNoteCardSection.Callout(ansCallout.first, ansCallout.second))
+                        } else {
+                            paragraphs.add(ansText)
+                            richSections.add(StudyNoteCardSection.Paragraph(ansText))
+                        }
                         inDashGroup = false
                     } else if (qaBulletMatch != null) {
                         val marker = qaBulletMatch.groupValues[1]
@@ -237,17 +250,38 @@ object StudyNoteParser {
                         }
                     } else {
                         inDashGroup = false
-                        if (looksLikeFormula(nextTrim) && formula.isBlank()) {
-                            formula = nextTrim
-                            richSections.add(StudyNoteCardSection.Formula(nextTrim))
+                        val standaloneCallout = if (rule.includeCallouts) matchStandaloneCallout(nextTrim) else null
+                        val standaloneHeaderOnlyCallout = if (rule.includeCallouts && standaloneCallout == null) {
+                            matchStandaloneCalloutLabelOnly(nextTrim)
+                        } else null
+
+                        val keyTakeawayMatch = Regex("""^(?:\*\*|__)?(?:Key Takeaway|Takeaway)(?:\*\*|__)?\s*[:\-]\s*(.+)$""", RegexOption.IGNORE_CASE).find(nextTrim)
+                        if (standaloneCallout != null) {
+                            richSections.add(StudyNoteCardSection.Callout(standaloneCallout.first, standaloneCallout.second))
+                        } else if (keyTakeawayMatch != null) {
+                            keyTakeaway = appendSectionText(keyTakeaway, keyTakeawayMatch.groupValues[1].trim())
+                        } else if (standaloneHeaderOnlyCallout != null && j + 1 < lines.size && lines[j + 1].trim().isNotEmpty() && !isExplicitQaCardBoundary(lines[j + 1].trim(), leadingSpaces(lines[j + 1]), rule.layerOrder)) {
+                            val nextBody = lines[j + 1].trim()
+                            richSections.add(StudyNoteCardSection.Callout(standaloneHeaderOnlyCallout, nextBody))
+                            j += 2
+                            continue
                         } else {
-                            paragraphs.add(nextTrim)
-                            richSections.add(StudyNoteCardSection.Paragraph(nextTrim))
+                            val colonSplit = extractColonHeadingOrLead(nextTrim, requireKnownForInlineBody = true)
+                            val isNumberedLine = Regex("""^\d{1,4}[.)]\s+""").containsMatchIn(nextTrim)
+                            if (colonSplit != null && colonSplit.isStandaloneHeading && !isNumberedLine) {
+                                richSections.add(StudyNoteCardSection.Subheading(colonSplit.label))
+                            } else if (looksLikeFormula(nextTrim) && formula.isBlank()) {
+                                formula = nextTrim
+                                richSections.add(StudyNoteCardSection.Formula(nextTrim))
+                            } else {
+                                paragraphs.add(nextTrim)
+                                richSections.add(StudyNoteCardSection.Paragraph(nextTrim))
+                            }
                         }
                     }
                     j++
                 }
-                if (paragraphs.isNotEmpty() || nested.isNotEmpty() || formula.isNotBlank() || richSections.isNotEmpty()) {
+                if (paragraphs.isNotEmpty() || nested.isNotEmpty() || formula.isNotBlank() || keyTakeaway.isNotBlank() || richSections.isNotEmpty()) {
                     blocks.add(
                         StudyNoteBlock.MultiLinerCard(
                             blockIndex = blockCounter++,
@@ -258,6 +292,7 @@ object StudyNoteParser {
                             nestedBullets = nested,
                             formula = formula,
                             isReversed = false,
+                            keyTakeaway = keyTakeaway,
                             richSections = richSections
                         )
                     )
@@ -285,6 +320,7 @@ object StudyNoteParser {
                 val parsedOptions = mutableListOf<Pair<String, String>>()
                 var parsedCorrectAnswer = ""
                 var parsedKeyTakeaway = ""
+                val richSectionsCollector = mutableListOf<StudyNoteCardSection>()
                 var j = i + 1
 
                 if (rule.preserveNestedBullets || rule.collectionType == KnowledgeCollectionType.LONG_ANSWER) {
@@ -301,12 +337,16 @@ object StudyNoteParser {
                             val isNextSiblingList = lookIndent <= baseIndent &&
                                 Regex("""^(?:\d{1,4}[.)]|[-*•‣▪])\s+""").containsMatchIn(lookTrim)
                             val isNextDirectKeyValue = lookIndent <= baseIndent &&
-                                splitDirectKeyValue(lookTrim, rule.layerOrder) != null
+                                splitDirectKeyValue(lookTrim, rule.layerOrder) != null &&
+                                extractColonHeadingOrLead(lookTrim, requireKnownForInlineBody = true) == null &&
+                                matchStandaloneCallout(lookTrim) == null
                             if (isNextSiblingList || isNextDirectKeyValue) break
 
                             val isLongFormContinuation = lookIndent > baseIndent ||
                                 isDisplayMathStart(lookTrim) ||
                                 matchTagSubLine(lookTrim) != null ||
+                                matchStandaloneCallout(lookTrim) != null ||
+                                extractColonHeadingOrLead(lookTrim, requireKnownForInlineBody = true) != null ||
                                 rule.collectionType == KnowledgeCollectionType.LONG_ANSWER ||
                                 rule.collectionType == KnowledgeCollectionType.CONCEPT_CODEX
                             if (!isLongFormContinuation) break
@@ -318,6 +358,7 @@ object StudyNoteParser {
                         if (isDisplayMathStart(subTrim)) {
                             val (mathBlock, nextAfterMath) = collectDisplayMathBlock(lines, j)
                             if (formula.isBlank()) formula = mathBlock else extraParagraphs.add(mathBlock)
+                            richSectionsCollector.add(StudyNoteCardSection.Formula(mathBlock))
                             j = nextAfterMath
                             continue
                         }
@@ -326,8 +367,12 @@ object StudyNoteParser {
                         val isSubBullet = Regex("""^(?:[-*•‣▪◦]|\d+[.)]|[a-zA-Z][.)])\s+(.+)$""").find(subTrim)
                         val isIndentedMore = subIndent > baseIndent
                         val isTagSubLine = matchTagSubLine(subTrim)
+                        val standaloneCallout = if (rule.includeCallouts && isSubBullet == null) matchStandaloneCallout(subTrim) else null
 
-                        if (isIndentedMore && isSubBullet != null) {
+                        if (standaloneCallout != null) {
+                            richSectionsCollector.add(StudyNoteCardSection.Callout(standaloneCallout.first, standaloneCallout.second))
+                            j++
+                        } else if (isIndentedMore && isSubBullet != null) {
                             val level = ((subIndent - baseIndent) / 2).coerceIn(1, 3)
                             val bulletRaw = isSubBullet.groupValues[1].trim()
                             val bulletTextClean = cleanMarkdownDecorators(bulletRaw)
@@ -355,14 +400,19 @@ object StudyNoteParser {
                                         "key takeaway", "explanation", "solution" -> {
                                             parsedKeyTakeaway = appendSectionText(parsedKeyTakeaway, rawBody)
                                         }
-                                        "formula", "equation" -> formula = cleanValue
+                                        "formula", "equation" -> {
+                                            formula = cleanValue
+                                            richSectionsCollector.add(StudyNoteCardSection.Formula(cleanValue))
+                                        }
                                     }
                                 }
                                 looksLikeFormula(bulletTextClean) && formula.isBlank() -> {
                                     formula = bulletTextClean
+                                    richSectionsCollector.add(StudyNoteCardSection.Formula(bulletTextClean))
                                 }
                                 else -> {
                                     nestedBullets.add(level to bulletRaw)
+                                    richSectionsCollector.add(StudyNoteCardSection.Bullet(level, bulletRaw))
                                 }
                             }
                             j++
@@ -370,23 +420,42 @@ object StudyNoteParser {
                             val tag = cleanMarkdownDecorators(subTrim.substringBefore(":").substringBefore("-").trim())
                             val body = isTagSubLine.groupValues[1].trim()
                             when {
-                                tag.equals("Formula", ignoreCase = true) || tag.equals("Equation", ignoreCase = true) -> formula = cleanMarkdownDecorators(body)
+                                tag.equals("Formula", ignoreCase = true) || tag.equals("Equation", ignoreCase = true) -> {
+                                    formula = cleanMarkdownDecorators(body)
+                                    richSectionsCollector.add(StudyNoteCardSection.Formula(formula))
+                                }
                                 tag.equals("Type", ignoreCase = true) || tag.equals("Question Type", ignoreCase = true) -> parsedQuestionType = cleanMarkdownDecorators(body)
                                 tag.equals("Status", ignoreCase = true) -> parsedStatusTag = cleanMarkdownDecorators(body)
                                 tag.equals("Correct Answer", ignoreCase = true) || tag.equals("Answer", ignoreCase = true) -> parsedCorrectAnswer = cleanMarkdownDecorators(body)
                                 tag.equals("Key Takeaway", ignoreCase = true) || tag.equals("Explanation", ignoreCase = true) || tag.equals("Solution", ignoreCase = true) -> {
                                     parsedKeyTakeaway = appendSectionText(parsedKeyTakeaway, body)
                                 }
-                                else -> nestedBullets.add(1 to "**$tag:** $body")
+                                isCalloutTag(tag) && rule.includeCallouts -> {
+                                    nestedBullets.add(1 to "**$tag:** $body")
+                                    richSectionsCollector.add(StudyNoteCardSection.Callout(tag, body))
+                                }
+                                else -> {
+                                    val formattedTagBullet = "**$tag:** $body"
+                                    nestedBullets.add(1 to formattedTagBullet)
+                                    richSectionsCollector.add(StudyNoteCardSection.Bullet(1, formattedTagBullet))
+                                }
                             }
                             j++
                         } else if (isIndentedMore ||
                             ((rule.collectionType == KnowledgeCollectionType.LONG_ANSWER || rule.collectionType == KnowledgeCollectionType.CONCEPT_CODEX) &&
                                 !Regex("""^(?:\d{1,4}[.)]|[-*•‣▪])\s+""").containsMatchIn(subTrim) &&
-                                splitDirectKeyValue(subTrim, rule.layerOrder) == null)
+                                (splitDirectKeyValue(subTrim, rule.layerOrder) == null || extractColonHeadingOrLead(subTrim, requireKnownForInlineBody = true) != null))
                         ) {
-                            if (looksLikeFormula(subTrim) && formula.isBlank()) formula = subTrim
-                            else extraParagraphs.add(subTrim)
+                            val colonSplit = extractColonHeadingOrLead(subTrim, requireKnownForInlineBody = true)
+                            if (colonSplit != null && colonSplit.isStandaloneHeading) {
+                                richSectionsCollector.add(StudyNoteCardSection.Subheading(colonSplit.label))
+                            } else if (looksLikeFormula(subTrim) && formula.isBlank()) {
+                                formula = subTrim
+                                richSectionsCollector.add(StudyNoteCardSection.Formula(subTrim))
+                            } else {
+                                extraParagraphs.add(subTrim)
+                                richSectionsCollector.add(StudyNoteCardSection.Paragraph(subTrim))
+                            }
                             j++
                         } else {
                             break
@@ -435,6 +504,7 @@ object StudyNoteParser {
                 val splitResult = splitLeadAndDetail(content, rule.layerOrder)
                 val useMultiLiner = nestedBullets.isNotEmpty() ||
                     extraParagraphs.isNotEmpty() ||
+                    richSectionsCollector.isNotEmpty() ||
                     formula.isNotBlank() ||
                     splitResult.detail.length > 155 ||
                     rule.collectionType == KnowledgeCollectionType.MULTI_LINER ||
@@ -445,15 +515,19 @@ object StudyNoteParser {
                     val cardTitle = splitResult.lead.ifBlank {
                         splitResult.detail.take(88).let { if (splitResult.detail.length > 88) "$it…" else it }
                     }
+                    val leadDetailPara = when {
+                        splitResult.lead.isNotBlank() && splitResult.detail.isNotBlank() -> splitResult.detail
+                        splitResult.lead.isBlank() && splitResult.detail.isNotBlank() && splitResult.detail.length > 88 -> splitResult.detail
+                        splitResult.lead.isBlank() && splitResult.detail.isNotBlank() && extraParagraphs.isEmpty() && nestedBullets.isEmpty() && richSectionsCollector.isEmpty() -> splitResult.detail
+                        else -> null
+                    }
                     val cardParagraphs = buildList {
-                        if (splitResult.lead.isNotBlank() && splitResult.detail.isNotBlank()) {
-                            add(splitResult.detail)
-                        } else if (splitResult.lead.isBlank() && splitResult.detail.isNotBlank() && splitResult.detail.length > 88) {
-                            add(splitResult.detail)
-                        } else if (splitResult.lead.isBlank() && splitResult.detail.isNotBlank() && extraParagraphs.isEmpty() && nestedBullets.isEmpty()) {
-                            add(splitResult.detail)
-                        }
+                        if (leadDetailPara != null) add(leadDetailPara)
                         addAll(extraParagraphs)
+                    }
+                    val finalRichSections = buildList {
+                        if (leadDetailPara != null) add(StudyNoteCardSection.Paragraph(leadDetailPara))
+                        addAll(richSectionsCollector)
                     }
                     val resolvedType = parsedQuestionType.ifBlank {
                         when {
@@ -475,7 +549,8 @@ object StudyNoteParser {
                             formula = formula,
                             isReversed = splitResult.isReversed,
                             questionType = resolvedType,
-                            keyTakeaway = parsedKeyTakeaway
+                            keyTakeaway = parsedKeyTakeaway,
+                            richSections = finalRichSections
                         )
                     )
                 } else {
@@ -490,6 +565,14 @@ object StudyNoteParser {
                     )
                 }
                 i = j
+                continue
+            }
+
+            // 6b. Top-level standalone Callout without > (e.g. "Exam Tip: ...", "Exam Trap: ...", "Mnemonic: ...")
+            val topLevelCallout = if (rule.includeCallouts) matchStandaloneCallout(trimmed) else null
+            if (topLevelCallout != null) {
+                blocks.add(StudyNoteBlock.Callout(blockCounter++, topLevelCallout.first, topLevelCallout.second))
+                i++
                 continue
             }
 
@@ -528,6 +611,7 @@ object StudyNoteParser {
                     nxt.startsWith("|") ||
                     nxt.startsWith("```") ||
                     isDisplayMathStart(nxt) ||
+                    (rule.includeCallouts && matchStandaloneCallout(nxt) != null) ||
                     Regex("""^(?:\d+[.)]|[-*•‣▪])\s+""").containsMatchIn(nxt) ||
                     splitDirectKeyValue(nxt, rule.layerOrder) != null
                 ) break
@@ -1780,9 +1864,132 @@ object StudyNoteParser {
         return buf.joinToString("\n") to j
     }
 
+    private fun isCalloutTag(tag: String): Boolean {
+        return Regex(
+            """^(?:Exam Tip|Exam Trap|Common Mistake|Pitfall|Trap|Trick|Mnemonic|Memory Hook|Hint|Key Idea|Important Note|Quick Recap|PYQ Note|Warning|Case Study)$""",
+            RegexOption.IGNORE_CASE
+        ).matches(tag.trim())
+    }
+
+    fun matchStandaloneCallout(line: String): Pair<String, String>? {
+        val t = line.trim()
+        if (t.isEmpty() || t.startsWith("#") || t.startsWith("|") || t.startsWith(">")) return null
+        val match = Regex(
+            """^(?:\*\*|__)?(Exam Tip|Exam Trap|Common Mistake|Pitfall|Trick|Mnemonic|Memory Hook|Key Idea|Important Note|Quick Recap|PYQ Note|Warning)(?:\*\*|__)?\s*[:\-]\s*(.+)$""",
+            RegexOption.IGNORE_CASE
+        ).find(t) ?: return null
+        val rawLabel = cleanMarkdownDecorators(match.groupValues[1])
+        val body = match.groupValues[2]
+            .replace(Regex("""^(?:\*\*|__)\s*"""), "")
+            .trim()
+        if (body.isBlank()) return null
+        return rawLabel to body
+    }
+
+    private fun matchStandaloneCalloutLabelOnly(line: String): String? {
+        val t = line.trim()
+        val match = Regex(
+            """^(?:\*\*|__)?(Exam Tip|Exam Trap|Common Mistake|Pitfall|Trick|Mnemonic|Memory Hook|Key Idea|Important Note|Quick Recap|PYQ Note|Warning)(?:\*\*|__)?\s*:\s*$""",
+            RegexOption.IGNORE_CASE
+        ).find(t) ?: return null
+        return cleanMarkdownDecorators(match.groupValues[1])
+    }
+
+    private val structuralLabelRegex = Regex(
+        """^(?:Introduction|Background|Historical Background|Context|Overview|Definition|Meaning|Concept|Objectives?|Features?|Characteristics|Principles?|Scope|Structure|Architecture|Framework|Institutional Framework|Institutional Mechanism|Constitutional Provisions?|Statutory Basis|Legal Framework|National Level|State Level|District Level|Local Level|Role of [^:]+|Functions?|Powers?|Methodology|Mechanism|Components?|Dimensions?|Impact|Significance|Importance|Applications?|Advantages?|Benefits?|Limitations?|Challenges?|Issues?|Gaps?|Criticism|Critical Appraisal|Critical Evaluation|Evaluation|Analysis|Conclusion|Way Forward|Recommendations?|Key Takeaways?|Summary|Examples?)$""",
+        RegexOption.IGNORE_CASE
+    )
+
+    fun extractColonHeadingOrLead(
+        line: String,
+        requireKnownForInlineBody: Boolean = true
+    ): ColonHierarchySplit? {
+        val trimmed = line.trim()
+        if (trimmed.isEmpty() ||
+            trimmed.startsWith("#") ||
+            trimmed.startsWith(">") ||
+            trimmed.startsWith("|") ||
+            trimmed.startsWith("$$") ||
+            trimmed.startsWith("\\[") ||
+            trimmed.startsWith("http://", ignoreCase = true) ||
+            trimmed.startsWith("https://", ignoreCase = true) ||
+            looksLikeFormula(trimmed)
+        ) {
+            return null
+        }
+
+        // Find first structural colon outside URLs (://), time/ratios (digit:digit), parentheses, and $...$
+        var colonIdx = -1
+        var parenDepth = 0
+        var inMath = false
+        for (idx in trimmed.indices) {
+            val ch = trimmed[idx]
+            when (ch) {
+                '$' -> inMath = !inMath
+                '(' -> if (!inMath) parenDepth++
+                ')' -> if (!inMath && parenDepth > 0) parenDepth--
+                ':' -> if (!inMath && parenDepth == 0) {
+                    val prevChar = trimmed.getOrNull(idx - 1)
+                    val nextChar = trimmed.getOrNull(idx + 1)
+                    val nextTwo = trimmed.substring(idx, minOf(trimmed.length, idx + 3))
+                    val isUrlScheme = nextTwo == "://"
+                    val isDigitPair = prevChar?.isDigit() == true && nextChar?.isDigit() == true
+                    if (!isUrlScheme && !isDigitPair) {
+                        colonIdx = idx
+                        break
+                    }
+                }
+            }
+        }
+        if (colonIdx <= 1) return null
+
+        val rawPrefix = trimmed.substring(0, colonIdx).trim()
+        val afterColon = trimmed.substring(colonIdx + 1)
+            .replace(Regex("""^\s*(?:\*\*|__)?\s*"""), "")
+            .trim()
+        val cleanPrefix = cleanMarkdownDecorators(rawPrefix)
+        if (cleanPrefix.length !in 2..64) return null
+        if (!cleanPrefix.any { it.isLetter() }) return null
+        if (cleanPrefix.contains('?') || cleanPrefix.contains('!') || cleanPrefix.contains(';') || cleanPrefix.contains('=')) {
+            return null
+        }
+
+        val withoutNum = cleanPrefix.replaceFirst(Regex("""^\d{1,4}[.)]\s+"""), "").trim()
+        val wordCount = withoutNum.split(Regex("""\s+""")).count { it.isNotBlank() }
+        if (wordCount == 0 || wordCount > 8) return null
+        // Reject sentence fragment prefixes containing ". " (other than initial numbering stripped above)
+        if (withoutNum.contains(". ")) return null
+
+        if (afterColon.isEmpty()) {
+            return ColonHierarchySplit(
+                label = cleanPrefix,
+                body = "",
+                isStandaloneHeading = true
+            )
+        }
+
+        if (!requireKnownForInlineBody) {
+            return ColonHierarchySplit(
+                label = cleanPrefix,
+                body = afterColon,
+                isStandaloneHeading = false
+            )
+        }
+
+        val wasExplicitlyBolded = rawPrefix.startsWith("**") || rawPrefix.startsWith("__")
+        if (wasExplicitlyBolded || structuralLabelRegex.matches(withoutNum)) {
+            return ColonHierarchySplit(
+                label = cleanPrefix,
+                body = afterColon,
+                isStandaloneHeading = false
+            )
+        }
+        return null
+    }
+
     private fun matchTagSubLine(trimmed: String): MatchResult? {
         return Regex(
-            """^(?:\*\*|__)?(?:Formula|Equation|Example|E\.g\.|Note|Why|Trick|Mnemonic|Hint|Memory Hook|Exam Trap|Pitfall|Trap|Application|Rule|Cloze|Answer|Correct Answer|Key Takeaway|Explanation|Solution|Status|Type|Question Type|Concept|Takeaway|Introduction|Body|Conclusion|Way Forward|Arguments|Challenges|Significance|Case Study|Keywords|Data|Committee|Criticism|Analysis|Derivation|Proof)(?:\*\*|__)?\s*[:\-]\s*(.+)$""",
+            """^(?:\*\*|__)?(?:Formula|Equation|Example|E\.g\.|Note|Why|Trick|Mnemonic|Hint|Memory Hook|Exam Tip|Exam Trap|Pitfall|Trap|Application|Rule|Cloze|Answer|Correct Answer|Key Takeaway|Key Idea|Explanation|Solution|Status|Type|Question Type|Concept|Takeaway|Introduction|Body|Conclusion|Way Forward|Arguments|Challenges|Significance|Case Study|Keywords|Data|Committee|Criticism|Analysis|Derivation|Proof)(?:\*\*|__)?\s*[:\-]\s*(.+)$""",
             RegexOption.IGNORE_CASE
         ).find(trimmed)
     }
@@ -1839,7 +2046,7 @@ object StudyNoteParser {
             .replace(">", "&gt;")
             .replace("\"", "&quot;")
         return escaped
-            .replace(Regex("""&lt;(/?)(b|i|sub|sup)&gt;""", RegexOption.IGNORE_CASE), "<$1$2>")
+            .replace(Regex("""&lt;(/?)(b|i|u|sub|sup)&gt;""", RegexOption.IGNORE_CASE), "<$1$2>")
             .replace(Regex("""\*\*\*(.+?)\*\*\*"""), "<strong><em>$1</em></strong>")
             .replace(Regex("""\*\*(.+?)\*\*"""), "<strong>$1</strong>")
             .replace(Regex("""(?<!_)__([^\s_](?:[\s\S]*?[^\s_])?)__(?!_)"""), "<strong>$1</strong>")
@@ -1940,6 +2147,10 @@ object StudyNoteParser {
                             }
                             block.richSections.forEach { sec ->
                                 when (sec) {
+                                    is StudyNoteCardSection.Subheading -> {
+                                        closeListIfOpen()
+                                        append("<div style='margin:10px 0 4px 0;padding-left:8px;border-left:3px solid #0D9488;font-weight:700;text-decoration:underline;color:#0F766E;'>${formatRichHtml(sec.text)}:</div>")
+                                    }
                                     is StudyNoteCardSection.Paragraph -> {
                                         closeListIfOpen()
                                         append("<p style='margin:7px 0 5px 0;'>${formatRichHtml(sec.text)}</p>")

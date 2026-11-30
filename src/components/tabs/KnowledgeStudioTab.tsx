@@ -37,6 +37,11 @@ import {
 import { KnowledgeNavigatorSheet } from '../KnowledgeNavigatorSheet';
 import { LatexText } from '../LatexText';
 import { MarkdownTableCard } from '../MarkdownTableCard';
+import {
+  HierarchyParagraph,
+  RichStudyCardSections,
+  SemanticCalloutBox,
+} from '../RichStudyCardSections';
 
 type ReaderMaskMode =
   | 'NONE'
@@ -99,7 +104,11 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
   const [showNavigator, setShowNavigator] = useState<boolean>(false);
   const [appendTargetNote, setAppendTargetNote] = useState<StudyNoteRecord | null>(null);
   const [highlightedBlockIndex, setHighlightedBlockIndex] = useState<number | null>(null);
+  const [deckActiveRecall, setDeckActiveRecall] = useState<boolean>(false);
   const readerTopRef = useRef<HTMLDivElement | null>(null);
+  const indexStripRef = useRef<HTMLDivElement | null>(null);
+  const programmaticScrollRef = useRef<boolean>(false);
+  const scrollGuardTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (initialSelectedNoteId) {
@@ -107,6 +116,7 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
       if (target) {
         setSelectedNoteId(target.id);
         setViewMode('READER');
+        setDeckActiveRecall(false);
         setSelectedCourse((target.course || '').trim() || DEFAULT_UNCATEGORIZED_COURSE);
         setSelectedSubject((target.subject || '').trim() || 'General Studies');
       }
@@ -198,6 +208,58 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
       ),
     [parsedBlocks]
   );
+
+  // Sync horizontal index chip strip to keep active chip centered without page vertical jump
+  useEffect(() => {
+    if (highlightedBlockIndex === null || !indexStripRef.current) return;
+    const chip = indexStripRef.current.querySelector<HTMLElement>(
+      `[data-index-block="${highlightedBlockIndex}"]`
+    );
+    if (chip) {
+      chip.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+  }, [highlightedBlockIndex, viewMode, deckActiveRecall]);
+
+  // Reader scroll -> Horizontal Index Strip live tracking (paused briefly during programmatic jumps)
+  useEffect(() => {
+    if (!selectedNote || viewMode !== 'READER' || typeof IntersectionObserver === 'undefined') return;
+    const targets = Array.from(document.querySelectorAll<HTMLElement>('[data-study-unit="true"]'));
+    if (targets.length === 0) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (programmaticScrollRef.current) return;
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        const first = visible[0];
+        if (!first) return;
+        const rawIdx = first.target.getAttribute('data-block-index');
+        if (rawIdx !== null) {
+          const parsedIdx = Number(rawIdx);
+          if (Number.isFinite(parsedIdx)) {
+            setHighlightedBlockIndex((prev) => (prev === parsedIdx ? prev : parsedIdx));
+          }
+        }
+      },
+      {
+        root: null,
+        rootMargin: '-20% 0px -62% 0px',
+        threshold: 0.05,
+      }
+    );
+
+    for (const el of targets) observer.observe(el);
+    return () => observer.disconnect();
+  }, [selectedNote, viewMode, parsedBlocks.length, unitFilter]);
+
+  useEffect(() => {
+    return () => {
+      if (scrollGuardTimerRef.current !== null) {
+        window.clearTimeout(scrollGuardTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleToggleBookmark = (note: StudyNoteRecord, blockIndex: number) => {
     const cur = new Set(note.bookmarkedIndices || []);
@@ -392,12 +454,21 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
 
   const jumpToBlock = (blockIndex: number) => {
     setHighlightedBlockIndex(blockIndex);
-    setTimeout(() => {
-      const el = document.getElementById(`knowledge-block-${blockIndex}`);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (viewMode === 'READER') {
+      programmaticScrollRef.current = true;
+      if (scrollGuardTimerRef.current !== null) {
+        window.clearTimeout(scrollGuardTimerRef.current);
       }
-    }, 40);
+      scrollGuardTimerRef.current = window.setTimeout(() => {
+        programmaticScrollRef.current = false;
+      }, 550);
+      setTimeout(() => {
+        const el = document.getElementById(`knowledge-block-${blockIndex}`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 30);
+    }
   };
 
   // --- READER / DECK SUB-VIEW ---
@@ -423,6 +494,61 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
         ? selectedNote.customLabel
         : meta.shortBadge;
 
+    const activePosIdx =
+      highlightedBlockIndex !== null
+        ? studyUnits.findIndex((u) => u.blockIndex === highlightedBlockIndex)
+        : 0;
+    const activePosDisplay = studyUnits.length > 0 ? (activePosIdx >= 0 ? activePosIdx + 1 : 1) : 0;
+
+    const renderCompactIndexStrip = () => {
+      if (studyUnits.length <= 1) return null;
+      return (
+        <div
+          ref={indexStripRef}
+          className="px-2.5 py-2 rounded-xl border es-scroll-row min-w-0 max-w-full gap-1.5 items-center"
+          style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+        >
+          <span
+            className="px-2 py-0.5 rounded-md border text-[0.6875rem] font-black font-mono tabular-nums flex-shrink-0"
+            style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
+          >
+            Index ({activePosDisplay}/{studyUnits.length})
+          </span>
+          {studyUnits.map((unit, idx) => {
+            const isMastered = masteredSet.has(unit.blockIndex);
+            const isStarred = bookmarkedSet.has(unit.blockIndex);
+            const isActive =
+              highlightedBlockIndex === unit.blockIndex ||
+              (highlightedBlockIndex === null && idx === 0);
+            return (
+              <button
+                key={unit.blockIndex}
+                type="button"
+                data-index-block={unit.blockIndex}
+                onClick={() => jumpToBlock(unit.blockIndex)}
+                className="min-w-[28px] h-[28px] px-1.5 rounded-lg border text-[0.6875rem] font-extrabold font-mono tabular-nums flex-shrink-0 transition"
+                style={{
+                  backgroundColor: isActive
+                    ? colors.teal
+                    : isMastered
+                    ? colors.greenLight
+                    : colors.surface,
+                  color: isActive
+                    ? colors.onAccentText
+                    : isMastered
+                    ? colors.greenDark
+                    : colors.inkBold,
+                  borderColor: isActive ? colors.teal : isStarred ? colors.amber : colors.border,
+                }}
+              >
+                {idx + 1}
+              </button>
+            );
+          })}
+        </div>
+      );
+    };
+
     return (
       <div className="space-y-4" ref={readerTopRef}>
         {/* Top Action Bar */}
@@ -436,6 +562,7 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
               onClick={() => {
                 if (viewMode === 'FLASHCARDS') {
                   setViewMode('READER');
+                  setDeckActiveRecall(false);
                 } else {
                   setSelectedNoteId(null);
                   setRevealedIndices({});
@@ -473,8 +600,11 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
             >
               <button
                 type="button"
-                onClick={() => setViewMode('READER')}
-                className="px-3 py-1.5 rounded-md font-bold transition"
+                onClick={() => {
+                  setViewMode('READER');
+                  setDeckActiveRecall(false);
+                }}
+                className="px-3 py-1.5 rounded-md font-bold transition whitespace-nowrap"
                 style={
                   viewMode === 'READER'
                     ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }
@@ -485,8 +615,11 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setViewMode('FLASHCARDS')}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-md font-bold transition"
+                onClick={() => {
+                  setViewMode('FLASHCARDS');
+                  setDeckActiveRecall(false);
+                }}
+                className="flex items-center gap-1 px-3 py-1.5 rounded-md font-bold transition whitespace-nowrap"
                 style={
                   viewMode === 'FLASHCARDS'
                     ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }
@@ -494,15 +627,15 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                 }
               >
                 <Layers className="w-3.5 h-3.5" />
-                SM-2 Deck
+                Deck
               </button>
             </div>
 
-            {viewMode === 'READER' && (
+            {(viewMode === 'READER' || !deckActiveRecall) && (
               <button
                 type="button"
                 onClick={() => setShowNavigator(true)}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-lg border font-bold"
+                className="flex items-center gap-1 px-3 py-1.5 rounded-lg border font-bold whitespace-nowrap"
                 style={{ backgroundColor: colors.surface, borderColor: colors.teal, color: colors.tealDark }}
               >
                 <Grid className="w-3.5 h-3.5" />
@@ -513,7 +646,7 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
             <button
               type="button"
               onClick={() => setAppendTargetNote(selectedNote)}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-lg border font-bold"
+              className="flex items-center gap-1 px-3 py-1.5 rounded-lg border font-bold whitespace-nowrap"
               style={{ backgroundColor: colors.tealLight, borderColor: colors.teal, color: colors.tealDark }}
             >
               <FilePlus2 className="w-3.5 h-3.5" />
@@ -523,7 +656,7 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
             <button
               type="button"
               onClick={() => onSendNoteToDictation(selectedNote.id)}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-lg border font-bold"
+              className="flex items-center gap-1 px-3 py-1.5 rounded-lg border font-bold whitespace-nowrap"
               style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.tealDark }}
             >
               <Mic className="w-3.5 h-3.5" />
@@ -533,7 +666,7 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
             <button
               type="button"
               onClick={() => handlePrintNote(selectedNote)}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-lg border font-bold"
+              className="flex items-center gap-1 px-3 py-1.5 rounded-lg border font-bold whitespace-nowrap"
               style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
             >
               <Printer className="w-3.5 h-3.5" />
@@ -543,7 +676,7 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
             <button
               type="button"
               onClick={() => onOpenEditor(selectedNote)}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-lg border font-bold"
+              className="flex items-center gap-1 px-3 py-1.5 rounded-lg border font-bold whitespace-nowrap"
               style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
             >
               <Edit3 className="w-3.5 h-3.5" />
@@ -554,12 +687,20 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
 
         {/* Mode Body */}
         {viewMode === 'FLASHCARDS' ? (
-          <FlashcardDeckView
-            note={selectedNote}
-            blocks={parsedBlocks}
-            onUpdateSrsStates={(nextStates) => handleUpdateSrs(selectedNote, nextStates)}
-            onToggleBookmark={(idx) => handleToggleBookmark(selectedNote, idx)}
-          />
+          <div className="space-y-3.5">
+            {!deckActiveRecall && renderCompactIndexStrip()}
+            <FlashcardDeckView
+              note={selectedNote}
+              blocks={parsedBlocks}
+              activeRecall={deckActiveRecall}
+              onActiveRecallChange={setDeckActiveRecall}
+              selectedBlockIndex={highlightedBlockIndex}
+              onFocusBlockIndex={setHighlightedBlockIndex}
+              onUpdateSrsStates={(nextStates) => handleUpdateSrs(selectedNote, nextStates)}
+              onToggleBookmark={(idx) => handleToggleBookmark(selectedNote, idx)}
+              onToggleMastered={(idx) => handleToggleMastered(selectedNote, idx)}
+            />
+          </div>
         ) : (
           <div className="space-y-3.5">
             {/* Study-First Mastery & Recall Transition Banner */}
@@ -570,11 +711,11 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
               >
                 <div className="flex-1 space-y-1.5">
                   <div className="flex items-center justify-between text-xs font-bold">
-                    <span style={{ color: colors.inkBold }}>
+                    <span className="font-mono tabular-nums" style={{ color: colors.inkBold }}>
                       Study Progress: {masteredUnitsCount} / {studyUnits.length} Mastered ({masteryPct}%)
                     </span>
                     <span className="text-[0.6875rem]" style={{ color: colors.muted }}>
-                      Mark understood items ✓ before SM-2 recall
+                      Browse cards in Deck or toggle Active Recall
                     </span>
                   </div>
                   <div className="w-full h-2 rounded-full overflow-hidden" style={{ backgroundColor: colors.surfaceVariant }}>
@@ -586,55 +727,21 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => setViewMode('FLASHCARDS')}
+                  onClick={() => {
+                    setViewMode('FLASHCARDS');
+                    setDeckActiveRecall(false);
+                  }}
                   className="px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 flex-shrink-0"
                   style={{ backgroundColor: colors.teal, color: colors.onAccentText }}
                 >
                   <Layers className="w-3.5 h-3.5" />
-                  Start SM-2 Recall →
+                  Open Deck →
                 </button>
               </div>
             )}
 
-            {/* Quick Horizontal Jump Strip */}
-            {studyUnits.length > 1 && (
-              <div
-                className="p-2.5 rounded-xl border es-scroll-row min-w-0 max-w-full gap-2"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
-              >
-                <span className="text-[0.6875rem] font-black flex-shrink-0" style={{ color: colors.muted }}>
-                  Jump:
-                </span>
-                {studyUnits.map((unit, idx) => {
-                  const isMastered = masteredSet.has(unit.blockIndex);
-                  const isStarred = bookmarkedSet.has(unit.blockIndex);
-                  const isActive = highlightedBlockIndex === unit.blockIndex;
-                  return (
-                    <button
-                      key={unit.blockIndex}
-                      type="button"
-                      onClick={() => jumpToBlock(unit.blockIndex)}
-                      className="min-w-[34px] h-[30px] px-2 rounded-lg border text-[0.6875rem] font-black flex-shrink-0 transition"
-                      style={{
-                        backgroundColor: isActive
-                          ? colors.teal
-                          : isMastered
-                          ? colors.greenLight
-                          : colors.surface,
-                        color: isActive
-                          ? colors.onAccentText
-                          : isMastered
-                          ? colors.greenDark
-                          : colors.inkBold,
-                        borderColor: isActive ? colors.teal : isStarred ? colors.amber : colors.border,
-                      }}
-                    >
-                      #{idx + 1}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+            {/* Quick Compact Horizontal Jump Strip */}
+            {renderCompactIndexStrip()}
 
             {/* Active Recall Mask & Unit Filter Controls */}
             <div
@@ -744,18 +851,8 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
 
                 if (block.kind === 'callout') {
                   return (
-                    <div
-                      key={block.blockIndex}
-                      id={`knowledge-block-${block.blockIndex}`}
-                      className="p-3.5 rounded-xl border-l-4 text-xs leading-relaxed"
-                      style={{
-                        backgroundColor: colors.blueLight,
-                        borderColor: colors.teal,
-                        color: colors.inkBold,
-                      }}
-                    >
-                      <strong className="mr-1.5">{block.label}:</strong>
-                      <LatexText text={block.body} />
+                    <div key={block.blockIndex} id={`knowledge-block-${block.blockIndex}`}>
+                      <SemanticCalloutBox label={block.label} body={block.body} />
                     </div>
                   );
                 }
@@ -765,10 +862,10 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                     <div
                       key={block.blockIndex}
                       id={`knowledge-block-${block.blockIndex}`}
-                      className="p-3 rounded-xl border text-sm leading-relaxed"
-                      style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.borderLight, color: colors.ink }}
+                      className="p-3.5 rounded-xl border"
+                      style={{ backgroundColor: colors.surface, borderColor: colors.border }}
                     >
-                      <LatexText text={block.text} />
+                      <HierarchyParagraph text={block.text} />
                     </div>
                   );
                 }
@@ -780,6 +877,8 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                     <div
                       key={block.blockIndex}
                       id={`knowledge-block-${block.blockIndex}`}
+                      data-study-unit="true"
+                      data-block-index={block.blockIndex}
                       className="p-3.5 rounded-xl border flex items-start justify-between gap-3 transition"
                       style={{
                         backgroundColor: isMastered
@@ -878,10 +977,21 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                 const hideExpl = effectiveMask === 'HIDE_EXPLANATION' || hideDetail;
                 const hideLead = effectiveMask === 'HIDE_LEAD';
 
+                const hasExtraSections = Boolean(
+                  block.formula ||
+                    block.keyTakeaway ||
+                    block.nestedBullets.length > 0 ||
+                    block.richSections?.some(
+                      (s) => s.kind === 'formula' || s.kind === 'callout' || s.kind === 'bullet'
+                    )
+                );
+
                 return (
                   <div
                     key={block.blockIndex}
                     id={`knowledge-block-${block.blockIndex}`}
+                    data-study-unit="true"
+                    data-block-index={block.blockIndex}
                     className="p-4 rounded-xl border space-y-2.5 transition"
                     style={{
                       backgroundColor: isMastered
@@ -902,7 +1012,7 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex-1 min-w-0">
                         <div className="es-scroll-row min-w-0 max-w-full gap-1.5 mb-1">
-                          <span className="text-xs font-black" style={{ color: colors.teal }}>
+                          <span className="text-xs font-black font-mono tabular-nums" style={{ color: colors.teal }}>
                             {block.displayIndex}
                           </span>
                           {(block.badge || block.questionType) && (
@@ -922,7 +1032,13 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                             </span>
                           )}
                         </div>
-                        <div className="text-sm font-bold leading-snug" style={{ color: colors.inkBold }}>
+                        <div
+                          className="text-sm font-bold leading-snug"
+                          style={{
+                            fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+                            color: colors.inkBold,
+                          }}
+                        >
                           {hideLead ? '[ • • • Recall Title/Concept • • • ]' : <LatexText text={block.title} />}
                         </div>
                       </div>
@@ -990,12 +1106,6 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                       </button>
                     ) : (
                       <>
-                        {block.paragraphs.map((p, pIdx) => (
-                          <div key={pIdx} className="text-sm leading-relaxed" style={{ color: colors.ink }}>
-                            <LatexText text={p} />
-                          </div>
-                        ))}
-
                         {block.correctAnswer && (
                           <div
                             className="px-3 py-1.5 rounded-lg border text-xs font-bold"
@@ -1004,47 +1114,16 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                             Correct Answer: <LatexText text={block.correctAnswer} />
                           </div>
                         )}
-
-                        {!hideExpl ? (
-                          <>
-                            {block.formula && (
-                              <div
-                                className="px-3 py-2 rounded-lg border font-mono text-xs"
-                                style={{ backgroundColor: colors.blueLight, borderColor: colors.border, color: colors.inkBold }}
-                              >
-                                <strong className="mr-1">Formula:</strong>
-                                <LatexText text={block.formula} />
-                              </div>
-                            )}
-                            {block.keyTakeaway && (
-                              <div
-                                className="px-3 py-2 rounded-lg border text-xs"
-                                style={{ backgroundColor: colors.amberLight, borderColor: colors.amber, color: colors.inkBold }}
-                              >
-                                <strong>Key Takeaway:</strong> <LatexText text={block.keyTakeaway} />
-                              </div>
-                            )}
-                            {block.nestedBullets.length > 0 && (
-                              <ul className="space-y-1 pl-4 list-disc text-xs" style={{ color: colors.ink }}>
-                                {block.nestedBullets.map((nb, nIdx) => (
-                                  <li key={nIdx} style={{ marginLeft: `${(nb.level - 1) * 10}px` }}>
-                                    <LatexText text={nb.text} />
-                                  </li>
-                                ))}
-                              </ul>
-                            )}
-                          </>
-                        ) : (
-                          (block.formula || block.keyTakeaway || block.nestedBullets.length > 0) && (
-                            <button
-                              type="button"
-                              onClick={togglePeek}
-                              className="text-xs font-bold underline"
-                              style={{ color: colors.tealDark }}
-                            >
-                              Show Formula &amp; Key Takeaway
-                            </button>
-                          )
+                        <RichStudyCardSections block={block} hideExtras={hideExpl} />
+                        {hideExpl && hasExtraSections && (
+                          <button
+                            type="button"
+                            onClick={togglePeek}
+                            className="text-xs font-bold underline"
+                            style={{ color: colors.tealDark }}
+                          >
+                            Show Formula, Bullets &amp; Key Takeaway
+                          </button>
                         )}
                       </>
                     )}
@@ -1198,10 +1277,12 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
         onOpenStudy={(note) => {
           setSelectedNoteId(note.id);
           setViewMode('READER');
+          setDeckActiveRecall(false);
         }}
         onOpenSm2={(note) => {
           setSelectedNoteId(note.id);
           setViewMode('FLASHCARDS');
+          setDeckActiveRecall(false);
         }}
         onOpenAppend={(note) => setAppendTargetNote(note)}
         onOpenEditor={(note, prefill) => onOpenEditor(note, prefill)}

@@ -15,8 +15,15 @@ import {
   type KnowledgePromptConfig,
   type KnowledgeTransformAction,
   type StudyNoteBlock,
+  type StudyNoteCardSection,
   type StudyNoteRecord,
 } from '../types/phase4';
+
+export interface ColonHierarchySplit {
+  label: string;
+  body: string;
+  isStandaloneHeading: boolean;
+}
 
 function escapeHtml(str: string): string {
   return (str || '')
@@ -186,14 +193,121 @@ function isQaBlockBoundary(trimmed: string, indent: number, layerOrder: Knowledg
   if (isStructuralBoundary(trimmed)) return true;
   if (indent === 0 && /^\d{1,4}[.)]\s+/.test(trimmed)) {
     const stripped = trimmed.replace(/^\d{1,4}[.)]\s+/, '');
-    if (splitDirectKeyValue(stripped, layerOrder) !== null) return true;
-    if (/^\d{1,4}[.)]\s+\*\*.+?\*\*/.test(trimmed)) return true;
+    const cleanedStripped = cleanMarkdownDecorators(stripped);
+    if (/^Q\d+\s*[:.]/i.test(cleanedStripped)) return true;
+    if (stripped.includes(' -> ') || stripped.includes(' => ')) {
+      if (splitDirectKeyValue(stripped, layerOrder) !== null) return true;
+      if (/^\d{1,4}[.)]\s+\*\*.+?\*\*/.test(trimmed)) return true;
+    }
   }
   return false;
 }
 
+const CALLOUT_TAG_REGEX =
+  /^(?:Exam Tip|Exam Trap|Common Mistake|Pitfall|Trap|Trick|Mnemonic|Memory Hook|Hint|Key Idea|Important Note|Quick Recap|PYQ Note|Warning|Case Study)$/i;
+
+const STANDALONE_CALLOUT_REGEX =
+  /^(?:\*\*|__)?(Exam Tip|Exam Trap|Common Mistake|Pitfall|Trick|Mnemonic|Memory Hook|Key Idea|Important Note|Quick Recap|PYQ Note|Warning)(?:\*\*|__)?\s*[:-]\s*(.+)$/i;
+
+const STANDALONE_CALLOUT_LABEL_ONLY_REGEX =
+  /^(?:\*\*|__)?(Exam Tip|Exam Trap|Common Mistake|Pitfall|Trick|Mnemonic|Memory Hook|Key Idea|Important Note|Quick Recap|PYQ Note|Warning)(?:\*\*|__)?\s*:\s*$/i;
+
+const STRUCTURAL_LABEL_REGEX =
+  /^(?:Introduction|Background|Historical Background|Context|Overview|Definition|Meaning|Concept|Objectives?|Features?|Characteristics|Principles?|Scope|Structure|Architecture|Framework|Institutional Framework|Institutional Mechanism|Constitutional Provisions?|Statutory Basis|Legal Framework|National Level|State Level|District Level|Local Level|Role of [^:]+|Functions?|Powers?|Methodology|Mechanism|Components?|Dimensions?|Impact|Significance|Importance|Applications?|Advantages?|Benefits?|Limitations?|Challenges?|Issues?|Gaps?|Criticism|Critical Appraisal|Critical Evaluation|Evaluation|Analysis|Conclusion|Way Forward|Recommendations?|Key Takeaways?|Summary|Examples?)$/i;
+
+function matchStandaloneCallout(line: string): { label: string; body: string } | null {
+  const t = (line || '').trim();
+  if (!t || t.startsWith('#') || t.startsWith('|') || t.startsWith('>')) return null;
+  const m = STANDALONE_CALLOUT_REGEX.exec(t);
+  if (!m) return null;
+  const rawLabel = cleanMarkdownDecorators(m[1]);
+  const body = m[2].replace(/^(?:\*\*|__)\s*/, '').trim();
+  if (!body) return null;
+  return { label: rawLabel, body };
+}
+
+function matchStandaloneCalloutLabelOnly(line: string): string | null {
+  const t = (line || '').trim();
+  const m = STANDALONE_CALLOUT_LABEL_ONLY_REGEX.exec(t);
+  return m ? cleanMarkdownDecorators(m[1]) : null;
+}
+
+export function extractColonHeadingOrLead(
+  line: string,
+  requireKnownForInlineBody: boolean = true
+): ColonHierarchySplit | null {
+  const trimmed = (line || '').trim();
+  if (
+    !trimmed ||
+    trimmed.startsWith('#') ||
+    trimmed.startsWith('>') ||
+    trimmed.startsWith('|') ||
+    trimmed.startsWith('$$') ||
+    trimmed.startsWith('\\[') ||
+    /^https?:\/\//i.test(trimmed) ||
+    looksLikeFormula(trimmed)
+  ) {
+    return null;
+  }
+
+  // Locate first structural colon outside URLs (://), time/ratios (digit:digit), parentheses, and $...$
+  let colonIdx = -1;
+  let parenDepth = 0;
+  let inMath = false;
+  for (let idx = 0; idx < trimmed.length; idx++) {
+    const ch = trimmed[idx];
+    if (ch === '$') {
+      inMath = !inMath;
+    } else if (ch === '(' && !inMath) {
+      parenDepth++;
+    } else if (ch === ')' && !inMath && parenDepth > 0) {
+      parenDepth--;
+    } else if (ch === ':' && !inMath && parenDepth === 0) {
+      const prevChar = idx > 0 ? trimmed[idx - 1] : '';
+      const nextChar = idx + 1 < trimmed.length ? trimmed[idx + 1] : '';
+      const nextThree = trimmed.slice(idx, idx + 3);
+      const isUrlScheme = nextThree === '://';
+      const isDigitPair = /\d/.test(prevChar) && /\d/.test(nextChar);
+      if (!isUrlScheme && !isDigitPair) {
+        colonIdx = idx;
+        break;
+      }
+    }
+  }
+  if (colonIdx <= 1) return null;
+
+  const rawPrefix = trimmed.slice(0, colonIdx).trim();
+  const afterColon = trimmed
+    .slice(colonIdx + 1)
+    .replace(/^\s*(?:\*\*|__)?\s*/, '')
+    .trim();
+  const cleanPrefix = cleanMarkdownDecorators(rawPrefix);
+  if (cleanPrefix.length < 2 || cleanPrefix.length > 64) return null;
+  if (!/[A-Za-z\u0900-\u097F]/.test(cleanPrefix)) return null;
+  if (/[?!;=]/.test(cleanPrefix)) return null;
+
+  const withoutNum = cleanPrefix.replace(/^\d{1,4}[.)]\s+/, '').trim();
+  const wordCount = withoutNum.split(/\s+/).filter(Boolean).length;
+  if (wordCount === 0 || wordCount > 8) return null;
+  if (withoutNum.includes('. ')) return null;
+
+  if (!afterColon) {
+    return { label: cleanPrefix, body: '', isStandaloneHeading: true };
+  }
+
+  if (!requireKnownForInlineBody) {
+    return { label: cleanPrefix, body: afterColon, isStandaloneHeading: false };
+  }
+
+  const wasExplicitlyBolded = rawPrefix.startsWith('**') || rawPrefix.startsWith('__');
+  if (wasExplicitlyBolded || STRUCTURAL_LABEL_REGEX.test(withoutNum)) {
+    return { label: cleanPrefix, body: afterColon, isStandaloneHeading: false };
+  }
+  return null;
+}
+
 function matchTagSubLine(trimmed: string): RegExpExecArray | null {
-  return /^(?:\*\*|__)?(?:Formula|Equation|Example|E\.g\.|Note|Why|Trick|Mnemonic|Hint|Memory Hook|Exam Trap|Pitfall|Trap|Application|Rule|Cloze|Answer|Correct Answer|Key Takeaway|Explanation|Solution|Status|Type|Question Type|Concept|Takeaway|Introduction|Body|Conclusion|Way Forward|Arguments|Challenges|Significance|Case Study|Keywords|Data|Committee|Criticism|Analysis|Derivation|Proof)(?:\*\*|__)?\s*[:-]\s*(.+)$/i.exec(
+  return /^(?:\*\*|__)?(?:Formula|Equation|Example|E\.g\.|Note|Why|Trick|Mnemonic|Hint|Memory Hook|Exam Tip|Exam Trap|Pitfall|Trap|Application|Rule|Cloze|Answer|Correct Answer|Key Takeaway|Key Idea|Explanation|Solution|Status|Type|Question Type|Concept|Takeaway|Introduction|Body|Conclusion|Way Forward|Arguments|Challenges|Significance|Case Study|Keywords|Data|Committee|Criticism|Analysis|Derivation|Proof)(?:\*\*|__)?\s*[:-]\s*(.+)$/i.exec(
     trimmed
   );
 }
@@ -341,6 +455,7 @@ function formatRichHtml(raw: string): string {
       if (t.code) html = `<code>${html}</code>`;
       if (t.bold) html = `<strong>${html}</strong>`;
       if (t.italic) html = `<em>${html}</em>`;
+      if (t.underline) html = `<u>${html}</u>`;
       if (t.sub) html = `<sub>${html}</sub>`;
       if (t.sup) html = `<sup>${html}</sup>`;
       return html;
@@ -349,6 +464,16 @@ function formatRichHtml(raw: string): string {
 }
 
 export const StudyNoteParser = {
+  extractColonHeadingOrLead(
+    line: string,
+    requireKnownForInlineBody: boolean = true
+  ): ColonHierarchySplit | null {
+    return extractColonHeadingOrLead(line, requireKnownForInlineBody);
+  },
+
+  matchStandaloneCallout(line: string): { label: string; body: string } | null {
+    return matchStandaloneCallout(line);
+  },
   detectSourceHint(rawText: string): string {
     const sample = rawText.slice(0, 800).toLowerCase();
     if (sample.includes('|') && sample.includes('---')) return 'Structured Matrix';
@@ -532,6 +657,13 @@ export const StudyNoteParser = {
     };
   },
 
+  extractColonHeadingOrLead(
+    line: string,
+    requireKnownForInlineBody: boolean = true
+  ): ColonHierarchySplit | null {
+    return extractColonHeadingOrLead(line, requireKnownForInlineBody);
+  },
+
   parseBlocks(rawText: string, rule: KnowledgeFormatRule): StudyNoteBlock[] {
     const normalized = normalizeDelimiters(rawText).trim();
     if (!normalized) return [];
@@ -638,13 +770,16 @@ export const StudyNoteParser = {
         continue;
       }
 
-      // 5. Q: / A: Pair
+      // 5. Q: / A: Pair (multi-paragraph, tables, callouts, formulas, colon hierarchy)
       const qMatch = /^(?:Q(?:\d+)?|Question)\s*[:.-]\s*(.+)$/i.exec(trimmed);
       if (qMatch) {
         const qText = cleanMarkdownDecorators(qMatch[1]);
         const paragraphs: string[] = [];
         const nested: { level: number; text: string }[] = [];
+        const richSections: StudyNoteCardSection[] = [];
         let formula = '';
+        let keyTakeaway = '';
+        let inDashGroup = false;
         let j = i + 1;
 
         while (j < lines.length) {
@@ -659,31 +794,149 @@ export const StudyNoteParser = {
           }
           if (isQaBlockBoundary(nextTrim, leadingSpaces(nextRaw), rule.layerOrder)) break;
 
+          // Embedded Markdown Table inside Q&A answer
+          if (
+            nextTrim.startsWith('|') &&
+            nextTrim.split('|').length >= 3 &&
+            j + 1 < lines.length &&
+            lines[j + 1].trim().includes('|')
+          ) {
+            const tableLines: string[] = [];
+            let tj = j;
+            while (tj < lines.length && lines[tj].trim().includes('|')) {
+              tableLines.push(lines[tj].trim());
+              tj++;
+            }
+            const parsedRows = tableLines
+              .filter((ln) => !/^\|?\s*[:-]+(\s*\|\s*[:-]+)+\s*\|?$/.test(ln))
+              .map((row) =>
+                row
+                  .replace(/^\|+|\|+$/g, '')
+                  .split('|')
+                  .map((c) => cleanMarkdownDecorators(c.trim()))
+              )
+              .filter((cells) => cells.some((c) => c.length > 0));
+            if (parsedRows.length >= 2) {
+              richSections.push({ kind: 'table', headers: parsedRows[0], rows: parsedRows.slice(1) });
+              inDashGroup = false;
+              j = tj;
+              continue;
+            }
+          }
+
+          // Embedded Callout / Exam Tip (> ...) inside Q&A answer
+          if (nextTrim.startsWith('>')) {
+            const calloutLines: string[] = [];
+            let cj = j;
+            while (cj < lines.length && lines[cj].trim().startsWith('>')) {
+              calloutLines.push(lines[cj].trim().replace(/^>+/, '').trim());
+              cj++;
+            }
+            const joined = calloutLines.join('\n');
+            const colonIdx = joined.indexOf(':');
+            const prefixClean = colonIdx > 0 ? cleanMarkdownDecorators(joined.slice(0, colonIdx)) : '';
+            const hasLabel = colonIdx > 0 && prefixClean.length > 0 && prefixClean.length <= 28;
+            richSections.push({
+              kind: 'callout',
+              label: hasLabel ? prefixClean : 'Key Insight',
+              body: hasLabel
+                ? joined.slice(colonIdx + 1).replace(/^\s*[*_]{1,3}\s*/, '').trim()
+                : joined.trim(),
+            });
+            inDashGroup = false;
+            j = cj;
+            continue;
+          }
+
           if (isDisplayMathStart(nextTrim)) {
             const { block, nextIdx } = collectDisplayMathBlock(lines, j);
             if (!formula) formula = block;
             else paragraphs.push(block);
+            richSections.push({ kind: 'formula', text: block });
+            inDashGroup = false;
             j = nextIdx;
             continue;
           }
 
           const aMatch = /^(?:A(?:ns(?:wer)?)?|Explanation|Detail)\s*[:.-]\s*(.+)$/i.exec(nextTrim);
-          const qaBullet = /^[-*•‣▪]\s+(.+)$/.exec(nextTrim);
+          const qaBullet = /^([-*•‣▪])\s+(.+)$/.exec(nextTrim);
           if (aMatch) {
-            paragraphs.push(aMatch[1].trim());
+            const ansText = aMatch[1].trim();
+            const ansCallout = rule.includeCallouts ? matchStandaloneCallout(ansText) : null;
+            if (ansCallout) {
+              richSections.push({ kind: 'callout', label: ansCallout.label, body: ansCallout.body });
+            } else {
+              paragraphs.push(ansText);
+              richSections.push({ kind: 'paragraph', text: ansText });
+            }
+            inDashGroup = false;
           } else if (qaBullet) {
-            const bBody = qaBullet[1].trim();
+            const marker = qaBullet[1];
+            const bBody = qaBullet[2].trim();
             const fBullet = /^(?:\*\*|__)?(?:Formula|Equation)(?:\*\*|__)?\s*[:-]\s*(.+)$/i.exec(bBody);
-            if (fBullet && !formula) formula = cleanMarkdownDecorators(fBullet[1]);
-            else nested.push({ level: countIndentLevel(nextRaw), text: bBody });
+            if (fBullet && !formula) {
+              const cleanF = cleanMarkdownDecorators(fBullet[1]);
+              formula = cleanF;
+              richSections.push({ kind: 'formula', text: cleanF });
+            } else {
+              const rawIndent = leadingSpaces(nextRaw);
+              let bulletLevel: number;
+              if (marker === '-' && bBody.endsWith(':')) {
+                inDashGroup = true;
+                bulletLevel = 1;
+              } else if (marker === '*' && inDashGroup && rawIndent === 0) {
+                bulletLevel = 2;
+              } else {
+                if (marker === '-') inDashGroup = false;
+                bulletLevel = countIndentLevel(nextRaw);
+              }
+              nested.push({ level: bulletLevel, text: bBody });
+              richSections.push({ kind: 'bullet', level: bulletLevel, text: bBody });
+            }
           } else {
-            if (looksLikeFormula(nextTrim) && !formula) formula = nextTrim;
-            else paragraphs.push(nextTrim);
+            inDashGroup = false;
+            const standaloneCallout = rule.includeCallouts ? matchStandaloneCallout(nextTrim) : null;
+            const standaloneHeaderOnly =
+              rule.includeCallouts && !standaloneCallout ? matchStandaloneCalloutLabelOnly(nextTrim) : null;
+
+            const keyTakeawayMatch = /^(?:\*\*|__)?(?:Key Takeaway|Takeaway)(?:\*\*|__)?\s*[:-]\s*(.+)$/i.exec(
+              nextTrim
+            );
+            if (standaloneCallout) {
+              richSections.push({ kind: 'callout', label: standaloneCallout.label, body: standaloneCallout.body });
+            } else if (keyTakeawayMatch) {
+              keyTakeaway = appendSectionText(keyTakeaway, keyTakeawayMatch[1].trim());
+            } else if (
+              standaloneHeaderOnly &&
+              j + 1 < lines.length &&
+              lines[j + 1].trim().length > 0 &&
+              !isQaBlockBoundary(lines[j + 1].trim(), leadingSpaces(lines[j + 1]), rule.layerOrder)
+            ) {
+              richSections.push({
+                kind: 'callout',
+                label: standaloneHeaderOnly,
+                body: lines[j + 1].trim(),
+              });
+              j += 2;
+              continue;
+            } else {
+              const colonSplit = extractColonHeadingOrLead(nextTrim, true);
+              const isNumberedLine = /^\d{1,4}[.)]\s+/.test(nextTrim);
+              if (colonSplit && colonSplit.isStandaloneHeading && !isNumberedLine) {
+                richSections.push({ kind: 'subheading', text: colonSplit.label });
+              } else if (looksLikeFormula(nextTrim) && !formula) {
+                formula = nextTrim;
+                richSections.push({ kind: 'formula', text: nextTrim });
+              } else {
+                paragraphs.push(nextTrim);
+                richSections.push({ kind: 'paragraph', text: nextTrim });
+              }
+            }
           }
           j++;
         }
 
-        if (paragraphs.length > 0 || nested.length > 0 || formula) {
+        if (paragraphs.length > 0 || nested.length > 0 || formula || keyTakeaway || richSections.length > 0) {
           blocks.push({
             kind: 'multi_liner_card',
             blockIndex: blockCounter++,
@@ -700,7 +953,8 @@ export const StudyNoteParser = {
             candidateAnswer: '',
             optionsList: [],
             correctAnswer: '',
-            keyTakeaway: '',
+            keyTakeaway,
+            richSections,
           });
           i = j;
           continue;
@@ -717,6 +971,7 @@ export const StudyNoteParser = {
 
         const nestedBullets: { level: number; text: string }[] = [];
         const extraParagraphs: string[] = [];
+        const richSectionsCollector: StudyNoteCardSection[] = [];
         let formula = '';
         let parsedQuestionType = '';
         let parsedStatusTag = '';
@@ -738,12 +993,18 @@ export const StudyNoteParser = {
               const lookIndent = leadingSpaces(lookRaw);
               if (isStructuralBoundary(lookTrim)) break;
               const isSiblingList = lookIndent <= baseIndent && /^(?:\d{1,4}[.)]|[-*•‣▪])\s+/.test(lookTrim);
-              const isNextKV = lookIndent <= baseIndent && splitDirectKeyValue(lookTrim, rule.layerOrder) !== null;
+              const isNextKV =
+                lookIndent <= baseIndent &&
+                splitDirectKeyValue(lookTrim, rule.layerOrder) !== null &&
+                extractColonHeadingOrLead(lookTrim, true) === null &&
+                matchStandaloneCallout(lookTrim) === null;
               if (isSiblingList || isNextKV) break;
               const isLongCont =
                 lookIndent > baseIndent ||
                 isDisplayMathStart(lookTrim) ||
                 matchTagSubLine(lookTrim) !== null ||
+                matchStandaloneCallout(lookTrim) !== null ||
+                extractColonHeadingOrLead(lookTrim, true) !== null ||
                 rule.collectionType === 'LONG_ANSWER' ||
                 rule.collectionType === 'CONCEPT_CODEX';
               if (!isLongCont) break;
@@ -756,6 +1017,7 @@ export const StudyNoteParser = {
               const { block, nextIdx } = collectDisplayMathBlock(lines, j);
               if (!formula) formula = block;
               else extraParagraphs.push(block);
+              richSectionsCollector.push({ kind: 'formula', text: block });
               j = nextIdx;
               continue;
             }
@@ -764,8 +1026,17 @@ export const StudyNoteParser = {
             const subBullet = /^(?:[-*•‣▪◦]|\d+[.)]|[a-zA-Z][.)])\s+(.+)$/.exec(subTrim);
             const isIndentedMore = subIndent > baseIndent;
             const isTagSubLine = matchTagSubLine(subTrim);
+            const standaloneCallout =
+              rule.includeCallouts && !subBullet ? matchStandaloneCallout(subTrim) : null;
 
-            if (isIndentedMore && subBullet) {
+            if (standaloneCallout) {
+              richSectionsCollector.push({
+                kind: 'callout',
+                label: standaloneCallout.label,
+                body: standaloneCallout.body,
+              });
+              j++;
+            } else if (isIndentedMore && subBullet) {
               const level = Math.max(1, Math.min(3, Math.floor((subIndent - baseIndent) / 2)));
               const bulletRaw = subBullet[1].trim();
               const bulletClean = cleanMarkdownDecorators(bulletRaw);
@@ -790,35 +1061,54 @@ export const StudyNoteParser = {
                   parsedKeyTakeaway = appendSectionText(parsedKeyTakeaway, rawBody);
                 } else if (key === 'formula' || key === 'equation') {
                   formula = cleanVal;
+                  richSectionsCollector.push({ kind: 'formula', text: cleanVal });
                 }
               } else if (looksLikeFormula(bulletClean) && !formula) {
                 formula = bulletClean;
+                richSectionsCollector.push({ kind: 'formula', text: bulletClean });
               } else {
                 nestedBullets.push({ level, text: bulletRaw });
+                richSectionsCollector.push({ kind: 'bullet', level, text: bulletRaw });
               }
               j++;
             } else if (isTagSubLine) {
               const tag = cleanMarkdownDecorators(subTrim.split(':')[0].split('-')[0]);
               const body = isTagSubLine[1].trim();
               const tLow = tag.toLowerCase();
-              if (tLow === 'formula' || tLow === 'equation') formula = cleanMarkdownDecorators(body);
-              else if (tLow === 'type' || tLow === 'question type') parsedQuestionType = cleanMarkdownDecorators(body);
+              if (tLow === 'formula' || tLow === 'equation') {
+                formula = cleanMarkdownDecorators(body);
+                richSectionsCollector.push({ kind: 'formula', text: formula });
+              } else if (tLow === 'type' || tLow === 'question type') parsedQuestionType = cleanMarkdownDecorators(body);
               else if (tLow === 'status') parsedStatusTag = cleanMarkdownDecorators(body);
               else if (tLow === 'correct answer' || tLow === 'answer') parsedCorrectAnswer = cleanMarkdownDecorators(body);
               else if (tLow === 'key takeaway' || tLow === 'explanation' || tLow === 'solution') {
                 parsedKeyTakeaway = appendSectionText(parsedKeyTakeaway, body);
-              } else {
+              } else if (CALLOUT_TAG_REGEX.test(tag) && rule.includeCallouts) {
                 nestedBullets.push({ level: 1, text: `**${tag}:** ${body}` });
+                richSectionsCollector.push({ kind: 'callout', label: tag, body });
+              } else {
+                const formatted = `**${tag}:** ${body}`;
+                nestedBullets.push({ level: 1, text: formatted });
+                richSectionsCollector.push({ kind: 'bullet', level: 1, text: formatted });
               }
               j++;
             } else if (
               isIndentedMore ||
               ((rule.collectionType === 'LONG_ANSWER' || rule.collectionType === 'CONCEPT_CODEX') &&
                 !/^(?:\d{1,4}[.)]|[-*•‣▪])\s+/.test(subTrim) &&
-                splitDirectKeyValue(subTrim, rule.layerOrder) === null)
+                (splitDirectKeyValue(subTrim, rule.layerOrder) === null ||
+                  extractColonHeadingOrLead(subTrim, true) !== null))
             ) {
-              if (looksLikeFormula(subTrim) && !formula) formula = subTrim;
-              else extraParagraphs.push(subTrim);
+              const colonSplit = extractColonHeadingOrLead(subTrim, true);
+              if (colonSplit && colonSplit.isStandaloneHeading) {
+                richSectionsCollector.push({ kind: 'subheading', text: colonSplit.label });
+              } else if (looksLikeFormula(subTrim) && !formula) {
+                formula = subTrim;
+                richSectionsCollector.push({ kind: 'formula', text: subTrim });
+              } else {
+                extraParagraphs.push(subTrim);
+                richSectionsCollector.push({ kind: 'paragraph', text: subTrim });
+              }
               j++;
             } else {
               break;
@@ -865,6 +1155,7 @@ export const StudyNoteParser = {
         const useMulti =
           nestedBullets.length > 0 ||
           extraParagraphs.length > 0 ||
+          richSectionsCollector.length > 0 ||
           Boolean(formula) ||
           split.detail.length > 155 ||
           rule.collectionType === 'MULTI_LINER' ||
@@ -875,12 +1166,23 @@ export const StudyNoteParser = {
           const cardTitle =
             split.lead ||
             (split.detail.length > 88 ? `${split.detail.slice(0, 88)}…` : split.detail);
-          const cardParagraphs: string[] = [];
-          if (split.lead && split.detail) cardParagraphs.push(split.detail);
-          else if (!split.lead && split.detail && (split.detail.length > 88 || (extraParagraphs.length === 0 && nestedBullets.length === 0))) {
-            cardParagraphs.push(split.detail);
+          let leadDetailPara: string | null = null;
+          if (split.lead && split.detail) leadDetailPara = split.detail;
+          else if (
+            !split.lead &&
+            split.detail &&
+            (split.detail.length > 88 ||
+              (extraParagraphs.length === 0 && nestedBullets.length === 0 && richSectionsCollector.length === 0))
+          ) {
+            leadDetailPara = split.detail;
           }
+          const cardParagraphs: string[] = [];
+          if (leadDetailPara) cardParagraphs.push(leadDetailPara);
           cardParagraphs.push(...extraParagraphs);
+
+          const finalRichSections: StudyNoteCardSection[] = [];
+          if (leadDetailPara) finalRichSections.push({ kind: 'paragraph', text: leadDetailPara });
+          finalRichSections.push(...richSectionsCollector);
 
           const resolvedType =
             parsedQuestionType ||
@@ -911,6 +1213,7 @@ export const StudyNoteParser = {
             optionsList: [],
             correctAnswer: '',
             keyTakeaway: parsedKeyTakeaway,
+            richSections: finalRichSections,
           });
         } else {
           blocks.push({
@@ -924,6 +1227,19 @@ export const StudyNoteParser = {
         }
 
         i = j;
+        continue;
+      }
+
+      // 6b. Top-level standalone Callout without > (e.g., Exam Tip:, Exam Trap:, Mnemonic:)
+      const topCallout = rule.includeCallouts ? matchStandaloneCallout(trimmed) : null;
+      if (topCallout) {
+        blocks.push({
+          kind: 'callout',
+          blockIndex: blockCounter++,
+          label: topCallout.label,
+          body: topCallout.body,
+        });
+        i++;
         continue;
       }
 
@@ -1051,13 +1367,71 @@ export const StudyNoteParser = {
                     .join('')}</ul>`
                 : ''
             }
-            ${block.paragraphs
-              .map((p) =>
-                isDisplayMathStart(p.trim())
-                  ? `<div class="formula">${formatRichHtml(p)}</div>`
-                  : `<p>${formatRichHtml(p)}</p>`
-              )
-              .join('')}
+            ${
+              block.richSections && block.richSections.length > 0
+                ? (() => {
+                    let htmlOut = '';
+                    let inList = false;
+                    const closeList = () => {
+                      if (inList) {
+                        htmlOut += '</ul>';
+                        inList = false;
+                      }
+                    };
+                    for (const sec of block.richSections) {
+                      if (sec.kind === 'subheading') {
+                        closeList();
+                        htmlOut += `<div style="margin:10px 0 4px 0;padding-left:8px;border-left:3px solid #177E89;font-weight:700;text-decoration:underline;color:#0F5C64;">${formatRichHtml(
+                          sec.text
+                        )}:</div>`;
+                      } else if (sec.kind === 'paragraph') {
+                        closeList();
+                        htmlOut += isDisplayMathStart(sec.text.trim())
+                          ? `<div class="formula">${formatRichHtml(sec.text)}</div>`
+                          : `<p>${formatRichHtml(sec.text)}</p>`;
+                      } else if (sec.kind === 'bullet') {
+                        if (!inList) {
+                          htmlOut += '<ul class="nested">';
+                          inList = true;
+                        }
+                        const indentStyle = sec.level > 1 ? ' style="margin-left:14px;"' : '';
+                        htmlOut += `<li${indentStyle}>${formatRichHtml(sec.text)}</li>`;
+                      } else if (sec.kind === 'formula') {
+                        closeList();
+                        htmlOut += `<div class="formula">${formatRichHtml(sec.text)}</div>`;
+                      } else if (sec.kind === 'table') {
+                        closeList();
+                        htmlOut += `<table><thead><tr>${sec.headers
+                          .map((h) => `<th>${formatRichHtml(h)}</th>`)
+                          .join('')}</tr></thead><tbody>${sec.rows
+                          .map((r) => `<tr>${r.map((c) => `<td>${formatRichHtml(c)}</td>`).join('')}</tr>`)
+                          .join('')}</tbody></table>`;
+                      } else if (sec.kind === 'callout') {
+                        closeList();
+                        htmlOut += `<div class="callout"><strong>${escapeHtml(
+                          sec.label
+                        )}:</strong> ${formatRichHtml(sec.body)}</div>`;
+                      }
+                    }
+                    closeList();
+                    return htmlOut;
+                  })()
+                : `${block.paragraphs
+                    .map((p) =>
+                      isDisplayMathStart(p.trim())
+                        ? `<div class="formula">${formatRichHtml(p)}</div>`
+                        : `<p>${formatRichHtml(p)}</p>`
+                    )
+                    .join('')}
+                  ${block.formula ? `<div class="formula">${formatRichHtml(block.formula)}</div>` : ''}
+                  ${
+                    block.nestedBullets.length > 0
+                      ? `<ul class="nested">${block.nestedBullets
+                          .map((nb) => `<li>${formatRichHtml(nb.text)}</li>`)
+                          .join('')}</ul>`
+                      : ''
+                  }`
+            }
             ${
               block.correctAnswer
                 ? `<p style="color:#0F766E;"><strong>Correct Answer:</strong> ${formatRichHtml(
@@ -1065,17 +1439,9 @@ export const StudyNoteParser = {
                   )}</p>`
                 : ''
             }
-            ${block.formula ? `<div class="formula">${formatRichHtml(block.formula)}</div>` : ''}
             ${
               block.keyTakeaway
                 ? `<p><strong>Key Takeaway:</strong> ${formatRichHtml(block.keyTakeaway)}</p>`
-                : ''
-            }
-            ${
-              block.nestedBullets.length > 0
-                ? `<ul class="nested">${block.nestedBullets
-                    .map((nb) => `<li>${formatRichHtml(nb.text)}</li>`)
-                    .join('')}</ul>`
                 : ''
             }
           </div>`;

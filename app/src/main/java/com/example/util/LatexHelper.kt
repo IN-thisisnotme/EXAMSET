@@ -2,6 +2,7 @@ package com.example.util
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 
@@ -796,7 +797,9 @@ object LatexHelper {
         text: String,
         baseColor: Color = Color.Unspecified,
         baseFontSize: TextUnit = 14.sp,
-        isBold: Boolean = false
+        isBold: Boolean = false,
+        codeFontFamily: FontFamily = FontFamily.Monospace,
+        codeBackground: Color = Color(0x18177E89)
     ): AnnotatedString {
         return try {
             val prepared = toRichTextString(text)
@@ -804,14 +807,18 @@ object LatexHelper {
                 text = prepared,
                 baseColor = baseColor,
                 baseFontSize = baseFontSize,
-                isBold = isBold
+                isBold = isBold,
+                codeFontFamily = codeFontFamily,
+                codeBackground = codeBackground
             )
         } catch (_: Throwable) {
             RichTextHelper.buildRichText(
                 text = text,
                 baseColor = baseColor,
                 baseFontSize = baseFontSize,
-                isBold = isBold
+                isBold = isBold,
+                codeFontFamily = codeFontFamily,
+                codeBackground = codeBackground
             )
         }
     }

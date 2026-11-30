@@ -112,6 +112,14 @@ export const DEFAULT_KNOWLEDGE_RULE: KnowledgeFormatRule = {
   customInstruction: '',
 };
 
+export type StudyNoteCardSection =
+  | { kind: 'subheading'; text: string }
+  | { kind: 'paragraph'; text: string }
+  | { kind: 'bullet'; level: number; text: string }
+  | { kind: 'table'; headers: string[]; rows: string[][] }
+  | { kind: 'callout'; label: string; body: string }
+  | { kind: 'formula'; text: string };
+
 export type StudyNoteBlock =
   | {
       kind: 'heading';
@@ -144,6 +152,7 @@ export type StudyNoteBlock =
       optionsList: { label: string; text: string }[];
       correctAnswer: string;
       keyTakeaway: string;
+      richSections?: StudyNoteCardSection[];
     }
   | {
       kind: 'table';

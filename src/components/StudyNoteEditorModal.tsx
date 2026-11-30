@@ -27,6 +27,7 @@ import {
 import { StudyNoteParser } from '../utils/studyNoteParser';
 import { LatexText } from './LatexText';
 import { MarkdownTableCard } from './MarkdownTableCard';
+import { HierarchyParagraph, RichStudyCardSections, SemanticCalloutBox } from './RichStudyCardSections';
 
 interface StudyNoteEditorModalProps {
   isOpen: boolean;
@@ -600,7 +601,7 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
                 <button
                   type="button"
                   onClick={() => void handleAppendClipboard()}
-                  className="flex items-center gap-1 px-2.5 py-1 rounded border font-bold text-[0.6875rem]"
+                  className="flex items-center gap-1 px-2.5 py-1.5 rounded border font-bold text-[0.6875rem] whitespace-nowrap flex-shrink-0"
                   style={{ backgroundColor: colors.tealLight, borderColor: colors.teal, color: colors.tealDark }}
                 >
                   <ClipboardPaste className="w-3 h-3" />
@@ -609,7 +610,7 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
                 <select
                   value={formatRule.depth}
                   onChange={(e) => setFormatRule({ ...formatRule, depth: e.target.value as KnowledgeDepth })}
-                  className="px-2 py-1 rounded border text-[0.6875rem]"
+                  className="px-2 py-1.5 rounded border text-[0.6875rem] flex-shrink-0"
                   style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
                 >
                   <option value="CRISP">Depth: Crisp</option>
@@ -620,7 +621,7 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
                   <button
                     type="button"
                     onClick={handleUndo}
-                    className="flex items-center gap-1 px-2 py-1 rounded border font-bold text-[0.6875rem]"
+                    className="flex items-center gap-1 px-2 py-1.5 rounded border font-bold text-[0.6875rem] whitespace-nowrap flex-shrink-0"
                     style={{ backgroundColor: colors.surface, borderColor: colors.amber, color: colors.amber }}
                   >
                     <RotateCcw className="w-3 h-3" />
@@ -637,7 +638,7 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
                   type="button"
                   onClick={() => handleTransform(tr.action)}
                   title={tr.title}
-                  className="px-2.5 py-1 rounded-lg border font-semibold transition text-[0.6875rem]"
+                  className="px-2.5 py-1.5 rounded-lg border font-semibold transition text-[0.6875rem] whitespace-nowrap flex-shrink-0"
                   style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
                 >
                   {tr.label}
@@ -704,7 +705,7 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setEditorMode('WRITE')}
-                    className="flex items-center gap-1 px-2.5 py-0.5 rounded font-bold text-[0.6875rem]"
+                    className="flex items-center gap-1 px-2.5 py-1 rounded font-bold text-[0.6875rem] whitespace-nowrap flex-shrink-0"
                     style={
                       editorMode === 'WRITE'
                         ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }
@@ -717,7 +718,7 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setEditorMode('PREVIEW')}
-                    className="flex items-center gap-1 px-2.5 py-0.5 rounded font-bold text-[0.6875rem]"
+                    className="flex items-center gap-1 px-2.5 py-1 rounded font-bold text-[0.6875rem] whitespace-nowrap flex-shrink-0"
                     style={
                       editorMode === 'PREVIEW'
                         ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }
@@ -725,11 +726,11 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
                     }
                   >
                     <Eye className="w-3 h-3" />
-                    Preview
+                    Preview ({parsedCount})
                   </button>
                 </div>
               </div>
-              <div className="flex items-center gap-2 text-[0.6875rem]" style={{ color: colors.muted }}>
+              <div className="flex items-center gap-2 text-[0.6875rem] whitespace-nowrap flex-shrink-0" style={{ color: colors.muted }}>
                 {sourceHint && (
                   <span
                     className="px-2 py-0.5 rounded-full font-bold border"
@@ -758,9 +759,9 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
                     setRawContent(e.target.value);
                     if (errorMsg) setErrorMsg('');
                   }}
-                  rows={11}
+                  rows={13}
                   placeholder="Paste structured notes, Q&A decks, formulas, or Markdown tables..."
-                  className="w-full min-h-[14rem] resize-y p-3 rounded-xl border font-mono text-xs leading-relaxed"
+                  className="w-full min-h-[16rem] resize-y p-3 rounded-xl border font-mono text-xs leading-relaxed"
                   style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
                 />
               </>
@@ -786,16 +787,12 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
                       return <MarkdownTableCard key={b.blockIndex} table={{ headers: b.headers, rows: b.rows }} />;
                     }
                     if (b.kind === 'callout') {
-                      return (
-                        <div key={b.blockIndex} className="p-2.5 rounded-lg border-l-4" style={{ backgroundColor: colors.blueLight, borderColor: colors.teal }}>
-                          <strong>{b.label}:</strong> <LatexText text={b.body} />
-                        </div>
-                      );
+                      return <SemanticCalloutBox key={b.blockIndex} label={b.label} body={b.body} />;
                     }
                     if (b.kind === 'one_liner') {
                       return (
                         <div key={b.blockIndex} className="p-2.5 rounded-lg border" style={{ backgroundColor: colors.surface, borderColor: colors.border }}>
-                          <strong style={{ color: colors.teal }}>{b.displayIndex}.</strong>{' '}
+                          <strong className="font-mono tabular-nums" style={{ color: colors.teal }}>{b.displayIndex}.</strong>{' '}
                           {b.leadTerm && (
                             <>
                               <strong><LatexText text={b.leadTerm} /></strong> →{' '}
@@ -807,19 +804,24 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
                     }
                     if (b.kind === 'multi_liner_card') {
                       return (
-                        <div key={b.blockIndex} className="p-2.5 rounded-lg border space-y-1" style={{ backgroundColor: colors.surface, borderColor: colors.border }}>
-                          <div className="font-bold" style={{ color: colors.inkBold }}>
-                            <span style={{ color: colors.teal }}>{b.displayIndex}</span> <LatexText text={b.title} />
+                        <div key={b.blockIndex} className="p-3 rounded-lg border space-y-2" style={{ backgroundColor: colors.surface, borderColor: colors.border }}>
+                          <div
+                            className="font-bold"
+                            style={{
+                              fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+                              color: colors.inkBold,
+                            }}
+                          >
+                            <span className="font-mono tabular-nums mr-1.5" style={{ color: colors.teal }}>{b.displayIndex}</span>
+                            <LatexText text={b.title} />
                           </div>
-                          {b.paragraphs.map((p, idx) => (
-                            <div key={idx}><LatexText text={p} /></div>
-                          ))}
+                          <RichStudyCardSections block={b} />
                         </div>
                       );
                     }
                     return (
-                      <div key={b.blockIndex} className="p-2 rounded-lg" style={{ color: colors.ink }}>
-                        <LatexText text={b.text} />
+                      <div key={b.blockIndex} className="p-2.5 rounded-lg border" style={{ backgroundColor: colors.surface, borderColor: colors.border }}>
+                        <HierarchyParagraph text={b.text} />
                       </div>
                     );
                   })

@@ -14,6 +14,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.theme.ExamTheme
+import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.util.LatexHelper
 import com.example.util.RichTextHelper
 
@@ -65,21 +67,26 @@ fun LatexText(
             modifier = modifier.padding(vertical = 5.dp)
         )
     } else {
-        val annotatedString = remember(cleanText, color, targetFontSize, isBold) {
+        val codeBg = ExamTheme.colors.surfaceVariant
+        val annotatedString = remember(cleanText, color, targetFontSize, isBold, codeBg) {
             try {
                 if (LatexHelper.hasLatex(cleanText)) {
                     LatexHelper.buildLatexAnnotatedString(
                         text = cleanText,
                         baseColor = color,
                         baseFontSize = targetFontSize,
-                        isBold = isBold
+                        isBold = isBold,
+                        codeFontFamily = JetBrainsMonoFontFamily,
+                        codeBackground = codeBg
                     )
                 } else {
                     RichTextHelper.buildRichText(
                         text = cleanText,
                         baseColor = color,
                         baseFontSize = targetFontSize,
-                        isBold = isBold
+                        isBold = isBold,
+                        codeFontFamily = JetBrainsMonoFontFamily,
+                        codeBackground = codeBg
                     )
                 }
             } catch (_: Throwable) {
@@ -87,7 +94,9 @@ fun LatexText(
                     text = cleanText,
                     baseColor = color,
                     baseFontSize = targetFontSize,
-                    isBold = isBold
+                    isBold = isBold,
+                    codeFontFamily = JetBrainsMonoFontFamily,
+                    codeBackground = codeBg
                 )
             }
         }

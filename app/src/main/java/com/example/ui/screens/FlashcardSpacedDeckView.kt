@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -24,6 +25,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -36,6 +39,7 @@ import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -58,6 +62,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,10 +78,15 @@ import com.example.data.StudyNoteEntity
 import com.example.model.FlashcardSrsState
 import com.example.model.FlashcardSrsStatus
 import com.example.model.SrsRating
+import com.example.ui.components.KnowledgeBlockItemView
+import com.example.ui.theme.ExamColorPalette
 import com.example.ui.theme.ExamTheme
+import com.example.ui.theme.PlusJakartaFontFamily
+import com.example.ui.theme.TabularIndexTextStyle
 import com.example.util.SpacedRepetitionEngine
 import com.example.util.StudyNoteBlock
 import com.example.util.TrustedTimeManager
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 @Composable
@@ -103,10 +113,252 @@ fun FlashcardSpacedDeckView(
     onRateFlashcard: (Int, SrsRating) -> Unit,
     onResetSrs: () -> Unit,
     onResetFilters: () -> Unit,
+    selectedBlockIndex: Int? = null,
+    onFocusBlockIndex: (Int) -> Unit = {},
+    onStartActiveRecall: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val coroutineScope = rememberCoroutineScope()
 
+    // Browse Deck Mode (when recallMode == false): Clean browsable card pager synced with Horizontal Index Strip
+    if (!recallMode) {
+        if (deckItems.isEmpty()) {
+            EmptyDeckFilterState(
+                colors = colors,
+                onResetFilters = onResetFilters,
+                modifier = modifier
+            )
+            return
+        }
+
+        val initialPage = remember(note.id, deckItems) {
+            val found = selectedBlockIndex?.let { sel -> deckItems.indexOfFirst { it.blockIndex == sel } } ?: 0
+            found.coerceIn(0, (deckItems.size - 1).coerceAtLeast(0))
+        }
+        val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { deckItems.size })
+        var browseMaskAnswer by remember(note.id) { mutableStateOf(false) }
+
+        LaunchedEffect(selectedBlockIndex, deckItems) {
+            val targetIdx = selectedBlockIndex?.let { sel ->
+                deckItems.indexOfFirst { it.blockIndex == sel }
+            } ?: -1
+            if (targetIdx in deckItems.indices && pagerState.currentPage != targetIdx) {
+                pagerState.animateScrollToPage(targetIdx)
+            }
+        }
+
+        LaunchedEffect(pagerState.currentPage, deckItems) {
+            deckItems.getOrNull(pagerState.currentPage)?.let { currentBlock ->
+                onFocusBlockIndex(currentBlock.blockIndex)
+            }
+        }
+
+        val safePage = pagerState.currentPage.coerceIn(0, deckItems.lastIndex)
+
+        Column(modifier = modifier.fillMaxWidth()) {
+            // Compact Browse Header (progress + Active Recall opt-in trigger)
+            Surface(
+                color = colors.surface,
+                border = BorderStroke(0.6.dp, colors.border.copy(alpha = 0.65f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Browse Deck • Card ${safePage + 1} of ${deckItems.size}",
+                                style = TabularIndexTextStyle.copy(fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold),
+                                color = colors.tealDark,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "Swipe cards or tap index above • Active Recall runs SM-2",
+                                fontSize = 10.5.sp,
+                                color = colors.inkMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Button(
+                            onClick = onStartActiveRecall,
+                            shape = RoundedCornerShape(9.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.teal,
+                                contentColor = Color.White
+                            ),
+                            contentPadding = PaddingValues(horizontal = 11.dp, vertical = 6.dp),
+                            modifier = Modifier
+                                .heightIn(min = 38.dp)
+                                .testTag("deck_start_active_recall_button")
+                        ) {
+                            Icon(Icons.Default.Style, contentDescription = null, modifier = Modifier.size(14.dp))
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text(
+                                text = "Active Recall",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+                    LinearProgressIndicator(
+                        progress = { (safePage + 1).toFloat() / deckItems.size.toFloat() },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp)),
+                        color = colors.teal,
+                        trackColor = colors.border.copy(alpha = 0.4f)
+                    )
+                }
+            }
+
+            // Horizontally Swipeable Card Pager
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .testTag("browse_deck_pager")
+            ) { pageIdx ->
+                val pageBlock = deckItems[pageIdx]
+                val isStarred = pageBlock.blockIndex in bookmarked
+                val isMastered = pageBlock.blockIndex in mastered
+                val isRecallable = (pageBlock is StudyNoteBlock.OneLiner && pageBlock.hasRecallTarget) ||
+                    pageBlock is StudyNoteBlock.MultiLinerCard
+                val isHiddenBrowse = browseMaskAnswer && isRecallable && pageBlock.blockIndex !in revealedIndices
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    LinkedPaperDeckBanner(
+                        linkedPaperId = note.linkedPaperId,
+                        linkedPaperTitle = linkedPaperTitle,
+                        onOpenLinkedPaper = onOpenLinkedPaper,
+                        colors = colors
+                    )
+
+                    KnowledgeBlockItemView(
+                        block = pageBlock,
+                        isStarred = isStarred,
+                        isMastered = isMastered,
+                        isHiddenRecall = isHiddenBrowse,
+                        recallMode = false,
+                        maskMode = maskMode,
+                        flipPair = flipPair,
+                        showTypeBadges = showTypeBadges,
+                        showOptionsBeforeReveal = showOptionsBeforeReveal,
+                        selectedSelfOption = selfSelectedOptions[pageBlock.blockIndex],
+                        onSelectSelfOption = { chosen ->
+                            onSelectSelfOption(pageBlock.blockIndex, chosen)
+                        },
+                        isExpanded = true,
+                        onReveal = { onRevealBlock(pageBlock.blockIndex) },
+                        onHide = { onHideBlock(pageBlock.blockIndex) },
+                        onToggleExpand = null,
+                        onToggleStar = { onToggleBookmark(pageBlock.blockIndex) },
+                        onToggleMastered = { onToggleMastered(pageBlock.blockIndex) }
+                    )
+                }
+            }
+
+            // Bottom Pinned Browse Dock (48dp touch targets)
+            Surface(
+                color = colors.surface,
+                shadowElevation = 6.dp,
+                border = BorderStroke(0.6.dp, colors.border.copy(alpha = 0.6f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("deck_browse_dock")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            if (safePage > 0) {
+                                coroutineScope.launch { pagerState.animateScrollToPage(safePage - 1) }
+                            }
+                        },
+                        enabled = safePage > 0,
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("browse_deck_prev_button")
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous Card", modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Prev", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                    }
+
+                    OutlinedButton(
+                        onClick = { browseMaskAnswer = !browseMaskAnswer },
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .testTag("browse_deck_mask_toggle")
+                    ) {
+                        Icon(
+                            imageVector = if (browseMaskAnswer) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = if (browseMaskAnswer) "Show Answers" else "Hide Answers",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+
+                    Button(
+                        onClick = {
+                            if (safePage < deckItems.lastIndex) {
+                                coroutineScope.launch { pagerState.animateScrollToPage(safePage + 1) }
+                            }
+                        },
+                        enabled = safePage < deckItems.lastIndex,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
+                        contentPadding = PaddingValues(horizontal = 14.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("browse_deck_next_button")
+                    ) {
+                        Text("Next", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next Card", modifier = Modifier.size(16.dp))
+                    }
+                }
+            }
+        }
+        return
+    }
+
+    // Active Recall Mode (recallMode == true): Full SM-2 Spaced Repetition Session
     var cramAll by remember(note.id) { mutableStateOf(false) }
     var shuffleSeed by remember(note.id) { mutableIntStateOf(0) }
     var sessionGeneration by remember(note.id) { mutableIntStateOf(0) }
@@ -130,7 +382,6 @@ fun FlashcardSpacedDeckView(
     }
 
     // Rebuild session queue only when deck filter composition, cram toggle, shuffle, or explicit restart changes
-    // (NOT on every individual rating, so Again re-insertion stays intact within the session).
     LaunchedEffect(note.id, deckItems, cramAll, shuffleSeed, sessionGeneration) {
         val now = TrustedTimeManager.getTrustedTimeMillis()
         sessionNowMillis = now
@@ -149,7 +400,14 @@ fun FlashcardSpacedDeckView(
     if (showResetConfirm) {
         AlertDialog(
             onDismissRequest = { showResetConfirm = false },
-            title = { Text("Reset Spaced Repetition?", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+            title = {
+                Text(
+                    "Reset Spaced Repetition?",
+                    fontFamily = PlusJakartaFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp
+                )
+            },
             text = {
                 Text(
                     "Clear all SM-2 intervals, ease factors, and due timers for \"${note.title}\"? Every card will become New.",
@@ -299,32 +557,12 @@ fun FlashcardSpacedDeckView(
         }
 
         if (deckItems.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = "No study cards match the active filters.",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.inkMuted,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    OutlinedButton(
-                        onClick = onResetFilters,
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Text("Reset Filters")
-                    }
-                }
-            }
+            EmptyDeckFilterState(
+                colors = colors,
+                onResetFilters = onResetFilters,
+                modifier = Modifier.weight(1f)
+            )
         } else if (sessionQueue.isEmpty() || queueIndex >= sessionQueue.size) {
-            // Session Complete or All Caught Up Card
             val sessionRetention = if (reviewedCount > 0) {
                 (((reviewedCount - againCount).toFloat() / reviewedCount.toFloat()) * 100f).toInt().coerceIn(0, 100)
             } else {
@@ -363,6 +601,7 @@ fun FlashcardSpacedDeckView(
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
                             text = if (reviewedCount > 0) "Session Complete!" else "All Due Cards Caught Up!",
+                            fontFamily = PlusJakartaFontFamily,
                             fontSize = 17.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = colors.inkBold,
@@ -410,8 +649,7 @@ fun FlashcardSpacedDeckView(
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = "Deck Mastery: ${stats.masteredCount} / ${stats.totalCount} cards",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            style = TabularIndexTextStyle.copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
                             color = colors.inkMuted
                         )
 
@@ -465,6 +703,9 @@ fun FlashcardSpacedDeckView(
         } else {
             val safeQueueIndex = queueIndex.coerceIn(0, sessionQueue.lastIndex)
             val activeBlock = sessionQueue[safeQueueIndex]
+            LaunchedEffect(activeBlock.blockIndex) {
+                onFocusBlockIndex(activeBlock.blockIndex)
+            }
             val cardState = srsMap[activeBlock.blockIndex]
             val cardStatus = remember(cardState, sessionNowMillis) {
                 SpacedRepetitionEngine.statusOf(cardState, sessionNowMillis)
@@ -477,11 +718,10 @@ fun FlashcardSpacedDeckView(
             val isMastered = activeBlock.blockIndex in mastered || SpacedRepetitionEngine.isMasteredBySrs(cardState)
             val isRecallable = (activeBlock is StudyNoteBlock.OneLiner && activeBlock.hasRecallTarget) ||
                 activeBlock is StudyNoteBlock.MultiLinerCard
-            val isHiddenRecall = recallMode && isRecallable && activeBlock.blockIndex !in revealedIndices
+            val isHiddenRecall = isRecallable && activeBlock.blockIndex !in revealedIndices
 
             val cardHintText = remember(activeBlock) { extractCardHint(activeBlock) }
 
-            // Queue progress header
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -491,12 +731,11 @@ fun FlashcardSpacedDeckView(
             ) {
                 Text(
                     text = "${if (cramAll) "Cram Deck" else "SRS Queue"} • Card ${safeQueueIndex + 1} of ${sessionQueue.size}",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = TabularIndexTextStyle.copy(fontSize = 12.sp, fontWeight = FontWeight.Bold),
                     color = colors.tealDark
                 )
                 Text(
-                    text = if (recallMode) maskMode.shortLabel else "Full Study View",
+                    text = maskMode.shortLabel,
                     fontSize = 11.sp,
                     color = colors.inkMuted
                 )
@@ -512,7 +751,6 @@ fun FlashcardSpacedDeckView(
                 trackColor = colors.border.copy(alpha = 0.4f)
             )
 
-            // Active Card Body (scrollable for deep/LaTeX answers)
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -521,46 +759,13 @@ fun FlashcardSpacedDeckView(
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                if (!linkedPaperTitle.isNullOrBlank() && note.linkedPaperId != null && onOpenLinkedPaper != null) {
-                    Surface(
-                        onClick = { onOpenLinkedPaper(note.linkedPaperId) },
-                        shape = RoundedCornerShape(10.dp),
-                        color = colors.blueLight,
-                        border = BorderStroke(0.8.dp, colors.teal.copy(alpha = 0.3f)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                Icon(Icons.Default.Link, contentDescription = null, tint = colors.teal, modifier = Modifier.size(15.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "Linked Question Set: $linkedPaperTitle",
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = colors.tealDark,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Open Set →",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = colors.teal,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    }
-                }
+                LinkedPaperDeckBanner(
+                    linkedPaperId = note.linkedPaperId,
+                    linkedPaperTitle = linkedPaperTitle,
+                    onOpenLinkedPaper = onOpenLinkedPaper,
+                    colors = colors
+                )
 
-                // Individual Card SM-2 Telemetry + Hint Peek Row
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = colors.surfaceVariant.copy(alpha = 0.7f),
@@ -597,8 +802,7 @@ fun FlashcardSpacedDeckView(
                             Surface(shape = RoundedCornerShape(5.dp), color = statusBg) {
                                 Text(
                                     text = statusText,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    style = TabularIndexTextStyle.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
                                     color = statusFg,
                                     maxLines = 1,
                                     softWrap = false,
@@ -610,8 +814,7 @@ fun FlashcardSpacedDeckView(
                             Surface(shape = RoundedCornerShape(5.dp), color = colors.surface) {
                                 Text(
                                     text = String.format(Locale.US, "Ease %.2f", ease),
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                    style = TabularIndexTextStyle.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
                                     color = colors.inkMuted,
                                     maxLines = 1,
                                     softWrap = false,
@@ -622,8 +825,7 @@ fun FlashcardSpacedDeckView(
                                 Surface(shape = RoundedCornerShape(5.dp), color = colors.redLight) {
                                     Text(
                                         text = "${cardState?.lapses} lapse${if (cardState?.lapses == 1) "" else "s"}",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        style = TabularIndexTextStyle.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
                                         color = colors.red,
                                         maxLines = 1,
                                         softWrap = false,
@@ -655,7 +857,7 @@ fun FlashcardSpacedDeckView(
                                     color = colors.amber
                                 )
                             }
-                        } else if (!isHiddenRecall && recallMode && isRecallable) {
+                        } else if (!isHiddenRecall && isRecallable) {
                             TextButton(
                                 onClick = {
                                     hintVisible = false
@@ -723,7 +925,7 @@ fun FlashcardSpacedDeckView(
                         isStarred = isStarred,
                         isMastered = isMastered,
                         isHiddenRecall = isHiddenRecall,
-                        recallMode = recallMode,
+                        recallMode = true,
                         maskMode = maskMode,
                         flipPair = flipPair,
                         showTypeBadges = showTypeBadges,
@@ -750,7 +952,6 @@ fun FlashcardSpacedDeckView(
                 }
             }
 
-            // Bottom Pinned SM-2 Action & Rating Dock (all buttons >= 48dp touch target)
             Surface(
                 color = colors.surface,
                 shadowElevation = 6.dp,
@@ -901,6 +1102,84 @@ fun FlashcardSpacedDeckView(
 }
 
 @Composable
+private fun EmptyDeckFilterState(
+    colors: ExamColorPalette,
+    onResetFilters: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = "No study cards match the active filters.",
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.inkMuted,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = onResetFilters,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text("Reset Filters")
+            }
+        }
+    }
+}
+
+@Composable
+private fun LinkedPaperDeckBanner(
+    linkedPaperId: Long?,
+    linkedPaperTitle: String?,
+    onOpenLinkedPaper: ((Long) -> Unit)?,
+    colors: ExamColorPalette
+) {
+    if (!linkedPaperTitle.isNullOrBlank() && linkedPaperId != null && onOpenLinkedPaper != null) {
+        Surface(
+            onClick = { onOpenLinkedPaper(linkedPaperId) },
+            shape = RoundedCornerShape(10.dp),
+            color = colors.blueLight,
+            border = BorderStroke(0.8.dp, colors.teal.copy(alpha = 0.3f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Default.Link, contentDescription = null, tint = colors.teal, modifier = Modifier.size(15.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Linked Question Set: $linkedPaperTitle",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.tealDark,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Open Set →",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.teal,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun SrsMetricBadge(
     label: String,
     value: String,
@@ -913,8 +1192,7 @@ private fun SrsMetricBadge(
     ) {
         Text(
             text = "$label: $value",
-            fontSize = 10.5.sp,
-            fontWeight = FontWeight.Bold,
+            style = TabularIndexTextStyle.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Bold),
             color = textColor,
             maxLines = 1,
             softWrap = false,
@@ -955,8 +1233,7 @@ private fun SrsRatingActionButton(
             )
             Text(
                 text = intervalLabel,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
+                style = TabularIndexTextStyle.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
                 color = contentColor.copy(alpha = 0.85f),
                 maxLines = 1,
                 softWrap = false

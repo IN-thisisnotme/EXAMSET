@@ -1,11 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ArrowLeft,
+  ArrowRight,
   CheckCircle2,
   Eye,
+  EyeOff,
   Flame,
   Layers,
   RotateCcw,
   Shuffle,
+  Sparkles,
   Star,
 } from 'lucide-react';
 import { useTheme } from '../theme/ThemeProvider';
@@ -17,12 +21,18 @@ import {
 } from '../types/phase4';
 import { SpacedRepetitionEngine } from '../utils/spacedRepetitionEngine';
 import { LatexText } from './LatexText';
+import { RichStudyCardSections } from './RichStudyCardSections';
 
 interface FlashcardDeckViewProps {
   note: StudyNoteRecord;
   blocks: StudyNoteBlock[];
   onUpdateSrsStates: (nextStates: Record<number, FlashcardSrsState>) => void;
   onToggleBookmark: (blockIndex: number) => void;
+  activeRecall?: boolean;
+  onActiveRecallChange?: (next: boolean) => void;
+  selectedBlockIndex?: number | null;
+  onFocusBlockIndex?: (blockIndex: number) => void;
+  onToggleMastered?: (blockIndex: number) => void;
 }
 
 type StudyCardBlock = Extract<StudyNoteBlock, { kind: 'one_liner' | 'multi_liner_card' }>;
@@ -32,8 +42,31 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
   blocks,
   onUpdateSrsStates,
   onToggleBookmark,
+  activeRecall,
+  onActiveRecallChange,
+  selectedBlockIndex = null,
+  onFocusBlockIndex,
+  onToggleMastered,
 }) => {
   const { colors } = useTheme();
+  const [internalActiveRecall, setInternalActiveRecall] = useState<boolean>(false);
+  const isActiveRecall = activeRecall ?? internalActiveRecall;
+  const setActiveRecall = useCallback(
+    (next: boolean) => {
+      onActiveRecallChange?.(next);
+      if (activeRecall === undefined) {
+        setInternalActiveRecall(next);
+      }
+    },
+    [activeRecall, onActiveRecallChange]
+  );
+
+  // Browse Deck Mode states
+  const [browseIndex, setBrowseIndex] = useState<number>(0);
+  const [browseMaskAnswer, setBrowseMaskAnswer] = useState<boolean>(false);
+  const [browsePeeked, setBrowsePeeked] = useState<boolean>(false);
+
+  // Active Recall (SM-2) states
   const [cramAll, setCramAll] = useState<boolean>(false);
   const [shuffleSeed, setShuffleSeed] = useState<number>(0);
   const [reverseSides, setReverseSides] = useState<boolean>(false);
@@ -64,7 +97,43 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
     [studyCards, srsStringKeyMap]
   );
 
-  // Build / rebuild study queue when note or deck mode changes
+  const bookmarkedSet = useMemo(() => new Set(note.bookmarkedIndices || []), [note.bookmarkedIndices]);
+  const masteredSet = useMemo(() => new Set(note.masteredIndices || []), [note.masteredIndices]);
+
+  // Sync Browse index with selectedBlockIndex (Horizontal Index Strip / Navigator)
+  useEffect(() => {
+    if (isActiveRecall || studyCards.length === 0) return;
+    if (selectedBlockIndex !== null && selectedBlockIndex !== undefined) {
+      const foundIdx = studyCards.findIndex((c) => c.blockIndex === selectedBlockIndex);
+      if (foundIdx >= 0 && foundIdx !== browseIndex) {
+        setBrowseIndex(foundIdx);
+        setBrowsePeeked(false);
+      }
+    }
+  }, [selectedBlockIndex, studyCards, isActiveRecall, browseIndex]);
+
+  // Keep browseIndex clamped when studyCards count shrinks
+  useEffect(() => {
+    if (studyCards.length === 0) {
+      setBrowseIndex(0);
+    } else if (browseIndex >= studyCards.length) {
+      setBrowseIndex(studyCards.length - 1);
+    }
+  }, [studyCards.length, browseIndex]);
+
+  const goToBrowseIndex = useCallback(
+    (nextIdx: number) => {
+      if (studyCards.length === 0) return;
+      const clamped = Math.max(0, Math.min(studyCards.length - 1, nextIdx));
+      setBrowseIndex(clamped);
+      setBrowsePeeked(false);
+      const card = studyCards[clamped];
+      if (card) onFocusBlockIndex?.(card.blockIndex);
+    },
+    [studyCards, onFocusBlockIndex]
+  );
+
+  // Build / rebuild study queue when Active Recall settings change
   const rebuildQueue = useCallback(
     (useCram: boolean, seed: number) => {
       const built = SpacedRepetitionEngine.buildStudyQueue(
@@ -81,11 +150,12 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
   );
 
   useEffect(() => {
+    if (!isActiveRecall) return;
     rebuildQueue(cramAll, shuffleSeed);
     setReviewedInSession(0);
-    // Only reset session queue automatically when note id, filter mode, or shuffle changes
+    // Only reset session queue automatically when note id, recall activation, filter mode, or shuffle changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [note.id, cramAll, shuffleSeed, studyCards.length]);
+  }, [note.id, isActiveRecall, cramAll, shuffleSeed, studyCards.length]);
 
   const activeCard = queue[currentIdx] || null;
   const activeSrs = activeCard ? note.srsStates?.[activeCard.blockIndex] : undefined;
@@ -122,13 +192,27 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
     [activeCard, activeSrs, note.srsStates, onUpdateSrsStates, queue, currentIdx]
   );
 
-  // Keyboard shortcuts for fast review: Space/Enter = Flip, 1-4 = Rate
+  // Keyboard shortcuts for Browse Deck & Active Recall
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (!activeCard) return;
 
+      if (!isActiveRecall) {
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          goToBrowseIndex(browseIndex - 1);
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          goToBrowseIndex(browseIndex + 1);
+        } else if ((e.code === 'Space' || e.key === 'Enter') && browseMaskAnswer) {
+          e.preventDefault();
+          setBrowsePeeked((p) => !p);
+        }
+        return;
+      }
+
+      if (!activeCard) return;
       if (e.code === 'Space' || e.key === 'Enter') {
         e.preventDefault();
         setIsFlipped((f) => !f);
@@ -141,9 +225,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [activeCard, isFlipped, handleRate]);
-
-  const bookmarkedSet = useMemo(() => new Set(note.bookmarkedIndices || []), [note.bookmarkedIndices]);
+  }, [isActiveRecall, browseIndex, browseMaskAnswer, goToBrowseIndex, activeCard, isFlipped, handleRate]);
 
   if (studyCards.length === 0) {
     return (
@@ -156,7 +238,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
           No flashcards or recall items extracted from this note yet.
         </p>
         <p className="text-xs" style={{ color: colors.muted }}>
-          Add numbered facts (`1. **Term** -&gt; Detail`) or `Q: ... / A: ...` lines to practice with SM-2 Spaced Repetition.
+          Add numbered facts (`1. **Term** -&gt; Detail`) or `Q: ... / A: ...` lines to browse cards or practice Active Recall.
         </p>
       </div>
     );
@@ -173,7 +255,13 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
           >
             Item #{card.displayIndex} • {reverseSides ? 'Reverse Clue' : 'Front Prompt'}
           </span>
-          <div className="text-lg sm:text-xl font-bold leading-snug" style={{ color: colors.inkBold }}>
+          <div
+            className="text-lg sm:text-xl font-bold leading-snug"
+            style={{
+              fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+              color: colors.inkBold,
+            }}
+          >
             <LatexText text={prompt} />
           </div>
         </div>
@@ -199,7 +287,13 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
             </span>
           )}
         </div>
-        <div className="text-base sm:text-lg font-bold leading-snug" style={{ color: colors.inkBold }}>
+        <div
+          className="text-base sm:text-lg font-bold leading-snug"
+          style={{
+            fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+            color: colors.inkBold,
+          }}
+        >
           <LatexText text={promptTitle} />
         </div>
         {card.optionsList.length > 0 && (
@@ -215,13 +309,13 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
     );
   };
 
-  const renderCardBack = (card: StudyCardBlock) => {
+  const renderCardBack = (card: StudyCardBlock, headingText: string) => {
     if (card.kind === 'one_liner') {
       const back = reverseSides ? card.leadTerm || card.detail : card.detail;
       return (
-        <div className="space-y-2">
+        <div className="space-y-2 text-left">
           <div className="text-[0.6875rem] font-bold uppercase tracking-wider" style={{ color: colors.teal }}>
-            Active Recall Answer
+            {headingText}
           </div>
           <div className="text-sm sm:text-base leading-relaxed" style={{ color: colors.inkBold }}>
             <LatexText text={back} />
@@ -233,7 +327,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
     return (
       <div className="space-y-2.5 text-left">
         <div className="text-[0.6875rem] font-bold uppercase tracking-wider" style={{ color: colors.teal }}>
-          Answer &amp; Key Breakdown
+          {headingText}
         </div>
         {card.correctAnswer && (
           <div
@@ -243,41 +337,207 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
             Correct Answer: <LatexText text={card.correctAnswer} />
           </div>
         )}
-        {card.paragraphs.map((p, i) => (
-          <div key={i} className="text-sm leading-relaxed" style={{ color: colors.ink }}>
-            <LatexText text={p} />
-          </div>
-        ))}
-        {card.formula && (
-          <div
-            className="px-3 py-2 rounded-lg border font-mono text-xs"
-            style={{ backgroundColor: colors.blueLight, borderColor: colors.border, color: colors.inkBold }}
-          >
-            <strong className="mr-1.5">Formula:</strong>
-            <LatexText text={card.formula} />
-          </div>
-        )}
-        {card.keyTakeaway && (
-          <div
-            className="px-3 py-2 rounded-lg border text-xs"
-            style={{ backgroundColor: colors.amberLight, borderColor: colors.amber, color: colors.inkBold }}
-          >
-            <strong>Key Takeaway:</strong> <LatexText text={card.keyTakeaway} />
-          </div>
-        )}
-        {card.nestedBullets.length > 0 && (
-          <ul className="space-y-1 pl-4 list-disc text-xs" style={{ color: colors.ink }}>
-            {card.nestedBullets.map((nb, idx) => (
-              <li key={idx} style={{ marginLeft: `${(nb.level - 1) * 10}px` }}>
-                <LatexText text={nb.text} />
-              </li>
-            ))}
-          </ul>
-        )}
+        <RichStudyCardSections block={card} />
       </div>
     );
   };
 
+  // --- BROWSE DECK MODE (DEFAULT WHEN ENTERING DECK) ---
+  if (!isActiveRecall) {
+    const browseCard = studyCards[Math.max(0, Math.min(browseIndex, studyCards.length - 1))];
+    const isStarred = bookmarkedSet.has(browseCard.blockIndex);
+    const isMastered = masteredSet.has(browseCard.blockIndex);
+    const answerVisible = !browseMaskAnswer || browsePeeked;
+
+    return (
+      <div className="space-y-3.5">
+        {/* Clean Browse Header + Opt-in Active Recall Trigger */}
+        <div
+          className="p-3.5 rounded-xl border flex flex-col md:flex-row md:items-center justify-between gap-3"
+          style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+        >
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <span
+              className="px-2.5 py-1 rounded-lg border text-xs font-black font-mono tabular-nums"
+              style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
+            >
+              Browse Deck • {browseIndex + 1} / {studyCards.length}
+            </span>
+            <span className="text-[0.6875rem] font-semibold" style={{ color: colors.muted }}>
+              {deckStats.dueCount > 0
+                ? `${deckStats.dueCount} due • ${deckStats.newCount} new`
+                : `${deckStats.masteredCount}/${deckStats.totalCount} mastered`}
+            </span>
+          </div>
+
+          <div className="es-scroll-row min-w-0 max-w-full gap-1.5 text-xs">
+            <button
+              type="button"
+              onClick={() => {
+                setBrowseMaskAnswer((m) => !m);
+                setBrowsePeeked(false);
+              }}
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold whitespace-nowrap"
+              style={
+                browseMaskAnswer
+                  ? { backgroundColor: colors.amberLight, color: colors.badgeWarningText, borderColor: colors.amber }
+                  : { backgroundColor: colors.surface, color: colors.ink, borderColor: colors.border }
+              }
+            >
+              {browseMaskAnswer ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+              {browseMaskAnswer ? 'Answers Hidden' : 'Hide Answers'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setReverseSides((r) => !r)}
+              className="px-2.5 py-1.5 rounded-lg border font-bold whitespace-nowrap"
+              style={
+                reverseSides
+                  ? { backgroundColor: colors.tealLight, color: colors.tealDark, borderColor: colors.teal }
+                  : { backgroundColor: colors.surface, color: colors.ink, borderColor: colors.border }
+              }
+            >
+              {reverseSides ? 'Reverse Sides' : 'Standard Sides'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveRecall(true)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black shadow-sm whitespace-nowrap"
+              style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              Active Recall (SM-2)
+            </button>
+          </div>
+        </div>
+
+        {/* Browsable Flashcard Stage */}
+        <div
+          className="rounded-2xl border p-4 sm:p-6 space-y-4 shadow-sm"
+          style={{
+            backgroundColor: isMastered ? colors.greenLight : colors.surface,
+            borderColor: isMastered ? colors.green : isStarred ? colors.amber : colors.border,
+          }}
+        >
+          {/* Card Progress & Status Actions */}
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-mono font-bold tabular-nums" style={{ color: colors.tealDark }}>
+              Card #{browseIndex + 1} • SRS: {SpacedRepetitionEngine.statusOf(note.srsStates?.[browseCard.blockIndex])}
+            </span>
+            <div className="flex items-center gap-1.5">
+              {onToggleMastered && (
+                <button
+                  type="button"
+                  onClick={() => onToggleMastered(browseCard.blockIndex)}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg border font-bold whitespace-nowrap"
+                  style={{
+                    backgroundColor: isMastered ? colors.green : colors.surfaceVariant,
+                    borderColor: isMastered ? colors.green : colors.border,
+                    color: isMastered ? '#ffffff' : colors.ink,
+                  }}
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  {isMastered ? 'Mastered' : 'Master'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => onToggleBookmark(browseCard.blockIndex)}
+                className="flex items-center gap-1 px-2.5 py-1 rounded-lg border font-bold whitespace-nowrap"
+                style={{
+                  backgroundColor: isStarred ? colors.amberLight : colors.surfaceVariant,
+                  borderColor: isStarred ? colors.amber : colors.border,
+                  color: isStarred ? colors.badgeWarningText : colors.muted,
+                }}
+              >
+                <Star
+                  className="w-3.5 h-3.5"
+                  style={{
+                    color: isStarred ? colors.amber : colors.muted,
+                    fill: isStarred ? colors.amber : 'none',
+                  }}
+                />
+                {isStarred ? 'Starred' : 'Star'}
+              </button>
+            </div>
+          </div>
+
+          <div className="w-full h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: colors.surfaceVariant }}>
+            <div
+              className="h-full transition-all"
+              style={{
+                width: `${Math.round(((browseIndex + 1) / Math.max(1, studyCards.length)) * 100)}%`,
+                backgroundColor: colors.teal,
+              }}
+            />
+          </div>
+
+          {/* Front Prompt */}
+          <div
+            className="min-h-[110px] flex items-center justify-center p-4 rounded-xl border"
+            style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.borderLight }}
+          >
+            {renderCardFront(browseCard)}
+          </div>
+
+          {/* Answer Body or Self-Peek Gate */}
+          {answerVisible ? (
+            <div
+              className="p-4 sm:p-5 rounded-xl border"
+              style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.teal }}
+            >
+              {renderCardBack(browseCard, 'Full Breakdown & Hierarchy')}
+            </div>
+          ) : (
+            <div className="flex justify-center py-2">
+              <button
+                type="button"
+                onClick={() => setBrowsePeeked(true)}
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-black shadow-sm"
+                style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+              >
+                <Eye className="w-4 h-4" />
+                Reveal Answer (Space)
+              </button>
+            </div>
+          )}
+
+          {/* Bottom Prev / Self-Peek / Next Controls */}
+          <div className="pt-2 border-t flex items-center justify-between gap-2" style={{ borderColor: colors.borderLight }}>
+            <button
+              type="button"
+              disabled={browseIndex <= 0}
+              onClick={() => goToBrowseIndex(browseIndex - 1)}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-bold disabled:opacity-40"
+              style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Prev
+            </button>
+
+            <span className="text-[0.6875rem] font-mono tabular-nums font-semibold" style={{ color: colors.muted }}>
+              Use ← / → or Index strip
+            </span>
+
+            <button
+              type="button"
+              disabled={browseIndex >= studyCards.length - 1}
+              onClick={() => goToBrowseIndex(browseIndex + 1)}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-bold disabled:opacity-40"
+              style={{ backgroundColor: colors.tealLight, borderColor: colors.teal, color: colors.tealDark }}
+            >
+              Next
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- ACTIVE RECALL MODE (SM-2 ONLY RUNS HERE) ---
   return (
     <div className="space-y-4">
       {/* SRS Stats & Controls Header */}
@@ -286,38 +546,47 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
         style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
       >
         <div className="es-scroll-row min-w-0 max-w-full gap-2 text-xs">
+          <button
+            type="button"
+            onClick={() => setActiveRecall(false)}
+            className="flex items-center gap-1 px-2.5 py-1 rounded-lg border font-bold whitespace-nowrap"
+            style={{ backgroundColor: colors.surface, borderColor: colors.teal, color: colors.tealDark }}
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            Browse Deck
+          </button>
           <span
-            className="px-2.5 py-1 rounded-lg font-bold border"
+            className="px-2.5 py-1 rounded-lg font-bold font-mono tabular-nums border"
             style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
           >
             Total: {deckStats.totalCount}
           </span>
           <span
-            className="px-2.5 py-1 rounded-lg font-bold"
+            className="px-2.5 py-1 rounded-lg font-bold font-mono tabular-nums"
             style={{ backgroundColor: colors.redLight, color: colors.red }}
           >
             Due: {deckStats.dueCount}
           </span>
           <span
-            className="px-2.5 py-1 rounded-lg font-bold"
+            className="px-2.5 py-1 rounded-lg font-bold font-mono tabular-nums"
             style={{ backgroundColor: colors.blueLight, color: colors.inkBold }}
           >
             New: {deckStats.newCount}
           </span>
           <span
-            className="px-2.5 py-1 rounded-lg font-bold"
+            className="px-2.5 py-1 rounded-lg font-bold font-mono tabular-nums"
             style={{ backgroundColor: colors.amberLight, color: colors.amber }}
           >
             Learning: {deckStats.learningCount}
           </span>
           <span
-            className="px-2.5 py-1 rounded-lg font-bold"
+            className="px-2.5 py-1 rounded-lg font-bold font-mono tabular-nums"
             style={{ backgroundColor: colors.greenLight, color: colors.greenDark }}
           >
             Mastered: {deckStats.masteredCount}
           </span>
           {deckStats.retentionPercent > 0 && (
-            <span className="text-[0.6875rem] font-bold" style={{ color: colors.teal }}>
+            <span className="text-[0.6875rem] font-bold font-mono tabular-nums" style={{ color: colors.teal }}>
               Retention: {deckStats.retentionPercent}%
             </span>
           )}
@@ -327,7 +596,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
           <button
             type="button"
             onClick={() => setCramAll((v) => !v)}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold"
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold whitespace-nowrap"
             style={
               cramAll
                 ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText, borderColor: colors.primaryButtonBg }
@@ -341,7 +610,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
           <button
             type="button"
             onClick={() => setReverseSides((r) => !r)}
-            className="px-2.5 py-1.5 rounded-lg border font-bold"
+            className="px-2.5 py-1.5 rounded-lg border font-bold whitespace-nowrap"
             style={
               reverseSides
                 ? { backgroundColor: colors.tealLight, color: colors.tealDark, borderColor: colors.teal }
@@ -354,7 +623,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
           <button
             type="button"
             onClick={() => setShuffleSeed((s) => (s === 0 ? Date.now() : s + 1))}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold"
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold whitespace-nowrap"
             style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
           >
             <Shuffle className="w-3.5 h-3.5" />
@@ -369,7 +638,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
                   onUpdateSrsStates({});
                   setConfirmReset(false);
                 }}
-                className="px-2.5 py-1.5 rounded-lg font-bold text-white"
+                className="px-2.5 py-1.5 rounded-lg font-bold text-white whitespace-nowrap"
                 style={{ backgroundColor: colors.red }}
               >
                 Confirm Reset
@@ -377,7 +646,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmReset(false)}
-                className="px-2 py-1.5 rounded-lg border font-semibold"
+                className="px-2 py-1.5 rounded-lg border font-semibold whitespace-nowrap"
                 style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.muted }}
               >
                 Cancel
@@ -387,7 +656,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
             <button
               type="button"
               onClick={() => setConfirmReset(true)}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold"
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold whitespace-nowrap"
               style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.red }}
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -411,7 +680,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
                 : 'No cards due right now!'}
             </h4>
             <p className="text-xs mt-1" style={{ color: colors.muted }}>
-              All due and new cards in this deck are caught up. Enable Cram All to practice mastered cards early.
+              All due and new cards in this deck are caught up. Enable Cram All to practice mastered cards early, or return to Browse Deck.
             </p>
           </div>
           <div className="es-scroll-row min-w-0 max-w-full justify-center gap-2">
@@ -431,6 +700,14 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
             >
               Reload Queue
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveRecall(false)}
+              className="px-4 py-2 rounded-lg border text-xs font-bold"
+              style={{ backgroundColor: colors.surface, borderColor: colors.teal, color: colors.tealDark }}
+            >
+              Back to Browse Deck
+            </button>
           </div>
         </div>
       ) : (
@@ -440,12 +717,12 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
         >
           {/* Progress + Bookmark Bar */}
           <div className="flex items-center justify-between text-xs" style={{ color: colors.muted }}>
-            <span className="font-bold">
+            <span className="font-bold font-mono tabular-nums">
               Card {Math.min(currentIdx + 1, queue.length)} of {queue.length}
               {reviewedInSession > 0 ? ` • Reviewed: ${reviewedInSession}` : ''}
             </span>
             <div className="flex items-center gap-2">
-              <span className="text-[0.6875rem] font-mono">
+              <span className="text-[0.6875rem] font-mono tabular-nums">
                 Status: {SpacedRepetitionEngine.statusOf(activeSrs)}
               </span>
               <button
@@ -503,7 +780,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
                 className="p-4 sm:p-5 rounded-xl border"
                 style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.teal }}
               >
-                {renderCardBack(activeCard)}
+                {renderCardBack(activeCard, 'Active Recall Answer')}
               </div>
 
               {/* 4 SM-2 Rating Buttons */}
@@ -524,7 +801,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
                     style={{ backgroundColor: btn.bg, borderColor: btn.bd, color: btn.fg }}
                   >
                     <div className="text-xs font-black">{btn.label}</div>
-                    <div className="text-[0.6875rem] font-bold opacity-85 mt-0.5">
+                    <div className="text-[0.6875rem] font-bold font-mono tabular-nums opacity-85 mt-0.5">
                       Next: {intervalPreviews[btn.rating]}
                     </div>
                   </button>
