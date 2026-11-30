@@ -1580,14 +1580,14 @@ const ExamSetWorkspace: React.FC = () => {
 
       {/* Top Sticky Header */}
       <header
-        className="sticky top-0 z-40 border-b backdrop-blur-md"
+        className="sticky top-0 z-40 border-b backdrop-blur-md pt-[env(safe-area-inset-top,0px)]"
         style={{
           backgroundColor: colors.surface,
           borderColor: colors.border,
         }}
       >
         <div className="max-w-[1600px] mx-auto px-3 sm:px-5 lg:px-6">
-          <div className="flex items-center justify-between min-h-[3.5rem] py-1.5 gap-2 sm:gap-3">
+          <div className="flex items-center justify-between min-h-[3.5rem] py-1.5 gap-2 sm:gap-3 es-landscape-app-header-row">
             {/* Brand + Active Set Summary */}
             <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
               {canGoBackInApp && (
@@ -1991,6 +1991,8 @@ const ExamSetWorkspace: React.FC = () => {
               }}
               onNotify={showToast}
               registerBackHandler={registerTabBackHandler}
+              onOpenThemeModal={() => setShowThemeModal(true)}
+              onOpenFontModal={() => setShowFontModal(true)}
             />
           )}
 
@@ -2159,7 +2161,7 @@ const ExamSetWorkspace: React.FC = () => {
               key={item.id}
               type="button"
               onClick={() => navigateTab(item.id)}
-              className="min-h-[54px] flex flex-col items-center justify-center gap-0.5 text-[0.625rem] font-bold"
+              className="min-h-[54px] flex flex-col items-center justify-center gap-0.5 text-[0.625rem] font-bold es-landscape-bottom-nav-btn"
               style={{
                 color: active ? colors.teal : colors.muted,
                 backgroundColor: active ? colors.tealLight : 'transparent',
@@ -2173,7 +2175,7 @@ const ExamSetWorkspace: React.FC = () => {
         <button
           type="button"
           onClick={() => setMobileMenuOpen((o) => !o)}
-          className="min-h-[54px] flex flex-col items-center justify-center gap-0.5 text-[0.625rem] font-bold"
+          className="min-h-[54px] flex flex-col items-center justify-center gap-0.5 text-[0.625rem] font-bold es-landscape-bottom-nav-btn"
           style={{
             color: mobileMenuOpen ? colors.teal : colors.muted,
             backgroundColor: mobileMenuOpen ? colors.tealLight : 'transparent',

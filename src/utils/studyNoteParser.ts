@@ -116,6 +116,75 @@ function isStructuralBoundary(trimmed: string): boolean {
   return false;
 }
 
+export function matchMarkdownHeading(line: string): { level: number; text: string } | null {
+  const trimmed = (line || '').trim();
+  const multi = /^(#{2,4})\s*([^#\s].*)$/.exec(trimmed);
+  if (multi) {
+    const clean = cleanMarkdownDecorators(multi[2]);
+    return clean ? { level: multi[1].length, text: clean } : null;
+  }
+  const h1Spaced = /^(#)\s+(.+)$/.exec(trimmed);
+  if (h1Spaced) {
+    const clean = cleanMarkdownDecorators(h1Spaced[2]);
+    return clean ? { level: 1, text: clean } : null;
+  }
+  const h1Alpha = /^(#)([A-Za-z][A-Za-z0-9\s,&'()/:+-]{2,})$/.exec(trimmed);
+  if (h1Alpha) {
+    const clean = cleanMarkdownDecorators(h1Alpha[2]);
+    return clean ? { level: 1, text: clean } : null;
+  }
+  return null;
+}
+
+function stripDecoratorsForWordCount(text: string): string {
+  return (text || '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/\$\$|\\\[|\\\]|\$/g, ' ')
+    .replace(/\*\*\*|\*\*|__|`|~~/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function countAnswerWords(block: StudyNoteBlock): number {
+  if (block.kind === 'one_liner') {
+    const cleaned = stripDecoratorsForWordCount(block.detail);
+    return cleaned ? cleaned.split(/\s+/).filter(Boolean).length : 0;
+  }
+  if (block.kind !== 'multi_liner_card') return 0;
+
+  // Strictly count answer content after question/title (excludes block.title and optionsList).
+  const chunks: string[] = [];
+  if (block.richSections && block.richSections.length > 0) {
+    let formulaAlreadyInRich = false;
+    for (const sec of block.richSections) {
+      if (sec.kind === 'subheading' || sec.kind === 'paragraph' || sec.kind === 'bullet') {
+        chunks.push(sec.text);
+      } else if (sec.kind === 'formula') {
+        formulaAlreadyInRich = true;
+        chunks.push(sec.text);
+      } else if (sec.kind === 'callout') {
+        chunks.push(sec.label, sec.body);
+      } else if (sec.kind === 'table') {
+        chunks.push(...sec.headers);
+        for (const row of sec.rows) chunks.push(...row);
+      }
+    }
+    if (!formulaAlreadyInRich && block.formula) {
+      chunks.push(block.formula);
+    }
+  } else {
+    chunks.push(...block.paragraphs);
+    for (const nb of block.nestedBullets) chunks.push(nb.text);
+    if (block.formula) chunks.push(block.formula);
+  }
+
+  if (block.correctAnswer) chunks.push(block.correctAnswer);
+  if (block.keyTakeaway) chunks.push(block.keyTakeaway);
+
+  const combined = stripDecoratorsForWordCount(chunks.join(' '));
+  return combined ? combined.split(/\s+/).filter(Boolean).length : 0;
+}
+
 function orientPair(
   left: string,
   right: string,
@@ -604,7 +673,9 @@ export const StudyNoteParser = {
         const indent = leadingSpaces(rawLine);
         const startsNewTopLevelItem =
           indent <= 1 &&
-          (/^#{1,4}\s+/.test(t) ||
+          // [DEPRECATED 2026-11-30] Reason: Strict whitespace-after-# regex missed headings like ##Governance. Restore if: strict CommonMark spacing is required.
+          // (/^#{1,4}\s+/.test(t) ||
+          (matchMarkdownHeading(t) !== null ||
             /^(?:Q\d*|Question)\s*[:.\-]\s+/i.test(t) ||
             /^(?:\d{1,4}[.)]|[-*•‣▪])\s+/.test(t) ||
             splitDirectKeyValue(t, rule.layerOrder) !== null);
@@ -657,12 +728,13 @@ export const StudyNoteParser = {
     };
   },
 
-  extractColonHeadingOrLead(
-    line: string,
-    requireKnownForInlineBody: boolean = true
-  ): ColonHierarchySplit | null {
-    return extractColonHeadingOrLead(line, requireKnownForInlineBody);
-  },
+  // [DEPRECATED 2026-11-30] Reason: Duplicate object-literal method definition of extractColonHeadingOrLead (primary method already exists at lines 536-541), causing TS2300 under tsc --noEmit. Restore if: the primary method at lines 536-541 is ever removed.
+  // extractColonHeadingOrLead(
+  //   line: string,
+  //   requireKnownForInlineBody: boolean = true
+  // ): ColonHierarchySplit | null {
+  //   return extractColonHeadingOrLead(line, requireKnownForInlineBody);
+  // },
 
   parseBlocks(rawText: string, rule: KnowledgeFormatRule): StudyNoteBlock[] {
     const normalized = normalizeDelimiters(rawText).trim();
@@ -682,14 +754,16 @@ export const StudyNoteParser = {
         continue;
       }
 
-      // 1. Markdown Headings
-      const mdHead = /^(#{1,4})\s+(.+)$/.exec(trimmed);
+      // 1. Markdown Headings (supports ##Heading without space while guarding #1 prose tokens)
+      // [DEPRECATED 2026-11-30] Reason: Required whitespace after #, causing ##Governance to fall back to literal paragraph text. Restore if: strict CommonMark space-after-# headings are required.
+      // const mdHead = /^(#{1,4})\s+(.+)$/.exec(trimmed);
+      const mdHead = matchMarkdownHeading(trimmed);
       if (mdHead) {
         blocks.push({
           kind: 'heading',
           blockIndex: blockCounter++,
-          level: mdHead[1].length,
-          text: cleanMarkdownDecorators(mdHead[2]),
+          level: mdHead.level,
+          text: mdHead.text,
         });
         i++;
         continue;
@@ -1668,6 +1742,10 @@ export const StudyNoteParser = {
       sample,
       ...(cfg.customInstruction.trim() ? ['', 'USER CUSTOM REQUIREMENT:', cfg.customInstruction.trim()] : []),
     ].join('\n');
+  },
+
+  countAnswerWords(block: StudyNoteBlock): number {
+    return countAnswerWords(block);
   },
 };
 

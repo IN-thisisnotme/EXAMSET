@@ -12,9 +12,13 @@ import {
   Grid,
   Layers,
   Mic,
+  MoreVertical,
+  Palette,
   Plus,
   Printer,
+  SlidersHorizontal,
   Star,
+  Type,
 } from 'lucide-react';
 import { useTheme } from '../../theme/ThemeProvider';
 import { AttemptRecord, FolderItem, QuestionPaper } from '../../types/exam';
@@ -71,6 +75,8 @@ interface KnowledgeStudioTabProps {
   onSendNoteToDictation: (noteId: string) => void;
   onNotify?: (msg: string) => void;
   registerBackHandler?: (handler: (() => boolean) | null) => void;
+  onOpenThemeModal?: () => void;
+  onOpenFontModal?: () => void;
 }
 
 export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
@@ -89,6 +95,8 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
   onSendNoteToDictation,
   onNotify,
   registerBackHandler,
+  onOpenThemeModal,
+  onOpenFontModal,
 }) => {
   const { colors, isDark, scalePx } = useTheme();
   const readableAccent = isDark ? colors.inkBold : colors.tealDark;
@@ -101,6 +109,9 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
   const [maskMode, setMaskMode] = useState<ReaderMaskMode>('NONE');
   const [revealedIndices, setRevealedIndices] = useState<Record<number, boolean>>({});
   const [unitFilter, setUnitFilter] = useState<ReaderUnitFilter>('ALL');
+  const [showFilterTray, setShowFilterTray] = useState<boolean>(false);
+  const [showReaderOverflowMenu, setShowReaderOverflowMenu] = useState<boolean>(false);
+  const [isHeaderCondensed, setIsHeaderCondensed] = useState<boolean>(false);
   const [showWeakCompiler, setShowWeakCompiler] = useState<boolean>(false);
   const [showNavigator, setShowNavigator] = useState<boolean>(false);
   const [appendTargetNote, setAppendTargetNote] = useState<StudyNoteRecord | null>(null);
@@ -108,6 +119,8 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
   const [deckActiveRecall, setDeckActiveRecall] = useState<boolean>(false);
   const readerTopRef = useRef<HTMLDivElement | null>(null);
   const indexStripRef = useRef<HTMLDivElement | null>(null);
+  const readerOverflowRef = useRef<HTMLDivElement | null>(null);
+  const lastScrollYRef = useRef<number>(0);
   const programmaticScrollRef = useRef<boolean>(false);
   const scrollGuardTimerRef = useRef<number | null>(null);
 
@@ -261,6 +274,45 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
       }
     };
   }, []);
+
+  // Scroll-aware header condensation on Reader mode to maximize portrait/landscape reading height
+  useEffect(() => {
+    if (!selectedNoteId || viewMode !== 'READER') {
+      setIsHeaderCondensed(false);
+      return;
+    }
+    const onScroll = () => {
+      const y = window.scrollY || 0;
+      const delta = y - lastScrollYRef.current;
+      if (y > 140 && delta > 8) {
+        setIsHeaderCondensed(true);
+      } else if (y < 80 || delta < -12) {
+        setIsHeaderCondensed(false);
+      }
+      lastScrollYRef.current = y;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [selectedNoteId, viewMode]);
+
+  // Close Reader ⋮ overflow menu on outside pointer click or Escape
+  useEffect(() => {
+    if (!showReaderOverflowMenu) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (readerOverflowRef.current && !readerOverflowRef.current.contains(e.target as Node)) {
+        setShowReaderOverflowMenu(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowReaderOverflowMenu(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [showReaderOverflowMenu]);
 
   const handleToggleBookmark = (note: StudyNoteRecord, blockIndex: number) => {
     const cur = new Set(note.bookmarkedIndices || []);
@@ -501,20 +553,26 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
         : 0;
     const activePosDisplay = studyUnits.length > 0 ? (activePosIdx >= 0 ? activePosIdx + 1 : 1) : 0;
 
+    const activeFilterCount = (maskMode !== 'NONE' ? 1 : 0) + (unitFilter !== 'ALL' ? 1 : 0);
+
     const renderCompactIndexStrip = () => {
       if (studyUnits.length <= 1) return null;
       return (
         <div
           ref={indexStripRef}
-          className="px-2.5 py-2 rounded-xl border es-scroll-row min-w-0 max-w-full gap-1.5 items-center"
+          className="px-2.5 py-1.5 rounded-xl border es-scroll-row min-w-0 max-w-full gap-1.5 items-center"
           style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
         >
-          <span
-            className="px-2 py-0.5 rounded-md border text-[0.6875rem] font-black font-mono tabular-nums flex-shrink-0"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
+          <button
+            type="button"
+            onClick={() => setShowNavigator(true)}
+            className="min-h-[34px] px-2.5 py-1 rounded-lg border text-[0.6875rem] font-black font-mono tabular-nums flex items-center gap-1 flex-shrink-0"
+            style={{ backgroundColor: colors.navyBanner, borderColor: colors.navyBanner, color: colors.navyBannerText }}
+            title="Open Study Navigator"
           >
+            <Grid className="w-3 h-3" />
             Index ({activePosDisplay}/{studyUnits.length})
-          </span>
+          </button>
           {studyUnits.map((unit, idx) => {
             const isMastered = masteredSet.has(unit.blockIndex);
             const isStarred = bookmarkedSet.has(unit.blockIndex);
@@ -527,7 +585,9 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                 type="button"
                 data-index-block={unit.blockIndex}
                 onClick={() => jumpToBlock(unit.blockIndex)}
-                className="min-w-[28px] h-[28px] px-1.5 rounded-lg border text-[0.6875rem] font-extrabold font-mono tabular-nums flex-shrink-0 transition"
+                aria-label={`Jump to study unit ${idx + 1}`}
+                aria-current={isActive ? 'true' : undefined}
+                className="min-w-[34px] h-9 px-2 rounded-lg border text-xs font-extrabold font-mono tabular-nums flex-shrink-0 transition flex items-center justify-center"
                 style={{
                   backgroundColor: isActive
                     ? colors.teal
@@ -551,13 +611,13 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
     };
 
     return (
-      <div className="space-y-4" ref={readerTopRef}>
-        {/* Top Action Bar */}
+      <div className="space-y-3" ref={readerTopRef}>
+        {/* Unified Adaptive Reader Action Bar (uniform 36px pills, scroll-collapsible secondary row, ⋮ settings) */}
         <div
-          className="p-4 rounded-xl border flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+          className="p-3 sm:p-4 rounded-xl border flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 es-landscape-reader-bar"
           style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
         >
-          <div className="flex items-start gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => {
@@ -570,14 +630,14 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                   setHighlightedBlockIndex(null);
                 }
               }}
-              className="flex items-center gap-1 px-3 py-2 rounded-lg border text-xs font-bold flex-shrink-0"
+              className="min-h-[36px] flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold flex-shrink-0"
               style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
             >
               <ArrowLeft className="w-4 h-4" />
               {viewMode === 'FLASHCARDS' ? 'Reader' : 'Back'}
             </button>
-            <div className="min-w-0">
-              <div className="es-scroll-row min-w-0 max-w-full gap-1.5">
+            <div className="min-w-0 flex-1">
+              <div className="es-scroll-row min-w-0 max-w-full gap-1.5 es-landscape-hide">
                 <span
                   className="px-2 py-0.5 rounded-md text-[0.625rem] font-black border"
                   style={{ backgroundColor: colors.tealLight, color: readableAccent, borderColor: colors.teal }}
@@ -588,101 +648,226 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                   {(selectedNote.course || '').trim() || DEFAULT_UNCATEGORIZED_COURSE} → {selectedNote.subject}
                 </span>
               </div>
-              <h3 className="text-base sm:text-lg font-black mt-0.5 es-clamp-2" style={{ color: colors.inkBold }}>
+              <h3 className="text-sm sm:text-base font-black mt-0.5 truncate" style={{ color: colors.inkBold }}>
                 {selectedNote.title}
               </h3>
             </div>
           </div>
 
-          <div className="es-scroll-row min-w-0 max-w-full gap-1.5 text-xs">
-            <div
-              className="flex rounded-lg border p-0.5"
-              style={{ backgroundColor: colors.surface, borderColor: colors.border }}
-            >
+          <div
+            className={`flex items-center gap-1.5 text-xs flex-wrap sm:flex-nowrap justify-between lg:justify-end ${
+              isHeaderCondensed ? 'hidden sm:flex' : 'flex'
+            }`}
+          >
+            <div className="es-scroll-row min-w-0 flex-1 sm:flex-initial gap-1.5">
+              {/* List vs Deck Segmented Switcher (uniform 36px height) */}
+              <div
+                className="min-h-[36px] flex items-center rounded-lg border p-0.5 flex-shrink-0"
+                style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewMode('READER');
+                    setDeckActiveRecall(false);
+                  }}
+                  className="min-h-[30px] px-2.5 py-1 rounded-md font-bold transition whitespace-nowrap flex items-center gap-1"
+                  style={
+                    viewMode === 'READER'
+                      ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }
+                      : { color: colors.ink }
+                  }
+                >
+                  List
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewMode('FLASHCARDS');
+                    setDeckActiveRecall(false);
+                  }}
+                  className="min-h-[30px] flex items-center gap-1 px-2.5 py-1 rounded-md font-bold transition whitespace-nowrap"
+                  style={
+                    viewMode === 'FLASHCARDS'
+                      ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }
+                      : { color: colors.ink }
+                  }
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  Deck
+                </button>
+              </div>
+
+              {viewMode === 'READER' && (
+                <button
+                  type="button"
+                  onClick={() => setShowFilterTray((v) => !v)}
+                  className="min-h-[36px] flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold whitespace-nowrap flex-shrink-0"
+                  style={
+                    showFilterTray || activeFilterCount > 0
+                      ? { backgroundColor: colors.tealLight, borderColor: colors.teal, color: readableAccent }
+                      : { backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }
+                  }
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+                </button>
+              )}
+
+              {(viewMode === 'READER' || !deckActiveRecall) && (
+                <button
+                  type="button"
+                  onClick={() => setShowNavigator(true)}
+                  className="min-h-[36px] flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold whitespace-nowrap flex-shrink-0"
+                  style={{ backgroundColor: colors.surface, borderColor: colors.teal, color: readableAccent }}
+                >
+                  <Grid className="w-3.5 h-3.5" />
+                  Navigator
+                </button>
+              )}
+
+              {/* Desktop Quick Actions (tucked into ⋮ on narrow mobile / short landscape) */}
               <button
                 type="button"
-                onClick={() => {
-                  setViewMode('READER');
-                  setDeckActiveRecall(false);
-                }}
-                className="px-3 py-1.5 rounded-md font-bold transition whitespace-nowrap"
-                style={
-                  viewMode === 'READER'
-                    ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }
-                    : { color: colors.ink }
-                }
+                onClick={() => setAppendTargetNote(selectedNote)}
+                className="hidden md:flex min-h-[36px] items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold whitespace-nowrap flex-shrink-0"
+                style={{ backgroundColor: colors.tealLight, borderColor: colors.teal, color: readableAccent }}
               >
-                Study Reader
+                <FilePlus2 className="w-3.5 h-3.5" />
+                + Append
               </button>
+
               <button
                 type="button"
-                onClick={() => {
-                  setViewMode('FLASHCARDS');
-                  setDeckActiveRecall(false);
-                }}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-md font-bold transition whitespace-nowrap"
-                style={
-                  viewMode === 'FLASHCARDS'
-                    ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }
-                    : { color: colors.ink }
-                }
+                onClick={() => onSendNoteToDictation(selectedNote.id)}
+                className="hidden xl:flex min-h-[36px] items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold whitespace-nowrap flex-shrink-0"
+                style={{ backgroundColor: colors.surface, borderColor: colors.border, color: readableAccent }}
               >
-                <Layers className="w-3.5 h-3.5" />
-                Deck
+                <Mic className="w-3.5 h-3.5" />
+                Dictation
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handlePrintNote(selectedNote)}
+                className="hidden xl:flex min-h-[36px] items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold whitespace-nowrap flex-shrink-0"
+                style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Print
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onOpenEditor(selectedNote)}
+                className="hidden md:flex min-h-[36px] items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold whitespace-nowrap flex-shrink-0"
+                style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                Edit
               </button>
             </div>
 
-            {(viewMode === 'READER' || !deckActiveRecall) && (
+            {/* Reader ⋮ Overflow Menu (Font Size, Theme/Dark Mode, Append, Dictate, Print, Edit) */}
+            <div className="relative flex-shrink-0" ref={readerOverflowRef}>
               <button
                 type="button"
-                onClick={() => setShowNavigator(true)}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-lg border font-bold whitespace-nowrap"
-                style={{ backgroundColor: colors.surface, borderColor: colors.teal, color: readableAccent }}
+                onClick={() => setShowReaderOverflowMenu((v) => !v)}
+                className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg border transition"
+                style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
+                aria-label="Reader Tools & Display Settings"
+                aria-expanded={showReaderOverflowMenu}
               >
-                <Grid className="w-3.5 h-3.5" />
-                Navigator
+                <MoreVertical className="w-4 h-4" />
               </button>
-            )}
 
-            <button
-              type="button"
-              onClick={() => setAppendTargetNote(selectedNote)}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-lg border font-bold whitespace-nowrap"
-              style={{ backgroundColor: colors.tealLight, borderColor: colors.teal, color: readableAccent }}
-            >
-              <FilePlus2 className="w-3.5 h-3.5" />
-              + Append
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onSendNoteToDictation(selectedNote.id)}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-lg border font-bold whitespace-nowrap"
-              style={{ backgroundColor: colors.surface, borderColor: colors.border, color: readableAccent }}
-            >
-              <Mic className="w-3.5 h-3.5" />
-              Dictation
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handlePrintNote(selectedNote)}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-lg border font-bold whitespace-nowrap"
-              style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
-            >
-              <Printer className="w-3.5 h-3.5" />
-              Print
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onOpenEditor(selectedNote)}
-              className="flex items-center gap-1 px-3 py-1.5 rounded-lg border font-bold whitespace-nowrap"
-              style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
-            >
-              <Edit3 className="w-3.5 h-3.5" />
-              Edit
-            </button>
+              {showReaderOverflowMenu && (
+                <div
+                  className="absolute right-0 mt-1.5 w-56 rounded-xl border shadow-2xl py-1.5 z-50 text-xs"
+                  style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+                >
+                  {onOpenFontModal && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowReaderOverflowMenu(false);
+                        onOpenFontModal();
+                      }}
+                      className="w-full min-h-[38px] px-3 py-2 flex items-center gap-2.5 font-bold hover:opacity-85 text-left"
+                      style={{ color: colors.inkBold }}
+                    >
+                      <Type className="w-4 h-4 flex-shrink-0" style={{ color: colors.teal }} />
+                      Typography &amp; Font Size
+                    </button>
+                  )}
+                  {onOpenThemeModal && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowReaderOverflowMenu(false);
+                        onOpenThemeModal();
+                      }}
+                      className="w-full min-h-[38px] px-3 py-2 flex items-center gap-2.5 font-bold hover:opacity-85 text-left"
+                      style={{ color: colors.inkBold }}
+                    >
+                      <Palette className="w-4 h-4 flex-shrink-0" style={{ color: colors.teal }} />
+                      Theme &amp; {isDark ? 'Light Mode' : 'Dark Mode'}
+                    </button>
+                  )}
+                  {(onOpenFontModal || onOpenThemeModal) && (
+                    <div className="my-1 border-t" style={{ borderColor: colors.borderLight }} />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowReaderOverflowMenu(false);
+                      setAppendTargetNote(selectedNote);
+                    }}
+                    className="w-full min-h-[38px] px-3 py-2 flex items-center gap-2.5 font-bold hover:opacity-85 text-left"
+                    style={{ color: readableAccent }}
+                  >
+                    <FilePlus2 className="w-4 h-4 flex-shrink-0" />
+                    + Append Study Items
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowReaderOverflowMenu(false);
+                      onSendNoteToDictation(selectedNote.id);
+                    }}
+                    className="w-full min-h-[38px] px-3 py-2 flex items-center gap-2.5 font-bold hover:opacity-85 text-left"
+                    style={{ color: readableAccent }}
+                  >
+                    <Mic className="w-4 h-4 flex-shrink-0" />
+                    Notebook Dictation
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowReaderOverflowMenu(false);
+                      handlePrintNote(selectedNote);
+                    }}
+                    className="w-full min-h-[38px] px-3 py-2 flex items-center gap-2.5 font-bold hover:opacity-85 text-left"
+                    style={{ color: colors.inkBold }}
+                  >
+                    <Printer className="w-4 h-4 flex-shrink-0" />
+                    Print Study Sheet
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowReaderOverflowMenu(false);
+                      onOpenEditor(selectedNote);
+                    }}
+                    className="w-full min-h-[38px] px-3 py-2 flex items-center gap-2.5 font-bold hover:opacity-85 text-left"
+                    style={{ color: colors.inkBold }}
+                  >
+                    <Edit3 className="w-4 h-4 flex-shrink-0" />
+                    Edit Knowledge Set
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -703,11 +888,11 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
             />
           </div>
         ) : (
-          <div className="space-y-3.5">
-            {/* Study-First Mastery & Recall Transition Banner */}
+          <div className="space-y-3">
+            {/* Study-First Mastery & Recall Transition Banner (hidden on compact landscape to save space) */}
             {studyUnits.length > 0 && (
               <div
-                className="p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 es-landscape-hide"
                 style={{ backgroundColor: colors.surface, borderColor: colors.border }}
               >
                 <div className="flex-1 space-y-1.5">
@@ -732,7 +917,7 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                     setViewMode('FLASHCARDS');
                     setDeckActiveRecall(false);
                   }}
-                  className="px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 flex-shrink-0"
+                  className="min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-black flex items-center gap-1.5 flex-shrink-0"
                   style={{ backgroundColor: colors.teal, color: colors.onAccentText }}
                 >
                   <Layers className="w-3.5 h-3.5" />
@@ -744,67 +929,69 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
             {/* Quick Compact Horizontal Jump Strip */}
             {renderCompactIndexStrip()}
 
-            {/* Active Recall Mask & Unit Filter Controls */}
-            <div
-              className="p-3 rounded-xl border es-scroll-row min-w-0 max-w-full justify-between gap-2 text-xs"
-              style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
-            >
-              <div className="es-scroll-row min-w-0 gap-1.5">
-                <span className="font-bold mr-1 flex items-center gap-1" style={{ color: colors.inkBold }}>
-                  {maskMode === 'NONE' ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                  Mask:
-                </span>
-                {(
-                  [
-                    { id: 'NONE' as ReaderMaskMode, label: 'Show All' },
-                    { id: 'HIDE_DETAIL' as ReaderMaskMode, label: 'Hide Detail / Answer' },
-                    { id: 'HIDE_EXPLANATION' as ReaderMaskMode, label: 'Hide Takeaway / Sub-Points' },
-                    { id: 'HIDE_LEAD' as ReaderMaskMode, label: 'Reverse (Hide Lead)' },
-                  ]
-                ).map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => {
-                      setMaskMode(m.id);
-                      setRevealedIndices({});
-                    }}
-                    className="px-2.5 py-1 rounded-lg border font-bold text-[0.6875rem]"
-                    style={
-                      maskMode === m.id
-                        ? { backgroundColor: colors.teal, color: colors.onAccentText, borderColor: colors.teal }
-                        : { backgroundColor: colors.surface, color: colors.ink, borderColor: colors.border }
-                    }
-                  >
-                    {m.label}
-                  </button>
-                ))}
-              </div>
+            {/* Collapsible Active Recall Mask & Unit Filter Controls (saves ~44px by default) */}
+            {showFilterTray && (
+              <div
+                className="p-2.5 rounded-xl border es-scroll-row min-w-0 max-w-full justify-between gap-2 text-xs"
+                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+              >
+                <div className="es-scroll-row min-w-0 gap-1.5">
+                  <span className="font-bold mr-1 flex items-center gap-1 flex-shrink-0" style={{ color: colors.inkBold }}>
+                    {maskMode === 'NONE' ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                    Mask:
+                  </span>
+                  {(
+                    [
+                      { id: 'NONE' as ReaderMaskMode, label: 'Show All' },
+                      { id: 'HIDE_DETAIL' as ReaderMaskMode, label: 'Hide Detail / Answer' },
+                      { id: 'HIDE_EXPLANATION' as ReaderMaskMode, label: 'Hide Takeaway / Sub-Points' },
+                      { id: 'HIDE_LEAD' as ReaderMaskMode, label: 'Reverse (Hide Lead)' },
+                    ]
+                  ).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => {
+                        setMaskMode(m.id);
+                        setRevealedIndices({});
+                      }}
+                      className="min-h-[34px] px-2.5 py-1 rounded-lg border font-bold text-[0.6875rem] whitespace-nowrap flex-shrink-0"
+                      style={
+                        maskMode === m.id
+                          ? { backgroundColor: colors.teal, color: colors.onAccentText, borderColor: colors.teal }
+                          : { backgroundColor: colors.surface, color: colors.ink, borderColor: colors.border }
+                      }
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
 
-              <div className="es-scroll-row min-w-0 gap-1.5">
-                {(
-                  [
-                    { id: 'ALL' as ReaderUnitFilter, label: 'All' },
-                    { id: 'UNMASTERED' as ReaderUnitFilter, label: `Remaining (${Math.max(0, studyUnits.length - masteredUnitsCount)})` },
-                    { id: 'STARRED' as ReaderUnitFilter, label: `Starred (${bookmarkedSet.size})` },
-                  ]
-                ).map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => setUnitFilter(f.id)}
-                    className="px-2.5 py-1 rounded-lg border font-bold text-[0.6875rem]"
-                    style={
-                      unitFilter === f.id
-                        ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText, borderColor: colors.primaryButtonBg }
-                        : { backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }
-                    }
-                  >
-                    {f.label}
-                  </button>
-                ))}
+                <div className="es-scroll-row min-w-0 gap-1.5">
+                  {(
+                    [
+                      { id: 'ALL' as ReaderUnitFilter, label: 'All' },
+                      { id: 'UNMASTERED' as ReaderUnitFilter, label: `Remaining (${Math.max(0, studyUnits.length - masteredUnitsCount)})` },
+                      { id: 'STARRED' as ReaderUnitFilter, label: `Starred (${bookmarkedSet.size})` },
+                    ]
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setUnitFilter(f.id)}
+                      className="min-h-[34px] px-2.5 py-1 rounded-lg border font-bold text-[0.6875rem] whitespace-nowrap flex-shrink-0"
+                      style={
+                        unitFilter === f.id
+                          ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText, borderColor: colors.primaryButtonBg }
+                          : { backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }
+                      }
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Rendered Knowledge Blocks */}
             <div className="space-y-3">
@@ -999,6 +1186,16 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                     )
                 );
 
+                const answerWordCount = StudyNoteParser.countAnswerWords(block);
+                const isQaStyleCard =
+                  block.badge === 'Q & A' ||
+                  block.badge === 'Long Q&A' ||
+                  block.questionType === 'Long-Form Q&A' ||
+                  block.questionType === 'Q & A';
+                const showWordCountPill =
+                  (isQaStyleCard && answerWordCount >= 1) ||
+                  (!block.isQuestionCard && block.optionsList.length === 0 && answerWordCount >= 25);
+
                 return (
                   <div
                     key={block.blockIndex}
@@ -1050,6 +1247,22 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                               style={{ backgroundColor: colors.redLight, color: colors.red }}
                             >
                               {block.statusTag}
+                            </span>
+                          )}
+                          {!block.isQuestionCard && block.nestedBullets.length > 0 && (
+                            <span
+                              className="px-2 py-0.5 rounded text-[0.625rem] font-medium font-mono tabular-nums whitespace-nowrap flex-shrink-0"
+                              style={{ backgroundColor: colors.surfaceVariant, color: colors.inkMuted }}
+                            >
+                              {block.nestedBullets.length} sub-points
+                            </span>
+                          )}
+                          {showWordCountPill && (
+                            <span
+                              className="px-2 py-0.5 rounded text-[0.625rem] font-medium font-mono tabular-nums whitespace-nowrap flex-shrink-0"
+                              style={{ backgroundColor: colors.surfaceVariant, color: colors.inkMuted }}
+                            >
+                              ~{answerWordCount} words
                             </span>
                           )}
                         </div>

@@ -103,7 +103,7 @@ export const KnowledgeNavigatorSheet: React.FC<KnowledgeNavigatorSheetProps> = (
       >
         {/* Header */}
         <div
-          className="px-4 py-3.5 pt-[max(0.875rem,env(safe-area-inset-top))] border-b flex items-center justify-between gap-2 flex-shrink-0"
+          className="px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] border-b flex items-center justify-between gap-2 flex-shrink-0"
           style={{ borderColor: colors.border }}
         >
           <div className="min-w-0">
@@ -117,7 +117,7 @@ export const KnowledgeNavigatorSheet: React.FC<KnowledgeNavigatorSheetProps> = (
               {badgeLabel} • {studyUnits.length} Units ({masteredSet.size} Mastered)
             </p>
             {noteTitle && (
-              <p className="text-[0.625rem] truncate" style={{ color: colors.inkMuted }}>
+              <p className="text-[0.625rem] truncate es-landscape-hide" style={{ color: colors.inkMuted }}>
                 {noteTitle}
               </p>
             )}
@@ -274,7 +274,7 @@ export const KnowledgeNavigatorSheet: React.FC<KnowledgeNavigatorSheetProps> = (
 
         {/* Sticky Footer */}
         <div
-          className="px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t flex items-center justify-between gap-2 text-xs flex-shrink-0"
+          className="px-4 py-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] border-t flex items-center justify-between gap-2 text-xs flex-shrink-0"
           style={{ borderColor: colors.border, backgroundColor: colors.surfaceVariant }}
         >
           <button
@@ -283,13 +283,13 @@ export const KnowledgeNavigatorSheet: React.FC<KnowledgeNavigatorSheetProps> = (
               onScrollToTop();
               onClose();
             }}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold text-[0.6875rem] whitespace-nowrap min-h-[38px]"
+            className="flex items-center gap-1 px-3 py-1.5 rounded-lg border font-bold text-[0.6875rem] whitespace-nowrap min-h-[36px]"
             style={{ backgroundColor: colors.surface, borderColor: colors.border, color: readableAccent }}
           >
             <ArrowUp className="w-3.5 h-3.5" />
             Top of Notes
           </button>
-          <span className="text-[0.6875rem] font-semibold whitespace-nowrap" style={{ color: colors.muted }}>
+          <span className="text-[0.6875rem] font-semibold font-mono tabular-nums whitespace-nowrap" style={{ color: colors.muted }}>
             {filteredUnits.length} shown
           </span>
         </div>

@@ -105,3 +105,39 @@
     display: none !important;
   }
 }
+
+/* Compact Landscape Viewport Optimization (Mobile / Short Viewports <= 520px high) */
+@media (max-height: 520px) {
+  .es-landscape-hide {
+    display: none !important;
+  }
+
+  .es-landscape-app-header-row {
+    min-height: 2.65rem !important;
+    padding-top: 0.25rem !important;
+    padding-bottom: 0.25rem !important;
+  }
+
+  .es-landscape-reader-bar {
+    padding: 0.45rem 0.75rem !important;
+    gap: 0.5rem !important;
+  }
+
+  .es-landscape-deck-stage {
+    padding: 0.625rem 0.75rem !important;
+    gap: 0.5rem !important;
+  }
+
+  .es-landscape-deck-prompt {
+    min-height: 64px !important;
+    padding: 0.625rem !important;
+  }
+
+  .es-landscape-deck-answer {
+    padding: 0.625rem !important;
+  }
+
+  .es-landscape-bottom-nav-btn {
+    min-height: 40px !important;
+  }
+}
