@@ -361,24 +361,12 @@ fun KnowledgeBlockItemView(
                                         }
                                     }
                                     if (!block.isQuestionCard && block.optionsList.isEmpty()) {
+                                        // [DEPRECATED 2026-11-30] Reason: Inline concatenation summed both paragraphs/nestedBullets and richSections (2x inflation) and hid counts < 120 words. Restore if: reverting to raw count heuristic.
+                                        // val answerWordCount = remember(block) { ... }
                                         val answerWordCount = remember(block) {
-                                            val combined = buildString {
-                                                block.paragraphs.forEach { append(it).append(' ') }
-                                                block.nestedBullets.forEach { append(it.second).append(' ') }
-                                                block.richSections.forEach { sec ->
-                                                    when (sec) {
-                                                        is StudyNoteCardSection.Subheading -> append(sec.text).append(' ')
-                                                        is StudyNoteCardSection.Paragraph -> append(sec.text).append(' ')
-                                                        is StudyNoteCardSection.Bullet -> append(sec.text).append(' ')
-                                                        is StudyNoteCardSection.Callout -> append(sec.label).append(' ').append(sec.body).append(' ')
-                                                        else -> Unit
-                                                    }
-                                                }
-                                                append(block.keyTakeaway)
-                                            }.trim()
-                                            if (combined.isBlank()) 0 else combined.split(Regex("""\s+""")).size
+                                            StudyNoteParser.countAnswerWords(block)
                                         }
-                                        if (answerWordCount >= 120) {
+                                        if (answerWordCount > 0) {
                                             Surface(shape = RoundedCornerShape(5.dp), color = colors.surfaceVariant) {
                                                 Text(
                                                     text = "~$answerWordCount words",

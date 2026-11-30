@@ -18,21 +18,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsBottomHeight
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -65,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -174,6 +170,8 @@ fun ExamPaletteSideSheet(
     ) {
         val view = LocalView.current
         val isDark = colors.isDark
+        val layoutDirection = LocalLayoutDirection.current
+        val safePadding = rememberSideSheetSafePadding()
         SideEffect {
             val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
             WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -181,7 +179,10 @@ fun ExamPaletteSideSheet(
             window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
             window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-            window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
+            // [DEPRECATED 2026-11-30] Reason: FLAG_LAYOUT_IN_SCREEN inside Dialog suppresses bottom system-bar WindowInsets dispatch on some OEM Android builds (MIUI/HyperOS). Restore if: an OEM requires explicit full-screen layout flag.
+            // window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
+            @Suppress("DEPRECATION")
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
             @Suppress("DEPRECATION")
             window.statusBarColor = android.graphics.Color.TRANSPARENT
             @Suppress("DEPRECATION")
@@ -242,17 +243,16 @@ fun ExamPaletteSideSheet(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End))
+                    .padding(end = safePadding.calculateEndPadding(layoutDirection))
             ) {
-                // Top Header Row (respects top status bar inset)
+                // Top Header Row (respects top status bar / cutout inset with Activity fallback)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
                         .padding(
                             start = 16.dp,
                             end = 16.dp,
-                            top = if (isCompactHeight) 6.dp else 10.dp
+                            top = safePadding.calculateTopPadding() + if (isCompactHeight) 6.dp else 10.dp
                         ),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -677,9 +677,13 @@ fun ExamPaletteSideSheet(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
                                     .horizontalScroll(rememberScrollState())
-                                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                                    .padding(
+                                        start = 16.dp,
+                                        end = 16.dp,
+                                        top = if (isCompactHeight) 4.dp else 6.dp,
+                                        bottom = safePadding.calculateBottomPadding() + if (isCompactHeight) 4.dp else 6.dp
+                                    ),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -729,8 +733,7 @@ fun ExamPaletteSideSheet(
                     Spacer(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .windowInsetsBottomHeight(WindowInsets.safeDrawing)
-                            .padding(bottom = 8.dp)
+                            .height(safePadding.calculateBottomPadding() + 8.dp)
                     )
                 }
             }

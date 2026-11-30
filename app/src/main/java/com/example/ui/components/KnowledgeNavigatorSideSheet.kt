@@ -1,5 +1,8 @@
 package com.example.ui.components
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.view.ViewGroup
@@ -19,19 +22,19 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -64,10 +67,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -75,6 +81,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import com.example.model.FlashcardSrsState
 import com.example.model.FlashcardSrsStatus
 import com.example.ui.theme.ExamTheme
@@ -158,6 +165,8 @@ fun KnowledgeNavigatorSideSheet(
     ) {
         val view = LocalView.current
         val isDark = colors.isDark
+        val layoutDirection = LocalLayoutDirection.current
+        val safePadding = rememberSideSheetSafePadding()
         SideEffect {
             val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
             WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -165,7 +174,10 @@ fun KnowledgeNavigatorSideSheet(
             window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
             window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-            window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
+            // [DEPRECATED 2026-11-30] Reason: FLAG_LAYOUT_IN_SCREEN inside Dialog suppresses bottom system-bar WindowInsets dispatch on some OEM Android builds (MIUI/HyperOS). Restore if: an OEM requires explicit full-screen layout flag.
+            // window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
+            @Suppress("DEPRECATION")
+            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
             @Suppress("DEPRECATION")
             window.statusBarColor = android.graphics.Color.TRANSPARENT
             @Suppress("DEPRECATION")
@@ -223,14 +235,13 @@ fun KnowledgeNavigatorSideSheet(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End))
+                            .padding(end = safePadding.calculateEndPadding(layoutDirection))
                     ) {
-                        // Top Header (respects top status bar inset)
+                        // Top Header (respects top status bar / cutout inset with Activity fallback)
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
-                                .padding(top = if (isCompactHeight) 6.dp else 10.dp)
+                                .padding(top = safePadding.calculateTopPadding() + if (isCompactHeight) 6.dp else 10.dp)
                         ) {
                             Row(
                                 modifier = Modifier
@@ -547,8 +558,12 @@ fun KnowledgeNavigatorSideSheet(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-                                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                                        .padding(
+                                            start = 16.dp,
+                                            end = 16.dp,
+                                            top = if (isCompactHeight) 4.dp else 6.dp,
+                                            bottom = safePadding.calculateBottomPadding() + if (isCompactHeight) 4.dp else 6.dp
+                                        ),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -600,4 +615,43 @@ private fun LegendDot(color: Color, label: String, textColor: Color) {
         Spacer(modifier = Modifier.width(4.dp))
         Text(text = label, fontSize = 10.5.sp, color = textColor)
     }
+}
+
+@Composable
+internal fun rememberSideSheetSafePadding(): PaddingValues {
+    val view = LocalView.current
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val composeSafe = WindowInsets.safeDrawing.asPaddingValues()
+
+    val hostInsets = remember(view) {
+        var ctx: Context? = view.context
+        var activity: Activity? = null
+        while (ctx is ContextWrapper) {
+            if (ctx is Activity) {
+                activity = ctx
+                break
+            }
+            ctx = ctx.baseContext
+        }
+        val rootView = activity?.window?.decorView ?: view
+        ViewCompat.getRootWindowInsets(rootView)?.getInsets(
+            WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+        )
+    }
+
+    val hostTop = hostInsets?.let { with(density) { it.top.toDp() } } ?: 0.dp
+    val hostBottom = hostInsets?.let { with(density) { it.bottom.toDp() } } ?: 0.dp
+    val hostLeft = hostInsets?.let { with(density) { it.left.toDp() } } ?: 0.dp
+    val hostRight = hostInsets?.let { with(density) { it.right.toDp() } } ?: 0.dp
+
+    val hostStart = if (layoutDirection == LayoutDirection.Rtl) hostRight else hostLeft
+    val hostEnd = if (layoutDirection == LayoutDirection.Rtl) hostLeft else hostRight
+
+    return PaddingValues(
+        start = maxOf(composeSafe.calculateStartPadding(layoutDirection), hostStart),
+        top = maxOf(composeSafe.calculateTopPadding(), hostTop),
+        end = maxOf(composeSafe.calculateEndPadding(layoutDirection), hostEnd),
+        bottom = maxOf(composeSafe.calculateBottomPadding(), hostBottom)
+    )
 }

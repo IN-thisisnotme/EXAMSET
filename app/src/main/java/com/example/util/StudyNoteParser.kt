@@ -115,12 +115,12 @@ object StudyNoteParser {
                 continue
             }
 
-            // 1. Markdown Headings (#, ##, ###)
-            val mdHeadingMatch = Regex("""^(#{1,4})\s+(.+)$""").find(trimmed)
-            if (mdHeadingMatch != null) {
-                val level = mdHeadingMatch.groupValues[1].length
-                val title = cleanMarkdownDecorators(mdHeadingMatch.groupValues[2])
-                blocks.add(StudyNoteBlock.Heading(blockCounter++, level, title))
+            // 1. Markdown Headings (#, ##, ###) - supports optional whitespace when followed by letter (e.g. ##Governance)
+            // [DEPRECATED 2026-11-30] Reason: Strict Regex("""^(#{1,4})\s+(.+)$""") left glued headings like ##Governance as raw paragraphs. Restore if: requiring mandatory whitespace after #.
+            // val mdHeadingMatch = Regex("""^(#{1,4})\s+(.+)$""").find(trimmed)
+            val mdHeading = matchMarkdownHeading(trimmed)
+            if (mdHeading != null) {
+                blocks.add(StudyNoteBlock.Heading(blockCounter++, mdHeading.first, mdHeading.second))
                 i++
                 continue
             }
@@ -606,7 +606,7 @@ object StudyNoteParser {
             while (j < lines.size) {
                 val nxt = lines[j].trim()
                 if (nxt.isEmpty() ||
-                    nxt.startsWith("#") ||
+                    matchMarkdownHeading(nxt) != null ||
                     nxt.startsWith(">") ||
                     nxt.startsWith("|") ||
                     nxt.startsWith("```") ||
@@ -1784,7 +1784,9 @@ object StudyNoteParser {
     }
 
     private fun isStructuralBoundary(trimmed: String): Boolean {
-        return trimmed.startsWith("#") ||
+        // [DEPRECATED 2026-11-30] Reason: Use matchMarkdownHeading so inline #1 tags are not misread as headings. Restore if: reverting heading rule.
+        // return trimmed.startsWith("#") ||
+        return matchMarkdownHeading(trimmed) != null ||
             trimmed.startsWith("|") ||
             trimmed.startsWith(">") ||
             trimmed == "---" ||
@@ -1801,7 +1803,7 @@ object StudyNoteParser {
      * headings, dividers, the next `Q:`, or an explicit top-level `1. **Term** -> Detail` item.
      */
     private fun isExplicitQaCardBoundary(trimmed: String, indent: Int, layerOrder: KnowledgeLayerOrder): Boolean {
-        if (trimmed.startsWith("#") ||
+        if (matchMarkdownHeading(trimmed) != null ||
             trimmed == "---" ||
             trimmed == "***" ||
             trimmed.startsWith("```") ||
@@ -2024,6 +2026,81 @@ object StudyNoteParser {
             (t.startsWith("$") && t.endsWith("$") && t.count { it == '$' } == 2)
         if (isPureDelimitedMath) return true
         return t.contains("=") && t.length <= 90 && !t.contains("http") && !t.contains(". ")
+    }
+
+    fun matchMarkdownHeading(line: String): Pair<Int, String>? {
+        val t = line.trim()
+        if (!t.startsWith("#")) return null
+        val match = Regex("""^(#{1,4})(?:\s+(.+)|([A-Za-z\p{L}].*))$""").find(t) ?: return null
+        val level = match.groupValues[1].length
+        val rawTitle = match.groupValues[2].ifBlank { match.groupValues[3] }
+        val cleanTitle = cleanMarkdownDecorators(rawTitle)
+        if (cleanTitle.isBlank()) return null
+        return level to cleanTitle
+    }
+
+    private fun stripFormattingForWordCount(raw: String): String {
+        if (raw.isBlank()) return ""
+        return raw
+            .replace(Regex("""\[([^\]]+)\]\([^)]+\)"""), "$1")
+            .replace("$$", " ")
+            .replace("\\[", " ")
+            .replace("\\]", " ")
+            .replace("\\(", " ")
+            .replace("\\)", " ")
+            .replace("$", " ")
+            .replace("***", "")
+            .replace("**", "")
+            .replace("__", "")
+            .replace("`", "")
+            .replace(Regex("""(?<!\S)\*(?=\S)|(?<=\S)\*(?!\S)"""), "")
+            .replace(Regex("""\s+"""), " ")
+            .trim()
+    }
+
+    fun countAnswerWords(block: StudyNoteBlock.MultiLinerCard): Int {
+        val parts = mutableListOf<String>()
+        if (block.richSections.isNotEmpty()) {
+            // Canonical path: richSections already mirrors paragraphs, nestedBullets, and formula when populated.
+            block.richSections.forEach { sec ->
+                when (sec) {
+                    is StudyNoteCardSection.Subheading -> parts.add(sec.text)
+                    is StudyNoteCardSection.Paragraph -> parts.add(sec.text)
+                    is StudyNoteCardSection.Bullet -> parts.add(sec.text)
+                    is StudyNoteCardSection.Callout -> {
+                        parts.add(sec.label)
+                        parts.add(sec.body)
+                    }
+                    is StudyNoteCardSection.Formula -> parts.add(sec.text)
+                    is StudyNoteCardSection.Table -> {
+                        parts.addAll(sec.headers)
+                        sec.rows.forEach { row -> parts.addAll(row) }
+                    }
+                }
+            }
+        } else {
+            parts.addAll(block.paragraphs)
+            block.nestedBullets.forEach { parts.add(it.second) }
+            if (block.formula.isNotBlank()) parts.add(block.formula)
+        }
+        if (block.correctAnswer.isNotBlank()) parts.add(block.correctAnswer)
+        if (block.keyTakeaway.isNotBlank()) parts.add(block.keyTakeaway)
+
+        val cleaned = stripFormattingForWordCount(parts.joinToString(" "))
+        return if (cleaned.isBlank()) 0 else cleaned.split(Regex("""\s+""")).count { it.isNotBlank() }
+    }
+
+    fun countAnswerWords(block: StudyNoteBlock): Int {
+        val text = when (block) {
+            is StudyNoteBlock.MultiLinerCard -> return countAnswerWords(block)
+            is StudyNoteBlock.OneLiner -> block.detail
+            is StudyNoteBlock.Paragraph -> block.text
+            is StudyNoteBlock.Callout -> "${block.label} ${block.body}"
+            is StudyNoteBlock.Table -> (block.headers + block.rows.flatten()).joinToString(" ")
+            is StudyNoteBlock.Heading -> ""
+        }
+        val cleaned = stripFormattingForWordCount(text)
+        return if (cleaned.isBlank()) 0 else cleaned.split(Regex("""\s+""")).count { it.isNotBlank() }
     }
 
     private fun cleanMarkdownDecorators(text: String): String {
@@ -2333,7 +2410,9 @@ object StudyNoteParser {
                 val t = rawLine.trim()
                 val indent = rawLine.indexOfFirst { !it.isWhitespace() }.let { if (it == -1) 0 else it }
                 val startsNewTopLevelItem = indent <= 1 && (
-                    Regex("""^(?:#{1,4})\s+""").containsMatchIn(t) ||
+                    // [DEPRECATED 2026-11-30] Reason: Support glued ##Heading boundaries during append splitting. Restore if: strict space required.
+                    // Regex("""^(?:#{1,4})\s+""").containsMatchIn(t) ||
+                    matchMarkdownHeading(t) != null ||
                     Regex("""^(?:Q\d*|Question)\s*[:.\-]\s+""", RegexOption.IGNORE_CASE).containsMatchIn(t) ||
                     Regex("""^(?:\d{1,4}[.)]|[-*•‣▪])\s+""").containsMatchIn(t) ||
                     splitDirectKeyValue(t, rule.layerOrder) != null
