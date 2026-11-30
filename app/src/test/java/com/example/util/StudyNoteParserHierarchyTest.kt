@@ -28,6 +28,14 @@ class StudyNoteParserHierarchyTest {
         assertEquals("Way Forward", inlineStructural.label)
         assertEquals("Focus on community-based preparedness.", inlineStructural.body)
 
+        val slashStructural = StudyNoteParser.extractColonHeadingOrLead(
+            "Conclusion / Way Forward: Document and validate indigenous knowledge."
+        )
+        assertNotNull(slashStructural)
+        assertFalse(slashStructural!!.isStandaloneHeading)
+        assertEquals("Conclusion / Way Forward", slashStructural.label)
+        assertEquals("Document and validate indigenous knowledge.", slashStructural.body)
+
         val bulletLead = StudyNoteParser.extractColonHeadingOrLead(
             "National Disaster Management Authority (NDMA): Chaired by the Prime Minister.",
             requireKnownForInlineBody = false

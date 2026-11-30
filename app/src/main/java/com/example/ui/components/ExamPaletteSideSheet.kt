@@ -1,11 +1,10 @@
 package com.example.ui.components
 
+import android.graphics.drawable.ColorDrawable
+import android.os.Build
+import android.view.ViewGroup
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,24 +31,22 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.TableChart
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -61,6 +57,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,6 +65,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,6 +73,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import com.example.model.McqQuestion
 import com.example.ui.theme.ExamTheme
 
@@ -162,6 +163,8 @@ fun ExamPaletteSideSheet(
         questions.count { !visitedQuestions.contains(it.num) }
     }
 
+    val readableAccent = if (colors.isDark) colors.inkBold else colors.tealDark
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -169,6 +172,30 @@ fun ExamPaletteSideSheet(
             decorFitsSystemWindows = false
         )
     ) {
+        val view = LocalView.current
+        val isDark = colors.isDark
+        SideEffect {
+            val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+            window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+            window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+            window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
+            @Suppress("DEPRECATION")
+            window.statusBarColor = android.graphics.Color.TRANSPARENT
+            @Suppress("DEPRECATION")
+            window.navigationBarColor = android.graphics.Color.TRANSPARENT
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                window.isNavigationBarContrastEnforced = false
+                window.isStatusBarContrastEnforced = false
+            }
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = !isDark
+            controller.isAppearanceLightNavigationBars = !isDark
+            ViewCompat.requestApplyInsets(view)
+        }
+
         Box(
             modifier = modifier
                 .fillMaxSize()
@@ -186,9 +213,9 @@ fun ExamPaletteSideSheet(
                 )
         )
 
-        // Slide-out panel aligned to the right edge with full safeDrawing vertical+end insets
+        // Slide-out panel aligned to the right edge with full edge-to-edge safeDrawing insets
         Surface(
-            shape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp),
+            shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp),
             color = colors.surface,
             border = BorderStroke(1.dp, colors.border),
             shadowElevation = 16.dp,
@@ -215,16 +242,18 @@ fun ExamPaletteSideSheet(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .windowInsetsPadding(
-                        WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.End)
-                    )
-                    .padding(vertical = if (isCompactHeight) 6.dp else 10.dp)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End))
             ) {
-                // Top Header Row
+                // Top Header Row (respects top status bar inset)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                        .padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = if (isCompactHeight) 6.dp else 10.dp
+                        ),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -247,7 +276,7 @@ fun ExamPaletteSideSheet(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = if (isCbtMode) "Exam Question Palette" else "Question Navigator",
-                                fontSize = 15.sp,
+                                fontSize = 15.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.inkBold,
                                 maxLines = 1,
@@ -416,7 +445,7 @@ fun ExamPaletteSideSheet(
                                 label = { Text("All ($totalCount)", fontSize = 11.sp, maxLines = 1, softWrap = false) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = colors.teal.copy(alpha = 0.15f),
-                                    selectedLabelColor = colors.tealDark
+                                    selectedLabelColor = readableAccent
                                 )
                             )
                         }
@@ -637,45 +666,72 @@ fun ExamPaletteSideSheet(
                     }
                 }
 
-                // Footer Quick-Jump Actions (Master Mode)
-                if (!isCbtMode) {
-                    HorizontalDivider(color = colors.border, thickness = 0.6.dp)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 2.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                // Footer Quick-Jump Actions (Master Mode) or bottom safe padding (CBT Mode)
+                if (!isCbtMode && (onScrollToTop != null || onScrollToAnswerKey != null)) {
+                    Surface(
+                        color = colors.surfaceElevated,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        if (onScrollToTop != null) {
-                            TextButton(
-                                onClick = {
-                                    onScrollToTop()
-                                    onDismiss()
-                                },
-                                modifier = Modifier.heightIn(min = 48.dp)
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            HorizontalDivider(color = colors.border, thickness = 0.7.dp)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Default.KeyboardArrowUp, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.teal)
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Top", fontSize = 12.sp, color = colors.teal, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
-                            }
-                        }
+                                if (onScrollToTop != null) {
+                                    TextButton(
+                                        onClick = {
+                                            onScrollToTop()
+                                            onDismiss()
+                                        },
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.KeyboardArrowUp,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(15.dp),
+                                            tint = if (colors.isDark) colors.green else colors.teal
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = "Top",
+                                            fontSize = 12.5.sp,
+                                            color = if (colors.isDark) colors.inkBold else colors.teal,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
 
-                        if (onScrollToAnswerKey != null) {
-                            TextButton(
-                                onClick = {
-                                    onScrollToAnswerKey()
-                                    onDismiss()
-                                },
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) {
-                                Icon(Icons.Default.TableChart, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.inkBold)
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Answer Key", fontSize = 12.sp, color = colors.inkBold, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                                if (onScrollToAnswerKey != null) {
+                                    TextButton(
+                                        onClick = {
+                                            onScrollToAnswerKey()
+                                            onDismiss()
+                                        },
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
+                                        Icon(Icons.Default.TableChart, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.inkBold)
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Answer Key", fontSize = 12.5.sp, color = colors.inkBold, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+                                    }
+                                }
                             }
                         }
                     }
+                } else {
+                    Spacer(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .windowInsetsBottomHeight(WindowInsets.safeDrawing)
+                            .padding(bottom = 8.dp)
+                    )
                 }
             }
             }

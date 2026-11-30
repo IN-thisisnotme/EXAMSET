@@ -88,31 +88,31 @@ fun KnowledgeBlockItemView(
     onToggleMastered: (() -> Unit)?
 ) {
     val colors = ExamTheme.colors
+    val readableAccent = if (colors.isDark) colors.inkBold else colors.tealDark
 
     when (block) {
         is StudyNoteBlock.Heading -> {
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = colors.tealLight.copy(alpha = 0.6f),
-                border = BorderStroke(0.7.dp, colors.teal.copy(alpha = 0.35f)),
+            val trimmedHeading = block.text.trim()
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(top = 8.dp, bottom = 2.dp)
                     .testTag("knowledge_block_${block.blockIndex}")
             ) {
-                Row(modifier = Modifier.height(IntrinsicSize.Min)) {
-                    Box(
-                        modifier = Modifier
-                            .width(4.dp)
-                            .fillMaxHeight()
-                            .background(colors.teal)
-                    )
-                    Text(
-                        text = block.text,
-                        fontFamily = PlusJakartaFontFamily,
-                        fontSize = if (block.level <= 2) 15.5.sp else 14.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = colors.tealDark,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                Text(
+                    text = trimmedHeading,
+                    fontFamily = PlusJakartaFontFamily,
+                    fontSize = if (block.level <= 2) 17.sp else 15.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = colors.inkBold,
+                    textDecoration = if (trimmedHeading.endsWith(":")) TextDecoration.Underline else null,
+                    lineHeight = 23.sp
+                )
+                if (block.level <= 2) {
+                    Spacer(modifier = Modifier.height(5.dp))
+                    HorizontalDivider(
+                        color = colors.teal.copy(alpha = 0.35f),
+                        thickness = 1.dp
                     )
                 }
             }
@@ -150,17 +150,18 @@ fun KnowledgeBlockItemView(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(6.dp),
-                        color = colors.navyBanner.copy(alpha = 0.1f),
+                        color = if (colors.isDark) colors.surfaceVariant else colors.navyBanner.copy(alpha = 0.1f),
+                        border = if (colors.isDark) BorderStroke(0.6.dp, colors.border) else null,
                         modifier = Modifier.padding(top = 2.dp)
                     ) {
                         Text(
                             text = block.displayIndex,
-                            style = TabularIndexTextStyle.copy(fontSize = 11.sp),
-                            color = colors.navyBanner,
+                            style = TabularIndexTextStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                            color = if (colors.isDark) colors.inkBold else colors.navyBanner,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
-                    Spacer(modifier = Modifier.width(10.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         if (showTypeBadges) {
                             Surface(
@@ -180,7 +181,7 @@ fun KnowledgeBlockItemView(
                         if (lead.isNotBlank()) {
                             LatexText(
                                 text = lead,
-                                fontSize = 13.5.sp,
+                                fontSize = 14.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.inkBold
                             )
@@ -201,13 +202,13 @@ fun KnowledgeBlockItemView(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(Icons.Default.Visibility, contentDescription = null, tint = colors.tealDark, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Default.Visibility, contentDescription = null, tint = readableAccent, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = if (effectiveFlip) "Tap to reveal key term / concept" else "Tap to reveal answer / fact detail",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = colors.tealDark
+                                        color = readableAccent
                                     )
                                 }
                             }
@@ -252,7 +253,7 @@ fun KnowledgeBlockItemView(
             val statusColor = when {
                 isIncorrectStatus -> colors.red
                 isSkippedStatus -> colors.amber
-                else -> colors.tealDark
+                else -> readableAccent
             }
             val statusBg = when {
                 isIncorrectStatus -> colors.redLight
@@ -282,33 +283,35 @@ fun KnowledgeBlockItemView(
                     .testTag("knowledge_block_${block.blockIndex}")
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    // Card Header Row
-                    Row(
+                    // Card Header: Compact top index + metadata strip, followed by full-width title aligned with body
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .then(if (onToggleExpand != null) Modifier.clickable { onToggleExpand() } else Modifier),
-                        verticalAlignment = Alignment.Top
+                            .then(if (onToggleExpand != null) Modifier.clickable { onToggleExpand() } else Modifier)
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(7.dp),
-                            color = if (block.isQuestionCard) colors.navyBanner else colors.teal.copy(alpha = 0.14f),
-                            modifier = Modifier.padding(top = 2.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = block.displayIndex,
-                                style = TabularIndexTextStyle.copy(fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold),
-                                color = if (block.isQuestionCard) colors.navyBannerText else colors.tealDark,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column(modifier = Modifier.weight(1f)) {
+                            Surface(
+                                shape = RoundedCornerShape(7.dp),
+                                color = if (block.isQuestionCard) colors.navyBanner else colors.surfaceVariant,
+                                border = if (block.isQuestionCard) null else BorderStroke(0.8.dp, colors.teal.copy(alpha = 0.45f))
+                            ) {
+                                Text(
+                                    text = block.displayIndex,
+                                    style = TabularIndexTextStyle.copy(fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold),
+                                    color = if (block.isQuestionCard) colors.navyBannerText else colors.inkBold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+
                             if (showTypeBadges) {
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Row(
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState())
-                                        .padding(bottom = 5.dp),
+                                        .weight(1f)
+                                        .horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -316,13 +319,13 @@ fun KnowledgeBlockItemView(
                                     Surface(
                                         shape = RoundedCornerShape(5.dp),
                                         color = colors.blueLight,
-                                        border = BorderStroke(0.6.dp, colors.teal.copy(alpha = 0.3f))
+                                        border = BorderStroke(0.6.dp, colors.teal.copy(alpha = 0.35f))
                                     ) {
                                         Text(
                                             text = displayType,
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = colors.tealDark,
+                                            color = readableAccent,
                                             maxLines = 1,
                                             softWrap = false,
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -389,58 +392,64 @@ fun KnowledgeBlockItemView(
                                         }
                                     }
                                 }
+                            } else {
+                                Spacer(modifier = Modifier.weight(1f))
                             }
 
-                            if (!effectiveFlip) {
-                                LatexText(
-                                    text = block.title,
-                                    fontSize = 15.sp,
-                                    fontWeight = if (block.isQuestionCard) FontWeight.SemiBold else FontWeight.Bold,
-                                    color = colors.inkBold,
-                                    lineHeight = 22.sp
-                                )
-                            } else {
-                                val reverseClue = when {
-                                    block.correctAnswer.isNotBlank() && block.keyTakeaway.isNotBlank() ->
-                                        "Answer: ${block.correctAnswer}\nTakeaway: ${block.keyTakeaway.take(320)}${if (block.keyTakeaway.length > 320) "…" else ""}"
-                                    block.correctAnswer.isNotBlank() -> "Answer: ${block.correctAnswer}"
-                                    block.paragraphs.isNotEmpty() -> block.paragraphs.first()
-                                    block.nestedBullets.isNotEmpty() -> block.nestedBullets.joinToString("\n• ", prefix = "• ") { it.second }
-                                    else -> "Clue: Recall the concept title"
-                                }
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = colors.blueLight.copy(alpha = 0.65f),
-                                    border = BorderStroke(0.7.dp, colors.teal.copy(alpha = 0.35f)),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(modifier = Modifier.padding(10.dp)) {
-                                        Text(
-                                            text = "CLUE / KEY ANSWER",
-                                            fontSize = 9.5.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = colors.tealDark,
-                                            letterSpacing = 0.5.sp
-                                        )
-                                        Spacer(modifier = Modifier.height(3.dp))
-                                        LatexText(
-                                            text = reverseClue,
-                                            fontSize = 13.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = colors.inkBold,
-                                            lineHeight = 19.sp
-                                        )
-                                    }
+                            if (onToggleExpand != null) {
+                                IconButton(onClick = onToggleExpand, modifier = Modifier.size(48.dp)) {
+                                    Icon(
+                                        imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                        contentDescription = if (isExpanded) "Collapse card" else "Expand card",
+                                        tint = colors.inkMuted
+                                    )
                                 }
                             }
                         }
-                        if (onToggleExpand != null) {
-                            IconButton(onClick = onToggleExpand, modifier = Modifier.size(48.dp)) {
-                                Icon(
-                                    imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                    contentDescription = if (isExpanded) "Collapse card" else "Expand card",
-                                    tint = colors.inkMuted
-                                )
+
+                        Spacer(modifier = Modifier.height(7.dp))
+
+                        if (!effectiveFlip) {
+                            LatexText(
+                                text = block.title,
+                                fontSize = 15.5.sp,
+                                fontWeight = if (block.isQuestionCard) FontWeight.SemiBold else FontWeight.Bold,
+                                color = colors.inkBold,
+                                lineHeight = 22.5.sp,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        } else {
+                            val reverseClue = when {
+                                block.correctAnswer.isNotBlank() && block.keyTakeaway.isNotBlank() ->
+                                    "Answer: ${block.correctAnswer}\nTakeaway: ${block.keyTakeaway.take(320)}${if (block.keyTakeaway.length > 320) "…" else ""}"
+                                block.correctAnswer.isNotBlank() -> "Answer: ${block.correctAnswer}"
+                                block.paragraphs.isNotEmpty() -> block.paragraphs.first()
+                                block.nestedBullets.isNotEmpty() -> block.nestedBullets.joinToString("\n• ", prefix = "• ") { it.second }
+                                else -> "Clue: Recall the concept title"
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = colors.blueLight.copy(alpha = 0.65f),
+                                border = BorderStroke(0.7.dp, colors.teal.copy(alpha = 0.35f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(10.dp)) {
+                                    Text(
+                                        text = "CLUE / KEY ANSWER",
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = readableAccent,
+                                        letterSpacing = 0.5.sp
+                                    )
+                                    Spacer(modifier = Modifier.height(3.dp))
+                                    LatexText(
+                                        text = reverseClue,
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.inkBold,
+                                        lineHeight = 19.sp
+                                    )
+                                }
                             }
                         }
                     }
@@ -607,7 +616,7 @@ fun KnowledgeBlockItemView(
                                     Icon(
                                         imageVector = Icons.Default.Visibility,
                                         contentDescription = null,
-                                        tint = colors.tealDark,
+                                        tint = readableAccent,
                                         modifier = Modifier.size(17.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -615,7 +624,7 @@ fun KnowledgeBlockItemView(
                                         text = revealHint,
                                         fontSize = 12.5.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = colors.tealDark
+                                        color = readableAccent
                                     )
                                 }
                             }
@@ -751,7 +760,7 @@ fun KnowledgeBlockItemView(
                                             text = "KEY TAKEAWAY & SOLUTION",
                                             fontSize = 10.sp,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = colors.tealDark,
+                                            color = readableAccent,
                                             letterSpacing = 0.4.sp
                                         )
                                         val cleanTakeawayLines = block.keyTakeaway
@@ -760,12 +769,45 @@ fun KnowledgeBlockItemView(
                                             .map { it.trim() }
                                             .filter { it.isNotBlank() }
                                         cleanTakeawayLines.forEach { line ->
-                                            LatexText(
-                                                text = line,
-                                                fontSize = 12.5.sp,
-                                                color = colors.ink,
-                                                lineHeight = 18.5.sp
-                                            )
+                                            val lineColon = remember(line) {
+                                                StudyNoteParser.extractColonHeadingOrLead(line, requireKnownForInlineBody = false)
+                                            }
+                                            if (lineColon != null && !lineColon.label.contains("$")) {
+                                                if (lineColon.isStandaloneHeading) {
+                                                    Text(
+                                                        text = "${lineColon.label.trim().removeSuffix(":")}:",
+                                                        fontFamily = PlusJakartaFontFamily,
+                                                        fontSize = 14.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        textDecoration = TextDecoration.Underline,
+                                                        color = colors.inkBold,
+                                                        lineHeight = 20.sp
+                                                    )
+                                                } else {
+                                                    val annotated = remember(lineColon, colors.inkBold, colors.ink, colors.surfaceVariant) {
+                                                        buildColonLeadAnnotatedString(
+                                                            label = lineColon.label,
+                                                            body = lineColon.body,
+                                                            labelColor = colors.inkBold,
+                                                            underlineLabel = true,
+                                                            labelFontWeight = FontWeight.Bold,
+                                                            labelFontSize = 13.5.sp,
+                                                            bodyColor = colors.ink,
+                                                            bodyFontSize = 12.5.sp,
+                                                            codeBg = colors.surfaceVariant,
+                                                            useHeadingFontForLabel = true
+                                                        )
+                                                    }
+                                                    Text(text = annotated, lineHeight = 19.sp)
+                                                }
+                                            } else {
+                                                LatexText(
+                                                    text = line,
+                                                    fontSize = 12.5.sp,
+                                                    color = colors.ink,
+                                                    lineHeight = 18.5.sp
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -876,35 +918,21 @@ fun KnowledgeBlockItemView(
 private fun SubheadingBanner(
     label: String,
     colors: ExamColorPalette,
-    topPadding: androidx.compose.ui.unit.Dp = 8.dp
+    topPadding: androidx.compose.ui.unit.Dp = 10.dp
 ) {
     val cleanLabel = label.trim().removeSuffix(":")
-    Surface(
-        shape = RoundedCornerShape(7.dp),
-        color = colors.tealLight.copy(alpha = 0.5f),
+    Text(
+        text = "$cleanLabel:",
+        fontFamily = PlusJakartaFontFamily,
+        fontSize = 16.sp,
+        fontWeight = FontWeight.Bold,
+        textDecoration = TextDecoration.Underline,
+        color = colors.inkBold,
+        lineHeight = 22.5.sp,
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = topPadding, bottom = 3.dp)
-    ) {
-        Row(modifier = Modifier.height(IntrinsicSize.Min)) {
-            Box(
-                modifier = Modifier
-                    .width(3.5.dp)
-                    .fillMaxHeight()
-                    .background(colors.teal)
-            )
-            Text(
-                text = "$cleanLabel:",
-                fontFamily = PlusJakartaFontFamily,
-                fontSize = 13.5.sp,
-                fontWeight = FontWeight.Bold,
-                textDecoration = TextDecoration.Underline,
-                color = colors.tealDark,
-                lineHeight = 19.sp,
-                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-            )
-        }
-    }
+    )
 }
 
 @Composable
@@ -922,43 +950,55 @@ private fun HierarchyParagraphView(
         return
     }
 
-    val colonSplit = remember(trimmedPara) {
-        StudyNoteParser.extractColonHeadingOrLead(trimmedPara, requireKnownForInlineBody = true)
+    val lines = remember(text) {
+        text.lines().map { it.trim() }.filter { it.isNotEmpty() }
     }
+    if (lines.isEmpty()) return
 
-    if (colonSplit != null && colonSplit.isStandaloneHeading) {
-        SubheadingBanner(
-            label = colonSplit.label,
-            colors = colors,
-            topPadding = topPadding
-        )
-    } else if (colonSplit != null && !colonSplit.label.contains("$")) {
-        val styledInline = remember(colonSplit, colors.tealDark, colors.ink, colors.surfaceVariant) {
-            buildColonLeadAnnotatedString(
-                label = colonSplit.label,
-                body = colonSplit.body,
-                labelColor = colors.tealDark,
-                underlineLabel = true,
-                labelFontWeight = FontWeight.Bold,
-                bodyColor = colors.ink,
-                bodyFontSize = 13.5.sp,
-                codeBg = colors.surfaceVariant,
-                useHeadingFontForLabel = true
-            )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = topPadding),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        lines.forEach { line ->
+            val colonSplit = remember(line) {
+                StudyNoteParser.extractColonHeadingOrLead(line, requireKnownForInlineBody = false)
+            }
+            if (colonSplit != null && colonSplit.isStandaloneHeading) {
+                SubheadingBanner(
+                    label = colonSplit.label,
+                    colors = colors,
+                    topPadding = 2.dp
+                )
+            } else if (colonSplit != null && !colonSplit.label.contains("$")) {
+                val styledInline = remember(colonSplit, colors.inkBold, colors.ink, colors.surfaceVariant) {
+                    buildColonLeadAnnotatedString(
+                        label = colonSplit.label,
+                        body = colonSplit.body,
+                        labelColor = colors.inkBold,
+                        underlineLabel = true,
+                        labelFontWeight = FontWeight.Bold,
+                        labelFontSize = 15.sp,
+                        bodyColor = colors.ink,
+                        bodyFontSize = 13.5.sp,
+                        codeBg = colors.surfaceVariant,
+                        useHeadingFontForLabel = true
+                    )
+                }
+                Text(
+                    text = styledInline,
+                    lineHeight = 22.sp
+                )
+            } else {
+                LatexText(
+                    text = line,
+                    fontSize = 13.5.sp,
+                    color = colors.ink,
+                    lineHeight = 21.sp
+                )
+            }
         }
-        Text(
-            text = styledInline,
-            lineHeight = 21.sp,
-            modifier = Modifier.padding(top = topPadding)
-        )
-    } else {
-        LatexText(
-            text = text,
-            fontSize = 13.5.sp,
-            color = colors.ink,
-            lineHeight = 21.sp,
-            modifier = Modifier.padding(top = topPadding)
-        )
     }
 }
 
@@ -972,7 +1012,7 @@ private fun HierarchyBulletRow(
     val bulletLead = remember(text) {
         val t = text.trim()
         val split = StudyNoteParser.extractColonHeadingOrLead(t, requireKnownForInlineBody = false)
-        if (split != null && split.body.isNotBlank() && !split.label.contains("$")) split else null
+        if (split != null && !split.label.contains("$")) split else null
     }
 
     Row(
@@ -986,25 +1026,37 @@ private fun HierarchyBulletRow(
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             color = colors.teal,
-            modifier = Modifier.padding(end = 7.dp, top = 1.dp)
+            modifier = Modifier.padding(end = 7.dp, top = 2.dp)
         )
-        if (bulletLead != null) {
+        if (bulletLead != null && bulletLead.isStandaloneHeading) {
+            Text(
+                text = "${bulletLead.label.trim().removeSuffix(":")}:",
+                fontFamily = PlusJakartaFontFamily,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Bold,
+                textDecoration = TextDecoration.Underline,
+                color = colors.inkBold,
+                lineHeight = 20.5.sp,
+                modifier = Modifier.weight(1f)
+            )
+        } else if (bulletLead != null && bulletLead.body.isNotBlank()) {
             val annotated = remember(bulletLead, colors.inkBold, colors.ink, colors.surfaceVariant) {
                 buildColonLeadAnnotatedString(
                     label = bulletLead.label,
                     body = bulletLead.body,
                     labelColor = colors.inkBold,
-                    underlineLabel = false,
+                    underlineLabel = true,
                     labelFontWeight = FontWeight.Bold,
+                    labelFontSize = 14.5.sp,
                     bodyColor = colors.ink,
                     bodyFontSize = 13.sp,
                     codeBg = colors.surfaceVariant,
-                    useHeadingFontForLabel = false
+                    useHeadingFontForLabel = true
                 )
             }
             Text(
                 text = annotated,
-                lineHeight = 19.5.sp,
+                lineHeight = 20.5.sp,
                 modifier = Modifier.weight(1f)
             )
         } else {
@@ -1028,7 +1080,8 @@ private fun buildColonLeadAnnotatedString(
     bodyColor: Color,
     bodyFontSize: TextUnit,
     codeBg: Color,
-    useHeadingFontForLabel: Boolean
+    useHeadingFontForLabel: Boolean,
+    labelFontSize: TextUnit = bodyFontSize
 ): AnnotatedString {
     val bodyClean = runCatching { LatexHelper.normalizeLatexAndMarkdown(body) }.getOrDefault(body)
     val bodyAnnotated = runCatching {
@@ -1070,7 +1123,7 @@ private fun buildColonLeadAnnotatedString(
                 color = labelColor,
                 fontFamily = if (useHeadingFontForLabel) PlusJakartaFontFamily else InterFontFamily,
                 fontWeight = labelFontWeight,
-                fontSize = bodyFontSize,
+                fontSize = labelFontSize,
                 textDecoration = if (underlineLabel) TextDecoration.Underline else null
             ),
             start = labelStart,
@@ -1113,7 +1166,7 @@ private fun SemanticCalloutCard(
     val labelColor = when (tone) {
         CalloutTone.AMBER -> colors.badgeWarningText
         CalloutTone.RED -> colors.badgeDangerText
-        CalloutTone.TEAL -> colors.tealDark
+        CalloutTone.TEAL -> if (colors.isDark) colors.inkBold else colors.tealDark
     }
     val icon = when (tone) {
         CalloutTone.AMBER -> Icons.Default.Lightbulb
@@ -1172,6 +1225,7 @@ private fun CardFormulaBox(
     colors: ExamColorPalette,
     showBadge: Boolean
 ) {
+    val formulaInk = if (colors.isDark) colors.inkBold else colors.tealDark
     Surface(
         shape = RoundedCornerShape(8.dp),
         color = colors.blueLight,
@@ -1184,15 +1238,15 @@ private fun CardFormulaBox(
                     text = "FORMULA",
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = colors.tealDark,
+                    color = formulaInk,
                     letterSpacing = 0.4.sp
                 )
                 Spacer(modifier = Modifier.height(2.dp))
             }
             if (MathFormulaParser.has2DMath(formula)) {
-                MathFormulaView(formula = formula, color = colors.tealDark, fontSize = 14.sp)
+                MathFormulaView(formula = formula, color = formulaInk, fontSize = 14.sp)
             } else {
-                LatexText(text = formula, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.tealDark)
+                LatexText(text = formula, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = formulaInk)
             }
         }
     }

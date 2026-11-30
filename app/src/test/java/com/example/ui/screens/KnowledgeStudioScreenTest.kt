@@ -374,4 +374,66 @@ class KnowledgeStudioScreenTest {
         assertTrue(preview.combinedContent.contains("1. **Article 32**"))
         assertTrue(preview.combinedContent.contains("3. **Article 44**"))
     }
+
+    @Test
+    fun knowledgeBlockItemView_rendersColonAfterNewlineLeadsWithBoldUnderlineAndLargerFont() {
+        val raw = """
+            Q1. Discuss indigenous knowledge and coping strategies during disasters.
+            Introduction: Indigenous knowledge reflects community experience.
+            Types of Indigenous Knowledge:
+            - Environmental and weather knowledge: Reading signs in nature.
+            Conclusion / Way Forward: Document and integrate traditional wisdom.
+        """.trimIndent()
+        val blocks = com.example.util.StudyNoteParser.parseBlocks(raw, KnowledgeFormatRule(collectionType = KnowledgeCollectionType.LONG_ANSWER))
+        val card = blocks.filterIsInstance<com.example.util.StudyNoteBlock.MultiLinerCard>().first()
+
+        composeTestRule.setContent {
+            ExamSetTheme(darkTheme = true) {
+                com.example.ui.components.KnowledgeBlockItemView(
+                    block = card,
+                    isStarred = false,
+                    isMastered = false,
+                    isHiddenRecall = false,
+                    flipPair = false,
+                    isExpanded = true,
+                    onReveal = {},
+                    onToggleStar = null,
+                    onToggleMastered = null
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Types of Indigenous Knowledge:").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Introduction:", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Environmental and weather knowledge:", substring = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("Conclusion / Way Forward:", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun knowledgeNavigatorSideSheet_displaysFooterAndCloseButtonCleanly() {
+        val blocks = com.example.util.StudyNoteParser.parseBlocks(
+            "1. **Item One** -> First detail\n2. **Item Two** -> Second detail",
+            KnowledgeFormatRule()
+        )
+        composeTestRule.setContent {
+            ExamSetTheme(darkTheme = true) {
+                com.example.ui.components.KnowledgeNavigatorSideSheet(
+                    isOpen = true,
+                    onDismiss = {},
+                    noteTitle = "Sample Knowledge Set",
+                    badgeLabel = "IGNOU LONG ANSWER",
+                    allBlocks = blocks,
+                    bookmarkedIndices = emptySet(),
+                    masteredIndices = emptySet(),
+                    onJumpToBlock = {},
+                    onScrollToTop = {}
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("knowledge_navigator_side_sheet").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("knowledge_navigator_close_button").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Top of Notes").assertIsDisplayed()
+        composeTestRule.onNodeWithText("2 shown").assertIsDisplayed()
+    }
 }

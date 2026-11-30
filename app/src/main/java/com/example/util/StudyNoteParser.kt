@@ -1896,7 +1896,7 @@ object StudyNoteParser {
     }
 
     private val structuralLabelRegex = Regex(
-        """^(?:Introduction|Background|Historical Background|Context|Overview|Definition|Meaning|Concept|Objectives?|Features?|Characteristics|Principles?|Scope|Structure|Architecture|Framework|Institutional Framework|Institutional Mechanism|Constitutional Provisions?|Statutory Basis|Legal Framework|National Level|State Level|District Level|Local Level|Role of [^:]+|Functions?|Powers?|Methodology|Mechanism|Components?|Dimensions?|Impact|Significance|Importance|Applications?|Advantages?|Benefits?|Limitations?|Challenges?|Issues?|Gaps?|Criticism|Critical Appraisal|Critical Evaluation|Evaluation|Analysis|Conclusion|Way Forward|Recommendations?|Key Takeaways?|Summary|Examples?)$""",
+        """^(?:Introduction|Background|Historical Background|Context|Overview|Definition|Meaning|Concept|Objectives?|Features?|Characteristics|Principles?|Scope|Structure|Architecture|Framework|Institutional Framework|Institutional Mechanism|Constitutional Provisions?|Statutory Basis|Legal Framework|National Level|State Level|District Level|Local Level|Role of [^:]+|Functions?|Powers?|Methodology|Mechanism|Components?|Dimensions?|Impact|Significance|Importance|Applications?|Advantages?|Benefits?|Limitations?|Challenges?|Issues?|Gaps?|Criticism|Critical Appraisal|Critical Evaluation|Evaluation|Analysis|Conclusion|Way Forward|Recommendations?|Key Takeaways?|Summary|Examples?)(?:\s*/\s*(?:Introduction|Background|Overview|Significance|Importance|Advantages?|Benefits?|Limitations?|Challenges?|Issues?|Criticism|Evaluation|Analysis|Conclusion|Way Forward|Recommendations?|Key Takeaways?|Summary|Examples?))?$""",
         RegexOption.IGNORE_CASE
     )
 
@@ -2149,7 +2149,7 @@ object StudyNoteParser {
                                 when (sec) {
                                     is StudyNoteCardSection.Subheading -> {
                                         closeListIfOpen()
-                                        append("<div style='margin:10px 0 4px 0;padding-left:8px;border-left:3px solid #0D9488;font-weight:700;text-decoration:underline;color:#0F766E;'>${formatRichHtml(sec.text)}:</div>")
+                                        append("<div style='margin:12px 0 4px 0;font-size:15.5px;font-weight:700;text-decoration:underline;color:#0F172A;'>${formatRichHtml(sec.text)}:</div>")
                                     }
                                     is StudyNoteCardSection.Paragraph -> {
                                         closeListIfOpen()

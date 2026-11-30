@@ -1,5 +1,9 @@
 package com.example.ui.components
 
+import android.graphics.drawable.ColorDrawable
+import android.os.Build
+import android.view.ViewGroup
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -16,7 +20,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,6 +56,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,6 +64,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,6 +72,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import com.example.model.FlashcardSrsState
 import com.example.model.FlashcardSrsStatus
 import com.example.ui.theme.ExamTheme
@@ -139,6 +147,8 @@ fun KnowledgeNavigatorSideSheet(
         }
     }
 
+    val readableAccent = if (colors.isDark) colors.inkBold else colors.tealDark
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -146,6 +156,30 @@ fun KnowledgeNavigatorSideSheet(
             decorFitsSystemWindows = false
         )
     ) {
+        val view = LocalView.current
+        val isDark = colors.isDark
+        SideEffect {
+            val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+            window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+            window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+            window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
+            @Suppress("DEPRECATION")
+            window.statusBarColor = android.graphics.Color.TRANSPARENT
+            @Suppress("DEPRECATION")
+            window.navigationBarColor = android.graphics.Color.TRANSPARENT
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                window.isNavigationBarContrastEnforced = false
+                window.isStatusBarContrastEnforced = false
+            }
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = !isDark
+            controller.isAppearanceLightNavigationBars = !isDark
+            ViewCompat.requestApplyInsets(view)
+        }
+
         Box(
             modifier = modifier
                 .fillMaxSize()
@@ -163,7 +197,7 @@ fun KnowledgeNavigatorSideSheet(
             )
 
             Surface(
-                shape = RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp),
+                shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp),
                 color = colors.surface,
                 border = BorderStroke(1.dp, colors.border),
                 shadowElevation = 16.dp,
@@ -189,77 +223,81 @@ fun KnowledgeNavigatorSideSheet(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .windowInsetsPadding(
-                                WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.End)
-                            )
-                            .padding(vertical = if (isCompactHeight) 6.dp else 10.dp)
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End))
                     ) {
-                        // Top Header
-                        Row(
+                        // Top Header (respects top status bar inset)
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                                .padding(top = if (isCompactHeight) 6.dp else 10.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = colors.teal.copy(alpha = 0.15f),
-                                        modifier = Modifier.size(28.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                imageVector = Icons.Default.GridView,
-                                                contentDescription = null,
-                                                tint = colors.teal,
-                                                modifier = Modifier.size(15.dp)
-                                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = colors.teal.copy(alpha = 0.15f),
+                                            modifier = Modifier.size(28.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = Icons.Default.GridView,
+                                                    contentDescription = null,
+                                                    tint = colors.teal,
+                                                    modifier = Modifier.size(15.dp)
+                                                )
+                                            }
                                         }
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = "Study Navigator",
+                                            fontSize = 15.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = colors.inkBold
+                                        )
                                     }
-                                    Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "Study Navigator",
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = colors.inkBold
+                                        text = "${studyUnits.size} Units • ${masteredIndices.size} Mastered • $badgeLabel",
+                                        fontSize = 11.5.sp,
+                                        color = colors.inkMuted,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(start = 36.dp, top = 2.dp)
                                     )
                                 }
+
+                                IconButton(
+                                    onClick = onDismiss,
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("knowledge_navigator_close_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Close Navigator",
+                                        tint = colors.inkMuted
+                                    )
+                                }
+                            }
+
+                            if (noteTitle.isNotBlank()) {
                                 Text(
-                                    text = "$badgeLabel • ${studyUnits.size} Units (${masteredIndices.size} Mastered)",
+                                    text = noteTitle,
                                     fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = colors.inkMuted,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(start = 36.dp)
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 3.dp)
                                 )
                             }
-
-                            IconButton(
-                                onClick = onDismiss,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("knowledge_navigator_close_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = "Close Navigator",
-                                    tint = colors.inkMuted
-                                )
-                            }
-                        }
-
-                        if (noteTitle.isNotBlank()) {
-                            Text(
-                                text = noteTitle,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = colors.inkMuted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
-                            )
                         }
 
                         Spacer(modifier = Modifier.height(6.dp))
@@ -316,7 +354,7 @@ fun KnowledgeNavigatorSideSheet(
                                                 text = hdr.text,
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = colors.tealDark,
+                                                color = readableAccent,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -343,7 +381,7 @@ fun KnowledgeNavigatorSideSheet(
                                     label = { Text("All (${studyUnits.size})", fontSize = 11.sp, maxLines = 1, softWrap = false) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = colors.tealLight,
-                                        selectedLabelColor = colors.tealDark
+                                        selectedLabelColor = readableAccent
                                     )
                                 )
                             }
@@ -354,7 +392,7 @@ fun KnowledgeNavigatorSideSheet(
                                     label = { Text("Unmastered ($unmasteredCount)", fontSize = 11.sp, maxLines = 1, softWrap = false) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = colors.blueLight,
-                                        selectedLabelColor = colors.tealDark
+                                        selectedLabelColor = readableAccent
                                     )
                                 )
                             }
@@ -377,7 +415,7 @@ fun KnowledgeNavigatorSideSheet(
                                         label = { Text("SRS Due (${dueBlockIndices.size})", fontSize = 11.sp, maxLines = 1, softWrap = false) },
                                         colors = FilterChipDefaults.filterChipColors(
                                             selectedContainerColor = Color(0xFF7C3AED).copy(alpha = 0.16f),
-                                            selectedLabelColor = Color(0xFF6D28D9)
+                                            selectedLabelColor = if (colors.isDark) Color(0xFFC4B5FD) else Color(0xFF6D28D9)
                                         )
                                     )
                                 }
@@ -500,35 +538,49 @@ fun KnowledgeNavigatorSideSheet(
                             }
                         }
 
-                        HorizontalDivider(color = colors.border, thickness = 0.6.dp)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 2.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        Surface(
+                            color = colors.surfaceElevated,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            TextButton(
-                                onClick = {
-                                    onScrollToTop()
-                                    onDismiss()
-                                },
-                                modifier = Modifier.heightIn(min = 48.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.KeyboardArrowUp,
-                                    contentDescription = null,
-                                    tint = colors.teal,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text("Top of Notes", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.teal)
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                HorizontalDivider(color = colors.border, thickness = 0.7.dp)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    TextButton(
+                                        onClick = {
+                                            onScrollToTop()
+                                            onDismiss()
+                                        },
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.KeyboardArrowUp,
+                                            contentDescription = null,
+                                            tint = if (colors.isDark) colors.green else colors.teal,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(
+                                            text = "Top of Notes",
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (colors.isDark) colors.inkBold else colors.teal
+                                        )
+                                    }
+                                    Text(
+                                        text = "${filteredUnits.size} shown",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = colors.inkMuted
+                                    )
+                                }
                             }
-                            Text(
-                                text = "${filteredUnits.size} shown",
-                                fontSize = 11.sp,
-                                color = colors.inkMuted
-                            )
                         }
                     }
                 }
