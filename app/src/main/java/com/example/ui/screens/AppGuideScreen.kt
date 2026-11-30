@@ -71,6 +71,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,6 +82,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.components.RouteScrollMemoryStore
+import com.example.ui.components.rememberRouteLazyListState
 import com.example.ui.theme.ExamTheme
 
 enum class AppGuideCategory(val label: String) {
@@ -284,11 +287,12 @@ private val APP_GUIDE_CATALOG: List<AppGuideEntry> = listOf(
 fun AppGuideScreen(
     onDismiss: () -> Unit,
     onNavigateDestination: (GuideDestination) -> Unit,
+    scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() },
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
-    var searchQuery by remember { mutableStateOf("") }
-    var selectedCategory by remember { mutableStateOf(AppGuideCategory.ALL) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var selectedCategory by rememberSaveable { mutableStateOf(AppGuideCategory.ALL) }
     var expandedCardIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     BackHandler { onDismiss() }
@@ -488,7 +492,14 @@ fun AppGuideScreen(
                     }
                 }
             } else {
+                val guideListState = rememberRouteLazyListState(
+                    memory = scrollMemory,
+                    routeKey = "overlay:app_guide",
+                    itemKeys = remember(filteredEntries) { filteredEntries.map { it.id } },
+                    filterSignature = "$searchQuery|${selectedCategory.name}"
+                )
                 LazyColumn(
+                    state = guideListState,
                     modifier = Modifier
                         .fillMaxSize()
                         .widthIn(max = 760.dp),

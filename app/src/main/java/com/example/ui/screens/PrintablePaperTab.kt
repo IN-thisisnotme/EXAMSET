@@ -64,6 +64,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -71,7 +72,10 @@ import androidx.compose.ui.viewinterop.AndroidView
 import android.webkit.WebView
 import com.example.ui.components.AuthenticOmrSheetView
 import com.example.ui.components.ExportDestinationPreviewCard
+import com.example.ui.components.RouteScrollMemoryStore
 import com.example.ui.components.SavedExportResultBanner
+import com.example.ui.components.rememberRouteLazyListState
+import com.example.ui.components.rememberRouteScrollState
 import com.example.model.ExamConfig
 import com.example.model.OmrGeometry
 import com.example.model.PrintMode
@@ -89,13 +93,14 @@ fun PrintablePaperTab(
     paper: QuestionPaper,
     config: ExamConfig,
     onOpenConfig: () -> Unit,
+    scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() },
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val colors = ExamTheme.colors
 
     // Preview Mode: 0 = Question Paper, 1 = A4 OMR Sheet, 2 = Master Booklet, 3 = Live Print HTML
-    var previewMode by remember {
+    var previewMode by rememberSaveable(paper.metadata.id) {
         mutableIntStateOf(
             when (config.printMode) {
                 PrintMode.OMR_ONLY -> 1
@@ -355,12 +360,16 @@ fun PrintablePaperTab(
         contentAlignment = Alignment.TopCenter
     ) {
         val isShortLandscape = maxHeight < 480.dp
+        val shortLandscapeScroll = rememberRouteScrollState(
+            memory = scrollMemory,
+            routeKey = "tab:print_short:${paper.metadata.id}"
+        )
 
         Column(
             modifier = Modifier
                 .widthIn(max = 880.dp)
                 .fillMaxSize()
-                .then(if (isShortLandscape) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                .then(if (isShortLandscape) Modifier.verticalScroll(shortLandscapeScroll) else Modifier)
                 .padding(horizontal = 16.dp)
         ) {
         // Quick Action Bar
@@ -727,7 +736,13 @@ fun PrintablePaperTab(
                     CompositionLocalProvider(
                         LocalDensity provides Density(density = baseDensity.density, fontScale = 1.0f)
                     ) {
+                    val a4ListState = rememberRouteLazyListState(
+                        memory = scrollMemory,
+                        routeKey = "tab:print_a4:${paper.metadata.id}",
+                        filterSignature = "${previewMode}"
+                    )
                     LazyColumn(
+                        state = a4ListState,
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(14.dp),

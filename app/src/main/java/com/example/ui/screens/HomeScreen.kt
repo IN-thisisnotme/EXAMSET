@@ -127,9 +127,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -172,9 +174,12 @@ import com.example.ui.components.PrintConfigDialog
 import com.example.ui.components.PsychometricAnalysisDialog
 import com.example.data.AppFontScaleMode
 import com.example.ui.components.FontSizeSelectorDialog
+import com.example.ui.components.RouteScrollMemoryStore
 import com.example.ui.components.SavedPapersDialog
 import com.example.ui.components.StudentHistoricalAnalysisDialog
 import com.example.ui.components.SubjectFolderDialog
+import com.example.ui.components.rememberRouteLazyListState
+import com.example.ui.components.rememberRouteScrollState
 import com.example.ui.components.rememberStableSafeDrawingTopDp
 import com.example.ui.theme.ExamTheme
 
@@ -231,7 +236,7 @@ fun HomeScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
-    val masterListState = rememberLazyListState()
+    var masterScrollToTopTrigger by remember { mutableIntStateOf(0) }
 
     var showInputSheet by remember { mutableStateOf(false) }
     var creationTargetFolderId by remember { mutableStateOf<String?>(null) }
@@ -247,7 +252,7 @@ fun HomeScreen(
     var showTopBarOverflowMenu by remember { mutableStateOf(false) }
     var selectedSubjectFolder by remember { mutableStateOf<String?>(null) }
     var showConfirmExitDialog by remember { mutableStateOf(false) }
-    var rootKnowledgeSearchQuery by remember { mutableStateOf("") }
+    var rootKnowledgeSearchQuery by rememberSaveable { mutableStateOf("") }
     var lastBackPressTime by remember { mutableStateOf(0L) }
 
     // Accidental Back Navigation Prevention
@@ -939,9 +944,7 @@ fun HomeScreen(
                                 selected = isSelected,
                                 onClick = {
                                     if (selectedTab == index && index == 1) {
-                                        coroutineScope.launch {
-                                            masterListState.animateScrollToItem(0)
-                                        }
+                                        masterScrollToTopTrigger++
                                     } else {
                                         viewModel.selectTab(index)
                                     }
@@ -1188,11 +1191,13 @@ fun HomeScreen(
                             viewModel.showBrainLab ||
                             viewModel.showStudyPlanner ||
                             viewModel.showHeadwordInboxOverlay ||
-                            showRootKnowledgeLibrary
+                            showRootKnowledgeLibrary,
+                        scrollMemory = viewModel.routeScrollMemory
                     )
                     1 -> MasterViewTab(
                         viewModel = viewModel,
-                        listState = masterListState
+                        scrollMemory = viewModel.routeScrollMemory,
+                        scrollToTopTrigger = masterScrollToTopTrigger
                     )
                     2 -> if (isLoadingPaper && (paper == null || (currentPaperEntityId != null && paper.id != currentPaperEntityId))) {
                         PaperLoadingPlaceholder(title = "Student Test Series")
@@ -1241,7 +1246,8 @@ fun HomeScreen(
                             questionTimesFlow = viewModel.currentQuestionTimes,
                             onActiveQuestionChanged = { viewModel.onActiveExamQuestionChanged(it) },
                             cbtFontScaleStep = viewModel.cbtFontScaleStep.collectAsState().value,
-                            onSetCbtFontScaleStep = { viewModel.setCbtFontScaleStep(it) }
+                            onSetCbtFontScaleStep = { viewModel.setCbtFontScaleStep(it) },
+                            scrollMemory = viewModel.routeScrollMemory
                         )
                 } else {
                     val lastPaperForPlaceholder = viewModel.lastOpenedPaper.collectAsState().value
@@ -1259,7 +1265,8 @@ fun HomeScreen(
                     PrintablePaperTab(
                         paper = paper,
                         config = examConfig,
-                        onOpenConfig = { showPrintDialog = true }
+                        onOpenConfig = { showPrintDialog = true },
+                        scrollMemory = viewModel.routeScrollMemory
                     )
                 } else {
                     val lastPaperForPlaceholder = viewModel.lastOpenedPaper.collectAsState().value
@@ -1277,7 +1284,8 @@ fun HomeScreen(
                     onNavigateToTests = { viewModel.selectTab(2) },
                     onNavigateToPrint = { viewModel.selectTab(3) },
                     onEditMetadata = { viewModel.openEditMetadataOverlay() },
-                    onScanOmr = { showOmrScannerDialog = true }
+                    onScanOmr = { showOmrScannerDialog = true },
+                    scrollMemory = viewModel.routeScrollMemory
                 )
                 5 -> PromptGeneratorTab(
                     viewModel = viewModel,
@@ -1292,12 +1300,14 @@ fun HomeScreen(
                     },
                     onOpenVocabularyHub = { lang ->
                         viewModel.openVocabularyHub(lang)
-                    }
+                    },
+                    scrollMemory = viewModel.routeScrollMemory
                 )
                 6 -> ShareSystemTab(
                     viewModel = viewModel,
                     onNavigateToMaster = { viewModel.selectTab(1) },
-                    onOpenPsychometrics = { showPsychometricDialog = true }
+                    onOpenPsychometrics = { showPsychometricDialog = true },
+                    scrollMemory = viewModel.routeScrollMemory
                 )
                 7 -> VoicePracticeScreen(
                     folders = folders,
@@ -1309,7 +1319,8 @@ fun HomeScreen(
                     onLogStudySeconds = { secs -> viewModel.recordStudySeconds(secs) },
                     onParsePaper = { entity -> viewModel.parsePaperForVoicePractice(entity) },
                     embeddedInTab = true,
-                    onDismiss = { viewModel.selectTab(0) }
+                    onDismiss = { viewModel.selectTab(0) },
+                    scrollMemory = viewModel.routeScrollMemory
                 )
             }
             }
@@ -1331,9 +1342,7 @@ fun HomeScreen(
                                 selected = isSelected,
                                 onClick = {
                                     if (selectedTab == index && index == 1) {
-                                        coroutineScope.launch {
-                                            masterListState.animateScrollToItem(0)
-                                        }
+                                        masterScrollToTopTrigger++
                                     } else {
                                         viewModel.selectTab(index)
                                     }
@@ -1757,7 +1766,14 @@ fun HomeScreen(
                 }
 
                 val linkedPaperTitles = remember(savedPapers) { savedPapers.associate { it.id to it.title } }
+                val rootKnowledgeRouteKey = "knowledge_root:${selectedKnowledgeCourse ?: "ALL"}:${selectedKnowledgeSubject ?: "ALL"}"
+                val rootKnowledgeListState = rememberRouteLazyListState(
+                    memory = viewModel.routeScrollMemory,
+                    routeKey = rootKnowledgeRouteKey,
+                    filterSignature = rootKnowledgeSearchQuery
+                )
                 LazyColumn(
+                    state = rootKnowledgeListState,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 16.dp),
@@ -1863,7 +1879,8 @@ fun HomeScreen(
                 onGenerateMcqDraft = { note -> viewModel.openMcqDraftFromKnowledgeSet(note) },
                 onOpenFontSize = { showFontSizeDialog = true },
                 onOpenThemePalette = { showThemePaletteDialog = true },
-                onDismiss = { viewModel.closeKnowledgeReader() }
+                onDismiss = { viewModel.closeKnowledgeReader() },
+                scrollMemory = viewModel.routeScrollMemory
             )
         }
     }
@@ -1985,7 +2002,8 @@ fun HomeScreen(
             },
             onClearLanguageCategorizationExclusions = { language ->
                 viewModel.clearLanguageCategorizationExclusions(language)
-            }
+            },
+            scrollMemory = viewModel.routeScrollMemory
         )
 
         if (showHeadwordInboxDialog) {
@@ -2334,7 +2352,8 @@ fun HomeScreen(
             onOpenBrainCalmBreak = {
                 viewModel.closeStudyPlanner()
                 viewModel.openBrainLab(com.example.model.BrainLabActivity.GUIDED_BREATHING)
-            }
+            },
+            scrollMemory = viewModel.routeScrollMemory
         )
     }
 
@@ -2368,7 +2387,8 @@ fun HomeScreen(
                     }
                     GuideDestination.BRAIN_LAB -> viewModel.openBrainLab()
                 }
-            }
+            },
+            scrollMemory = viewModel.routeScrollMemory
         )
     }
 
@@ -2376,7 +2396,8 @@ fun HomeScreen(
         BrainLabScreen(
             viewModel = viewModel,
             initialActivity = viewModel.brainLabInitialActivity,
-            onDismiss = { viewModel.closeBrainLab() }
+            onDismiss = { viewModel.closeBrainLab() },
+            scrollMemory = viewModel.routeScrollMemory
         )
     }
 
@@ -2390,7 +2411,8 @@ fun HomeScreen(
             onSelectFontScaleMode = { mode -> viewModel.setFontScaleMode(mode) },
             onLogStudySeconds = { secs -> viewModel.recordStudySeconds(secs) },
             onParsePaper = { entity -> viewModel.parsePaperForVoicePractice(entity) },
-            onDismiss = { viewModel.closeVoicePractice() }
+            onDismiss = { viewModel.closeVoicePractice() },
+            scrollMemory = viewModel.routeScrollMemory
         )
     }
     }
@@ -2405,15 +2427,17 @@ private fun EmptyStateView(
     onPickFile: () -> Unit,
     onOpenSavedPapers: () -> Unit,
     onLoadSample: (Int) -> Unit,
-    onOpenSubject: (String) -> Unit
+    onOpenSubject: (String) -> Unit,
+    scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() }
 ) {
     val colors = ExamTheme.colors
     val savedPapersCount = savedPapers.size
-    
+    val emptyStateScroll = rememberRouteScrollState(memory = scrollMemory, routeKey = "home_empty_state")
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(emptyStateScroll)
             .padding(vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = if (savedPapersCount > 0) Arrangement.Top else Arrangement.Center

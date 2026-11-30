@@ -61,6 +61,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.MainViewModel
+import com.example.ui.components.RouteScrollMemoryStore
+import com.example.ui.components.rememberRouteLazyListState
 import com.example.ui.theme.ExamTheme
 import kotlinx.coroutines.launch
 
@@ -69,6 +71,7 @@ fun ShareSystemTab(
     viewModel: MainViewModel,
     onNavigateToMaster: () -> Unit,
     onOpenPsychometrics: () -> Unit = {},
+    scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() },
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
@@ -173,7 +176,13 @@ fun ShareSystemTab(
         )
     }
 
+    val shareListState = rememberRouteLazyListState(
+        memory = scrollMemory,
+        routeKey = "tab:share"
+    )
+
     LazyColumn(
+        state = shareListState,
         modifier = modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp),

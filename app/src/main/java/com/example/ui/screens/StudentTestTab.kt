@@ -113,7 +113,11 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.example.ui.components.RouteScrollMemoryStore
+import com.example.ui.components.rememberRouteLazyGridState
+import com.example.ui.components.rememberRouteLazyListState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -216,6 +220,7 @@ fun StudentTestTab(
     onActiveQuestionChanged: (Int?) -> Unit = {},
     cbtFontScaleStep: Int = 0,
     onSetCbtFontScaleStep: (Int) -> Unit = {},
+    scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() },
     modifier: Modifier = Modifier
 ) {
     val positiveMarks = remember(config.positiveMarks, paper.metadata.positiveMarks) {
@@ -233,7 +238,7 @@ fun StudentTestTab(
 
     var showHistoryDialog by remember { mutableStateOf(false) }
     var showHistoricalAnalyticsDialog by remember { mutableStateOf(false) }
-    var examInterfaceMode by remember { mutableStateOf(ExamInterfaceMode.TCS_CBT) }
+    var examInterfaceMode by rememberSaveable(paper.id) { mutableStateOf(ExamInterfaceMode.TCS_CBT) }
 
     // Active questions: targeted retry set or full paper
     val activeQuestions = remember(paper.questions, retryQuestionNumbers) {
@@ -314,9 +319,18 @@ fun StudentTestTab(
                 unattendedMarks = unattendedMarks,
                 timeSpentSeconds = timeSpentSeconds,
                 todayTestSeconds = todayTestSeconds,
-                onRetakeFull = onResetExam,
-                onRetryQuestions = { qNums -> onStartExam(qNums, null) },
-                onExitToOverview = onExitToOverview,
+                onRetakeFull = {
+                    scrollMemory.markForward("student:active:${paper.id}")
+                    onResetExam()
+                },
+                onRetryQuestions = { qNums ->
+                    scrollMemory.markForward("student:active:${paper.id}")
+                    onStartExam(qNums, null)
+                },
+                onExitToOverview = {
+                    scrollMemory.markBack("student:overview:${paper.id}")
+                    onExitToOverview()
+                },
                 onSelectAnswer = onSelectAnswer,
                 onOpenHistory = { showHistoryDialog = true },
                 onOpenAnalytics = { showHistoricalAnalyticsDialog = true },
@@ -326,6 +340,7 @@ fun StudentTestTab(
                 todayTestSecondsFlow = todayTestSecondsFlow,
                 questionTimes = questionTimes,
                 questionTimesFlow = questionTimesFlow,
+                scrollMemory = scrollMemory,
                 modifier = modifier
             )
         }
@@ -345,9 +360,21 @@ fun StudentTestTab(
                 sessionSeed = sessionSeed,
                 initialInterfaceMode = examInterfaceMode,
                 onSelectAnswer = onSelectAnswer,
-                onSubmitExam = onSubmitExam,
-                onExitToOverview = onExitToOverview,
-                onSwitchToFull = { onStartExam(null, null) },
+                onSubmitExam = {
+                    scrollMemory.markForward("student:scorecard:${paper.id}")
+                    scrollMemory.markForward("student:solutions:${paper.id}")
+                    scrollMemory.markForward("student:diagnostics:${paper.id}")
+                    scrollMemory.markForward("student:grid:${paper.id}")
+                    onSubmitExam()
+                },
+                onExitToOverview = {
+                    scrollMemory.markBack("student:overview:${paper.id}")
+                    onExitToOverview()
+                },
+                onSwitchToFull = {
+                    scrollMemory.markForward("student:active:${paper.id}")
+                    onStartExam(null, null)
+                },
                 onOpenAnalytics = { showHistoricalAnalyticsDialog = true },
                 timeSpentSecondsFlow = timeSpentSecondsFlow,
                 timeRemainingSecondsFlow = timeRemainingSecondsFlow,
@@ -355,6 +382,7 @@ fun StudentTestTab(
                 onActiveQuestionChanged = onActiveQuestionChanged,
                 cbtFontScaleStep = cbtFontScaleStep,
                 onSetCbtFontScaleStep = onSetCbtFontScaleStep,
+                scrollMemory = scrollMemory,
                 modifier = modifier
             )
         }
@@ -377,8 +405,14 @@ fun StudentTestTab(
                 onToggleShuffleOptions = onToggleShuffleOptions,
                 onSetTimerMode = onSetTimerMode,
                 onSetCustomTimeLimit = onSetCustomTimeLimit,
-                onStartExam = { onStartExam(null, customTimeLimitMinutes) },
-                onResumeExam = onResumeExam,
+                onStartExam = {
+                    scrollMemory.markForward("student:active:${paper.id}")
+                    onStartExam(null, customTimeLimitMinutes)
+                },
+                onResumeExam = {
+                    scrollMemory.markForward("student:active:${paper.id}")
+                    onResumeExam()
+                },
                 onOpenHistory = { showHistoryDialog = true },
                 onOpenAnalytics = { showHistoricalAnalyticsDialog = true },
                 onOpenPsychometrics = onOpenPsychometrics,
@@ -386,6 +420,7 @@ fun StudentTestTab(
                 onScanOmr = onScanOmr,
                 timeSpentSecondsFlow = timeSpentSecondsFlow,
                 todayTestSecondsFlow = todayTestSecondsFlow,
+                scrollMemory = scrollMemory,
                 modifier = modifier
             )
         }
@@ -424,17 +459,23 @@ private fun ExamStartOverviewView(
     onScanOmr: () -> Unit = {},
     timeSpentSecondsFlow: StateFlow<Long>? = null,
     todayTestSecondsFlow: StateFlow<Long>? = null,
+    scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() },
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
     val totalQuestions = paper.questions.size
     val hasUnfinishedSession = answers.isNotEmpty()
+    val overviewListState = rememberRouteLazyListState(
+        memory = scrollMemory,
+        routeKey = "student:overview:${paper.id}"
+    )
 
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
     LazyColumn(
+        state = overviewListState,
         modifier = Modifier
             .fillMaxSize()
             .widthIn(max = 860.dp)
@@ -1512,6 +1553,7 @@ private fun ActiveExamView(
     onActiveQuestionChanged: (Int?) -> Unit = {},
     cbtFontScaleStep: Int = 0,
     onSetCbtFontScaleStep: (Int) -> Unit = {},
+    scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() },
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
@@ -1520,13 +1562,20 @@ private fun ActiveExamView(
     val context = LocalContext.current
     val activity = context as? android.app.Activity
 
-    var interfaceMode by remember { mutableStateOf(initialInterfaceMode) }
+    var interfaceMode by rememberSaveable(paper.id) { mutableStateOf(initialInterfaceMode) }
     // [DEPRECATED 2026-11-25] Reason: Session-only fontScaleDelta reset between papers/restarts. Restore if: per-session reset is desired:
     // var fontScaleDelta by remember { mutableIntStateOf(0) }
     var fontScaleDelta by remember(cbtFontScaleStep) {
         mutableIntStateOf(cbtFontScaleStep.coerceIn(-1, 1))
     }
-    val scrollListState = rememberLazyListState()
+    val activeItemKeys = remember(activeQuestions) {
+        listOf("active_top_spacer") + activeQuestions.mapIndexed { idx, q -> "scroll_q_${idx}_${q.num}" }
+    }
+    val scrollListState = rememberRouteLazyListState(
+        memory = scrollMemory,
+        routeKey = "student:active:${paper.id}",
+        itemKeys = activeItemKeys
+    )
 
     val qFontSize = when (fontScaleDelta) {
         -1 -> 13.5.sp
@@ -1549,7 +1598,7 @@ private fun ActiveExamView(
         else -> 21.sp
     }
 
-    var currentIndex by remember { mutableIntStateOf(0) }
+    var currentIndex by rememberSaveable(paper.id, retryQuestionNumbers) { mutableIntStateOf(0) }
     val currentQuestion = activeQuestions.getOrNull(currentIndex) ?: activeQuestions.first()
 
     // Authentic TCS iON 5-State tracking
@@ -2659,7 +2708,7 @@ private fun ActiveExamView(
                         .padding(horizontal = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    item { Spacer(modifier = Modifier.height(4.dp)) }
+                    item(key = "active_top_spacer") { Spacer(modifier = Modifier.height(4.dp)) }
 
                     itemsIndexed(activeQuestions, key = { idx, q -> "scroll_q_${idx}_${q.num}" }) { _, q ->
                         val isMarked = markedForReview.contains(q.num)
@@ -3173,19 +3222,28 @@ private fun ExamResultAndReviewView(
     todayTestSecondsFlow: StateFlow<Long>? = null,
     questionTimes: Map<Int, Long> = emptyMap(),
     questionTimesFlow: StateFlow<Map<Int, Long>>? = null,
+    scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() },
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
     val coroutineScope = rememberCoroutineScope()
-    val solutionsListState = rememberLazyListState()
-    var activeTab by remember { mutableStateOf(ResultHubTab.SCORECARD) }
-    var filter by remember { mutableStateOf(ReviewFilter.ALL) }
-    var solutionsMode by remember { mutableStateOf(ReviewSolutionsMode.LIST) }
-    var focusedQuestionIdx by remember { mutableIntStateOf(0) }
+    var activeTab by rememberSaveable(paper.id) { mutableStateOf(ResultHubTab.SCORECARD) }
+    var filter by rememberSaveable(paper.id) { mutableStateOf(ReviewFilter.ALL) }
+    var solutionsMode by rememberSaveable(paper.id) { mutableStateOf(ReviewSolutionsMode.LIST) }
+    var focusedQuestionIdx by rememberSaveable(paper.id) { mutableIntStateOf(0) }
     var showPaletteDialog by remember { mutableStateOf(false) }
     var isSavedToKnowledge by remember { mutableStateOf(false) }
     val effectiveTimeSpentSeconds = timeSpentSecondsFlow?.collectAsState()?.value ?: timeSpentSeconds
     val effectiveQuestionTimes = questionTimesFlow?.collectAsState()?.value ?: questionTimes
+
+    val scorecardListState = rememberRouteLazyListState(
+        memory = scrollMemory,
+        routeKey = "student:scorecard:${paper.id}"
+    )
+    val diagnosticsListState = rememberRouteLazyListState(
+        memory = scrollMemory,
+        routeKey = "student:diagnostics:${paper.id}"
+    )
 
     BackHandler {
         when {
@@ -3272,10 +3330,24 @@ private fun ExamResultAndReviewView(
         }
     }
 
-    LaunchedEffect(filter, filteredQuestions.size) {
-        focusedQuestionIdx = 0
-        if (filteredQuestions.isNotEmpty()) {
-            solutionsListState.scrollToItem(0)
+    val solutionItemKeys = remember(filteredQuestions) {
+        filteredQuestions.mapIndexed { idx, q -> "result_q_${idx}_${q.num}" }
+    }
+    val solutionsListState = rememberRouteLazyListState(
+        memory = scrollMemory,
+        routeKey = "student:solutions:${paper.id}",
+        itemKeys = solutionItemKeys,
+        filterSignature = filter.name
+    )
+
+    var lastObservedFilter by rememberSaveable(paper.id) { mutableStateOf(filter) }
+    LaunchedEffect(filter) {
+        if (lastObservedFilter != filter) {
+            lastObservedFilter = filter
+            focusedQuestionIdx = 0
+            if (filteredQuestions.isNotEmpty()) {
+                solutionsListState.scrollToItem(0)
+            }
         }
     }
 
@@ -3300,6 +3372,8 @@ private fun ExamResultAndReviewView(
 
     if (showPaletteDialog) {
         ReviewQuestionPaletteDialog(
+            paperId = paper.id,
+            scrollMemory = scrollMemory,
             questions = filteredQuestions,
             persistentIncorrect = persistentIncorrect,
             persistentPartial = persistentPartial,
@@ -3483,6 +3557,7 @@ private fun ExamResultAndReviewView(
                     contentAlignment = Alignment.TopCenter
                 ) {
                     LazyColumn(
+                        state = scorecardListState,
                         modifier = Modifier
                             .fillMaxSize()
                             .widthIn(max = 860.dp)
@@ -4388,6 +4463,7 @@ private fun ExamResultAndReviewView(
                     contentAlignment = Alignment.TopCenter
                 ) {
                     LazyColumn(
+                        state = diagnosticsListState,
                         modifier = Modifier
                             .fillMaxSize()
                             .widthIn(max = 860.dp)
@@ -4856,9 +4932,15 @@ private fun ReviewQuestionPaletteDialog(
     persistentUnattended: Set<Int>,
     currentFocusedIdx: Int,
     onSelectIndex: (Int) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    paperId: Long = 0L,
+    scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() }
 ) {
     val colors = ExamTheme.colors
+    val paletteGridState = rememberRouteLazyGridState(
+        memory = scrollMemory,
+        routeKey = "student:grid:$paperId"
+    )
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.surface,
@@ -4898,6 +4980,7 @@ private fun ReviewQuestionPaletteDialog(
                 }
 
                 LazyVerticalGrid(
+                    state = paletteGridState,
                     columns = GridCells.Fixed(5),
                     modifier = Modifier
                         .fillMaxWidth()

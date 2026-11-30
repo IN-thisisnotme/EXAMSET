@@ -31,7 +31,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.runtime.rememberCoroutineScope
@@ -127,7 +126,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.example.ui.components.RouteScrollMemoryStore
+import com.example.ui.components.rememberRouteLazyListState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -151,7 +153,9 @@ import com.example.util.QuestionFormatter
 @Composable
 fun MasterViewTab(
     viewModel: MainViewModel,
-    listState: LazyListState = rememberLazyListState(),
+    listState: LazyListState? = null,
+    scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() },
+    scrollToTopTrigger: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
@@ -165,8 +169,6 @@ fun MasterViewTab(
     val folders by viewModel.folders.collectAsState()
     val examConfig by viewModel.examConfig.collectAsState()
 
-    var searchQuery by remember { mutableStateOf("") }
-    var filterMode by remember { mutableStateOf("all") } // "all", "missing_key", "missing_exp"
     var isEditMode by remember { mutableStateOf(false) }
     var originalQuestionsSnapshot by remember { mutableStateOf<List<McqQuestion>?>(null) }
     var showReviewDialog by remember { mutableStateOf(false) }
@@ -330,6 +332,8 @@ fun MasterViewTab(
 
     val paper = initialPaperSnapshot
     val questions = paper.questions
+    var searchQuery by rememberSaveable(paper.id) { mutableStateOf("") }
+    var filterMode by rememberSaveable(paper.id) { mutableStateOf("all") } // "all", "missing_key", "missing_exp"
 
     val enterEditMode: () -> Unit = {
         originalQuestionsSnapshot = paper.questions.map { it.copy(options = it.options.copy()) }
@@ -373,8 +377,43 @@ fun MasterViewTab(
         }
     }
 
-    val isScrolledPastHeader by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 }
+    val explainedQuestions = remember(questions) {
+        questions.filter { !it.explanation.isNullOrBlank() }
+    }
+    val masterItemKeys = remember(filteredQuestions, explainedQuestions) {
+        buildList {
+            add("master_top_spacer")
+            add("master_header_banner")
+            add("master_toolbar")
+            add("master_inline_palette")
+            filteredQuestions.forEachIndexed { idx, q -> add("master_q_${idx}_${q.num}") }
+            add("master_add_question")
+            add("master_answer_key_table")
+            if (explainedQuestions.isNotEmpty()) {
+                add("master_exp_header")
+                explainedQuestions.forEachIndexed { idx, q -> add("master_exp_${idx}_${q.num}") }
+            }
+            add("master_bottom_spacer")
+        }
+    }
+    val routeListState = rememberRouteLazyListState(
+        memory = scrollMemory,
+        routeKey = "tab:master:${paper.id}",
+        itemKeys = masterItemKeys,
+        filterSignature = "$searchQuery|$filterMode"
+    )
+    val activeListState = listState ?: routeListState
+
+    var lastHandledScrollToTopTrigger by remember { mutableIntStateOf(scrollToTopTrigger) }
+    LaunchedEffect(scrollToTopTrigger) {
+        if (scrollToTopTrigger > lastHandledScrollToTopTrigger) {
+            lastHandledScrollToTopTrigger = scrollToTopTrigger
+            activeListState.scrollToItem(0)
+        }
+    }
+
+    val isScrolledPastHeader by remember(activeListState) {
+        derivedStateOf { activeListState.firstVisibleItemIndex > 0 }
     }
 
     BackHandler(
@@ -409,7 +448,7 @@ fun MasterViewTab(
         contentAlignment = Alignment.TopCenter
     ) {
         LazyColumn(
-            state = listState,
+            state = activeListState,
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 880.dp)
@@ -420,10 +459,10 @@ fun MasterViewTab(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item { Spacer(modifier = Modifier.height(4.dp)) }
+            item(key = "master_top_spacer") { Spacer(modifier = Modifier.height(4.dp)) }
 
             // Top Signature Banner (Edit Details only; Edit Set lives in the Action Toolbar)
-            item {
+            item(key = "master_header_banner") {
                 HeaderBanner(
                     metadata = paper.metadata,
                     totalQuestions = paper.questions.size,
@@ -434,7 +473,7 @@ fun MasterViewTab(
             }
 
             // Action Toolbar & Stats Row
-            item {
+            item(key = "master_toolbar") {
                 Card(
                     shape = RoundedCornerShape(10.dp),
                     colors = CardDefaults.cardColors(containerColor = colors.surface),
@@ -779,7 +818,7 @@ fun MasterViewTab(
         }
 
         // Inline Quick Question Palette Row
-        item {
+        item(key = "master_inline_palette") {
             Card(
                 shape = RoundedCornerShape(10.dp),
                 colors = CardDefaults.cardColors(containerColor = colors.surface),
@@ -856,7 +895,7 @@ fun MasterViewTab(
                                 onClick = {
                                     coroutineScope.launch {
                                         // 0: spacer, 1: banner, 2: toolbar, 3: inline palette. Questions start at item 4.
-                                        listState.animateScrollToItem(qIdx + 4)
+                                        activeListState.animateScrollToItem(qIdx + 4)
                                     }
                                 },
                                 modifier = Modifier.testTag("inline_palette_q_${q.num}")
@@ -888,7 +927,7 @@ fun MasterViewTab(
         }
 
         // Quick Add Question Button
-        item {
+        item(key = "master_add_question") {
             Card(
                 onClick = {
                     if (!isEditMode) enterEditMode()
@@ -919,7 +958,7 @@ fun MasterViewTab(
         }
 
         // Answer Key Table Section
-        item {
+        item(key = "master_answer_key_table") {
             Spacer(modifier = Modifier.height(10.dp))
             Card(
                 shape = RoundedCornerShape(10.dp),
@@ -941,9 +980,8 @@ fun MasterViewTab(
         }
 
         // Detailed Explanations Section (Virtualized with lazy list items to prevent scroll lag)
-        val explainedQuestions = questions.filter { !it.explanation.isNullOrBlank() }
         if (explainedQuestions.isNotEmpty()) {
-            item {
+            item(key = "master_exp_header") {
                 Spacer(modifier = Modifier.height(10.dp))
                 Surface(
                     shape = RoundedCornerShape(8.dp),
@@ -1043,7 +1081,7 @@ fun MasterViewTab(
             }
         }
 
-        item { Spacer(modifier = Modifier.height(32.dp)) }
+        item(key = "master_bottom_spacer") { Spacer(modifier = Modifier.height(32.dp)) }
     }
 
     // Floating Edit Bar anchored right above navigation tabs when editing is active
@@ -1252,7 +1290,7 @@ fun MasterViewTab(
                     IconButton(
                         onClick = {
                             coroutineScope.launch {
-                                listState.animateScrollToItem(0)
+                                activeListState.animateScrollToItem(0)
                             }
                         },
                         modifier = Modifier.size(48.dp).testTag("floating_scroll_to_top_button")
@@ -1282,20 +1320,20 @@ fun MasterViewTab(
         onQuestionClick = { qIdx, _ ->
             coroutineScope.launch {
                 val target = qIdx + 4
-                if (kotlin.math.abs(listState.firstVisibleItemIndex - target) > 8) {
-                    listState.scrollToItem(target)
+                if (kotlin.math.abs(activeListState.firstVisibleItemIndex - target) > 8) {
+                    activeListState.scrollToItem(target)
                 } else {
-                    listState.animateScrollToItem(target)
+                    activeListState.animateScrollToItem(target)
                 }
             }
         },
         onScrollToTop = {
-            coroutineScope.launch { listState.animateScrollToItem(0) }
+            coroutineScope.launch { activeListState.animateScrollToItem(0) }
         },
         onScrollToAnswerKey = {
             coroutineScope.launch {
                 val keyTableIndex = 4 + filteredQuestions.size + 1
-                listState.animateScrollToItem(keyTableIndex)
+                activeListState.animateScrollToItem(keyTableIndex)
             }
         }
     )

@@ -88,6 +88,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -116,6 +117,9 @@ import com.example.model.FolderItem
 import com.example.model.PaperCategory
 import com.example.ui.LibraryIndexState
 import com.example.ui.MainViewModel
+import com.example.ui.components.RouteScrollMemoryStore
+import com.example.ui.components.compositeRowKey
+import com.example.ui.components.rememberRouteLazyListState
 import com.example.ui.theme.ExamTheme
 import com.example.ui.theme.parseHexColorSafe
 import com.example.util.ExamNumberGenerator
@@ -259,6 +263,7 @@ fun FolderManagerTab(
     onNavigateToPrint: () -> Unit = {},
     onCreateNewQuestionSet: (folderId: String?) -> Unit = {},
     isParentOverlayBlocking: Boolean = false,
+    scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() },
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
@@ -282,17 +287,23 @@ fun FolderManagerTab(
     val savedActiveFolderId by viewModel.lastActiveFolderId.collectAsState()
     var activeFolderId by remember { mutableStateOf(savedActiveFolderId) }
 
-    var selectedFolderTab by remember { mutableStateOf(FolderExamTab.MOCKS) }
-    var selectedPaperFilter by remember { mutableStateOf("All Papers") }
-    var showAllFoldersExpanded by remember { mutableStateOf(false) }
-    var activeQuickFeatureFilter by remember { mutableStateOf<QuickFeatureAction?>(null) }
-    var notesSearchQuery by remember { mutableStateOf("") }
+    var selectedFolderTab by rememberSaveable { mutableStateOf(FolderExamTab.MOCKS) }
+    var selectedPaperFilter by rememberSaveable { mutableStateOf("All Papers") }
+    var showAllFoldersExpanded by rememberSaveable { mutableStateOf(false) }
+    var activeQuickFeatureFilter by rememberSaveable { mutableStateOf<QuickFeatureAction?>(null) }
+    var notesSearchQuery by rememberSaveable { mutableStateOf("") }
 
-    val navigateToFolder: (String) -> Unit = remember {
-        { targetId ->
-            activeFolderId = targetId
-            viewModel.setLastActiveFolderId(targetId)
+    val navigateToFolder: (String) -> Unit = { targetId ->
+        val isSteppingBack = targetId != activeFolderId && (
+            targetId == "all" || viewModel.getBreadcrumbPath(activeFolderId).any { it.id == targetId }
+        )
+        if (isSteppingBack) {
+            scrollMemory.markBack("folders:$targetId:${selectedFolderTab.name}")
+        } else if (targetId != activeFolderId) {
+            scrollMemory.markForwardPrefix("folders:$targetId:")
         }
+        activeFolderId = targetId
+        viewModel.setLastActiveFolderId(targetId)
     }
 
     LaunchedEffect(savedActiveFolderId) {
@@ -307,16 +318,16 @@ fun FolderManagerTab(
         }
     }
 
-    var searchQuery by remember { mutableStateOf("") }
-    var segregationMode by remember { mutableStateOf(PaperSegregationMode.CURATED_SERIES) }
-    var activeTestCategoryFilter by remember { mutableStateOf(ExamTestCategory.ALL) }
-    var includeSubfolderPapers by remember { mutableStateOf(true) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var segregationMode by rememberSaveable { mutableStateOf(PaperSegregationMode.CURATED_SERIES) }
+    var activeTestCategoryFilter by rememberSaveable { mutableStateOf(ExamTestCategory.ALL) }
+    var includeSubfolderPapers by rememberSaveable { mutableStateOf(true) }
 
     // Selection & Batch Move states
     var isSelectionMode by remember { mutableStateOf(false) }
     var selectedPaperIds by remember { mutableStateOf(setOf<Long>()) }
     var showBatchMoveDialog by remember { mutableStateOf(false) }
-    var isDeepSearchAcrossAllFolders by remember { mutableStateOf(false) }
+    var isDeepSearchAcrossAllFolders by rememberSaveable { mutableStateOf(false) }
     var showFolderExportMenu by remember { mutableStateOf(false) }
     var showSelectionExportMenu by remember { mutableStateOf(false) }
 
@@ -329,7 +340,7 @@ fun FolderManagerTab(
     var folderToDuplicate by remember { mutableStateOf<FolderItem?>(null) }
     var showActiveFolderMenu by remember { mutableStateOf(false) }
     var activeMenuFolderId by remember { mutableStateOf<String?>(null) }
-    var folderSortOrder by remember { mutableStateOf(FolderSortOrder.DEFAULT) }
+    var folderSortOrder by rememberSaveable { mutableStateOf(FolderSortOrder.DEFAULT) }
     var showQuickJumpDialog by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
@@ -605,7 +616,58 @@ fun FolderManagerTab(
         val outerColumnsCount = if (maxWidth >= 600.dp) 2 else 1
 
         val renderMainFolderWorkspace: @Composable (Modifier, Int, Boolean) -> Unit = { workspaceModifier, columnsCount, compactHeight ->
+            val workspaceRouteKey = "folders:$activeFolderId:${selectedFolderTab.name}"
+            val workspaceFilterSig = "$searchQuery|$selectedPaperFilter|$showAllFoldersExpanded|${folderSortOrder.name}|$isDeepSearchAcrossAllFolders"
+            val workspaceItemKeys = remember(
+                activeFolderId,
+                compactHeight,
+                searchQuery,
+                isSelectionMode,
+                savedPapers,
+                rootFolders,
+                libraryIndex,
+                showAllFoldersExpanded,
+                folderSortOrder,
+                visibleSubfolders,
+                sortedFilteredPapers,
+                suggestedFolderPaper,
+                selectedFolderTab,
+                columnsCount
+            ) {
+                if (activeFolderId == "all") {
+                    buildRootLibraryItemKeys(
+                        compactHeight = compactHeight,
+                        searchQuery = searchQuery,
+                        isSelectionMode = isSelectionMode,
+                        savedPapers = savedPapers,
+                        rootFolders = rootFolders,
+                        libraryIndex = libraryIndex,
+                        showAllFoldersExpanded = showAllFoldersExpanded,
+                        folderSortOrder = folderSortOrder,
+                        columnsCount = columnsCount
+                    )
+                } else {
+                    buildFolderDetailItemKeys(
+                        compactHeight = compactHeight,
+                        suggestedFolderPaper = suggestedFolderPaper,
+                        isSelectionMode = isSelectionMode,
+                        visibleSubfolders = visibleSubfolders,
+                        sortedFilteredPapers = sortedFilteredPapers,
+                        hideEmptyState = selectedFolderTab == FolderExamTab.STUDY_NOTES,
+                        showStudyNotesSection = selectedFolderTab == FolderExamTab.STUDY_NOTES,
+                        columnsCount = columnsCount
+                    )
+                }
+            }
+            val workspaceListState = rememberRouteLazyListState(
+                memory = scrollMemory,
+                routeKey = workspaceRouteKey,
+                itemKeys = workspaceItemKeys,
+                filterSignature = workspaceFilterSig
+            )
+
             LazyColumn(
+                state = workspaceListState,
                 modifier = workspaceModifier
                     .fillMaxSize()
                     .padding(horizontal = if (columnsCount > 1) 20.dp else 16.dp),
@@ -613,11 +675,11 @@ fun FolderManagerTab(
                 verticalArrangement = Arrangement.spacedBy(if (compactHeight) 10.dp else 14.dp)
             ) {
                 if (!compactHeight) {
-                    item { Spacer(modifier = Modifier.height(2.dp)) }
+                    item(key = "top_spacer") { Spacer(modifier = Modifier.height(2.dp)) }
                 }
 
                 // Contextual Top Action Header (Root vs Inside Folder)
-                item {
+                item(key = "folder_header") {
                     if (activeFolderId == "all") {
                         // Root Examination Library Header
                         Card(
@@ -1407,7 +1469,7 @@ fun FolderManagerTab(
                     }
                 }
 
-                item { Spacer(modifier = Modifier.height(72.dp)) }
+                item(key = "bottom_spacer") { Spacer(modifier = Modifier.height(72.dp)) }
             }
         }
 
@@ -1424,6 +1486,7 @@ fun FolderManagerTab(
                         newFolderName = ""
                         showNewFolderDialog = true
                     },
+                    scrollMemory = scrollMemory,
                     modifier = Modifier
                         .width(308.dp)
                         .fillMaxHeight()
@@ -1974,7 +2037,22 @@ fun FolderManagerTab(
                     } else {
                         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                             val modalCols = if (maxWidth >= 600.dp) 2 else 1
+                            val modalItemKeys = remember(filteredList, modalCols, filterAction) {
+                                if (modalCols > 1) {
+                                    filteredList.chunked(modalCols).map { row ->
+                                        compositeRowKey(row.map { "qf_${filterAction.name}_${it.id}" })
+                                    }
+                                } else {
+                                    filteredList.map { "qf_${filterAction.name}_${it.id}" }
+                                }
+                            }
+                            val modalListState = rememberRouteLazyListState(
+                                memory = scrollMemory,
+                                routeKey = "folders_quick:${filterAction.name}",
+                                itemKeys = modalItemKeys
+                            )
                             LazyColumn(
+                                state = modalListState,
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .padding(horizontal = if (modalCols > 1) 20.dp else 16.dp),
@@ -1982,7 +2060,7 @@ fun FolderManagerTab(
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 if (modalCols > 1) {
-                                    items(filteredList.chunked(modalCols), key = { row -> "qf_${filterAction.name}_" + row.joinToString("_") { it.id.toString() } }) { rowPapers ->
+                                    items(filteredList.chunked(modalCols), key = { row -> compositeRowKey(row.map { "qf_${filterAction.name}_${it.id}" }) }) { rowPapers ->
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -2089,10 +2167,11 @@ private fun FolderSidebarTreePane(
     libraryIndex: LibraryIndexState,
     onSelectFolder: (String) -> Unit,
     onCreateFolder: (parent: FolderItem?) -> Unit,
+    scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() },
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
-    var treeQuery by remember { mutableStateOf("") }
+    var treeQuery by rememberSaveable { mutableStateOf("") }
     val allNodes = remember(folders) { flattenFolderHierarchy(folders) }
     val visibleNodes = remember(allNodes, treeQuery) {
         if (treeQuery.isBlank()) allNodes
@@ -2104,6 +2183,18 @@ private fun FolderSidebarTreePane(
             }
         }
     }
+    val sidebarKeys = remember(visibleNodes, treeQuery) {
+        buildList {
+            if (treeQuery.isBlank()) add("sidebar_all")
+            visibleNodes.forEach { add("sidebar_${it.folder.id}") }
+        }
+    }
+    val sidebarListState = rememberRouteLazyListState(
+        memory = scrollMemory,
+        routeKey = "folders_sidebar",
+        itemKeys = sidebarKeys,
+        filterSignature = treeQuery
+    )
 
     Surface(
         color = colors.surface,
@@ -2172,6 +2263,7 @@ private fun FolderSidebarTreePane(
             HorizontalDivider(color = colors.borderLight)
 
             LazyColumn(
+                state = sidebarListState,
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 contentPadding = PaddingValues(bottom = 84.dp)

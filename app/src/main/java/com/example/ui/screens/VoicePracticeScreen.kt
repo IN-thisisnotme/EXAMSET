@@ -137,7 +137,9 @@ import com.example.model.VoicePromptItem
 import com.example.model.VoiceSourceFilter
 import com.example.ui.components.FontSizeSelectorDialog
 import com.example.ui.components.LatexText
+import com.example.ui.components.RouteScrollMemoryStore
 import com.example.ui.components.VoiceLanguageSelectorBar
+import com.example.ui.components.rememberRouteScrollState
 import com.example.ui.components.VoiceLocalTakesPlayerCard
 import com.example.ui.theme.ExamTheme
 import com.example.ui.theme.RobotoMonoFontFamily
@@ -203,7 +205,8 @@ fun VoicePracticeScreen(
     onLogStudySeconds: (Long) -> Unit = {},
     onParsePaper: (PaperEntity) -> QuestionPaper = { it.toQuestionPaper() },
     embeddedInTab: Boolean = false,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() }
 ) {
     val colors = ExamTheme.colors
     val context = LocalContext.current
@@ -2780,6 +2783,14 @@ fun VoicePracticeScreen(
                 }
 
                 if (isWide) {
+                    val leftPaneScroll = rememberRouteScrollState(
+                        memory = scrollMemory,
+                        routeKey = "tab:voice:left"
+                    )
+                    val rightPaneScroll = rememberRouteScrollState(
+                        memory = scrollMemory,
+                        routeKey = "tab:voice:right"
+                    )
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
@@ -2789,23 +2800,27 @@ fun VoicePracticeScreen(
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .verticalScroll(rememberScrollState())
+                                .verticalScroll(leftPaneScroll)
                         ) {
                             folderAndPromptPane()
                         }
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .verticalScroll(rememberScrollState())
+                                .verticalScroll(rightPaneScroll)
                         ) {
                             checkAndResultsPane()
                         }
                     }
                 } else {
+                    val portraitScroll = rememberRouteScrollState(
+                        memory = scrollMemory,
+                        routeKey = "tab:voice:portrait"
+                    )
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
+                            .verticalScroll(portraitScroll)
                             .padding(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {

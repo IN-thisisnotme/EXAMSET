@@ -40,6 +40,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.ui.components.RouteScrollMemoryStore
+import com.example.ui.components.rememberRouteLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -1607,12 +1610,12 @@ fun KnowledgeStudioReaderScreen(
     onGenerateMcqDraft: (StudyNoteEntity) -> Unit,
     onOpenFontSize: (() -> Unit)? = null,
     onOpenThemePalette: (() -> Unit)? = null,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() }
 ) {
     val colors = ExamTheme.colors
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val readerListState = rememberLazyListState()
     val indexRowState = rememberLazyListState()
     var isProgrammaticScroll by remember { mutableStateOf(false) }
     val formatRule = remember(note.formatRuleJson, note.collectionType) { note.parsedFormatRule() }
@@ -1620,27 +1623,27 @@ fun KnowledgeStudioReaderScreen(
         note.resolvedCollectionType() == KnowledgeCollectionType.FLASHCARDS
     }
 
-    var searchQuery by remember { mutableStateOf("") }
-    var showSearchBar by remember { mutableStateOf(false) }
+    var searchQuery by rememberSaveable(note.id) { mutableStateOf("") }
+    var showSearchBar by rememberSaveable(note.id) { mutableStateOf(false) }
     // Study-First Design: always open in readable List mode with answers visible first so users
     // learn and absorb the concepts clearly before toggling Active Recall or SM-2 Deck mode.
-    var recallMode by remember(note.id) { mutableStateOf(false) }
-    var maskMode by remember { mutableStateOf(RecallMaskMode.ANSWER_AND_EXPLANATION) }
-    var typeFilter by remember { mutableStateOf(RecallTypeFilter.ALL) }
-    var starredOnly by remember { mutableStateOf(false) }
-    var hideMastered by remember { mutableStateOf(false) }
-    var filtersExpanded by remember(note.id) { mutableStateOf(false) }
-    var showLandscapeIndexStrip by remember(note.id) { mutableStateOf(false) }
-    var isPortraitStudioBarCollapsed by remember(note.id) { mutableStateOf(false) }
+    var recallMode by rememberSaveable(note.id) { mutableStateOf(false) }
+    var maskMode by rememberSaveable(note.id) { mutableStateOf(RecallMaskMode.ANSWER_AND_EXPLANATION) }
+    var typeFilter by rememberSaveable(note.id) { mutableStateOf(RecallTypeFilter.ALL) }
+    var starredOnly by rememberSaveable(note.id) { mutableStateOf(false) }
+    var hideMastered by rememberSaveable(note.id) { mutableStateOf(false) }
+    var filtersExpanded by rememberSaveable(note.id) { mutableStateOf(false) }
+    var showLandscapeIndexStrip by rememberSaveable(note.id) { mutableStateOf(false) }
+    var isPortraitStudioBarCollapsed by rememberSaveable(note.id) { mutableStateOf(false) }
     var showTypeBadges by remember { mutableStateOf(true) }
     var showOptionsBeforeReveal by remember { mutableStateOf(true) }
-    var isDeckMode by remember(note.id) { mutableStateOf(false) }
+    var isDeckMode by rememberSaveable(note.id) { mutableStateOf(false) }
     var showRecallSettingsDialog by remember { mutableStateOf(false) }
     var showNotebookDictation by remember(note.id) { mutableStateOf(false) }
     var showNavigatorSheet by remember(note.id) { mutableStateOf(false) }
     var showAppendSheet by remember(note.id) { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
-    var focusedBlockIndex by remember(note.id) { mutableStateOf<Int?>(null) }
+    var focusedBlockIndex by rememberSaveable(note.id) { mutableStateOf<Int?>(null) }
     var expandAllMultiLiners by remember { mutableStateOf(true) }
     var expandedCardOverrides by remember(note.id) { mutableStateOf<Map<Int, Boolean>>(emptyMap()) }
     var revealedIndices by remember(note.id, recallMode, maskMode) { mutableStateOf(setOf<Int>()) }
@@ -1764,6 +1767,25 @@ fun KnowledgeStudioReaderScreen(
     val hasLinkedBanner = !linkedPaperTitle.isNullOrBlank() && note.linkedPaperId != null && onOpenLinkedPaper != null
     val hasStudyFirstDeckBanner = isFlashcardDeckNote && studyUnits.isNotEmpty()
     val listHeaderOffset = (if (hasLinkedBanner) 1 else 0) + (if (hasStudyFirstDeckBanner) 1 else 0)
+
+    val readerItemKeys = remember(hasLinkedBanner, hasStudyFirstDeckBanner, visibleBlocks) {
+        buildList {
+            if (hasLinkedBanner) add("linked_paper_banner")
+            if (hasStudyFirstDeckBanner) add("study_first_deck_prompt")
+            if (visibleBlocks.isEmpty()) {
+                add("reader_empty_filtered")
+            } else {
+                visibleBlocks.forEach { add("block_${it.blockIndex}") }
+            }
+            add("reader_bottom_spacer")
+        }
+    }
+    val readerListState = rememberRouteLazyListState(
+        memory = scrollMemory,
+        routeKey = "knowledge_reader:${note.id}",
+        itemKeys = readerItemKeys,
+        filterSignature = "$searchQuery|${typeFilter.name}|$starredOnly|$hideMastered|$recallMode|${maskMode.name}"
+    )
 
     val activeUnitIndex = remember(studyUnits, focusedBlockIndex) {
         studyUnits.indexOfFirst { it.blockIndex == focusedBlockIndex }.let { if (it >= 0) it else 0 }
@@ -2606,7 +2628,7 @@ fun KnowledgeStudioReaderScreen(
                     }
 
                     if (visibleBlocks.isEmpty()) {
-                        item {
+                        item(key = "reader_empty_filtered") {
                             Card(
                                 shape = RoundedCornerShape(12.dp),
                                 colors = CardDefaults.cardColors(containerColor = colors.surface),
@@ -2674,7 +2696,7 @@ fun KnowledgeStudioReaderScreen(
                             )
                         }
                     }
-                    item { Spacer(modifier = Modifier.height(36.dp)) }
+                    item(key = "reader_bottom_spacer") { Spacer(modifier = Modifier.height(36.dp)) }
                 }
             }
         }

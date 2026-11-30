@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import com.example.ui.components.compositeRowKey
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -1467,7 +1468,7 @@ fun LazyListScope.renderRootExaminationLibrary(
                     }
                 }
             } else {
-                items(sortedRoots.chunked(columnsCount), key = { row -> "root_row_" + row.joinToString("_") { it.id } }) { rowFolders ->
+                items(sortedRoots.chunked(columnsCount), key = { row -> compositeRowKey(row.map { "root_${it.id}" }) }) { rowFolders ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -1544,7 +1545,7 @@ fun LazyListScope.renderRootExaminationLibrary(
         }
 
         if (columnsCount > 1) {
-            items(listedPapers.chunked(columnsCount), key = { row -> "unassigned_row_" + row.joinToString("_") { it.id.toString() } }) { rowPapers ->
+            items(listedPapers.chunked(columnsCount), key = { row -> compositeRowKey(row.map { "unassigned_${it.id}" }) }) { rowPapers ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -1843,7 +1844,7 @@ fun LazyListScope.renderFolderDetailContents(
     // 1. Immediate Subfolders (Compact List Rows / Grid with O(1) counts)
     if (visibleSubfolders.isNotEmpty()) {
         if (columnsCount > 1) {
-            items(visibleSubfolders.chunked(columnsCount), key = { row -> "sub_row_" + row.joinToString("_") { it.id } }) { rowSubs ->
+            items(visibleSubfolders.chunked(columnsCount), key = { row -> compositeRowKey(row.map { "sub_${it.id}" }) }) { rowSubs ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1882,7 +1883,7 @@ fun LazyListScope.renderFolderDetailContents(
     // 2. Direct Test Sets Contained in This Folder
     if (sortedFilteredPapers.isNotEmpty()) {
         if (columnsCount > 1) {
-            items(sortedFilteredPapers.chunked(columnsCount), key = { row -> "paper_row_" + row.joinToString("_") { it.id.toString() } }) { rowPapers ->
+            items(sortedFilteredPapers.chunked(columnsCount), key = { row -> compositeRowKey(row.map { "paper_${it.id}" }) }) { rowPapers ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -2023,3 +2024,113 @@ fun LazyListScope.renderFolderDetailContents(
         }
     }
 }
+
+fun buildRootLibraryItemKeys(
+    compactHeight: Boolean,
+    searchQuery: String,
+    isSelectionMode: Boolean,
+    savedPapers: List<PaperEntity>,
+    rootFolders: List<FolderItem>,
+    libraryIndex: LibraryIndexState,
+    showAllFoldersExpanded: Boolean,
+    folderSortOrder: FolderSortOrder,
+    columnsCount: Int
+): List<String> = buildList {
+    if (!compactHeight) add("top_spacer")
+    add("folder_header")
+    if (searchQuery.isBlank() && libraryIndex.suggestedNextPaper != null) {
+        add("root_suggested_next")
+    }
+    add("root_search_bar")
+    if (searchQuery.isBlank()) add("root_quick_features")
+    if (isSelectionMode) add("root_batch_toolbar")
+
+    val matchingRootFolders = rootFolders.filter { rf ->
+        searchQuery.isBlank() || rf.name.contains(searchQuery, ignoreCase = true)
+    }
+    if (matchingRootFolders.isNotEmpty()) {
+        val sortedRoots = when (folderSortOrder) {
+            FolderSortOrder.DEFAULT -> matchingRootFolders
+            FolderSortOrder.A_TO_Z -> matchingRootFolders.sortedBy { it.name.lowercase(Locale.getDefault()) }
+            FolderSortOrder.MOST_SETS -> matchingRootFolders.sortedByDescending { libraryIndex.folderTotalCounts[it.id] ?: 0 }
+        }
+        add("root_folders_header")
+        val showCarousel = !showAllFoldersExpanded && searchQuery.isBlank()
+        if (showCarousel) {
+            add("root_horizontal_carousel")
+        } else if (columnsCount > 1) {
+            sortedRoots.chunked(columnsCount).forEach { row ->
+                add(compositeRowKey(row.map { "root_${it.id}" }))
+            }
+        } else {
+            sortedRoots.forEach { add("root_${it.id}") }
+        }
+    }
+
+    val listedPapers = if (searchQuery.isNotBlank()) {
+        savedPapers.filter {
+            it.title.contains(searchQuery, ignoreCase = true) ||
+                it.subject.contains(searchQuery, ignoreCase = true) ||
+                it.topic.contains(searchQuery, ignoreCase = true)
+        }
+    } else {
+        savedPapers.filter { it.folderId == null }
+    }
+    if (listedPapers.isNotEmpty()) {
+        add("root_unassigned_header")
+        if (columnsCount > 1) {
+            listedPapers.chunked(columnsCount).forEach { row ->
+                add(compositeRowKey(row.map { "unassigned_${it.id}" }))
+            }
+        } else {
+            listedPapers.forEach { add("unassigned_${it.id}") }
+        }
+    }
+    if (matchingRootFolders.isEmpty() && listedPapers.isEmpty()) {
+        add("root_empty_state")
+    }
+    add("bottom_spacer")
+}
+
+fun buildFolderDetailItemKeys(
+    compactHeight: Boolean,
+    suggestedFolderPaper: PaperEntity?,
+    isSelectionMode: Boolean,
+    visibleSubfolders: List<FolderItem>,
+    sortedFilteredPapers: List<PaperEntity>,
+    hideEmptyState: Boolean,
+    showStudyNotesSection: Boolean,
+    columnsCount: Int
+): List<String> = buildList {
+    if (!compactHeight) add("top_spacer")
+    add("folder_header")
+    add("folder_breadcrumbs")
+    if (suggestedFolderPaper != null) add("folder_suggested_next")
+    if (isSelectionMode) add("detail_batch_toolbar")
+    if (visibleSubfolders.isNotEmpty()) {
+        if (columnsCount > 1) {
+            visibleSubfolders.chunked(columnsCount).forEach { row ->
+                add(compositeRowKey(row.map { "sub_${it.id}" }))
+            }
+        } else {
+            visibleSubfolders.forEach { add("sub_${it.id}") }
+        }
+    }
+    if (sortedFilteredPapers.isNotEmpty()) {
+        if (columnsCount > 1) {
+            sortedFilteredPapers.chunked(columnsCount).forEach { row ->
+                add(compositeRowKey(row.map { "paper_${it.id}" }))
+            }
+        } else {
+            sortedFilteredPapers.forEach { add("paper_${it.id}") }
+        }
+    }
+    if (!hideEmptyState && visibleSubfolders.isEmpty() && sortedFilteredPapers.isEmpty()) {
+        add("detail_empty_state")
+    }
+    if (showStudyNotesSection) {
+        add("folder_study_notes_section")
+    }
+    add("bottom_spacer")
+}
+

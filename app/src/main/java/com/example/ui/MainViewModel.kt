@@ -71,6 +71,7 @@ import com.example.model.VocabularyGlossaryDetails
 import com.example.model.VocabularyLanguageVariants
 import com.example.model.VocabularyLevel
 import com.example.model.VocabularyPromptConfig
+import com.example.ui.components.RouteScrollMemoryStore
 import com.example.ui.components.computeNextSetForSubject
 import com.example.ui.components.isSetNumberMatch
 import com.example.ui.components.paperBelongsToDestination
@@ -228,6 +229,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .catch { emit(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    val routeScrollMemory = RouteScrollMemoryStore()
+
     private val _backupOpState = MutableStateFlow<BackupOperationState>(BackupOperationState.Idle)
     val backupOpState: StateFlow<BackupOperationState> = _backupOpState.asStateFlow()
 
@@ -360,6 +363,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openVocabularyHub(languageFilter: String? = null) {
         val cleanLang = languageFilter?.trim()?.ifBlank { null }?.takeUnless { it.equals("All", ignoreCase = true) }
+        if (cleanLang != null) {
+            routeScrollMemory.markForward("vocab:lang:$cleanLang")
+        } else {
+            routeScrollMemory.markForward("vocab:root")
+        }
         vocabularyHubInitialLanguage = cleanLang
         showVocabularyHub = true
         loadWordOfTheDayForLanguage(cleanLang, cycleNext = false)
@@ -5101,14 +5109,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun openKnowledgeReader(noteId: Long) {
+        routeScrollMemory.markForward("knowledge_reader:$noteId")
         _activeKnowledgeReaderNoteId.value = noteId
     }
 
     fun closeKnowledgeReader() {
+        val c = _selectedKnowledgeCourse.value ?: "ALL"
+        val s = _selectedKnowledgeSubject.value ?: "ALL"
+        routeScrollMemory.markBack("knowledge_root:$c:$s")
         _activeKnowledgeReaderNoteId.value = null
     }
 
     fun openRootKnowledgeLibrary() {
+        routeScrollMemory.markForward("knowledge_root:ALL:ALL")
         _showRootKnowledgeLibrary.value = true
     }
 
@@ -5117,6 +5130,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectKnowledgeCourse(course: String?) {
+        if (course != null) {
+            routeScrollMemory.markForward("knowledge_root:$course:ALL")
+        } else {
+            routeScrollMemory.markBack("knowledge_root:ALL:ALL")
+        }
         _selectedKnowledgeCourse.value = course
         if (course == null) {
             _selectedKnowledgeSubject.value = null
@@ -5126,6 +5144,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectKnowledgeSubject(subject: String?) {
+        val c = _selectedKnowledgeCourse.value ?: "ALL"
+        if (subject != null) {
+            routeScrollMemory.markForward("knowledge_root:$c:$subject")
+        } else {
+            routeScrollMemory.markBack("knowledge_root:$c:ALL")
+        }
         _selectedKnowledgeSubject.value = subject
     }
 
@@ -6933,6 +6957,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         while (stack.isNotEmpty()) {
             val previous = stack.removeAt(stack.lastIndex)
             if (previous != _selectedTab.value) {
+                routeScrollMemory.markBack("tab:$previous")
                 _tabBackStack.value = stack
                 selectTab(previous, pushHistory = false)
                 return true

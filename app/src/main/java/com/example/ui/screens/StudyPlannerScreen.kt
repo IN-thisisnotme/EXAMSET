@@ -90,6 +90,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -121,6 +122,8 @@ import com.example.model.StudyTodoItem
 import com.example.model.TodoFilter
 import com.example.model.TodoLinkType
 import com.example.model.TodoPriority
+import com.example.ui.components.RouteScrollMemoryStore
+import com.example.ui.components.rememberRouteLazyListState
 import com.example.ui.theme.ExamTheme
 import com.example.util.PomodoroUiState
 import com.example.util.TrustedTimeManager
@@ -166,10 +169,11 @@ fun StudyPlannerScreen(
     onOpenLinkedTodoResource: (StudyTodoItem) -> Unit,
     onDismiss: () -> Unit,
     onOpenBrainCalmBreak: () -> Unit = {},
+    scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() },
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
-    var activeFilter by remember { mutableStateOf(TodoFilter.ALL) }
+    var activeFilter by rememberSaveable { mutableStateOf(TodoFilter.ALL) }
     var showAddTodoDialog by remember { mutableStateOf(false) }
 
     BackHandler { onDismiss() }
@@ -287,7 +291,13 @@ fun StudyPlannerScreen(
                 .navigationBarsPadding(),
             contentAlignment = Alignment.TopCenter
         ) {
+            val plannerListState = rememberRouteLazyListState(
+                memory = scrollMemory,
+                routeKey = "overlay:study_planner",
+                filterSignature = activeFilter.name
+            )
             LazyColumn(
+                state = plannerListState,
                 modifier = Modifier
                     .fillMaxSize()
                     .widthIn(max = 780.dp)

@@ -60,6 +60,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,6 +76,8 @@ import com.example.model.BrainLabPillar
 import com.example.model.BrainLabSettings
 import com.example.model.BrainLabStats
 import com.example.ui.MainViewModel
+import com.example.ui.components.RouteScrollMemoryStore
+import com.example.ui.components.rememberRouteLazyListState
 import com.example.ui.theme.ExamTheme
 import com.example.util.BrainLabQuantScanEngine
 import kotlinx.coroutines.delay
@@ -83,16 +86,17 @@ import kotlinx.coroutines.delay
 fun BrainLabScreen(
     viewModel: MainViewModel,
     initialActivity: BrainLabActivity? = null,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() }
 ) {
     val colors = ExamTheme.colors
     val stats by viewModel.brainLabStats.collectAsState()
     val settings by viewModel.brainLabSettings.collectAsState()
 
-    var selectedPillar by remember {
+    var selectedPillar by rememberSaveable {
         mutableStateOf(initialActivity?.pillar ?: BrainLabPillar.WORKING_MEMORY)
     }
-    var activeActivity by remember { mutableStateOf(initialActivity) }
+    var activeActivity by rememberSaveable { mutableStateOf(initialActivity) }
     var showSettingsDialog by remember { mutableStateOf(false) }
 
     // 3–5 minute break budget timer so Brain Lab stays a focused warmup/break rather than procrastination
@@ -111,7 +115,10 @@ fun BrainLabScreen(
     BackHandler {
         when {
             showSettingsDialog -> showSettingsDialog = false
-            activeActivity != null -> activeActivity = null
+            activeActivity != null -> {
+                scrollMemory.markBack("overlay:brain_lab:${selectedPillar.name}")
+                activeActivity = null
+            }
             else -> onDismiss()
         }
     }
@@ -149,7 +156,12 @@ fun BrainLabScreen(
                         ) {
                             IconButton(
                                 onClick = {
-                                    if (activeActivity != null) activeActivity = null else onDismiss()
+                                    if (activeActivity != null) {
+                                        scrollMemory.markBack("overlay:brain_lab:${selectedPillar.name}")
+                                        activeActivity = null
+                                    } else {
+                                        onDismiss()
+                                    }
                                 },
                                 modifier = Modifier.size(48.dp).testTag("brain_lab_back_btn")
                             ) {
@@ -240,7 +252,8 @@ fun BrainLabScreen(
                                 breakBudgetActive = true
                             }
                         },
-                        onLaunchActivity = { activity -> activeActivity = activity }
+                        onLaunchActivity = { activity -> activeActivity = activity },
+                        scrollMemory = scrollMemory
                     )
                 } else {
                     when (active) {
@@ -420,14 +433,20 @@ private fun BrainLabHubContent(
     budgetRemainingSeconds: Int,
     onSelectPillar: (BrainLabPillar) -> Unit,
     onToggleBreakBudget: () -> Unit,
-    onLaunchActivity: (BrainLabActivity) -> Unit
+    onLaunchActivity: (BrainLabActivity) -> Unit,
+    scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() }
 ) {
     val colors = ExamTheme.colors
     val activities = remember(selectedPillar) {
         BrainLabActivity.entries.filter { it.pillar == selectedPillar }
     }
+    val hubListState = rememberRouteLazyListState(
+        memory = scrollMemory,
+        routeKey = "overlay:brain_lab:${selectedPillar.name}"
+    )
 
     LazyColumn(
+        state = hubListState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)

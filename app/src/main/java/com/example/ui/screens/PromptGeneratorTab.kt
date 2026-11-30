@@ -59,6 +59,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -93,8 +94,10 @@ import com.example.model.VocabularyPromptConfig
 import com.example.ui.MainViewModel
 import com.example.ui.components.PromptPresetBar
 import com.example.ui.components.PromptPresetOverlays
+import com.example.ui.components.RouteScrollMemoryStore
 import com.example.ui.components.UserFolderDropdownMenu
 import com.example.ui.components.rememberPromptPresetDialogState
+import com.example.ui.components.rememberRouteLazyListState
 import com.example.ui.theme.ExamTheme
 import kotlinx.coroutines.delay
 
@@ -104,6 +107,7 @@ fun PromptGeneratorTab(
     onNavigateToCreator: () -> Unit,
     onOpenKnowledgeStudio: (title: String, subject: String, collectionType: KnowledgeCollectionType, rule: KnowledgeFormatRule) -> Unit = { _, _, _, _ -> },
     onOpenVocabularyHub: (languageFilter: String?) -> Unit = {},
+    scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() },
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
@@ -126,10 +130,10 @@ fun PromptGeneratorTab(
     val presetDialogState = rememberPromptPresetDialogState()
 
     // Collapsible advanced settings per mode (defaults expanded; auto-compacts when a preset is selected)
-    var showQuestionAdvanced by remember { mutableStateOf(true) }
-    var showKnowledgeAdvanced by remember { mutableStateOf(true) }
-    var showFlashcardAdvanced by remember { mutableStateOf(true) }
-    var showVocabAdvanced by remember { mutableStateOf(true) }
+    var showQuestionAdvanced by rememberSaveable { mutableStateOf(true) }
+    var showKnowledgeAdvanced by rememberSaveable { mutableStateOf(true) }
+    var showFlashcardAdvanced by rememberSaveable { mutableStateOf(true) }
+    var showVocabAdvanced by rememberSaveable { mutableStateOf(true) }
 
     // Undo snapshots for Clear so users never fear resetting for another exam
     var clearedQuestionUndo by remember { mutableStateOf<Triple<QuestionPromptConfig, String, String?>?>(null) }
@@ -734,8 +738,14 @@ fun PromptGeneratorTab(
         unfocusedContainerColor = colors.surfaceVariant.copy(alpha = 0.15f)
     )
 
+    val promptListState = rememberRouteLazyListState(
+        memory = scrollMemory,
+        routeKey = "tab:prompt:${activeMode.name}"
+    )
+
     Box(modifier = modifier.fillMaxSize()) {
     LazyColumn(
+        state = promptListState,
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp)

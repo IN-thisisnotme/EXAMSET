@@ -84,8 +84,10 @@ import com.example.model.BatchImportItem
 import com.example.model.QuestionOptions
 import com.example.model.McqQuestion
 import com.example.ui.MainViewModel
+import com.example.ui.components.RouteScrollMemoryStore
 import com.example.ui.components.StructuredQuestionContent
 import com.example.ui.components.BatchImportDialog
+import com.example.ui.components.rememberRouteLazyListState
 import com.example.ui.theme.ExamTheme
 import com.example.util.CameraCaptureHelper
 import com.example.util.FeatureToggles
@@ -111,6 +113,7 @@ fun CreatorTab(
     onNavigateToPrint: () -> Unit = {},
     onEditMetadata: () -> Unit = {},
     onScanOmr: () -> Unit = {},
+    scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() },
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
@@ -121,8 +124,8 @@ fun CreatorTab(
     val folders by viewModel.folders.collectAsState()
     val savedPapers by viewModel.savedPapers.collectAsState()
 
-    var previewMode by remember { mutableStateOf("live") } // "live" or "list"
-    var selectedPreviewIndex by remember { mutableIntStateOf(0) }
+    var previewMode by rememberSaveable { mutableStateOf("live") } // "live" or "list"
+    var selectedPreviewIndex by rememberSaveable { mutableIntStateOf(0) }
     var batchImportItems by remember { mutableStateOf<List<BatchImportItem>>(emptyList()) }
     var showBatchImportDialog by remember { mutableStateOf(false) }
 
@@ -161,8 +164,13 @@ fun CreatorTab(
 
     val paper = currentPaper
     val detectedQuestions = paper?.questions ?: emptyList()
+    val creatorListState = rememberRouteLazyListState(
+        memory = scrollMemory,
+        routeKey = "tab:creator:${paper?.id ?: "none"}"
+    )
 
     LazyColumn(
+        state = creatorListState,
         modifier = modifier
             .fillMaxSize()
             .imePadding()
