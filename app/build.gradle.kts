@@ -47,7 +47,10 @@ android {
   buildTypes {
     release {
       isCrunchPngs = false
-      isMinifyEnabled = false
+      // [DEPRECATED 2026-12-01] Reason: Release builds previously disabled R8 shrinking. Restore if: diagnosing release-only R8 reflection issues.
+      // isMinifyEnabled = false
+      isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       signingConfig = signingConfigs.getByName("release")
     }

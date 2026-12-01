@@ -46,8 +46,9 @@ export const ShareSystemTab: React.FC<ShareSystemTabProps> = ({
     [currentPaper]
   );
 
-  const offlineKeyQrSvg = useMemo(() => {
-    if (!currentPaper) return '';
+  // [DEPRECATED 2026-12-01] Reason: Raw SVG HTML injection via dangerouslySetInnerHTML replaced with React SVG DOM rendering. Restore if: raw string export from this tab is ever needed.
+  const offlineKeyQrMatrix = useMemo(() => {
+    if (!currentPaper) return null;
     const payload = SvgQrGenerator.generatePayload(
       currentPaper.metadata.id,
       currentPaper.metadata.subject,
@@ -56,8 +57,8 @@ export const ShareSystemTab: React.FC<ShareSystemTabProps> = ({
       String(currentPaper.questions.length * (currentPaper.metadata.positiveMarks || 2)),
       currentPaper.questions.slice(0, 200)
     );
-    return SvgQrGenerator.generateSvg(payload, 18, colors.navyBanner);
-  }, [currentPaper, colors.navyBanner]);
+    return SvgQrGenerator.getQrMatrix(payload);
+  }, [currentPaper]);
 
   const handleCopyLink = () => {
     navigator.clipboard?.writeText(window.location.href);
@@ -243,12 +244,45 @@ export const ShareSystemTab: React.FC<ShareSystemTabProps> = ({
                   </p>
                 </div>
 
-                <div
-                  className="p-1.5 rounded-lg border bg-white flex-shrink-0 shadow-sm"
-                  style={{ borderColor: colors.border }}
-                  dangerouslySetInnerHTML={{ __html: offlineKeyQrSvg }}
-                  title="Serialized OMR Offline Answer Key QR"
-                />
+                {offlineKeyQrMatrix && (
+                  <div
+                    className="p-1.5 rounded-lg border bg-white flex-shrink-0 shadow-sm"
+                    style={{ borderColor: colors.border }}
+                    title="Serialized OMR Offline Answer Key QR"
+                  >
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 18 18"
+                      style={{
+                        display: 'block',
+                        width: '18mm',
+                        height: '18mm',
+                        backgroundColor: '#ffffff',
+                        border: `1px solid ${colors.navyBanner}`,
+                      }}
+                      role="img"
+                      aria-label="Serialized OMR Offline Answer Key QR"
+                    >
+                      {offlineKeyQrMatrix.map((row, r) =>
+                        row.map((filled, c) => {
+                          if (!filled) return null;
+                          const cellSize = 18 / offlineKeyQrMatrix.length;
+                          return (
+                            <rect
+                              key={`${r}-${c}`}
+                              x={(c * cellSize).toFixed(3)}
+                              y={(r * cellSize).toFixed(3)}
+                              width={cellSize.toFixed(3)}
+                              height={cellSize.toFixed(3)}
+                              fill={colors.navyBanner}
+                              shapeRendering="crispEdges"
+                            />
+                          );
+                        })
+                      )}
+                    </svg>
+                  </div>
+                )}
               </div>
             ) : (
               <EmptyPaperPromptCard

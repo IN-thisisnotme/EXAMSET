@@ -12,6 +12,50 @@ import {
 import { RichTextHelper } from './richTextHelper';
 import { McqParser } from './mcqParser';
 
+interface CbtRichRun {
+  t: string;
+  b?: 1;
+  i?: 1;
+  u?: 1;
+  c?: 1;
+  sub?: 1;
+  sup?: 1;
+}
+
+type CbtStemBlock =
+  | { kind: 'rich'; runs: CbtRichRun[] }
+  | {
+      kind: 'ar';
+      leadIn?: CbtRichRun[];
+      assertion: CbtRichRun[];
+      reason: CbtRichRun[];
+      leadOut?: CbtRichRun[];
+    }
+  | {
+      kind: 'dual';
+      leadIn?: CbtRichRun[];
+      leftHeader: string;
+      rightHeader: string;
+      rows: Array<{
+        leftKey: string;
+        leftRuns: CbtRichRun[];
+        rightKey: string;
+        rightRuns: CbtRichRun[];
+      }>;
+      leadOut?: CbtRichRun[];
+    }
+  | {
+      kind: 'stmt';
+      leadIn?: CbtRichRun[];
+      statements: Array<{ label: string; runs: CbtRichRun[] }>;
+      leadOut?: CbtRichRun[];
+    }
+  | {
+      kind: 'tables';
+      leadText?: CbtRichRun[];
+      tables: Array<{ headers: CbtRichRun[][]; rows: CbtRichRun[][][] }>;
+    };
+
 function escapeJsonForInlineScript(json: string): string {
   return json
     .replace(/<\//g, '<\\/')
@@ -546,9 +590,88 @@ export class PrintDocumentHelper {
     `;
   }
 
+  private static toCbtRichRuns(text: string): CbtRichRun[] {
+    if (!text) return [];
+    const latexNormalized = LatexHelper.toRichTextString(text);
+    const tokens = RichTextHelper.tokenize(latexNormalized);
+    return tokens.map((tok) => {
+      const run: CbtRichRun = { t: tok.text };
+      if (tok.bold) run.b = 1;
+      if (tok.italic) run.i = 1;
+      if (tok.underline) run.u = 1;
+      if (tok.code) run.c = 1;
+      if (tok.sub) run.sub = 1;
+      if (tok.sup) run.sup = 1;
+      return run;
+    });
+  }
+
+  private static toCbtStemBlock(q: QuestionItem): CbtStemBlock {
+    const ar = parseAssertionReason(q.question);
+    if (ar) {
+      return {
+        kind: 'ar',
+        leadIn: ar.leadIn ? this.toCbtRichRuns(ar.leadIn) : undefined,
+        assertion: this.toCbtRichRuns(ar.assertion),
+        reason: this.toCbtRichRuns(ar.reason),
+        leadOut: ar.leadOut ? this.toCbtRichRuns(ar.leadOut) : undefined,
+      };
+    }
+
+    const dual = parseDualMatchData(q.question);
+    if (dual) {
+      return {
+        kind: 'dual',
+        leadIn: dual.leadIn ? this.toCbtRichRuns(dual.leadIn) : undefined,
+        leftHeader: dual.leftHeader,
+        rightHeader: dual.rightHeader,
+        rows: dual.rows.map((r) => ({
+          leftKey: r.leftKey || '',
+          leftRuns: this.toCbtRichRuns(r.leftText),
+          rightKey: r.rightKey || '',
+          rightRuns: this.toCbtRichRuns(r.rightText),
+        })),
+        leadOut: dual.leadOut ? this.toCbtRichRuns(dual.leadOut) : undefined,
+      };
+    }
+
+    const stmt = parseStatementQuestion(q.question);
+    if (stmt) {
+      return {
+        kind: 'stmt',
+        leadIn: stmt.leadIn ? this.toCbtRichRuns(stmt.leadIn) : undefined,
+        statements: stmt.statements.map((s) => ({
+          label: s.label,
+          runs: this.toCbtRichRuns(s.text),
+        })),
+        leadOut: stmt.leadOut ? this.toCbtRichRuns(stmt.leadOut) : undefined,
+      };
+    }
+
+    const tblExtract = extractMarkdownTables(q.question);
+    if (tblExtract.tables.length > 0) {
+      return {
+        kind: 'tables',
+        leadText: tblExtract.textWithoutTables
+          ? this.toCbtRichRuns(tblExtract.textWithoutTables)
+          : undefined,
+        tables: tblExtract.tables.map((tbl) => ({
+          headers: tbl.headers.map((h) => this.toCbtRichRuns(h)),
+          rows: tbl.rows.map((row) => row.map((cell) => this.toCbtRichRuns(cell))),
+        })),
+      };
+    }
+
+    return {
+      kind: 'rich',
+      runs: this.toCbtRichRuns(q.question),
+    };
+  }
+
   /**
    * Generates a standalone offline HTML interactive Computer-Based Test (CBT) bundle
    * mirroring Android PrintDocumentHelper.generateInteractiveExamHtml.
+   * [DEPRECATED 2026-12-01] Reason: Raw innerHTML and inline onclick attribute assembly replaced with structured DOM nodes and addEventListener for XSS hardening. Restore if: targeting legacy ES5 browsers without addEventListener.
    */
   public static generateInteractiveExamHtml(paper: QuestionPaper, config: ExamConfig): string {
     const durationMinutes =
@@ -575,24 +698,24 @@ export class PrintDocumentHelper {
         msqScoringPolicy: config.msqScoringPolicy || 'ALL_OR_NOTHING',
       },
       questions: paper.questions.map((q, idx) => {
-        const opts: { key: string; rendered: string }[] = [
-          { key: 'A', rendered: this.escapeRichHtml(q.options.a) },
-          { key: 'B', rendered: this.escapeRichHtml(q.options.b) },
-          { key: 'C', rendered: this.escapeRichHtml(q.options.c) },
-          { key: 'D', rendered: this.escapeRichHtml(q.options.d) },
+        const opts: { key: string; runs: CbtRichRun[] }[] = [
+          { key: 'A', runs: this.toCbtRichRuns(q.options.a) },
+          { key: 'B', runs: this.toCbtRichRuns(q.options.b) },
+          { key: 'C', runs: this.toCbtRichRuns(q.options.c) },
+          { key: 'D', runs: this.toCbtRichRuns(q.options.d) },
         ];
         if (q.options.e && q.options.e.trim()) {
-          opts.push({ key: 'E', rendered: this.escapeRichHtml(q.options.e) });
+          opts.push({ key: 'E', runs: this.toCbtRichRuns(q.options.e) });
         }
         return {
           index: idx,
           num: q.num,
-          stemHtml: this.renderStructuredStemHtml(q),
+          stem: this.toCbtStemBlock(q),
           isMsq: AnswerKeyMatcher.isMultiSelect(q),
           isNeutralized: Boolean(q.isNeutralized),
           options: opts,
           correctAnswer: AnswerKeyMatcher.normalizeKey(q.correctAnswer),
-          explanationHtml: q.explanation ? this.escapeRichHtml(q.explanation) : '',
+          explanationRuns: q.explanation ? this.toCbtRichRuns(q.explanation) : [],
         };
       }),
     };
@@ -637,7 +760,13 @@ export class PrintDocumentHelper {
     .p-btn.ans { background:var(--ok); color:#fff; border-color:var(--ok); }
     .p-btn.mrk { background:#7C3AED; color:#fff; border-radius:50%; border-color:#7C3AED; }
     .match-table { width:100%; border-collapse:collapse; margin:6px 0; font-size:12px; }
-    .match-table th,.match-table td { border:1px solid var(--border); padding:4px 7px; text-align:left; }
+    .match-table th,.match-table td { border:1px solid var(--border); padding:4px 7px; text-align:left; vertical-align:top; }
+    .match-table th { background:#F1F5F9; font-weight:700; }
+    .ar-print-block { margin:2px 0 4px 0; font-weight:normal; }
+    .ar-print-statement { margin:3px 0; }
+    .ar-print-label { font-weight:700; }
+    .ar-print-leadin,.ar-print-leadout { margin:3px 0; font-style:italic; }
+    .cbt-code { font-family:monospace; background:#F1F5F9; padding:0 3px; border-radius:3px; }
   </style>
 </head>
 <body>
@@ -657,7 +786,7 @@ export class PrintDocumentHelper {
       <label class="field">Booklet Number</label>
       <input id="inp-booklet" class="inp" value="${this.escapeHtml(payload.meta.bookletNumber)}" />
       <div id="tab-warn-info" style="font-size:11px;color:var(--muted);margin-bottom:12px;">Keyboard shortcuts: 1-5/A-E select, Arrows navigate, M flag. Tab switches are logged.</div>
-      <button id="btn-start" class="btn btn-primary" style="width:100%;">Start Interactive Examination</button>
+      <button id="btn-start" type="button" class="btn btn-primary" style="width:100%;">Start Interactive Examination</button>
     </div>
   </div>
 
@@ -666,25 +795,25 @@ export class PrintDocumentHelper {
       <div><strong>${safeTitle}</strong> <span id="top-progress" style="font-size:12px;opacity:.8;margin-left:8px;"></span></div>
       <div style="display:flex;align-items:center;gap:8px;">
         <span id="tab-switch-badge" class="hidden" style="background:#DC2626;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:700;"></span>
-        <button class="btn btn-outline" style="padding:4px 8px;" onclick="adjFont(-1)">A-</button>
-        <button class="btn btn-outline" style="padding:4px 8px;" onclick="adjFont(1)">A+</button>
+        <button id="btn-font-dec" type="button" class="btn btn-outline" style="padding:4px 8px;">A-</button>
+        <button id="btn-font-inc" type="button" class="btn btn-outline" style="padding:4px 8px;">A+</button>
         <span id="clock" style="font-family:monospace;font-weight:800;background:rgba(255,255,255,.15);padding:5px 10px;border-radius:6px;">00:00</span>
-        <button class="btn" style="background:#16a34a;color:#fff;" onclick="submitExam()">Submit</button>
+        <button id="btn-submit" type="button" class="btn" style="background:#16a34a;color:#fff;">Submit</button>
       </div>
     </div>
     <div class="workspace">
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:8px;">
           <span id="q-badge" style="font-weight:800;color:var(--navy);"></span>
-          <button id="btn-mark" class="btn btn-outline" onclick="toggleMark()">Mark for Review</button>
+          <button id="btn-mark" type="button" class="btn btn-outline">Mark for Review</button>
         </div>
         <div id="q-stem" class="q-stem"></div>
         <div id="q-opts"></div>
         <div style="display:flex;justify-content:space-between;margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
-          <button class="btn btn-outline" onclick="clearAns()">Clear</button>
+          <button id="btn-clear" type="button" class="btn btn-outline">Clear</button>
           <div style="display:flex;gap:8px;">
-            <button class="btn btn-outline" onclick="go(-1)">Previous</button>
-            <button class="btn btn-navy" onclick="go(1)">Save &amp; Next</button>
+            <button id="btn-prev" type="button" class="btn btn-outline">Previous</button>
+            <button id="btn-next" type="button" class="btn btn-navy">Save &amp; Next</button>
           </div>
         </div>
       </div>
@@ -700,12 +829,117 @@ export class PrintDocumentHelper {
   <script>
     const DATA = ${safeJson};
     let idx = 0, answers = {}, marked = {}, qTimes = {}, secLeft = DATA.meta.durationMinutes * 60, timerId = null, tabSwitches = 0, fontPx = 15;
+    function clearNode(node){ while(node.firstChild){ node.removeChild(node.firstChild); } }
+    function el(tag, cls, text){ const n = document.createElement(tag); if(cls) n.className = cls; if(text !== undefined && text !== null) n.textContent = String(text); return n; }
+    function appendRichRuns(parent, runs){
+      if(!Array.isArray(runs)) return;
+      for(const r of runs){
+        const lines = String(r.t || '').split('\\n');
+        for(let li = 0; li < lines.length; li++){
+          if(li > 0) parent.appendChild(document.createElement('br'));
+          let leaf = document.createTextNode(lines[li]);
+          if(r.c){ const cEl = el('code', 'cbt-code'); cEl.appendChild(leaf); leaf = cEl; }
+          if(r.b){ const bEl = el('strong'); bEl.appendChild(leaf); leaf = bEl; }
+          if(r.i){ const iEl = el('em'); iEl.appendChild(leaf); leaf = iEl; }
+          if(r.u){ const uEl = el('u'); uEl.appendChild(leaf); leaf = uEl; }
+          if(r.sub){ const sEl = el('sub'); sEl.appendChild(leaf); leaf = sEl; }
+          if(r.sup){ const pEl = el('sup'); pEl.appendChild(leaf); leaf = pEl; }
+          parent.appendChild(leaf);
+        }
+      }
+    }
+    function appendTable(parent, headers, rows, isStringsHeaders){
+      const tbl = el('table', 'match-table');
+      const thead = el('thead');
+      const htr = el('tr');
+      for(const h of headers){
+        const th = el('th');
+        if(isStringsHeaders) th.textContent = String(h || '');
+        else appendRichRuns(th, h);
+        htr.appendChild(th);
+      }
+      thead.appendChild(htr);
+      tbl.appendChild(thead);
+      const tbody = el('tbody');
+      for(const row of rows){
+        const tr = el('tr');
+        for(const cell of row){
+          const td = el('td');
+          if(Array.isArray(cell)){ appendRichRuns(td, cell); }
+          else {
+            if(cell.key){
+              const kEl = el('strong', '', '(' + cell.key + ') ');
+              td.appendChild(kEl);
+            }
+            appendRichRuns(td, cell.runs);
+          }
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+      tbl.appendChild(tbody);
+      parent.appendChild(tbl);
+    }
+    function renderStem(parent, stem){
+      clearNode(parent);
+      if(!stem) return;
+      if(stem.kind === 'ar'){
+        const blk = el('div', 'ar-print-block');
+        if(stem.leadIn){ const li = el('div', 'ar-print-leadin'); appendRichRuns(li, stem.leadIn); blk.appendChild(li); }
+        const aDiv = el('div', 'ar-print-statement'); aDiv.appendChild(el('span', 'ar-print-label', 'Assertion (A): ')); appendRichRuns(aDiv, stem.assertion); blk.appendChild(aDiv);
+        const rDiv = el('div', 'ar-print-statement'); rDiv.appendChild(el('span', 'ar-print-label', 'Reason (R): ')); appendRichRuns(rDiv, stem.reason); blk.appendChild(rDiv);
+        if(stem.leadOut){ const lo = el('div', 'ar-print-leadout'); appendRichRuns(lo, stem.leadOut); blk.appendChild(lo); }
+        parent.appendChild(blk);
+        return;
+      }
+      if(stem.kind === 'dual'){
+        const blk = el('div', 'ar-print-block');
+        if(stem.leadIn){ const li = el('div', 'ar-print-leadin'); appendRichRuns(li, stem.leadIn); blk.appendChild(li); }
+        const mappedRows = (stem.rows || []).map(r => [
+          { key: r.leftKey, runs: r.leftRuns },
+          { key: r.rightKey, runs: r.rightRuns }
+        ]);
+        appendTable(blk, [stem.leftHeader, stem.rightHeader], mappedRows, true);
+        if(stem.leadOut){ const lo = el('div', 'ar-print-leadout'); appendRichRuns(lo, stem.leadOut); blk.appendChild(lo); }
+        parent.appendChild(blk);
+        return;
+      }
+      if(stem.kind === 'stmt'){
+        const blk = el('div', 'ar-print-block');
+        if(stem.leadIn){ const li = el('div', 'ar-print-leadin'); appendRichRuns(li, stem.leadIn); blk.appendChild(li); }
+        for(const s of (stem.statements || [])){
+          const sDiv = el('div', 'ar-print-statement');
+          sDiv.appendChild(el('strong', '', s.label + '. '));
+          appendRichRuns(sDiv, s.runs);
+          blk.appendChild(sDiv);
+        }
+        if(stem.leadOut){ const lo = el('div', 'ar-print-leadout'); appendRichRuns(lo, stem.leadOut); blk.appendChild(lo); }
+        parent.appendChild(blk);
+        return;
+      }
+      if(stem.kind === 'tables'){
+        if(stem.leadText){ const d = el('div'); appendRichRuns(d, stem.leadText); parent.appendChild(d); }
+        for(const tbl of (stem.tables || [])){
+          appendTable(parent, tbl.headers || [], tbl.rows || [], false);
+        }
+        return;
+      }
+      appendRichRuns(parent, stem.runs || []);
+    }
     function adjFont(d){ fontPx = Math.max(12, Math.min(22, fontPx + d)); document.documentElement.style.setProperty('--qSize', fontPx + 'px'); }
     function fmt(s){ const m = Math.floor(s/60), r = s%60; return String(m).padStart(2,'0')+':'+String(r).padStart(2,'0'); }
     function toggleLetter(cur, ltr){ const s = new Set((cur||'').split(',').filter(Boolean)); s.has(ltr)?s.delete(ltr):s.add(ltr); return Array.from(s).sort().join(','); }
-    document.getElementById('btn-start').onclick = () => {
+    document.getElementById('btn-font-dec').addEventListener('click', () => adjFont(-1));
+    document.getElementById('btn-font-inc').addEventListener('click', () => adjFont(1));
+    document.getElementById('btn-submit').addEventListener('click', submitExam);
+    document.getElementById('btn-mark').addEventListener('click', toggleMark);
+    document.getElementById('btn-clear').addEventListener('click', clearAns);
+    document.getElementById('btn-prev').addEventListener('click', () => go(-1));
+    document.getElementById('btn-next').addEventListener('click', () => go(1));
+    document.getElementById('btn-start').addEventListener('click', () => {
       document.getElementById('lobby').classList.add('hidden');
       document.getElementById('exam-ui').classList.remove('hidden');
+      document.getElementById('clock').textContent = fmt(Math.max(0, secLeft));
       render();
       timerId = setInterval(() => {
         if(document.visibilityState !== 'visible') return;
@@ -713,7 +947,7 @@ export class PrintDocumentHelper {
         secLeft--; document.getElementById('clock').textContent = fmt(Math.max(0, secLeft));
         if(secLeft <= 0) submitExam();
       }, 1000);
-    };
+    });
     document.addEventListener('visibilitychange', () => {
       if(document.visibilityState === 'hidden' && !document.getElementById('exam-ui').classList.contains('hidden')) {
         tabSwitches++;
@@ -728,22 +962,39 @@ export class PrintDocumentHelper {
     function go(d){ const next = idx + d; if(next >= 0 && next < DATA.questions.length){ idx = next; render(); } }
     function render(){
       const q = DATA.questions[idx];
+      if(!q) return;
       document.getElementById('top-progress').textContent = 'Q.' + q.num + ' (' + (idx+1) + '/' + DATA.questions.length + ')';
       document.getElementById('q-badge').textContent = 'Question ' + q.num + (q.isMsq ? ' [MSQ - Multi Select]' : '');
       document.getElementById('btn-mark').textContent = marked[q.num] ? 'Marked ✓' : 'Mark for Review';
-      document.getElementById('q-stem').innerHTML = q.stemHtml;
-      document.getElementById('q-opts').innerHTML = q.options.map(o => {
-        const sel = (answers[q.num]||'').split(',').includes(o.key);
-        return '<button class="opt-btn '+(sel?'selected':'')+'" onclick="pickOpt(\\''+o.key+'\\')"><span class="opt-chip">'+o.key+'</span><span>'+o.rendered+'</span></button>';
-      }).join('');
-      document.getElementById('palette').innerHTML = DATA.questions.map((item, i) => {
-        const cls = ['p-btn', i===idx?'cur':'', answers[item.num]?'ans':'', marked[item.num]?'mrk':''].join(' ');
-        return '<button class="'+cls+'" onclick="idx='+i+';render()">'+item.num+'</button>';
-      }).join('');
+      renderStem(document.getElementById('q-stem'), q.stem);
+      const optsContainer = document.getElementById('q-opts');
+      clearNode(optsContainer);
+      const selectedKeys = (answers[q.num] || '').split(',').filter(Boolean);
+      for(const o of q.options){
+        const sel = selectedKeys.includes(o.key);
+        const btn = el('button', 'opt-btn' + (sel ? ' selected' : ''));
+        btn.type = 'button';
+        btn.appendChild(el('span', 'opt-chip', o.key));
+        const lbl = el('span');
+        appendRichRuns(lbl, o.runs);
+        btn.appendChild(lbl);
+        btn.addEventListener('click', () => pickOpt(o.key));
+        optsContainer.appendChild(btn);
+      }
+      const palContainer = document.getElementById('palette');
+      clearNode(palContainer);
+      DATA.questions.forEach((item, i) => {
+        const cls = ['p-btn', i===idx?'cur':'', answers[item.num]?'ans':'', marked[item.num]?'mrk':''].filter(Boolean).join(' ');
+        const btn = el('button', cls, item.num);
+        btn.type = 'button';
+        btn.addEventListener('click', () => { idx = i; render(); });
+        palContainer.appendChild(btn);
+      });
     }
     window.addEventListener('keydown', (e) => {
       if(document.getElementById('exam-ui').classList.contains('hidden')) return;
       const q = DATA.questions[idx];
+      if(!q) return;
       const mapIdx = ['1','2','3','4','5'].indexOf(e.key);
       const ltrIdx = ['A','B','C','D','E'].indexOf(e.key.toUpperCase());
       const i = mapIdx >= 0 ? mapIdx : ltrIdx;
@@ -757,8 +1008,9 @@ export class PrintDocumentHelper {
       document.getElementById('exam-ui').classList.add('hidden');
       const rEl = document.getElementById('results-ui');
       rEl.classList.remove('hidden');
+      clearNode(rEl);
       let c=0, w=0, u=0, score=0;
-      const cards = DATA.questions.map(q => {
+      const cardNodes = DATA.questions.map(q => {
         const chosen = (answers[q.num]||'').split(',').filter(Boolean).sort().join(',');
         const key = q.correctAnswer;
         let st = 'UNANSWERED', m = -DATA.meta.unattendedMarks;
@@ -767,9 +1019,48 @@ export class PrintDocumentHelper {
         else if(chosen === key){ st='CORRECT'; m=DATA.meta.positiveMarks; c++; }
         else { st='INCORRECT'; m=-DATA.meta.negativeMarks; w++; }
         score += m;
-        return '<div class="card" style="margin-bottom:10px;"><div><strong>Q.'+q.num+'</strong> • '+st+' ('+m.toFixed(2)+') • Yours: <strong>'+(chosen||'—')+'</strong> | Key: <strong>'+(key||'—')+'</strong> • '+(qTimes[q.num]||0)+'s</div><div style="margin-top:6px;">'+q.stemHtml+'</div>'+(q.explanationHtml?'<div style="margin-top:6px;font-size:12px;background:#F1F5F9;padding:8px;border-radius:6px;">'+q.explanationHtml+'</div>':'')+'</div>';
-      }).join('');
-      rEl.innerHTML = '<div class="card" style="margin-bottom:14px;background:var(--navy);color:#fff;"><h2>Score: '+score.toFixed(2)+' / '+(DATA.questions.length*DATA.meta.positiveMarks).toFixed(2)+'</h2><p style="font-size:13px;margin-top:4px;">Correct: '+c+' • Wrong: '+w+' • Skipped: '+u+' • Tab Switches: '+tabSwitches+'</p></div>' + cards;
+
+        const card = el('div', 'card');
+        card.style.marginBottom = '10px';
+        const metaRow = el('div');
+        metaRow.appendChild(el('strong', '', 'Q.' + q.num));
+        metaRow.appendChild(document.createTextNode(' • ' + st + ' (' + m.toFixed(2) + ') • Yours: '));
+        metaRow.appendChild(el('strong', '', chosen || '—'));
+        metaRow.appendChild(document.createTextNode(' | Key: '));
+        metaRow.appendChild(el('strong', '', key || '—'));
+        metaRow.appendChild(document.createTextNode(' • ' + (qTimes[q.num] || 0) + 's'));
+        card.appendChild(metaRow);
+
+        const stemWrap = el('div');
+        stemWrap.style.marginTop = '6px';
+        renderStem(stemWrap, q.stem);
+        card.appendChild(stemWrap);
+
+        if(Array.isArray(q.explanationRuns) && q.explanationRuns.length > 0){
+          const expWrap = el('div');
+          expWrap.style.marginTop = '6px';
+          expWrap.style.fontSize = '12px';
+          expWrap.style.background = '#F1F5F9';
+          expWrap.style.padding = '8px';
+          expWrap.style.borderRadius = '6px';
+          appendRichRuns(expWrap, q.explanationRuns);
+          card.appendChild(expWrap);
+        }
+        return card;
+      });
+
+      const summary = el('div', 'card');
+      summary.style.marginBottom = '14px';
+      summary.style.background = 'var(--navy)';
+      summary.style.color = '#fff';
+      summary.appendChild(el('h2', '', 'Score: ' + score.toFixed(2) + ' / ' + (DATA.questions.length * DATA.meta.positiveMarks).toFixed(2)));
+      const summaryStats = el('p', '', 'Correct: ' + c + ' • Wrong: ' + w + ' • Skipped: ' + u + ' • Tab Switches: ' + tabSwitches);
+      summaryStats.style.fontSize = '13px';
+      summaryStats.style.marginTop = '4px';
+      summary.appendChild(summaryStats);
+
+      rEl.appendChild(summary);
+      for(const node of cardNodes){ rEl.appendChild(node); }
     }
   </script>
 </body>

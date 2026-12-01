@@ -35,8 +35,10 @@
         </intent>
     </queries>
 
+    <!-- [DEPRECATED 2026-12-01] Reason: android:allowBackup="true" exposed local Room/prefs to OS cloud backups; ExamSet uses explicit encrypted/checksummed vaults. Restore if: OS Auto Backup is explicitly needed. -->
+    <!-- android:allowBackup="true" -->
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"

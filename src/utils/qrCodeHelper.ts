@@ -52,6 +52,14 @@ export class SvgQrGenerator {
   }
 
   /**
+   * Returns the raw boolean QR module matrix so React components can render
+   * <svg><rect .../></svg> directly without dangerouslySetInnerHTML.
+   */
+  public static getQrMatrix(data: string): boolean[][] {
+    return this.createQrMatrix(data);
+  }
+
+  /**
    * Generates a 2D optical QR code matrix with:
    * - 3 standard 7x7 corner finder patterns with 1-module separators
    * - Standard timing tracks (row 6 & column 6)
