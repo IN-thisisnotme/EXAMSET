@@ -1792,6 +1792,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
     }
 
     return (
+      <>
       <div className="space-y-5">
         <div
           className="p-4 rounded-xl border es-scroll-row min-w-0 max-w-full justify-between gap-3"
