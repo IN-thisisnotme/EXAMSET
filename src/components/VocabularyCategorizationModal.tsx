@@ -8,6 +8,8 @@ import {
   Copy,
   Edit3,
   Folder,
+  Hash,
+  Layers,
   Lock,
   ShieldCheck,
   Sparkles,
@@ -54,6 +56,7 @@ interface VocabularyCategorizationModalProps {
   }) => CategorizationApplyOutcome;
   onRemoveExclusion: (exclusionId: string) => void;
   onClearAllLanguageExclusions: () => void;
+  onConsolidateMicroFolders?: () => void;
 }
 
 export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationModalProps> = ({
@@ -71,6 +74,7 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
   onApplyPlan,
   onRemoveExclusion,
   onClearAllLanguageExclusions,
+  onConsolidateMicroFolders,
 }) => {
   const { colors } = useTheme();
   const isSubcategorizeMode = Boolean(subcategorizeParentFolderId);
@@ -78,7 +82,7 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
   const [activeTab, setActiveTab] = useState<'ORGANIZER' | 'DISCARDED'>(
     isSubcategorizeMode ? 'ORGANIZER' : initialTab
   );
-  const [wizardStep, setWizardStep] = useState<'PROMPT' | 'REVIEW'>('PROMPT');
+  const [wizardStep, setWizardStep] = useState<'PROMPT' | 'REVIEW' | 'DONE'>('PROMPT');
   const [batchSize, setBatchSize] = useState<number>(DEFAULT_CATEGORIZATION_BATCH_SIZE);
   const [includeChildWords, setIncludeChildWords] = useState<boolean>(false);
   const [promptCopied, setPromptCopied] = useState<boolean>(false);
@@ -93,10 +97,13 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
   const [rescuePathMap, setRescuePathMap] = useState<Record<string, string>>({});
   const [editingEntryId, setEditingEntryId] = useState<string | null>(null);
 
-  // Discarded tab state
+  // Explicit confirmation states
   const [selectedExclusionIds, setSelectedExclusionIds] = useState<Record<string, boolean>>({});
   const [showRecheckPermissionGate, setShowRecheckPermissionGate] = useState<boolean>(false);
   const [showClearAllConfirm, setShowClearAllConfirm] = useState<boolean>(false);
+  const [pendingUnlockExclusion, setPendingUnlockExclusion] =
+    useState<VocabularyCategorizationExclusion | null>(null);
+  const [showConsolidateConfirm, setShowConsolidateConfirm] = useState<boolean>(false);
 
   const folderTree = useMemo(
     () => compileVocabularyFolderTree(language, decks, folders, links, srsByDeck),
@@ -117,6 +124,17 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
         (ex) => (ex.language.trim() || 'English').toLowerCase() === (language.trim() || 'English').toLowerCase()
       ),
     [exclusions, language]
+  );
+
+  const consolidationPreview = useMemo(
+    () =>
+      VocabularyCategorizationEngine.previewMicroFolderConsolidation(
+        language,
+        languageDecks,
+        folders,
+        links
+      ),
+    [language, languageDecks, folders, links]
   );
 
   const subcatBatch = useMemo(() => {
@@ -183,6 +201,17 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
     }
     return out;
   }, [languageExclusions, selectedExclusionIds, entryIdByWordKey]);
+
+  const clearReviewState = () => {
+    setRawJsonInput('');
+    setParsePreview(null);
+    setAcceptedCatMap({});
+    setEditedPathMap({});
+    setMoveFromParentMap({});
+    setAcceptedDiscardMap({});
+    setRescuePathMap({});
+    setEditingEntryId(null);
+  };
 
   const handleCopyPrompt = async () => {
     try {
@@ -283,6 +312,7 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
             resolvedPaths: resolved,
             categoryLabel: '',
             domain: '',
+            tags: [],
             reason: '',
             moveFromParent: isSubcategorizeMode,
             matchSource: 'manual-rescue',
@@ -302,11 +332,30 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
       subcategorizeParentFolderId: subcategorizeParentFolderId || null,
     });
     setLastOutcome(outcome);
+    clearReviewState();
+    setPromptCopied(false);
+    setWizardStep('DONE');
   };
 
   const batchSizeOptions = Array.from(
     new Set([20, DEFAULT_CATEGORIZATION_BATCH_SIZE, ...ALLOWED_CATEGORIZATION_BATCH_SIZES])
   ).sort((a, b) => a - b);
+
+  const selectedAssignedCount = parsePreview
+    ? parsePreview.categorizedItems.filter((item) => acceptedCatMap[item.entry.id]).length
+    : 0;
+  const selectedDiscardCount = parsePreview
+    ? parsePreview.discardedItems.filter((item) => {
+        const rescueVal = (rescuePathMap[item.entry.id] || '').trim();
+        return Boolean(rescueVal || acceptedDiscardMap[item.entry.id]);
+      }).length
+    : 0;
+
+  const totalUniqueWords = generalBatch?.stats.totalUniqueWords ?? 0;
+  const categorizedWords = generalBatch?.stats.categorizedWords ?? 0;
+  const remainingEligibleWords = isSubcategorizeMode ? 0 : (generalBatch?.stats.remainingEligibleWords ?? 0);
+  const progressPct = totalUniqueWords > 0 ? Math.min(100, Math.round((categorizedWords / totalUniqueWords) * 100)) : 0;
+  const allEligibleDone = !isSubcategorizeMode && batchEntries.length === 0 && totalUniqueWords > 0;
 
   return (
     <div className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-2 sm:p-4">
@@ -341,7 +390,7 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
               <p className="text-[0.6875rem] truncate" style={{ color: colors.muted }}>
                 {subcatBatch
                   ? `Parent: ${subcatBatch.parentNode.breadcrumbDisplay} • ${subcatBatch.totalCandidateWords} candidate(s)`
-                  : `${generalBatch?.stats.categorizedWords ?? 0}/${generalBatch?.stats.totalUniqueWords ?? 0} categorized • ${generalBatch?.stats.remainingEligibleWords ?? 0} queued`}
+                  : `${categorizedWords}/${totalUniqueWords} categorized • ${remainingEligibleWords} queued`}
               </p>
             </div>
           </div>
@@ -381,7 +430,7 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
               className="py-2 px-3 rounded-lg border text-xs font-bold"
               style={
                 activeTab === 'DISCARDED'
-                  ? { backgroundColor: colors.amberLight, borderColor: colors.amber, color: colors.amber }
+                  ? { backgroundColor: colors.badgeWarningBg, borderColor: colors.amber, color: colors.badgeWarningText }
                   : { backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }
               }
             >
@@ -444,7 +493,7 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                         type="button"
                         onClick={() => setShowClearAllConfirm(true)}
                         className="px-3 py-1.5 rounded-lg border text-xs font-bold"
-                        style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.red }}
+                        style={{ backgroundColor: colors.badgeDangerBg, borderColor: colors.red, color: colors.badgeDangerText }}
                       >
                         Unlock All
                       </button>
@@ -454,8 +503,8 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                       type="button"
                       disabled={selectedRecheckEntryIds.size === 0}
                       onClick={() => setShowRecheckPermissionGate(true)}
-                      className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold text-white disabled:opacity-45"
-                      style={{ backgroundColor: colors.amber }}
+                      className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border text-xs font-bold disabled:opacity-45"
+                      style={{ backgroundColor: colors.badgeWarningBg, borderColor: colors.amber, color: colors.badgeWarningText }}
                     >
                       <ShieldCheck className="w-4 h-4" />
                       Recheck Selected ({selectedRecheckEntryIds.size})
@@ -509,7 +558,7 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                           </label>
                           <button
                             type="button"
-                            onClick={() => onRemoveExclusion(ex.id)}
+                            onClick={() => setPendingUnlockExclusion(ex)}
                             className="p-2 rounded-lg border"
                             style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.tealDark }}
                             title={`Unlock ${ex.word}`}
@@ -526,36 +575,86 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
             </div>
           ) : (
             <>
-              {/* Wizard Stepper */}
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setWizardStep('PROMPT')}
-                  className="py-2 px-3 rounded-lg border text-xs font-bold"
-                  style={
-                    wizardStep === 'PROMPT'
-                      ? { backgroundColor: colors.primaryButtonBg, borderColor: colors.primaryButtonBg, color: colors.primaryButtonText }
-                      : { backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }
-                  }
-                >
-                  1. Batch &amp; Copy Prompt
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setWizardStep('REVIEW')}
-                  className="py-2 px-3 rounded-lg border text-xs font-bold"
-                  style={
-                    wizardStep === 'REVIEW'
-                      ? { backgroundColor: colors.primaryButtonBg, borderColor: colors.primaryButtonBg, color: colors.primaryButtonText }
-                      : { backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }
-                  }
-                >
-                  2. Paste &amp; Review Diff
-                </button>
+              {/* 3-Step Guided Wizard Stepper (horizontally scrollable) */}
+              <div className="es-scroll-row min-w-0 max-w-full gap-2">
+                {(
+                  [
+                    { key: 'PROMPT', label: '1. Prompt' },
+                    { key: 'REVIEW', label: '2. Review Diff' },
+                    { key: 'DONE', label: '3. Applied ✓' },
+                  ] as const
+                ).map((step) => {
+                  const active = wizardStep === step.key;
+                  const completed =
+                    (step.key === 'PROMPT' && (wizardStep === 'REVIEW' || wizardStep === 'DONE')) ||
+                    (step.key === 'REVIEW' && wizardStep === 'DONE') ||
+                    (step.key === 'DONE' && Boolean(lastOutcome));
+                  const disabled = step.key === 'DONE' && !lastOutcome;
+                  return (
+                    <button
+                      key={step.key}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => {
+                        if (!disabled) setWizardStep(step.key);
+                      }}
+                      className="flex-1 min-w-[116px] py-2 px-3 rounded-lg border text-xs font-bold disabled:opacity-50"
+                      style={
+                        active && step.key === 'DONE'
+                          ? { backgroundColor: colors.badgeSuccessBg, borderColor: colors.green, color: colors.badgeSuccessText }
+                          : active
+                            ? { backgroundColor: colors.primaryButtonBg, borderColor: colors.primaryButtonBg, color: colors.primaryButtonText }
+                            : completed
+                              ? { backgroundColor: colors.badgeSuccessBg, borderColor: colors.green, color: colors.badgeSuccessText }
+                              : { backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }
+                      }
+                    >
+                      {step.label}
+                    </button>
+                  );
+                })}
               </div>
 
-              {wizardStep === 'PROMPT' ? (
+              {wizardStep === 'PROMPT' && (
                 <div className="space-y-3">
+                  {!isSubcategorizeMode && generalBatch && (
+                    <div
+                      className="p-4 rounded-xl border space-y-2"
+                      style={{
+                        backgroundColor: allEligibleDone ? colors.badgeSuccessBg : colors.surface,
+                        borderColor: allEligibleDone ? colors.green : colors.border,
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-black" style={{ color: colors.inkBold }}>
+                          Broad Topic Progress ({language})
+                        </span>
+                        <span
+                          className="px-2 py-0.5 rounded text-[0.6875rem] font-black"
+                          style={
+                            allEligibleDone
+                              ? { backgroundColor: colors.surface, color: colors.badgeSuccessText }
+                              : { backgroundColor: colors.tealLight, color: colors.tealDark }
+                          }
+                        >
+                          {allEligibleDone ? '100% Categorized ✓' : `${progressPct}% (${categorizedWords}/${totalUniqueWords})`}
+                        </span>
+                      </div>
+                      <div className="w-full h-2 rounded-full overflow-hidden" style={{ backgroundColor: colors.surfaceVariant }}>
+                        <div
+                          className="h-full transition-all"
+                          style={{
+                            width: `${progressPct}%`,
+                            backgroundColor: allEligibleDone ? colors.green : colors.teal,
+                          }}
+                        />
+                      </div>
+                      <p className="text-[0.6875rem]" style={{ color: allEligibleDone ? colors.badgeSuccessText : colors.muted }}>
+                        2-level broad semantic topics (≥10 words per sub-folder) + multi-label #tags.
+                      </p>
+                    </div>
+                  )}
+
                   <div
                     className="p-4 rounded-xl border space-y-3"
                     style={{ backgroundColor: colors.surface, borderColor: colors.border }}
@@ -572,7 +671,7 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                           className="px-3 py-2 rounded-lg border text-xs font-bold"
                           style={
                             batchSize === sz
-                              ? { backgroundColor: colors.tealLight, borderColor: colors.teal, color: colors.tealDark }
+                              ? { backgroundColor: colors.primaryButtonBg, borderColor: colors.primaryButtonBg, color: colors.primaryButtonText }
                               : { backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }
                           }
                         >
@@ -610,7 +709,7 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                     {(generalBatch?.approvedRecheckUsedIds.size ?? 0) > 0 && (
                       <div
                         className="p-2.5 rounded-lg border text-xs font-bold"
-                        style={{ backgroundColor: colors.amberLight, borderColor: colors.amber, color: colors.inkBold }}
+                        style={{ backgroundColor: colors.badgeWarningBg, borderColor: colors.amber, color: colors.badgeWarningText }}
                       >
                         Single-use permission active: {generalBatch!.approvedRecheckUsedIds.size} previously discarded word(s) included first in this batch.
                       </div>
@@ -619,12 +718,37 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
 
                   {batchEntries.length === 0 ? (
                     <div
-                      className="p-6 rounded-xl border text-center text-xs"
-                      style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.muted }}
+                      className="p-5 rounded-xl border space-y-3"
+                      style={{ backgroundColor: colors.surface, borderColor: colors.green }}
                     >
-                      {(generalBatch?.skippedExcludedCount ?? 0) > 0
-                        ? `All eligible ${language} words are categorized! ${generalBatch!.skippedExcludedCount} word(s) remain locked in Discarded Words.`
-                        : `No uncategorized ${language} words queued for this batch.`}
+                      <div className="flex items-center gap-2 text-sm font-black" style={{ color: colors.inkBold }}>
+                        <CheckCircle2 className="w-5 h-5" style={{ color: colors.green }} />
+                        <span>All Eligible Words Organized</span>
+                      </div>
+                      <p className="text-xs leading-relaxed" style={{ color: colors.muted }}>
+                        {(generalBatch?.skippedExcludedCount ?? 0) > 0
+                          ? `All eligible ${language} words are categorized! ${generalBatch!.skippedExcludedCount} word(s) remain locked in Discarded Words.`
+                          : `No uncategorized ${language} words queued for this batch.`}
+                      </p>
+                      {onConsolidateMicroFolders && consolidationPreview.totalFoldersToConsolidate > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowConsolidateConfirm(true)}
+                          className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border text-xs font-bold"
+                          style={{ backgroundColor: colors.badgeWarningBg, borderColor: colors.amber, color: colors.badgeWarningText }}
+                        >
+                          <Layers className="w-4 h-4" />
+                          Consolidate {consolidationPreview.totalFoldersToConsolidate} Micro-Folders (&lt;10w) to #Tags
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={onClose}
+                        className="w-full py-2.5 px-4 rounded-xl text-xs font-bold"
+                        style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+                      >
+                        Done
+                      </button>
                     </div>
                   ) : (
                     <>
@@ -647,7 +771,7 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                       {promptCopied && (
                         <div
                           className="p-3 rounded-xl border flex items-center gap-2 text-xs font-bold"
-                          style={{ backgroundColor: colors.greenLight, borderColor: colors.green, color: colors.greenDark }}
+                          style={{ backgroundColor: colors.badgeSuccessBg, borderColor: colors.green, color: colors.badgeSuccessText }}
                         >
                           <Check className="w-4 h-4 flex-shrink-0" />
                           <span>Prompt copied! Paste it into your AI assistant, then proceed to Step 2 and paste the JSON response.</span>
@@ -676,41 +800,10 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                     </>
                   )}
                 </div>
-              ) : (
-                <div className="space-y-3">
-                  {lastOutcome && (
-                    <div
-                      className="p-3.5 rounded-xl border space-y-2"
-                      style={{ backgroundColor: colors.greenLight, borderColor: colors.green }}
-                    >
-                      <div className="flex items-center gap-2 text-sm font-black" style={{ color: colors.inkBold }}>
-                        <CheckCircle2 className="w-4 h-4" style={{ color: colors.greenDark }} />
-                        <span>Categorization Applied!</span>
-                      </div>
-                      <p className="text-xs" style={{ color: colors.ink }}>
-                        {lastOutcome.categorizedWordsCount} word(s) organized • {lastOutcome.foldersCreatedCount} new folder(s) • {lastOutcome.discardedWordsCount} locked as discarded
-                        {lastOutcome.movedFromParentCount > 0 ? ` • ${lastOutcome.movedFromParentCount} moved to child branch` : ''}
-                      </p>
-                      {(generalBatch?.stats.remainingEligibleWords ?? 0) > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setRawJsonInput('');
-                            setParsePreview(null);
-                            setLastOutcome(null);
-                            setPromptCopied(false);
-                            setWizardStep('PROMPT');
-                          }}
-                          className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold"
-                          style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
-                        >
-                          <Sparkles className="w-3.5 h-3.5" />
-                          Continue Next Batch ({generalBatch!.stats.remainingEligibleWords} remaining)
-                        </button>
-                      )}
-                    </div>
-                  )}
+              )}
 
+              {wizardStep === 'REVIEW' && (
+                <div className="space-y-3">
                   <div
                     className="p-3.5 rounded-xl border space-y-2"
                     style={{ backgroundColor: colors.surface, borderColor: colors.border }}
@@ -753,9 +846,9 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                       {parsePreview.warnings.length > 0 && (
                         <div
                           className="p-3 rounded-xl border flex items-start gap-2 text-xs"
-                          style={{ backgroundColor: colors.amberLight, borderColor: colors.amber, color: colors.inkBold }}
+                          style={{ backgroundColor: colors.badgeWarningBg, borderColor: colors.amber, color: colors.badgeWarningText }}
                         >
-                          <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: colors.amber }} />
+                          <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
                           <div className="space-y-0.5">
                             {parsePreview.warnings.map((w, i) => (
                               <div key={i}>{w}</div>
@@ -766,9 +859,38 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
 
                       {parsePreview.categorizedItems.length > 0 && (
                         <div className="space-y-2">
-                          <div className="text-[0.6875rem] font-black uppercase tracking-wider" style={{ color: colors.muted }}>
-                            Categorized Assignments ({parsePreview.categorizedItems.length})
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <span className="text-[0.6875rem] font-black uppercase tracking-wider" style={{ color: colors.muted }}>
+                              Assignments ({selectedAssignedCount}/{parsePreview.categorizedItems.length})
+                            </span>
+                            <div className="es-scroll-row gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const next: Record<string, boolean> = {};
+                                  for (const item of parsePreview.categorizedItems) next[item.entry.id] = true;
+                                  setAcceptedCatMap(next);
+                                }}
+                                className="px-2.5 py-1 rounded-lg border text-[0.6875rem] font-bold"
+                                style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.tealDark }}
+                              >
+                                Select All
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const next: Record<string, boolean> = {};
+                                  for (const item of parsePreview.categorizedItems) next[item.entry.id] = false;
+                                  setAcceptedCatMap(next);
+                                }}
+                                className="px-2.5 py-1 rounded-lg border text-[0.6875rem] font-bold"
+                                style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.muted }}
+                              >
+                                Deselect All
+                              </button>
+                            </div>
                           </div>
+
                           {parsePreview.categorizedItems.map((item) => {
                             const checked = Boolean(acceptedCatMap[item.entry.id]);
                             const isEditing = editingEntryId === item.entry.id;
@@ -803,7 +925,7 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                                         <Folder className="w-3.5 h-3.5 flex-shrink-0" />
                                         <span>{editedPathMap[item.entry.id] || ''}</span>
                                       </div>
-                                      <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                                      <div className="es-scroll-row min-w-0 max-w-full gap-1.5 mt-1.5">
                                         {item.resolvedPaths.map((rp, idx) => (
                                           <span
                                             key={idx}
@@ -811,7 +933,7 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                                             style={
                                               rp.willCreateNew
                                                 ? { backgroundColor: colors.tealLight, color: colors.tealDark }
-                                                : { backgroundColor: colors.greenLight, color: colors.greenDark }
+                                                : { backgroundColor: colors.badgeSuccessBg, color: colors.badgeSuccessText }
                                             }
                                           >
                                             {rp.willCreateNew ? 'NEW BRANCH' : 'EXISTING'}
@@ -825,6 +947,16 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                                             {item.categoryLabel}
                                           </span>
                                         )}
+                                        {item.tags.map((tag) => (
+                                          <span
+                                            key={tag}
+                                            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded border text-[0.625rem] font-bold"
+                                            style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.tealDark }}
+                                          >
+                                            <Hash className="w-2.5 h-2.5" />
+                                            <span>{tag}</span>
+                                          </span>
+                                        ))}
                                       </div>
                                     </div>
                                   </label>
@@ -944,17 +1076,219 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                           style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
                         >
                           <Check className="w-4 h-4" />
-                          Confirm &amp; Apply Topic Organization
+                          Confirm &amp; Apply ({selectedAssignedCount} Assigned • {selectedDiscardCount} Discarded)
                         </button>
                       )}
                     </div>
                   )}
                 </div>
               )}
+
+              {wizardStep === 'DONE' && (
+                <div className="space-y-3">
+                  <div
+                    className="p-4 rounded-xl border space-y-3"
+                    style={{ backgroundColor: colors.badgeSuccessBg, borderColor: colors.green }}
+                  >
+                    <div className="flex items-start gap-2.5">
+                      <CheckCircle2 className="w-5 h-5 flex-shrink-0 mt-0.5" style={{ color: colors.badgeSuccessText }} />
+                      <div>
+                        <div className="text-sm font-black" style={{ color: colors.inkBold }}>
+                          Categorization Applied!
+                        </div>
+                        <p className="text-xs mt-0.5" style={{ color: colors.ink }}>
+                          {remainingEligibleWords === 0 && !isSubcategorizeMode
+                            ? `All eligible ${language} words are now organized.`
+                            : `${language} topic hierarchy and #tags updated cleanly.`}
+                        </p>
+                      </div>
+                    </div>
+
+                    {lastOutcome && (
+                      <div className="es-scroll-row min-w-0 max-w-full gap-2 text-xs font-bold">
+                        <span className="px-2.5 py-1 rounded-lg" style={{ backgroundColor: colors.surface, color: colors.badgeSuccessText }}>
+                          {lastOutcome.categorizedWordsCount} Organized
+                        </span>
+                        <span className="px-2.5 py-1 rounded-lg" style={{ backgroundColor: colors.tealLight, color: colors.tealDark }}>
+                          {lastOutcome.foldersCreatedCount} New Folders
+                        </span>
+                        <span className="px-2.5 py-1 rounded-lg" style={{ backgroundColor: colors.surface, color: colors.inkBold }}>
+                          {lastOutcome.tagsAttachedCount} #Tags Attached
+                        </span>
+                        {lastOutcome.discardedWordsCount > 0 && (
+                          <span className="px-2.5 py-1 rounded-lg" style={{ backgroundColor: colors.badgeWarningBg, color: colors.badgeWarningText }}>
+                            {lastOutcome.discardedWordsCount} Discarded
+                          </span>
+                        )}
+                        {lastOutcome.movedFromParentCount > 0 && (
+                          <span className="px-2.5 py-1 rounded-lg" style={{ backgroundColor: colors.surface, color: colors.tealDark }}>
+                            {lastOutcome.movedFromParentCount} Moved
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {!isSubcategorizeMode && generalBatch && (
+                      <div className="space-y-1.5 pt-1">
+                        <div className="flex items-center justify-between text-[0.6875rem] font-bold">
+                          <span style={{ color: colors.inkBold }}>
+                            {categorizedWords} / {totalUniqueWords} categorized
+                          </span>
+                          <span style={{ color: remainingEligibleWords === 0 ? colors.badgeSuccessText : colors.tealDark }}>
+                            {remainingEligibleWords === 0 ? '100% Complete ✓' : `${progressPct}%`}
+                          </span>
+                        </div>
+                        <div className="w-full h-2 rounded-full overflow-hidden" style={{ backgroundColor: colors.surface }}>
+                          <div
+                            className="h-full transition-all"
+                            style={{
+                              width: `${progressPct}%`,
+                              backgroundColor: remainingEligibleWords === 0 ? colors.green : colors.teal,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {onConsolidateMicroFolders && consolidationPreview.totalFoldersToConsolidate > 0 && (
+                    <div
+                      className="p-4 rounded-xl border space-y-2.5"
+                      style={{ backgroundColor: colors.badgeWarningBg, borderColor: colors.amber }}
+                    >
+                      <div className="text-xs font-black" style={{ color: colors.inkBold }}>
+                        {consolidationPreview.totalFoldersToConsolidate} Small Sub-Folder(s) Found (&lt;10 words)
+                      </div>
+                      <p className="text-xs leading-relaxed" style={{ color: colors.ink }}>
+                        Merge sub-folders with fewer than {consolidationPreview.minWordsThreshold} words into their parent topic folder and keep their folder names as #tags on {consolidationPreview.totalWordsToRetag} word(s).
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setShowConsolidateConfirm(true)}
+                        className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border text-xs font-bold"
+                        style={{ backgroundColor: colors.surface, borderColor: colors.amber, color: colors.badgeWarningText }}
+                      >
+                        <Layers className="w-4 h-4" />
+                        Consolidate Micro-Folders (&lt;10w)
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    {remainingEligibleWords > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          clearReviewState();
+                          setLastOutcome(null);
+                          setPromptCopied(false);
+                          setWizardStep('PROMPT');
+                        }}
+                        className="w-full flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-bold min-h-[48px]"
+                        style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+                      >
+                        <Sparkles className="w-4 h-4" />
+                        Continue Next Batch ({remainingEligibleWords} remaining)
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="w-full py-2.5 px-4 rounded-xl border text-xs font-bold min-h-[46px]"
+                      style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
+                    >
+                      {remainingEligibleWords > 0 ? 'Finish for Now' : 'Done'}
+                    </button>
+                  </div>
+                </div>
+              )}
             </>
           )}
         </div>
       </div>
+
+      {/* Explicit Single Exclusion Unlock Confirmation */}
+      {pendingUnlockExclusion && (
+        <div className="fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-4">
+          <div
+            className="w-full max-w-md rounded-2xl border p-5 space-y-4 shadow-2xl"
+            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+          >
+            <h4 className="text-base font-black" style={{ color: colors.inkBold }}>
+              Unlock “{pendingUnlockExclusion.word}”?
+            </h4>
+            <p className="text-xs leading-relaxed" style={{ color: colors.ink }}>
+              Removing the discard lock allows “{pendingUnlockExclusion.word}” to return to the regular {language} categorization queue.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingUnlockExclusion(null)}
+                className="px-4 py-2 rounded-lg border text-xs font-bold"
+                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.ink }}
+              >
+                Keep Locked
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onRemoveExclusion(pendingUnlockExclusion.id);
+                  setPendingUnlockExclusion(null);
+                }}
+                className="px-4 py-2 rounded-lg border text-xs font-bold"
+                style={{ backgroundColor: colors.badgeWarningBg, borderColor: colors.amber, color: colors.badgeWarningText }}
+              >
+                Unlock Word
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Explicit Micro-Folder Consolidation Confirmation */}
+      {showConsolidateConfirm && onConsolidateMicroFolders && (
+        <div className="fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-4">
+          <div
+            className="w-full max-w-md rounded-2xl border p-5 space-y-4 shadow-2xl"
+            style={{ backgroundColor: colors.surface, borderColor: colors.amber }}
+          >
+            <h4 className="text-base font-black" style={{ color: colors.inkBold }}>
+              Consolidate {consolidationPreview.totalFoldersToConsolidate} Small Sub-Folders?
+            </h4>
+            <p className="text-xs leading-relaxed" style={{ color: colors.ink }}>
+              Sub-folders with fewer than {consolidationPreview.minWordsThreshold} words will merge into their parent Topic folder and convert their folder names into <strong>#tags</strong> on {consolidationPreview.totalWordsToRetag} word(s).
+            </p>
+            <p className="text-[0.6875rem] leading-relaxed" style={{ color: colors.muted }}>
+              Preview:{' '}
+              {consolidationPreview.items
+                .slice(0, 4)
+                .map((it) => `${it.folderName} (${it.wordCount}w → #${it.tagName})`)
+                .join(', ')}
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowConsolidateConfirm(false)}
+                className="px-4 py-2 rounded-lg border text-xs font-bold"
+                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.ink }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowConsolidateConfirm(false);
+                  onConsolidateMicroFolders();
+                }}
+                className="px-4 py-2 rounded-lg text-xs font-bold"
+                style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+              >
+                Consolidate to #Tags
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Explicit 2-Step Recheck Permission Dialog */}
       {showRecheckPermissionGate && (
@@ -989,11 +1323,11 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                   setActiveTab('ORGANIZER');
                   setWizardStep('PROMPT');
                   setPromptCopied(false);
-                  setParsePreview(null);
+                  clearReviewState();
                   setLastOutcome(null);
                 }}
-                className="px-4 py-2 rounded-lg text-xs font-bold text-white"
-                style={{ backgroundColor: colors.amber }}
+                className="px-4 py-2 rounded-lg border text-xs font-bold"
+                style={{ backgroundColor: colors.badgeWarningBg, borderColor: colors.amber, color: colors.badgeWarningText }}
               >
                 Grant Recheck Permission
               </button>
@@ -1030,8 +1364,8 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                   setShowClearAllConfirm(false);
                   onClearAllLanguageExclusions();
                 }}
-                className="px-4 py-2 rounded-lg text-xs font-bold text-white"
-                style={{ backgroundColor: colors.red }}
+                className="px-4 py-2 rounded-lg border text-xs font-bold"
+                style={{ backgroundColor: colors.badgeDangerBg, borderColor: colors.red, color: colors.badgeDangerText }}
               >
                 Unlock All
               </button>

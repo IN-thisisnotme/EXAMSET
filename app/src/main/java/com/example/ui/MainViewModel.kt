@@ -93,6 +93,7 @@ import com.example.util.PsychometricEngine
 import com.example.util.SpacedRepetitionEngine
 import com.example.util.CategorizationApplyOutcome
 import com.example.util.CategorizedAssignmentPreview
+import com.example.util.MicroFolderConsolidationOutcome
 import com.example.util.UncategorizableDecisionPreview
 import com.example.util.VocabularyAuditFinding
 import com.example.util.VocabularyCategorizationEngine
@@ -1326,6 +1327,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val summaryParts = buildList {
             if (outcome.categorizedWordsCount > 0) add("categorized ${outcome.categorizedWordsCount} word(s)")
             if (outcome.foldersCreatedCount > 0) add("created ${outcome.foldersCreatedCount} folder(s)")
+            if (outcome.tagsAttachedCount > 0) add("attached ${outcome.tagsAttachedCount} tag(s)")
             if (outcome.movedFromParentCount > 0) add("refined ${outcome.movedFromParentCount} from parent")
             if (outcome.discardedWordsCount > 0) add("locked ${outcome.discardedWordsCount} discarded")
         }
@@ -1333,6 +1335,69 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _statusMessage.value = "Topic Organizer: ${summaryParts.joinToString(", ")}"
         }
         return outcome
+    }
+
+    fun consolidateSmallVocabularySubfolders(
+        language: String,
+        minWords: Int = VocabularyFolderPathHelper.MIN_SUBFOLDER_WORDS_THRESHOLD
+    ): MicroFolderConsolidationOutcome {
+        val outcome = VocabularyCategorizationEngine.consolidateMicroFoldersToTags(
+            language = language,
+            decks = _vocabularyDecks.value,
+            folders = _vocabularyFolders.value,
+            links = _vocabularyEntryFolderLinks.value,
+            minWords = minWords
+        )
+        if (outcome.consolidatedFoldersCount == 0) {
+            _statusMessage.value = "No micro sub-folders under $minWords words to consolidate"
+            return outcome
+        }
+        _vocabularyDecks.value = outcome.updatedDecks
+        _vocabularyFolders.value = outcome.updatedFolders
+        _vocabularyEntryFolderLinks.value = outcome.updatedLinks
+        persistFullVocabStateAsync(
+            decks = outcome.updatedDecks,
+            folders = outcome.updatedFolders,
+            links = outcome.updatedLinks
+        )
+        _statusMessage.value =
+            "Consolidated ${outcome.consolidatedFoldersCount} sub-folder(s) into #tags (${outcome.taggedEntriesCount} word(s) tagged)"
+        return outcome
+    }
+
+    fun removeVocabularyEntryTag(deckId: String, entryId: String, tag: String) {
+        val cleanTag = VocabularyGlossaryDetails.normalizeTag(tag)
+        if (cleanTag.isBlank()) return
+        val now = System.currentTimeMillis()
+        var removedCount = 0
+        val updatedDecks = _vocabularyDecks.value.map { deck ->
+            val canTouchDeck = deck.id == deckId || deck.entries.any { it.id == entryId }
+            if (!canTouchDeck) {
+                deck
+            } else {
+                var deckChanged = false
+                val nextEntries = deck.entries.map { e ->
+                    if (e.id != entryId) {
+                        e
+                    } else {
+                        val nextGlossary = e.glossaryDetails.removingTag(cleanTag)
+                        if (nextGlossary != e.glossaryDetails) {
+                            deckChanged = true
+                            removedCount++
+                            e.copy(glossaryDetails = nextGlossary, updatedAt = now)
+                        } else {
+                            e
+                        }
+                    }
+                }
+                if (deckChanged) deck.copy(entries = nextEntries, updatedAt = now) else deck
+            }
+        }
+        if (removedCount == 0) return
+        _vocabularyDecks.value = updatedDecks
+        persistVocabDecksSnapshotAsync(updatedDecks)
+        refreshActiveWordOfTheDay()
+        _statusMessage.value = "Removed #$cleanTag tag (word & SRS preserved)"
     }
 
     fun removeCategorizationExclusion(exclusionId: String) {

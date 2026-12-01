@@ -8,6 +8,7 @@ import {
   Folder,
   GitBranch,
   Globe,
+  Hash,
   Inbox,
   Layers,
   Plus,
@@ -42,7 +43,10 @@ import {
   VocabularyEngine,
   WOTD_MIN_WORDS_THRESHOLD,
 } from '../../utils/vocabularyEngine';
-import { MAX_VOCAB_FOLDER_DEPTH } from '../../utils/vocabularyFolderUtils';
+import {
+  extractVocabTags,
+  MAX_VOCAB_FOLDER_DEPTH,
+} from '../../utils/vocabularyFolderUtils';
 import {
   compileCustomFolderVocabularyDeck,
   compileVocabularyFolderTree,
@@ -96,6 +100,8 @@ interface VocabularyHubTabProps {
   }) => CategorizationApplyOutcome;
   onRemoveCategorizationExclusion: (exclusionId: string) => void;
   onClearLanguageCategorizationExclusions: (language: string) => void;
+  onConsolidateSmallSubfolders?: (language: string) => void;
+  onRemoveEntryTag?: (deckId: string, entryId: string, tag: string) => void;
   onSaveWotdStates: (next: Record<string, LanguageWordOfTheDayState>) => void;
   onOpenImportModal: (defaultLanguage?: string) => void;
   onOpenHeadwordInbox: () => void;
@@ -148,6 +154,8 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
   onApplyCategorizationPlan,
   onRemoveCategorizationExclusion,
   onClearLanguageCategorizationExclusions,
+  onConsolidateSmallSubfolders,
+  onRemoveEntryTag,
   onSaveWotdStates,
   onOpenImportModal,
   onOpenHeadwordInbox,
@@ -162,9 +170,22 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
   const [starredOnly, setStarredOnly] = useState<boolean>(false);
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('');
   const [selectedPosFilter, setSelectedPosFilter] = useState<string>('');
+  const [selectedTagFilter, setSelectedTagFilter] = useState<string>('');
   const [wotdHistoryOpen, setWotdHistoryOpen] = useState<boolean>(false);
   const [pendingDeleteWordId, setPendingDeleteWordId] = useState<string | null>(null);
   const [pendingDeleteDeckId, setPendingDeleteDeckId] = useState<string | null>(null);
+  const [pendingUnlinkTarget, setPendingUnlinkTarget] = useState<{
+    word: string;
+    entryId: string;
+    folderId: string;
+    folderName: string;
+  } | null>(null);
+  const [pendingRemoveTagTarget, setPendingRemoveTagTarget] = useState<{
+    deckId: string;
+    word: string;
+    entryId: string;
+    tag: string;
+  } | null>(null);
   const [catModalState, setCatModalState] = useState<{
     language: string;
     initialTab: 'ORGANIZER' | 'DISCARDED';
@@ -174,11 +195,23 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
   const vocabRouteKey = getVocabRouteKey(view, deckSubTab);
   const vocabFilterSignature = useMemo(() => {
     if (view.kind === 'LANGUAGES') return globalSearch.trim();
-    if ((view.kind === 'DECK_DETAIL' || view.kind === 'FOLDER_DETAIL') && deckSubTab === 'WORDS') {
-      return `${deckSearch.trim()}|${starredOnly ? 1 : 0}|${selectedCategoryFilter}|${selectedPosFilter}`;
+    if (
+      (view.kind === 'DECK_DETAIL' || view.kind === 'FOLDER_DETAIL' || view.kind === 'VIRTUAL_COLLECTION') &&
+      deckSubTab === 'WORDS'
+    ) {
+      return `${deckSearch.trim()}|${starredOnly ? 1 : 0}|${selectedCategoryFilter}|${selectedPosFilter}|${selectedTagFilter}`;
     }
     return '';
-  }, [view.kind, globalSearch, deckSubTab, deckSearch, starredOnly, selectedCategoryFilter, selectedPosFilter]);
+  }, [
+    view.kind,
+    globalSearch,
+    deckSubTab,
+    deckSearch,
+    starredOnly,
+    selectedCategoryFilter,
+    selectedPosFilter,
+    selectedTagFilter,
+  ]);
 
   useRouteScrollMemory({
     routeKey: vocabRouteKey,
@@ -218,11 +251,16 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
       if (view.kind === 'DECK_DETAIL' || view.kind === 'FOLDER_DETAIL') {
         setSelectedCategoryFilter('');
         setSelectedPosFilter('');
+        setSelectedTagFilter('');
         setDeckSearch('');
         navigateVocabView({ kind: 'LEVELS', language: view.language }, { isBack: true });
         return true;
       }
       if (view.kind === 'VIRTUAL_COLLECTION') {
+        setSelectedCategoryFilter('');
+        setSelectedPosFilter('');
+        setSelectedTagFilter('');
+        setDeckSearch('');
         navigateVocabView(
           view.backLanguage ? { kind: 'LEVELS', language: view.backLanguage } : { kind: 'LANGUAGES' },
           { isBack: true }
@@ -265,7 +303,9 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
         if (
           e.word.toLowerCase().includes(q) ||
           e.meaning.toLowerCase().includes(q) ||
-          e.translation.toLowerCase().includes(q)
+          e.translation.toLowerCase().includes(q) ||
+          (e.glossaryDetails?.categoryLabel || '').toLowerCase().includes(q) ||
+          extractVocabTags(e.glossaryDetails).some((t) => t.toLowerCase().includes(q))
         ) {
           matches.push({ deckId: d.id, deckTitle: d.title, entry: e });
         }
@@ -383,6 +423,12 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
     );
   }, [activeLangForTree, decks, vocabFolders, vocabEntryFolderLinks, srsByDeck]);
 
+  const activeLangDecks = useMemo(() => {
+    if (!activeLangForTree) return [];
+    const target = activeLangForTree.trim().toLowerCase();
+    return decks.filter((d) => (d.language.trim() || 'English').toLowerCase() === target);
+  }, [activeLangForTree, decks]);
+
   const activeQueueStats = useMemo(() => {
     if (!activeLangForTree) return null;
     return VocabularyCategorizationEngine.computeQueueStats(
@@ -393,6 +439,41 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
       categorizationExclusions
     );
   }, [activeLangForTree, decks, vocabFolders, vocabEntryFolderLinks, categorizationExclusions]);
+
+  const activeConsolidationPreview = useMemo(() => {
+    if (!activeLangForTree) return null;
+    return VocabularyCategorizationEngine.previewMicroFolderConsolidation(
+      activeLangForTree,
+      activeLangDecks,
+      vocabFolders,
+      vocabEntryFolderLinks
+    );
+  }, [activeLangForTree, activeLangDecks, vocabFolders, vocabEntryFolderLinks]);
+
+  const activeTagsWithCounts = useMemo(() => {
+    if (!activeLangForTree) return [];
+    const counts = new Map<string, { tag: string; count: number }>();
+    const seenWordKeys = new Set<string>();
+    for (const d of activeLangDecks) {
+      for (const e of d.entries) {
+        const wk = `${e.word.trim().toLowerCase()}::${e.id}`;
+        if (seenWordKeys.has(wk)) continue;
+        seenWordKeys.add(wk);
+        for (const tag of extractVocabTags(e.glossaryDetails)) {
+          const key = tag.toLowerCase();
+          const cur = counts.get(key);
+          if (cur) {
+            cur.count += 1;
+          } else {
+            counts.set(key, { tag, count: 1 });
+          }
+        }
+      }
+    }
+    return Array.from(counts.values()).sort(
+      (a, b) => b.count - a.count || a.tag.localeCompare(b.tag)
+    );
+  }, [activeLangForTree, activeLangDecks]);
 
   const folderBreadcrumbById = useMemo(() => {
     const map = new Map<string, string>();
@@ -408,6 +489,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
     const linkedFolderIds =
       activeFolderTree?.entryFolderIdsByEntryId.get(entry.id) || entry.folderIds || [];
     const categoryLabel = (entry.glossaryDetails?.categoryLabel || '').trim();
+    const entryTags = extractVocabTags(entry.glossaryDetails);
     return (
       <div
         key={`${deckId}-${entry.id}`}
@@ -472,13 +554,76 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                       <span>{crumb}</span>
                       <button
                         type="button"
-                        onClick={() => onUnlinkEntryFromFolder(entry.id, fId)}
+                        onClick={() =>
+                          setPendingUnlinkTarget({
+                            word: entry.word,
+                            entryId: entry.id,
+                            folderId: fId,
+                            folderName: crumb,
+                          })
+                        }
                         className="ml-0.5 hover:opacity-75"
                         title={`Unlink from ${crumb}`}
                         aria-label={`Unlink ${entry.word} from ${crumb}`}
                       >
                         <X className="w-3 h-3" style={{ color: colors.muted }} />
                       </button>
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+            {entryTags.length > 0 && (
+              <div className="es-scroll-row min-w-0 max-w-full gap-1.5 mt-1.5">
+                {entryTags.map((tag) => {
+                  const isActiveTag = selectedTagFilter.toLowerCase() === tag.toLowerCase();
+                  return (
+                    <span
+                      key={tag}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[0.625rem] font-bold"
+                      style={
+                        isActiveTag
+                          ? { backgroundColor: colors.primaryButtonBg, borderColor: colors.primaryButtonBg, color: colors.primaryButtonText }
+                          : { backgroundColor: colors.surface, borderColor: colors.border, color: colors.tealDark }
+                      }
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (
+                            view.kind === 'DECK_DETAIL' ||
+                            view.kind === 'FOLDER_DETAIL' ||
+                            view.kind === 'VIRTUAL_COLLECTION'
+                          ) {
+                            setSelectedTagFilter((cur) =>
+                              cur.toLowerCase() === tag.toLowerCase() ? '' : tag
+                            );
+                          }
+                        }}
+                        className="inline-flex items-center gap-0.5"
+                        title={`Filter by #${tag}`}
+                      >
+                        <Hash className="w-2.5 h-2.5" />
+                        <span>{tag}</span>
+                      </button>
+                      {onRemoveEntryTag && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPendingRemoveTagTarget({
+                              deckId,
+                              word: entry.word,
+                              entryId: entry.id,
+                              tag,
+                            })
+                          }
+                          className="ml-0.5 hover:opacity-75"
+                          title={`Remove #${tag}`}
+                          aria-label={`Remove tag ${tag} from ${entry.word}`}
+                        >
+                          <X className="w-2.5 h-2.5" />
+                        </button>
+                      )}
                     </span>
                   );
                 })}
@@ -527,8 +672,8 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
             <button
               type="button"
               onClick={() => handleDeleteWord(deckId, entry.id)}
-              className="px-2 py-1 rounded-lg font-bold text-white text-[0.625rem]"
-              style={{ backgroundColor: colors.red }}
+              className="px-2 py-1 rounded-lg border font-bold text-[0.625rem]"
+              style={{ backgroundColor: colors.badgeDangerBg, borderColor: colors.red, color: colors.badgeDangerText }}
             >
               Delete
             </button>
@@ -612,6 +757,18 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
     return Array.from(uniq).sort((a, b) => a.localeCompare(b));
   }, [selectedDeck]);
 
+  const deckTagOptions = useMemo(() => {
+    if (!selectedDeck) return [];
+    const uniq = new Map<string, string>();
+    for (const e of selectedDeck.entries) {
+      for (const t of extractVocabTags(e.glossaryDetails)) {
+        const key = t.toLowerCase();
+        if (!uniq.has(key)) uniq.set(key, t);
+      }
+    }
+    return Array.from(uniq.values()).sort((a, b) => a.localeCompare(b));
+  }, [selectedDeck]);
+
   const filteredDeckEntries = useMemo(() => {
     if (!selectedDeck) return [];
     const q = deckSearch.trim().toLowerCase();
@@ -630,14 +787,22 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
       )
       .filter(
         (e) =>
+          !selectedTagFilter ||
+          extractVocabTags(e.glossaryDetails).some(
+            (t) => t.toLowerCase() === selectedTagFilter.toLowerCase()
+          )
+      )
+      .filter(
+        (e) =>
           !q ||
           e.word.toLowerCase().includes(q) ||
           e.meaning.toLowerCase().includes(q) ||
           e.translation.toLowerCase().includes(q) ||
-          (e.glossaryDetails?.categoryLabel || '').toLowerCase().includes(q)
+          (e.glossaryDetails?.categoryLabel || '').toLowerCase().includes(q) ||
+          extractVocabTags(e.glossaryDetails).some((t) => t.toLowerCase().includes(q))
       )
       .sort((a, b) => a.word.localeCompare(b.word));
-  }, [selectedDeck, deckSearch, starredOnly, selectedCategoryFilter, selectedPosFilter]);
+  }, [selectedDeck, deckSearch, starredOnly, selectedCategoryFilter, selectedPosFilter, selectedTagFilter]);
 
   const compiledCustomFolder = useMemo(() => {
     if (view.kind !== 'FOLDER_DETAIL') return null;
@@ -670,96 +835,300 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
       )
       .filter(
         (e) =>
+          !selectedTagFilter ||
+          extractVocabTags(e.glossaryDetails).some(
+            (t) => t.toLowerCase() === selectedTagFilter.toLowerCase()
+          )
+      )
+      .filter(
+        (e) =>
           !q ||
           e.word.toLowerCase().includes(q) ||
           e.meaning.toLowerCase().includes(q) ||
           e.translation.toLowerCase().includes(q) ||
-          (e.glossaryDetails?.categoryLabel || '').toLowerCase().includes(q)
+          (e.glossaryDetails?.categoryLabel || '').toLowerCase().includes(q) ||
+          extractVocabTags(e.glossaryDetails).some((t) => t.toLowerCase().includes(q))
       )
       .map((entry) => ({
         entry,
         deckId: compiledCustomFolder.sourceDeckIdByEntryId[entry.id] || compiledCustomFolder.virtualDeck.id,
         deckTitle: compiledCustomFolder.sourceDeckTitleByEntryId[entry.id] || '',
       }));
-  }, [compiledCustomFolder, deckSearch, starredOnly, selectedCategoryFilter, selectedPosFilter]);
+  }, [compiledCustomFolder, deckSearch, starredOnly, selectedCategoryFilter, selectedPosFilter, selectedTagFilter]);
+
+  const confirmationModals = (
+    <>
+      {pendingUnlinkTarget && (
+        <div className="fixed inset-0 z-[70] bg-black/55 flex items-center justify-center p-4">
+          <div
+            className="w-full max-w-md rounded-2xl border p-5 space-y-4 shadow-2xl"
+            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+          >
+            <h4 className="text-base font-black" style={{ color: colors.inkBold }}>
+              Remove “{pendingUnlinkTarget.word}” from Folder?
+            </h4>
+            <p className="text-xs leading-relaxed" style={{ color: colors.ink }}>
+              This unlinks <strong>{pendingUnlinkTarget.word}</strong> from Topic Folder “{pendingUnlinkTarget.folderName}”.
+              Your proficiency deck card and SM-2 progress remain untouched.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingUnlinkTarget(null)}
+                className="px-4 py-2 rounded-lg border text-xs font-bold"
+                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.ink }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onUnlinkEntryFromFolder(pendingUnlinkTarget.entryId, pendingUnlinkTarget.folderId);
+                  setPendingUnlinkTarget(null);
+                }}
+                className="px-4 py-2 rounded-lg border text-xs font-bold"
+                style={{ backgroundColor: colors.badgeDangerBg, borderColor: colors.red, color: colors.badgeDangerText }}
+              >
+                Unlink Word
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {pendingRemoveTagTarget && (
+        <div className="fixed inset-0 z-[70] bg-black/55 flex items-center justify-center p-4">
+          <div
+            className="w-full max-w-md rounded-2xl border p-5 space-y-4 shadow-2xl"
+            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+          >
+            <h4 className="text-base font-black" style={{ color: colors.inkBold }}>
+              Remove Tag #{pendingRemoveTagTarget.tag}?
+            </h4>
+            <p className="text-xs leading-relaxed" style={{ color: colors.ink }}>
+              Confirm removing <strong>#{pendingRemoveTagTarget.tag}</strong> from “{pendingRemoveTagTarget.word}”.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingRemoveTagTarget(null)}
+                className="px-4 py-2 rounded-lg border text-xs font-bold"
+                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.ink }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onRemoveEntryTag?.(
+                    pendingRemoveTagTarget.deckId,
+                    pendingRemoveTagTarget.entryId,
+                    pendingRemoveTagTarget.tag
+                  );
+                  if (selectedTagFilter.toLowerCase() === pendingRemoveTagTarget.tag.toLowerCase()) {
+                    setSelectedTagFilter('');
+                  }
+                  setPendingRemoveTagTarget(null);
+                }}
+                className="px-4 py-2 rounded-lg border text-xs font-bold"
+                style={{ backgroundColor: colors.badgeDangerBg, borderColor: colors.red, color: colors.badgeDangerText }}
+              >
+                Remove Tag
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
 
   // --- TIER 3A: VIRTUAL COLLECTION (Mixed Compilation or Cross-Language Due Review) ---
   if (view.kind === 'VIRTUAL_COLLECTION') {
     const queueItems = flattenDecksToQueueItems(view.decks);
+    const virtualTagOptionsMap = new Map<string, string>();
+    for (const it of queueItems) {
+      for (const t of extractVocabTags(it.entry.glossaryDetails)) {
+        const key = t.toLowerCase();
+        if (!virtualTagOptionsMap.has(key)) virtualTagOptionsMap.set(key, t);
+      }
+    }
+    const virtualTagOptions = Array.from(virtualTagOptionsMap.values()).sort((a, b) => a.localeCompare(b));
+    const vq = deckSearch.trim().toLowerCase();
+    const filteredVirtualItems = queueItems
+      .filter((it) => !starredOnly || it.entry.isBookmarked)
+      .filter(
+        (it) =>
+          !selectedTagFilter ||
+          extractVocabTags(it.entry.glossaryDetails).some(
+            (t) => t.toLowerCase() === selectedTagFilter.toLowerCase()
+          )
+      )
+      .filter(
+        (it) =>
+          !vq ||
+          it.entry.word.toLowerCase().includes(vq) ||
+          it.entry.meaning.toLowerCase().includes(vq) ||
+          it.entry.translation.toLowerCase().includes(vq) ||
+          extractVocabTags(it.entry.glossaryDetails).some((t) => t.toLowerCase().includes(vq))
+      );
     return (
-      <div className="space-y-4">
-        <div
-          className="p-4 rounded-xl border es-scroll-row min-w-0 max-w-full justify-between gap-3"
-          style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
-        >
-          <div className="flex items-center gap-3 flex-shrink-0">
-            <button
-              type="button"
-              onClick={() =>
-                navigateVocabView(
-                  view.backLanguage ? { kind: 'LEVELS', language: view.backLanguage } : { kind: 'LANGUAGES' },
-                  { isBack: true }
-                )
-              }
-              className="flex items-center gap-1 px-3 py-1.5 rounded-lg border text-xs font-bold"
-              style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
-            >
-              <ArrowLeft className="w-4 h-4" />
-              Back
-            </button>
-            <div className="min-w-0">
-              <h3 className="text-base font-black es-clamp-2" style={{ color: colors.inkBold }}>
-                {view.title}
-              </h3>
-              <p className="text-xs es-scroll-x" style={{ color: colors.muted }}>
-                {view.subtitle}
-              </p>
+      <>
+        <div className="space-y-4">
+          <div
+            className="p-4 rounded-xl border es-scroll-row min-w-0 max-w-full justify-between gap-3"
+            style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+          >
+            <div className="flex items-center gap-3 flex-shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedTagFilter('');
+                  setSelectedCategoryFilter('');
+                  setSelectedPosFilter('');
+                  setDeckSearch('');
+                  navigateVocabView(
+                    view.backLanguage ? { kind: 'LEVELS', language: view.backLanguage } : { kind: 'LANGUAGES' },
+                    { isBack: true }
+                  );
+                }}
+                className="flex items-center gap-1 px-3 py-1.5 rounded-lg border text-xs font-bold"
+                style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
+              >
+                <ArrowLeft className="w-4 h-4" />
+                Back
+              </button>
+              <div className="min-w-0">
+                <h3 className="text-base font-black es-clamp-2" style={{ color: colors.inkBold }}>
+                  {view.title}
+                </h3>
+                <p className="text-xs es-scroll-x" style={{ color: colors.muted }}>
+                  {view.subtitle}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex rounded-lg border p-0.5 text-xs" style={{ backgroundColor: colors.surface, borderColor: colors.border }}>
+              <button
+                type="button"
+                onClick={() => setDeckSubTab('RECALL')}
+                className="px-3 py-1.5 rounded-md font-bold"
+                style={
+                  deckSubTab === 'RECALL'
+                    ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }
+                    : { color: colors.ink }
+                }
+              >
+                SM-2 Recall
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeckSubTab('WORDS')}
+                className="px-3 py-1.5 rounded-md font-bold"
+                style={
+                  deckSubTab === 'WORDS'
+                    ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }
+                    : { color: colors.ink }
+                }
+              >
+                Word List ({filteredVirtualItems.length})
+              </button>
             </div>
           </div>
 
-          <div className="flex rounded-lg border p-0.5 text-xs" style={{ backgroundColor: colors.surface, borderColor: colors.border }}>
-            <button
-              type="button"
-              onClick={() => setDeckSubTab('RECALL')}
-              className="px-3 py-1.5 rounded-md font-bold"
-              style={
-                deckSubTab === 'RECALL'
-                  ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }
-                  : { color: colors.ink }
-              }
-            >
-              SM-2 Recall
-            </button>
-            <button
-              type="button"
-              onClick={() => setDeckSubTab('WORDS')}
-              className="px-3 py-1.5 rounded-md font-bold"
-              style={
-                deckSubTab === 'WORDS'
-                  ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }
-                  : { color: colors.ink }
-              }
-            >
-              Word List ({queueItems.length})
-            </button>
-          </div>
-        </div>
+          {deckSubTab === 'RECALL' ? (
+            <VocabularyRecallView
+              title={view.title}
+              items={filteredVirtualItems.length > 0 ? filteredVirtualItems : queueItems}
+              srsByDeck={srsByDeck}
+              onRateEntry={handleRateEntry}
+              onToggleBookmark={handleToggleWordBookmark}
+              onResetSrs={handleResetSrsForDecks}
+            />
+          ) : (
+            <div className="space-y-3">
+              <div className="es-scroll-row min-w-0 max-w-full gap-2">
+                <div className="relative flex-1 min-w-[200px]">
+                  <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2" style={{ color: colors.muted }} />
+                  <input
+                    type="text"
+                    value={deckSearch}
+                    onChange={(e) => setDeckSearch(e.target.value)}
+                    placeholder="Filter words or #tags..."
+                    className="w-full pl-9 pr-3 py-2 rounded-xl border text-xs"
+                    style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setStarredOnly((v) => !v)}
+                  className="flex items-center gap-1 px-3 py-2 rounded-xl border text-xs font-bold"
+                  style={
+                    starredOnly
+                      ? { backgroundColor: colors.badgeWarningBg, borderColor: colors.amber, color: colors.badgeWarningText }
+                      : { backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.ink }
+                  }
+                >
+                  <Star className="w-3.5 h-3.5" />
+                  Starred Only
+                </button>
+              </div>
 
-        {deckSubTab === 'RECALL' ? (
-          <VocabularyRecallView
-            title={view.title}
-            items={queueItems}
-            srsByDeck={srsByDeck}
-            onRateEntry={handleRateEntry}
-            onToggleBookmark={handleToggleWordBookmark}
-            onResetSrs={handleResetSrsForDecks}
-          />
-        ) : (
-          <div className="space-y-2.5">
-            {queueItems.map((it) => renderWordCard(it.deckId, it.entry, it.deckTitle))}
-          </div>
-        )}
-      </div>
+              {virtualTagOptions.length > 0 && (
+                <div className="es-scroll-row min-w-0 max-w-full gap-1.5 text-xs items-center">
+                  <span className="font-bold text-[0.6875rem]" style={{ color: colors.muted }}>
+                    #Tags:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedTagFilter('')}
+                    className="px-2.5 py-1 rounded-lg border text-[0.6875rem] font-bold"
+                    style={
+                      !selectedTagFilter
+                        ? { backgroundColor: colors.tealLight, borderColor: colors.teal, color: colors.tealDark }
+                        : { backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }
+                    }
+                  >
+                    All Tags
+                  </button>
+                  {virtualTagOptions.map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() =>
+                        setSelectedTagFilter((cur) =>
+                          cur.toLowerCase() === tag.toLowerCase() ? '' : tag
+                        )
+                      }
+                      className="px-2.5 py-1 rounded-lg border text-[0.6875rem] font-bold"
+                      style={
+                        selectedTagFilter.toLowerCase() === tag.toLowerCase()
+                          ? { backgroundColor: colors.primaryButtonBg, borderColor: colors.primaryButtonBg, color: colors.primaryButtonText }
+                          : { backgroundColor: colors.surface, borderColor: colors.border, color: colors.tealDark }
+                      }
+                    >
+                      #{tag}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {filteredVirtualItems.length === 0 ? (
+                <div
+                  className="p-8 rounded-xl border text-center text-xs"
+                  style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.muted }}
+                >
+                  No matching words found.
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {filteredVirtualItems.map((it) => renderWordCard(it.deckId, it.entry, it.deckTitle))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+        {confirmationModals}
+      </>
     );
   }
 
@@ -784,6 +1153,14 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
           .filter(Boolean)
       )
     ).sort((a, b) => a.localeCompare(b));
+    const folderTagOptionsMap = new Map<string, string>();
+    for (const e of compiledCustomFolder.virtualDeck.entries) {
+      for (const t of extractVocabTags(e.glossaryDetails)) {
+        const key = t.toLowerCase();
+        if (!folderTagOptionsMap.has(key)) folderTagOptionsMap.set(key, t);
+      }
+    }
+    const folderTagOptions = Array.from(folderTagOptionsMap.values()).sort((a, b) => a.localeCompare(b));
     const recallQueueItems: VocabQueueEntry[] = compiledCustomFolder.virtualDeck.entries.map((entry) => ({
       deckId: compiledCustomFolder.sourceDeckIdByEntryId[entry.id] || compiledCustomFolder.virtualDeck.id,
       deckTitle: compiledCustomFolder.sourceDeckTitleByEntryId[entry.id] || view.language,
@@ -791,6 +1168,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
     }));
 
     return (
+      <>
       <div className="space-y-4">
         <div
           className="p-4 rounded-xl border flex flex-col lg:flex-row lg:items-center justify-between gap-3"
@@ -802,6 +1180,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
               onClick={() => {
                 setSelectedCategoryFilter('');
                 setSelectedPosFilter('');
+                setSelectedTagFilter('');
                 setDeckSearch('');
                 navigateVocabView({ kind: 'LEVELS', language: view.language }, { isBack: true });
               }}
@@ -937,7 +1316,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
             {folderCatOptions.length > 0 && (
               <div className="es-scroll-row min-w-0 max-w-full gap-1.5 text-xs items-center">
                 <span className="font-bold text-[0.6875rem]" style={{ color: colors.muted }}>
-                  Type:
+                  Focus:
                 </span>
                 <button
                   type="button"
@@ -949,7 +1328,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                       : { backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }
                   }
                 >
-                  All Types
+                  All Focuses
                 </button>
                 {folderCatOptions.map((cat) => (
                   <button
@@ -968,6 +1347,45 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                     }
                   >
                     {cat}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {folderTagOptions.length > 0 && (
+              <div className="es-scroll-row min-w-0 max-w-full gap-1.5 text-xs items-center">
+                <span className="font-bold text-[0.6875rem]" style={{ color: colors.muted }}>
+                  #Tags:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedTagFilter('')}
+                  className="px-2.5 py-1 rounded-lg border text-[0.6875rem] font-bold"
+                  style={
+                    !selectedTagFilter
+                      ? { backgroundColor: colors.tealLight, borderColor: colors.teal, color: colors.tealDark }
+                      : { backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }
+                  }
+                >
+                  All Tags
+                </button>
+                {folderTagOptions.map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() =>
+                      setSelectedTagFilter((cur) =>
+                        cur.toLowerCase() === tag.toLowerCase() ? '' : tag
+                      )
+                    }
+                    className="px-2.5 py-1 rounded-lg border text-[0.6875rem] font-bold"
+                    style={
+                      selectedTagFilter.toLowerCase() === tag.toLowerCase()
+                        ? { backgroundColor: colors.primaryButtonBg, borderColor: colors.primaryButtonBg, color: colors.primaryButtonText }
+                        : { backgroundColor: colors.surface, borderColor: colors.border, color: colors.tealDark }
+                    }
+                  >
+                    #{tag}
                   </button>
                 ))}
               </div>
@@ -1047,9 +1465,16 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
             onClearAllLanguageExclusions={() =>
               onClearLanguageCategorizationExclusions(catModalState.language)
             }
+            onConsolidateMicroFolders={
+              onConsolidateSmallSubfolders
+                ? () => onConsolidateSmallSubfolders(catModalState.language)
+                : undefined
+            }
           />
         )}
       </div>
+      {confirmationModals}
+      </>
     );
   }
 
@@ -1057,6 +1482,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
   if (view.kind === 'DECK_DETAIL' && selectedDeck) {
     const queueItems = flattenDecksToQueueItems([selectedDeck]);
     return (
+      <>
       <div className="space-y-4">
         <div
           className="p-4 rounded-xl border flex flex-col lg:flex-row lg:items-center justify-between gap-3"
@@ -1068,6 +1494,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
               onClick={() => {
                 setSelectedCategoryFilter('');
                 setSelectedPosFilter('');
+                setSelectedTagFilter('');
                 navigateVocabView({ kind: 'LEVELS', language: view.language }, { isBack: true });
               }}
               className="flex items-center gap-1 px-3 py-2 rounded-lg border text-xs font-bold"
@@ -1187,7 +1614,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
             {deckCategoryOptions.length > 0 && (
               <div className="es-scroll-row min-w-0 max-w-full gap-1.5 text-xs items-center">
                 <span className="font-bold text-[0.6875rem]" style={{ color: colors.muted }}>
-                  Type:
+                  Focus:
                 </span>
                 <button
                   type="button"
@@ -1199,7 +1626,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                       : { backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }
                   }
                 >
-                  All Types
+                  All Focuses
                 </button>
                 {deckCategoryOptions.map((cat) => (
                   <button
@@ -1218,6 +1645,45 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                     }
                   >
                     {cat}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {deckTagOptions.length > 0 && (
+              <div className="es-scroll-row min-w-0 max-w-full gap-1.5 text-xs items-center">
+                <span className="font-bold text-[0.6875rem]" style={{ color: colors.muted }}>
+                  #Tags:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedTagFilter('')}
+                  className="px-2.5 py-1 rounded-lg border text-[0.6875rem] font-bold"
+                  style={
+                    !selectedTagFilter
+                      ? { backgroundColor: colors.tealLight, borderColor: colors.teal, color: colors.tealDark }
+                      : { backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }
+                  }
+                >
+                  All Tags
+                </button>
+                {deckTagOptions.map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() =>
+                      setSelectedTagFilter((cur) =>
+                        cur.toLowerCase() === tag.toLowerCase() ? '' : tag
+                      )
+                    }
+                    className="px-2.5 py-1 rounded-lg border text-[0.6875rem] font-bold"
+                    style={
+                      selectedTagFilter.toLowerCase() === tag.toLowerCase()
+                        ? { backgroundColor: colors.primaryButtonBg, borderColor: colors.primaryButtonBg, color: colors.primaryButtonText }
+                        : { backgroundColor: colors.surface, borderColor: colors.border, color: colors.tealDark }
+                    }
+                  >
+                    #{tag}
                   </button>
                 ))}
               </div>
@@ -1277,6 +1743,8 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
           </div>
         )}
       </div>
+      {confirmationModals}
+      </>
     );
   }
 
@@ -1468,16 +1936,19 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
           </div>
         )}
 
-        {/* Topic & Type Hierarchy Folders */}
+        {/* Topic Hierarchy Folders */}
         {activeFolderTree && activeQueueStats && (
           <VocabularyCategoryBrowser
             language={lang}
             folderTree={activeFolderTree}
             queueStats={activeQueueStats}
+            consolidationPreview={activeConsolidationPreview}
+            tagsWithCounts={activeTagsWithCounts}
             onOpenFolder={(folderId, includeSubfolders) => {
               setDeckSearch('');
               setSelectedCategoryFilter('');
               setSelectedPosFilter('');
+              setSelectedTagFilter('');
               navigateVocabView(
                 {
                   kind: 'FOLDER_DETAIL',
@@ -1488,6 +1959,23 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                 { nextSubTab: 'WORDS' }
               );
             }}
+            onOpenTagFilter={(tag) => {
+              setDeckSearch('');
+              setSelectedCategoryFilter('');
+              setSelectedPosFilter('');
+              setSelectedTagFilter(tag);
+              navigateVocabView(
+                {
+                  kind: 'VIRTUAL_COLLECTION',
+                  title: `${lang} — #${tag}`,
+                  subtitle: `Tagged words across ${lang} decks`,
+                  decks: langDecks,
+                  backLanguage: lang,
+                },
+                { nextSubTab: 'WORDS' }
+              );
+            }}
+            onConsolidateMicroFolders={() => onConsolidateSmallSubfolders?.(lang)}
             onOpenAiCategorize={() =>
               setCatModalState({
                 language: lang,
@@ -1609,8 +2097,8 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                               <button
                                 type="button"
                                 onClick={() => handleDeleteDeck(deck.id)}
-                                className="px-2 py-1 rounded text-[0.625rem] font-bold text-white"
-                                style={{ backgroundColor: colors.red }}
+                                className="px-2 py-1 rounded border text-[0.625rem] font-bold"
+                                style={{ backgroundColor: colors.badgeDangerBg, borderColor: colors.red, color: colors.badgeDangerText }}
                               >
                                 Confirm
                               </button>
@@ -1654,14 +2142,22 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
             onClearAllLanguageExclusions={() =>
               onClearLanguageCategorizationExclusions(catModalState.language)
             }
+            onConsolidateMicroFolders={
+              onConsolidateSmallSubfolders
+                ? () => onConsolidateSmallSubfolders(catModalState.language)
+                : undefined
+            }
           />
         )}
       </div>
+      {confirmationModals}
+      </>
     );
   }
 
   // --- TIER 1: LANGUAGE FOLDERS HOME ---
   return (
+    <>
     <div className="space-y-5">
       {/* Top Banner */}
       <div
@@ -1848,6 +2344,8 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
         </div>
       )}
     </div>
+    {confirmationModals}
+    </>
   );
 };
 

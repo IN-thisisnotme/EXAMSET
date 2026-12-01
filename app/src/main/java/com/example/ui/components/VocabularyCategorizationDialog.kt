@@ -2,7 +2,6 @@ package com.example.ui.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,12 +11,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -27,11 +28,14 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Compress
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -41,6 +45,7 @@ import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -57,7 +62,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
@@ -76,11 +81,12 @@ import com.example.ui.theme.ExamColorPalette
 import com.example.ui.theme.ExamTheme
 import com.example.util.CategorizationApplyOutcome
 import com.example.util.CategorizationParsePreview
+import com.example.util.CategorizationQueueStats
 import com.example.util.CategorizedAssignmentPreview
+import com.example.util.MicroFolderConsolidationPreview
 import com.example.util.UncategorizableDecisionPreview
 import com.example.util.VocabularyCategorizationEngine
 import com.example.util.VocabularyEngine
-import java.util.Locale
 
 @Composable
 fun VocabularyCategorizationDialog(
@@ -101,7 +107,8 @@ fun VocabularyCategorizationDialog(
         parentFolderId: String?
     ) -> CategorizationApplyOutcome,
     onRemoveExclusion: (exclusionId: String) -> Unit,
-    onClearAllLanguageExclusions: () -> Unit
+    onClearAllLanguageExclusions: () -> Unit,
+    onConsolidateMicroFolders: (() -> Unit)? = null
 ) {
     val colors = ExamTheme.colors
     val clipboard = LocalClipboardManager.current
@@ -109,7 +116,7 @@ fun VocabularyCategorizationDialog(
     var activeTab by remember(initialTab, subcategorizeParentFolderId) {
         mutableIntStateOf(if (subcategorizeParentFolderId != null) 0 else initialTab)
     }
-    var wizardStep by remember(language, subcategorizeParentFolderId) { mutableIntStateOf(0) }
+    var wizardStep by remember(language, subcategorizeParentFolderId) { mutableIntStateOf(0) } // 0=Prompt, 1=Review, 2=Applied
     var batchSize by remember { mutableIntStateOf(VocabularyCategorizationEngine.DEFAULT_BATCH_SIZE) }
     var includeChildSubfolderWords by remember { mutableStateOf(false) }
 
@@ -117,6 +124,7 @@ fun VocabularyCategorizationDialog(
     var rawJsonInput by remember { mutableStateOf("") }
     var parsePreview by remember { mutableStateOf<CategorizationParsePreview?>(null) }
     var lastApplyOutcome by remember { mutableStateOf<CategorizationApplyOutcome?>(null) }
+    var showConsolidateConfirm by remember { mutableStateOf(false) }
 
     val acceptedCategorizedMap = remember { mutableStateMapOf<String, Boolean>() }
     val editedPathByEntryId = remember { mutableStateMapOf<String, String>() }
@@ -142,6 +150,15 @@ fun VocabularyCategorizationDialog(
     val languageDecks = remember(language, decks) {
         val cleanLang = language.trim().ifBlank { "English" }
         decks.filter { it.language.trim().ifBlank { "English" }.equals(cleanLang, ignoreCase = true) }
+    }
+
+    val consolidationPreview = remember(language, languageDecks, folders, links) {
+        VocabularyCategorizationEngine.previewMicroFolderConsolidation(
+            language = language,
+            decks = languageDecks,
+            folders = folders,
+            links = links
+        )
     }
 
     val subcatBatch = remember(
@@ -193,6 +210,17 @@ fun VocabularyCategorizationDialog(
                 existingFoldersTree = folderTree.allNodesOrdered
             )
         }
+    }
+
+    fun clearReviewState() {
+        rawJsonInput = ""
+        parsePreview = null
+        acceptedCategorizedMap.clear()
+        editedPathByEntryId.clear()
+        moveFromParentByEntryId.clear()
+        acceptedDiscardMap.clear()
+        rescuedFolderPathByEntryId.clear()
+        editingEntryId = null
     }
 
     fun runParseAndPopulatePreview(jsonText: String) {
@@ -343,7 +371,7 @@ fun VocabularyCategorizationDialog(
                             activeTab = 0
                             wizardStep = 0
                             promptCopiedBanner = false
-                            parsePreview = null
+                            clearReviewState()
                             lastApplyOutcome = null
                         },
                         onRemoveExclusion = onRemoveExclusion,
@@ -353,31 +381,60 @@ fun VocabularyCategorizationDialog(
                             .padding(16.dp)
                     )
                 } else {
-                    // Stepper bar
+                    // 3-Step Guided Stepper Bar (horizontally scrollable for large font scales)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        listOf(0 to "1. Batch & Prompt", 1 to "2. Paste & Review Diff").forEach { (stepIdx, label) ->
+                        val steps = listOf(
+                            0 to "1. Prompt",
+                            1 to "2. Review Diff",
+                            2 to "3. Applied ✓"
+                        )
+                        steps.forEach { (stepIdx, label) ->
                             val active = wizardStep == stepIdx
+                            val completed = stepIdx < wizardStep || (stepIdx == 2 && lastApplyOutcome != null)
+                            val enabled = stepIdx != 2 || lastApplyOutcome != null
                             Surface(
-                                onClick = { wizardStep = stepIdx },
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (active) colors.teal else colors.surface,
-                                border = BorderStroke(0.9.dp, if (active) colors.teal else colors.border),
+                                onClick = {
+                                    if (enabled) wizardStep = stepIdx
+                                },
+                                shape = RoundedCornerShape(9.dp),
+                                color = when {
+                                    active && stepIdx == 2 -> colors.badgeSuccessBg
+                                    active -> colors.primaryButtonBg
+                                    completed -> colors.badgeSuccessBg.copy(alpha = 0.55f)
+                                    else -> colors.surface
+                                },
+                                border = BorderStroke(
+                                    1.dp,
+                                    when {
+                                        active && stepIdx == 2 -> colors.green
+                                        active -> colors.primaryButtonBg
+                                        completed -> colors.green.copy(alpha = 0.5f)
+                                        else -> colors.border
+                                    }
+                                ),
                                 modifier = Modifier
-                                    .weight(1f)
+                                    .widthIn(min = 108.dp)
                                     .heightIn(min = 48.dp)
                                     .testTag("vocab_cat_step_$stepIdx")
                             ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
                                     Text(
                                         text = label,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (active) Color.White else colors.inkBold,
+                                        color = when {
+                                            active && stepIdx == 2 -> colors.badgeSuccessText
+                                            active -> colors.primaryButtonText
+                                            completed -> colors.badgeSuccessText
+                                            !enabled -> colors.inkMuted
+                                            else -> colors.inkBold
+                                        },
                                         maxLines = 1,
                                         softWrap = false
                                     )
@@ -386,8 +443,8 @@ fun VocabularyCategorizationDialog(
                         }
                     }
 
-                    if (wizardStep == 0) {
-                        OrganizerPromptStep(
+                    when (wizardStep) {
+                        0 -> OrganizerPromptStep(
                             language = language,
                             batchEntriesSize = currentBatchEntries.size,
                             batchWordsPreview = currentBatchEntries.map { it.word },
@@ -401,6 +458,9 @@ fun VocabularyCategorizationDialog(
                             isSubcategorizeMode = subcatBatch != null,
                             onToggleSubcatIncludeChildren = { includeChildSubfolderWords = it },
                             existingFoldersCount = if (subcatBatch != null) subcatBatch.existingChildFolders.size else folderTree.allNodesOrdered.size,
+                            consolidationPreview = consolidationPreview,
+                            canConsolidateMicroFolders = onConsolidateMicroFolders != null,
+                            onRequestConsolidate = { showConsolidateConfirm = true },
                             promptCopiedBanner = promptCopiedBanner,
                             colors = colors,
                             onCopyPrompt = {
@@ -408,17 +468,16 @@ fun VocabularyCategorizationDialog(
                                 promptCopiedBanner = true
                             },
                             onProceedToPaste = { wizardStep = 1 },
+                            onDone = onDismiss,
                             modifier = Modifier
                                 .weight(1f)
                                 .padding(horizontal = 16.dp)
                         )
-                    } else {
-                        OrganizerReviewStep(
+
+                        1 -> OrganizerReviewStep(
                             rawJsonInput = rawJsonInput,
                             onRawJsonChange = { rawJsonInput = it },
                             parsePreview = parsePreview,
-                            lastApplyOutcome = lastApplyOutcome,
-                            remainingAfterApply = generalBatch?.stats?.remainingEligibleWords ?: 0,
                             isSubcategorizeMode = subcatBatch != null,
                             parentFolderName = subcatBatch?.parentNode?.folder?.name.orEmpty(),
                             acceptedCategorizedMap = acceptedCategorizedMap,
@@ -428,6 +487,11 @@ fun VocabularyCategorizationDialog(
                             rescuedFolderPathByEntryId = rescuedFolderPathByEntryId,
                             editingEntryId = editingEntryId,
                             onToggleEditingEntry = { id -> editingEntryId = if (editingEntryId == id) null else id },
+                            onSetAllCategorized = { selected ->
+                                parsePreview?.categorizedItems?.forEach { item ->
+                                    acceptedCategorizedMap[item.entry.id] = selected
+                                }
+                            },
                             colors = colors,
                             onPasteFromClipboard = {
                                 val text = clipboard.getText()?.text.orEmpty()
@@ -489,14 +553,31 @@ fun VocabularyCategorizationDialog(
                                     }
                                 }
                                 lastApplyOutcome = onApplyPlan(finalAssignments, finalDiscards, subcategorizeParentFolderId)
+                                clearReviewState()
+                                promptCopiedBanner = false
+                                wizardStep = 2
                             },
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 16.dp)
+                        )
+
+                        else -> OrganizerDoneStep(
+                            language = language,
+                            outcome = lastApplyOutcome,
+                            generalBatchStats = generalBatch?.stats,
+                            isSubcategorizeMode = subcatBatch != null,
+                            consolidationPreview = consolidationPreview,
+                            canConsolidateMicroFolders = onConsolidateMicroFolders != null,
+                            onRequestConsolidate = { showConsolidateConfirm = true },
                             onStartNextBatch = {
-                                rawJsonInput = ""
-                                parsePreview = null
+                                clearReviewState()
                                 lastApplyOutcome = null
                                 promptCopiedBanner = false
                                 wizardStep = 0
                             },
+                            onDone = onDismiss,
+                            colors = colors,
                             modifier = Modifier
                                 .weight(1f)
                                 .padding(horizontal = 16.dp)
@@ -505,6 +586,60 @@ fun VocabularyCategorizationDialog(
                 }
             }
         }
+    }
+
+    if (showConsolidateConfirm && onConsolidateMicroFolders != null) {
+        val sample = consolidationPreview.items.take(4).joinToString(", ") {
+            "${it.folderName} (${it.wordCount}w → #${it.tagName})"
+        }
+        AlertDialog(
+            onDismissRequest = { showConsolidateConfirm = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .widthIn(max = 460.dp),
+            containerColor = colors.surface,
+            titleContentColor = colors.inkBold,
+            textContentColor = colors.ink,
+            title = {
+                Text(
+                    "Consolidate ${consolidationPreview.totalFoldersToConsolidate} Small Sub-folders?",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp
+                )
+            },
+            text = {
+                Text(
+                    "Sub-folders with fewer than ${consolidationPreview.minWordsThreshold} words will merge into their parent Topic folder and convert their folder names into #tags on ${consolidationPreview.totalWordsToRetag} word(s).\n\nPreview: $sample\n\nAll proficiency decks and SM-2 SRS progress stay intact.",
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showConsolidateConfirm = false
+                        onConsolidateMicroFolders()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.primaryButtonBg,
+                        contentColor = colors.primaryButtonText
+                    ),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Consolidate to #Tags", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showConsolidateConfirm = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Cancel", color = colors.inkMuted)
+                }
+            }
+        )
     }
 }
 
@@ -515,7 +650,7 @@ private fun OrganizerPromptStep(
     batchWordsPreview: List<String>,
     batchSize: Int,
     onChangeBatchSize: (Int) -> Unit,
-    generalBatchStats: com.example.util.CategorizationQueueStats?,
+    generalBatchStats: CategorizationQueueStats?,
     skippedExcluded: Int,
     approvedRecheckUsedCount: Int,
     subcatIncludeChildren: Boolean,
@@ -523,10 +658,14 @@ private fun OrganizerPromptStep(
     isSubcategorizeMode: Boolean,
     onToggleSubcatIncludeChildren: (Boolean) -> Unit,
     existingFoldersCount: Int,
+    consolidationPreview: MicroFolderConsolidationPreview,
+    canConsolidateMicroFolders: Boolean,
+    onRequestConsolidate: () -> Unit,
     promptCopiedBanner: Boolean,
     colors: ExamColorPalette,
     onCopyPrompt: () -> Unit,
     onProceedToPaste: () -> Unit,
+    onDone: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     LazyColumn(
@@ -534,6 +673,66 @@ private fun OrganizerPromptStep(
         contentPadding = PaddingValues(bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        if (!isSubcategorizeMode && generalBatchStats != null) {
+            val total = generalBatchStats.totalUniqueWords.coerceAtLeast(1)
+            val pct = ((generalBatchStats.categorizedWords * 100f) / total).toInt().coerceIn(0, 100)
+            val allDone = batchEntriesSize == 0 && generalBatchStats.totalUniqueWords > 0
+            item {
+                Card(
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (allDone) colors.badgeSuccessBg.copy(alpha = 0.35f) else colors.surface
+                    ),
+                    border = BorderStroke(0.95.dp, if (allDone) colors.green.copy(alpha = 0.6f) else colors.border)
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Broad Topic Progress ($language)",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.inkBold
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = if (allDone) colors.badgeSuccessBg else colors.tealLight
+                            ) {
+                                Text(
+                                    text = if (allDone) "100% Categorized ✓" else "$pct% (${generalBatchStats.categorizedWords}/${generalBatchStats.totalUniqueWords})",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (allDone) colors.badgeSuccessText else colors.tealDark,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                        LinearProgressIndicator(
+                            progress = {
+                                if (generalBatchStats.totalUniqueWords > 0) {
+                                    (generalBatchStats.categorizedWords.toFloat() / generalBatchStats.totalUniqueWords.toFloat()).coerceIn(0f, 1f)
+                                } else 0f
+                            },
+                            color = if (allDone) colors.green else colors.teal,
+                            trackColor = colors.borderLight,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(7.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                        )
+                        Text(
+                            text = "2-level broad topics (≥10 words per sub-folder) + multi-label #tags.",
+                            fontSize = 11.5.sp,
+                            color = colors.inkMuted
+                        )
+                    }
+                }
+            }
+        }
+
         item {
             Card(
                 shape = RoundedCornerShape(14.dp),
@@ -558,8 +757,8 @@ private fun OrganizerPromptStep(
                             Surface(
                                 onClick = { onChangeBatchSize(sz) },
                                 shape = RoundedCornerShape(8.dp),
-                                color = if (selected) colors.tealLight else colors.surfaceVariant.copy(alpha = 0.55f),
-                                border = BorderStroke(if (selected) 1.2.dp else 0.7.dp, if (selected) colors.teal else colors.border),
+                                color = if (selected) colors.primaryButtonBg else colors.surfaceVariant.copy(alpha = 0.55f),
+                                border = BorderStroke(if (selected) 1.2.dp else 0.7.dp, if (selected) colors.primaryButtonBg else colors.border),
                                 modifier = Modifier.heightIn(min = 48.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 14.dp)) {
@@ -567,7 +766,7 @@ private fun OrganizerPromptStep(
                                         text = if (sz == 25) "$sz (Default)" else "$sz words",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (selected) colors.tealDark else colors.inkBold,
+                                        color = if (selected) colors.primaryButtonText else colors.inkBold,
                                         maxLines = 1,
                                         softWrap = false
                                     )
@@ -614,14 +813,14 @@ private fun OrganizerPromptStep(
                     if (approvedRecheckUsedCount > 0) {
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = colors.amberLight.copy(alpha = 0.5f),
+                            color = colors.badgeWarningBg,
                             border = BorderStroke(0.8.dp, colors.amber)
                         ) {
                             Text(
-                                text = "Single-use permission active: $approvedRecheckUsedCount previously discarded word(s) are included first in this batch.",
+                                text = "Single-use permission active: $approvedRecheckUsedCount previously discarded word(s) included first in this batch.",
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = colors.inkBold,
+                                color = colors.badgeWarningText,
                                 modifier = Modifier.padding(10.dp)
                             )
                         }
@@ -632,23 +831,64 @@ private fun OrganizerPromptStep(
 
         if (batchEntriesSize == 0) {
             item {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = colors.surface,
-                    border = BorderStroke(0.8.dp, colors.border),
+                Card(
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = colors.surface),
+                    border = BorderStroke(0.9.dp, colors.green.copy(alpha = 0.5f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = if (skippedExcluded > 0) {
-                            "All eligible $language words are categorized! $skippedExcluded word(s) remain locked in Discarded Words (unlock them from the Discarded tab if you want to recheck)."
-                        } else {
-                            "No uncategorized $language words queued for this batch."
-                        },
-                        fontSize = 13.sp,
-                        color = colors.inkMuted,
-                        lineHeight = 18.sp,
-                        modifier = Modifier.padding(16.dp)
-                    )
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = colors.green)
+                            Text(
+                                text = "All Eligible Words Organized",
+                                fontSize = 14.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = colors.inkBold
+                            )
+                        }
+                        Text(
+                            text = if (skippedExcluded > 0) {
+                                "All eligible $language words are categorized! $skippedExcluded word(s) remain locked in Discarded Words (unlock them from the Discarded tab if you want to recheck)."
+                            } else {
+                                "No uncategorized $language words queued for this batch."
+                            },
+                            fontSize = 12.5.sp,
+                            color = colors.inkMuted,
+                            lineHeight = 18.sp
+                        )
+                        if (canConsolidateMicroFolders && consolidationPreview.totalFoldersToConsolidate > 0) {
+                            OutlinedButton(
+                                onClick = onRequestConsolidate,
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, colors.amber),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                            ) {
+                                Icon(Icons.Default.Compress, contentDescription = null, tint = colors.badgeWarningText, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Consolidate ${consolidationPreview.totalFoldersToConsolidate} Micro-Folders (<10w) to #Tags",
+                                    color = colors.badgeWarningText,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                        Button(
+                            onClick = onDone,
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.primaryButtonBg,
+                                contentColor = colors.primaryButtonText
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                        ) {
+                            Text("Done", fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
         } else {
@@ -681,7 +921,7 @@ private fun OrganizerPromptStep(
                 item {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = colors.greenLight,
+                        color = colors.badgeSuccessBg,
                         border = BorderStroke(0.8.dp, colors.green.copy(alpha = 0.5f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -690,12 +930,12 @@ private fun OrganizerPromptStep(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(Icons.Default.Check, contentDescription = null, tint = colors.green, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Check, contentDescription = null, tint = colors.badgeSuccessText, modifier = Modifier.size(18.dp))
                             Text(
                                 text = "Prompt copied! Paste it into your AI assistant, then switch to Step 2 and paste the JSON response.",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = colors.green
+                                color = colors.badgeSuccessText
                             )
                         }
                     }
@@ -707,7 +947,10 @@ private fun OrganizerPromptStep(
                     Button(
                         onClick = onCopyPrompt,
                         shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.primaryButtonBg,
+                            contentColor = colors.primaryButtonText
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 50.dp)
@@ -740,8 +983,6 @@ private fun OrganizerReviewStep(
     rawJsonInput: String,
     onRawJsonChange: (String) -> Unit,
     parsePreview: CategorizationParsePreview?,
-    lastApplyOutcome: CategorizationApplyOutcome?,
-    remainingAfterApply: Int,
     isSubcategorizeMode: Boolean,
     parentFolderName: String,
     acceptedCategorizedMap: MutableMap<String, Boolean>,
@@ -751,61 +992,24 @@ private fun OrganizerReviewStep(
     rescuedFolderPathByEntryId: MutableMap<String, String>,
     editingEntryId: String?,
     onToggleEditingEntry: (String) -> Unit,
+    onSetAllCategorized: (Boolean) -> Unit,
     colors: ExamColorPalette,
     onPasteFromClipboard: () -> Unit,
     onParsePreview: () -> Unit,
     onApplyPlan: () -> Unit,
-    onStartNextBatch: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val selectedAssignedCount = parsePreview?.categorizedItems?.count { acceptedCategorizedMap[it.entry.id] == true } ?: 0
+    val selectedDiscardCount = parsePreview?.discardedItems?.count { item ->
+        val rescue = rescuedFolderPathByEntryId[item.entry.id]?.trim().orEmpty()
+        rescue.isNotBlank() || acceptedDiscardMap[item.entry.id] == true
+    } ?: 0
+
     LazyColumn(
         modifier = modifier,
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        if (lastApplyOutcome != null) {
-            item {
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = colors.greenLight.copy(alpha = 0.65f)),
-                    border = BorderStroke(1.dp, colors.green.copy(alpha = 0.6f))
-                ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Default.CheckCircle, contentDescription = null, tint = colors.green)
-                            Text(
-                                text = "Categorization Applied!",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = colors.inkBold
-                            )
-                        }
-                        Text(
-                            text = "${lastApplyOutcome.categorizedWordsCount} word(s) organized • ${lastApplyOutcome.foldersCreatedCount} new folder(s) • ${lastApplyOutcome.discardedWordsCount} locked as discarded" +
-                                if (lastApplyOutcome.movedFromParentCount > 0) " • ${lastApplyOutcome.movedFromParentCount} moved to child branch" else "",
-                            fontSize = 12.sp,
-                            color = colors.ink
-                        )
-                        if (remainingAfterApply > 0) {
-                            Button(
-                                onClick = onStartNextBatch,
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .testTag("vocab_cat_next_batch_button")
-                            ) {
-                                Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Continue Next Batch ($remainingAfterApply remaining)", fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
         item {
             Card(
                 shape = RoundedCornerShape(14.dp),
@@ -843,7 +1047,10 @@ private fun OrganizerReviewStep(
                         onClick = onParsePreview,
                         enabled = rawJsonInput.isNotBlank(),
                         shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.primaryButtonBg,
+                            contentColor = colors.primaryButtonText
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
@@ -860,7 +1067,7 @@ private fun OrganizerReviewStep(
                 item {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = colors.amberLight.copy(alpha = 0.5f),
+                        color = colors.badgeWarningBg,
                         border = BorderStroke(0.8.dp, colors.amber),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -869,11 +1076,11 @@ private fun OrganizerReviewStep(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.Top
                         ) {
-                            Icon(Icons.Default.Warning, contentDescription = null, tint = colors.amber, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Warning, contentDescription = null, tint = colors.badgeWarningText, modifier = Modifier.size(18.dp))
                             Text(
                                 text = preview.warnings.joinToString("\n"),
                                 fontSize = 11.5.sp,
-                                color = colors.inkBold,
+                                color = colors.badgeWarningText,
                                 lineHeight = 16.sp
                             )
                         }
@@ -883,13 +1090,40 @@ private fun OrganizerReviewStep(
 
             if (preview.categorizedItems.isNotEmpty()) {
                 item {
-                    Text(
-                        text = "CATEGORIZED ASSIGNMENTS (${preview.categorizedItems.size})",
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.inkMuted,
-                        letterSpacing = 0.6.sp
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "ASSIGNMENTS ($selectedAssignedCount/${preview.categorizedItems.size})",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.inkMuted,
+                            letterSpacing = 0.6.sp
+                        )
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { onSetAllCategorized(true) },
+                                shape = RoundedCornerShape(7.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                modifier = Modifier.heightIn(min = 36.dp)
+                            ) {
+                                Text("Select All", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.tealDark)
+                            }
+                            OutlinedButton(
+                                onClick = { onSetAllCategorized(false) },
+                                shape = RoundedCornerShape(7.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                modifier = Modifier.heightIn(min = 36.dp)
+                            ) {
+                                Text("Deselect All", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.inkMuted)
+                            }
+                        }
+                    }
                 }
                 items(preview.categorizedItems, key = { "cat_${it.entry.id}" }) { item ->
                     val checked = acceptedCategorizedMap[item.entry.id] == true
@@ -940,13 +1174,13 @@ private fun OrganizerReviewStep(
                                 item.resolvedPaths.forEach { rp ->
                                     Surface(
                                         shape = RoundedCornerShape(5.dp),
-                                        color = if (rp.willCreateNew) colors.tealLight else colors.greenLight
+                                        color = if (rp.willCreateNew) colors.tealLight else colors.badgeSuccessBg
                                     ) {
                                         Text(
                                             text = if (rp.willCreateNew) "NEW BRANCH" else "EXISTING",
                                             fontSize = 9.5.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (rp.willCreateNew) colors.tealDark else colors.green,
+                                            color = if (rp.willCreateNew) colors.tealDark else colors.badgeSuccessText,
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                         )
                                     }
@@ -960,6 +1194,27 @@ private fun OrganizerReviewStep(
                                             color = colors.inkBold,
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                         )
+                                    }
+                                }
+                                item.tags.forEach { tag ->
+                                    Surface(
+                                        shape = RoundedCornerShape(5.dp),
+                                        color = colors.surface,
+                                        border = BorderStroke(0.6.dp, colors.teal.copy(alpha = 0.45f))
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        ) {
+                                            Icon(Icons.Default.Tag, contentDescription = null, tint = colors.tealDark, modifier = Modifier.size(10.dp))
+                                            Text(
+                                                text = tag,
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = colors.tealDark
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -1044,7 +1299,10 @@ private fun OrganizerReviewStep(
                     Button(
                         onClick = onApplyPlan,
                         shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.primaryButtonBg,
+                            contentColor = colors.primaryButtonText
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 52.dp)
@@ -1052,10 +1310,221 @@ private fun OrganizerReviewStep(
                     ) {
                         Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Confirm & Apply Topic Organization", fontWeight = FontWeight.ExtraBold)
+                        Text(
+                            text = "Confirm & Apply ($selectedAssignedCount Assigned • $selectedDiscardCount Discarded)",
+                            fontWeight = FontWeight.ExtraBold
+                        )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun OrganizerDoneStep(
+    language: String,
+    outcome: CategorizationApplyOutcome?,
+    generalBatchStats: CategorizationQueueStats?,
+    isSubcategorizeMode: Boolean,
+    consolidationPreview: MicroFolderConsolidationPreview,
+    canConsolidateMicroFolders: Boolean,
+    onRequestConsolidate: () -> Unit,
+    onStartNextBatch: () -> Unit,
+    onDone: () -> Unit,
+    colors: ExamColorPalette,
+    modifier: Modifier = Modifier
+) {
+    val remainingAfterApply = if (isSubcategorizeMode) 0 else generalBatchStats?.remainingEligibleWords ?: 0
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = PaddingValues(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = colors.badgeSuccessBg.copy(alpha = 0.45f)),
+                border = BorderStroke(1.dp, colors.green.copy(alpha = 0.65f))
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(Icons.Default.CheckCircle, contentDescription = null, tint = colors.badgeSuccessText, modifier = Modifier.size(24.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Categorization Applied!",
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = colors.inkBold
+                            )
+                            Text(
+                                text = if (remainingAfterApply == 0 && !isSubcategorizeMode) {
+                                    "All eligible $language words are now organized."
+                                } else {
+                                    "$language topic hierarchy and #tags updated cleanly."
+                                },
+                                fontSize = 12.sp,
+                                color = colors.ink
+                            )
+                        }
+                    }
+
+                    if (outcome != null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            DoneMetricChip("${outcome.categorizedWordsCount} Organized", colors.badgeSuccessBg, colors.badgeSuccessText)
+                            DoneMetricChip("${outcome.foldersCreatedCount} New Folders", colors.tealLight, colors.tealDark)
+                            DoneMetricChip("${outcome.tagsAttachedCount} #Tags Attached", colors.surface, colors.inkBold)
+                            if (outcome.discardedWordsCount > 0) {
+                                DoneMetricChip("${outcome.discardedWordsCount} Discarded", colors.badgeWarningBg, colors.badgeWarningText)
+                            }
+                            if (outcome.movedFromParentCount > 0) {
+                                DoneMetricChip("${outcome.movedFromParentCount} Moved", colors.surface, colors.tealDark)
+                            }
+                        }
+                    }
+
+                    if (!isSubcategorizeMode && generalBatchStats != null) {
+                        val total = generalBatchStats.totalUniqueWords.coerceAtLeast(1)
+                        val pct = ((generalBatchStats.categorizedWords * 100f) / total).toInt().coerceIn(0, 100)
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "${generalBatchStats.categorizedWords} / ${generalBatchStats.totalUniqueWords} categorized",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.inkBold
+                                )
+                                Text(
+                                    text = if (remainingAfterApply == 0) "100% Complete ✓" else "$pct%",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (remainingAfterApply == 0) colors.badgeSuccessText else colors.tealDark
+                                )
+                            }
+                            LinearProgressIndicator(
+                                progress = {
+                                    (generalBatchStats.categorizedWords.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                                },
+                                color = if (remainingAfterApply == 0) colors.green else colors.teal,
+                                trackColor = colors.surface,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(7.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (canConsolidateMicroFolders && consolidationPreview.totalFoldersToConsolidate > 0) {
+            item {
+                Card(
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = colors.badgeWarningBg.copy(alpha = 0.35f)),
+                    border = BorderStroke(0.9.dp, colors.amber.copy(alpha = 0.6f))
+                ) {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "${consolidationPreview.totalFoldersToConsolidate} Small Sub-Folder(s) Found (<10 words)",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = colors.inkBold
+                        )
+                        Text(
+                            text = "You can merge sub-folders with fewer than ${consolidationPreview.minWordsThreshold} words into their parent topic folder and keep their names as #tags on ${consolidationPreview.totalWordsToRetag} word(s).",
+                            fontSize = 12.sp,
+                            color = colors.ink,
+                            lineHeight = 16.sp
+                        )
+                        OutlinedButton(
+                            onClick = onRequestConsolidate,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, colors.amber),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                        ) {
+                            Icon(Icons.Default.Compress, contentDescription = null, tint = colors.badgeWarningText, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Consolidate Micro-Folders (<10w)",
+                                color = colors.badgeWarningText,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (remainingAfterApply > 0) {
+                    Button(
+                        onClick = onStartNextBatch,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.primaryButtonBg,
+                            contentColor = colors.primaryButtonText
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 50.dp)
+                            .testTag("vocab_cat_next_batch_button")
+                    ) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(17.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Continue Next Batch ($remainingAfterApply remaining)", fontWeight = FontWeight.Bold)
+                    }
+                }
+                OutlinedButton(
+                    onClick = onDone,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, colors.border),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("vocab_cat_done_button")
+                ) {
+                    Text(
+                        text = if (remainingAfterApply > 0) "Finish for Now" else "Done",
+                        color = colors.inkBold,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DoneMetricChip(
+    text: String,
+    bg: androidx.compose.ui.graphics.Color,
+    fg: androidx.compose.ui.graphics.Color
+) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = bg
+    ) {
+        Text(
+            text = text,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = fg,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+        )
     }
 }

@@ -6,24 +6,33 @@ import {
   FolderOpen,
   FolderPlus,
   GitBranch,
+  Hash,
+  Layers,
   Lock,
   Pencil,
   Sparkles,
   Trash2,
 } from 'lucide-react';
 import { useTheme } from '../theme/ThemeProvider';
-import { MAX_VOCAB_FOLDER_DEPTH } from '../utils/vocabularyFolderUtils';
+import { AI_RECOMMENDED_MAX_DEPTH, MAX_VOCAB_FOLDER_DEPTH } from '../utils/vocabularyFolderUtils';
 import type {
   CompiledVocabularyFolderTree,
   VocabularyFolderNodeSummary,
 } from '../utils/vocabularyFolderTree';
-import type { CategorizationQueueStats } from '../utils/vocabularyCategorizationEngine';
+import type {
+  CategorizationQueueStats,
+  MicroFolderConsolidationPreview,
+} from '../utils/vocabularyCategorizationEngine';
 
 interface VocabularyCategoryBrowserProps {
   language: string;
   folderTree: CompiledVocabularyFolderTree;
   queueStats: CategorizationQueueStats;
+  consolidationPreview?: MicroFolderConsolidationPreview | null;
+  tagsWithCounts?: Array<{ tag: string; count: number }>;
   onOpenFolder: (folderId: string, includeSubfolders: boolean) => void;
+  onOpenTagFilter?: (tag: string) => void;
+  onConsolidateMicroFolders?: () => void;
   onOpenAiCategorize: () => void;
   onOpenDiscardedManager: () => void;
   onOpenAiSubcategorize: (folderId: string) => void;
@@ -36,7 +45,11 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
   language,
   folderTree,
   queueStats,
+  consolidationPreview = null,
+  tagsWithCounts = [],
   onOpenFolder,
+  onOpenTagFilter,
+  onConsolidateMicroFolders,
   onOpenAiCategorize,
   onOpenDiscardedManager,
   onOpenAiSubcategorize,
@@ -53,6 +66,7 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
   } | null>(null);
   const [renameTarget, setRenameTarget] = useState<VocabularyFolderNodeSummary | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<VocabularyFolderNodeSummary | null>(null);
+  const [showConsolidateConfirm, setShowConsolidateConfirm] = useState(false);
 
   const [formPathOrName, setFormPathOrName] = useState('');
   const [formDesc, setFormDesc] = useState('');
@@ -120,7 +134,7 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
               <h4 className="text-sm font-black truncate" style={{ color: colors.inkBold }}>
-                Topic &amp; Type Folders ({folderTree.allNodesOrdered.length})
+                Topic Folders ({folderTree.allNodesOrdered.length})
               </h4>
               {sectionExpanded ? (
                 <ChevronDown className="w-4 h-4 flex-shrink-0" style={{ color: colors.muted }} />
@@ -160,15 +174,31 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
             New Folder
           </button>
 
+          {consolidationPreview && consolidationPreview.totalFoldersToConsolidate > 0 && onConsolidateMicroFolders && (
+            <button
+              type="button"
+              onClick={() => setShowConsolidateConfirm(true)}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-bold min-h-[42px]"
+              style={{
+                backgroundColor: colors.tealLight,
+                borderColor: colors.teal,
+                color: colors.tealDark,
+              }}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              Consolidate &lt;{consolidationPreview.minWordsThreshold}w ({consolidationPreview.totalFoldersToConsolidate})
+            </button>
+          )}
+
           {queueStats.excludedWords > 0 && (
             <button
               type="button"
               onClick={onOpenDiscardedManager}
               className="flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-bold min-h-[42px]"
               style={{
-                backgroundColor: colors.amberLight,
+                backgroundColor: colors.badgeWarningBg,
                 borderColor: colors.amber,
-                color: colors.amber,
+                color: colors.badgeWarningText,
               }}
             >
               <Lock className="w-3.5 h-3.5" />
@@ -195,11 +225,32 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
               {queueStats.remainingEligibleWords} Remaining
             </span>
             {queueStats.excludedWords > 0 && (
-              <span className="px-2 py-0.5 rounded" style={{ backgroundColor: colors.amberLight, color: colors.amber }}>
+              <span className="px-2 py-0.5 rounded" style={{ backgroundColor: colors.badgeWarningBg, color: colors.badgeWarningText }}>
                 {queueStats.excludedWords} Discarded (Locked)
               </span>
             )}
           </div>
+        </div>
+      )}
+
+      {/* Horizontal Scroll #Tags Strip */}
+      {tagsWithCounts.length > 0 && onOpenTagFilter && (
+        <div className="es-scroll-row min-w-0 max-w-full gap-1.5 items-center text-xs">
+          <span className="inline-flex items-center gap-1 font-bold text-[0.6875rem]" style={{ color: colors.muted }}>
+            <Hash className="w-3.5 h-3.5" style={{ color: colors.tealDark }} />
+            Tags:
+          </span>
+          {tagsWithCounts.slice(0, 24).map(({ tag, count }) => (
+            <button
+              key={tag}
+              type="button"
+              onClick={() => onOpenTagFilter(tag)}
+              className="px-2.5 py-1 rounded-lg border text-[0.6875rem] font-semibold transition hover:opacity-90"
+              style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.borderLight, color: colors.inkBold }}
+            >
+              #{tag} ({count})
+            </button>
+          ))}
         </div>
       )}
 
@@ -214,7 +265,7 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
               color: colors.muted,
             }}
           >
-            No topic folders yet for {language}. Click <strong>AI Categorize</strong> to batch-sort words into semantic trees like <em>Fruits &gt; Citrus</em>, or create nested folders manually (up to {MAX_VOCAB_FOLDER_DEPTH} levels deep).
+            No topic folders yet for {language}. Click <strong>AI Categorize</strong> to batch-sort words into broad semantic topics (max {AI_RECOMMENDED_MAX_DEPTH} levels) with searchable <em>#tags</em>, or create nested folders manually.
           </div>
         ) : (
           <div className="space-y-1.5">
@@ -522,10 +573,60 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                   onDeleteFolder(deleteTarget.folder.id);
                   setDeleteTarget(null);
                 }}
-                className="px-4 py-2 rounded-lg text-xs font-bold text-white"
-                style={{ backgroundColor: colors.red }}
+                className="px-4 py-2 rounded-lg text-xs font-bold"
+                style={{ backgroundColor: colors.badgeDangerBg, color: colors.badgeDangerText, border: `1px solid ${colors.red}` }}
               >
                 Delete Folder
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Micro Sub-folder Consolidation Explicit Confirmation Modal */}
+      {showConsolidateConfirm && consolidationPreview && consolidationPreview.totalFoldersToConsolidate > 0 && onConsolidateMicroFolders && (
+        <div className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4">
+          <div
+            className="w-full max-w-lg rounded-2xl border p-5 space-y-4 shadow-2xl"
+            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+          >
+            <h4 className="text-base font-black" style={{ color: colors.inkBold }}>
+              Consolidate {consolidationPreview.totalFoldersToConsolidate} Micro Sub-folders?
+            </h4>
+            <p className="text-xs leading-relaxed" style={{ color: colors.ink }}>
+              Sub-folders with fewer than {consolidationPreview.minWordsThreshold} words will be merged into their parent Topic folder and preserved as searchable <strong>#tags</strong> on{' '}
+              <strong>{consolidationPreview.totalWordsToRetag}</strong> word(s). Your A1–C2 proficiency decks and SM-2 history are never modified.
+            </p>
+            <div className="max-h-52 overflow-y-auto space-y-1.5 pr-1">
+              {consolidationPreview.items.map((item) => (
+                <div
+                  key={item.folderId}
+                  className="px-3 py-2 rounded-lg border text-xs"
+                  style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.borderLight, color: colors.inkBold }}
+                >
+                  {item.breadcrumbDisplay} ({item.wordCount}w) → {item.targetAncestorDisplay} + #{item.tagName}
+                </div>
+              ))}
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowConsolidateConfirm(false)}
+                className="px-4 py-2 rounded-lg border text-xs font-bold"
+                style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onConsolidateMicroFolders();
+                  setShowConsolidateConfirm(false);
+                }}
+                className="px-4 py-2 rounded-lg text-xs font-bold"
+                style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+              >
+                Consolidate &amp; Tag
               </button>
             </div>
           </div>

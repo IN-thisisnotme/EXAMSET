@@ -21,6 +21,13 @@ import {
   ensureFolderPath,
 } from '../src/utils/vocabularyFolderTree';
 import {
+  addVocabTags,
+  extractVocabTags,
+  MIN_SUBFOLDER_WORDS_THRESHOLD,
+  normalizeVocabTag,
+  removeVocabTag,
+} from '../src/utils/vocabularyFolderUtils';
+import {
   applyVaultRestoreToState,
   buildAndroidZipVaultArchive,
   buildVaultArchive,
@@ -557,3 +564,162 @@ test('Web v5 vault JSON and Android ZIP vault preserve vocabFolders, links, and 
   assert.equal(restoredZip.vocabCategorizationExclusions?.[0].wordKey, 'whereas');
   assert.equal(restoredZip.vocabCategorizationExclusions?.[0].recheckCount, 2);
 });
+
+test('vocab tag helpers normalize, deduplicate, and remove case-insensitively', () => {
+  assert.equal(normalizeVocabTag('  #Formal   Register '), 'Formal Register');
+  const g1 = addVocabTags(undefined, ['#Formal', 'formal', 'Editorial', 'academic']);
+  assert.deepEqual(extractVocabTags(g1), ['Formal', 'Editorial', 'academic']);
+  const g2 = addVocabTags(g1, ['ACADEMIC', 'literary']);
+  assert.deepEqual(extractVocabTags(g2), ['Formal', 'Editorial', 'academic', 'literary']);
+  const g3 = removeVocabTag(g2, '#editorial');
+  assert.deepEqual(extractVocabTags(g3), ['Formal', 'academic', 'literary']);
+});
+
+test('categorization engine parses tags, attaches them, and consolidates micro-folders under 10 words', () => {
+  assert.equal(MIN_SUBFOLDER_WORDS_THRESHOLD, 10);
+
+  // Build 12 words in A1 deck: 10 in Communication > General (>=10 kept), 2 in Communication > Manner of Speaking (<10 consolidated),
+  // plus 1 in depth-0 small root RootTiny (depth 0 must remain untouched)
+  const keptWords = Array.from({ length: 10 }, (_, idx) =>
+    makeEntry(`e-keep-${idx}`, `SpeechWord${idx}`, 'Noun', 'A1')
+  );
+  const whisper = makeEntry('e-whisper', 'Whisper', 'Verb', 'A1');
+  const murmur = makeEntry('e-murmur', 'Murmur', 'Verb', 'A1');
+  const tinyRootWord = makeEntry('e-tiny-root', 'Solitude', 'Noun', 'B2');
+
+  const deck: VocabularyDeck = {
+    id: 'deck-consolidate',
+    title: 'A1 Communication',
+    language: 'English',
+    languageVariant: 'UK',
+    translationLanguage: '',
+    levelCode: 'A1',
+    customLevelLabel: '',
+    domain: 'General',
+    entries: [...keptWords, whisper, murmur, tinyRootWord],
+    createdAt: 1_700_000_000_000,
+    updatedAt: 1_700_000_000_000,
+  };
+
+  // Parse & apply tags on Whisper and Murmur into Communication > Manner of Speaking
+  const prompt = VocabularyCategorizationEngine.buildCategorizationPrompt(
+    'English',
+    [whisper, murmur],
+    []
+  );
+  assert.match(prompt, /max 2 levels/i);
+  assert.match(prompt, /fewer than 10 words/i);
+  assert.match(prompt, /"tags"/);
+
+  const parsed = VocabularyCategorizationEngine.parseCategorizationResponse(
+    JSON.stringify({
+      items: [
+        {
+          entryId: whisper.id,
+          word: 'Whisper',
+          status: 'CATEGORIZED',
+          folderPaths: ['Communication > Manner of Speaking'],
+          categoryLabel: 'Soft Speech',
+          tags: ['#soft-speech', 'Literary', 'literary'],
+        },
+        {
+          entryId: murmur.id,
+          word: 'Murmur',
+          status: 'CATEGORIZED',
+          folderPaths: ['Communication > Manner of Speaking'],
+          tags: ['poetic'],
+        },
+      ],
+    }),
+    [whisper, murmur],
+    'English',
+    []
+  );
+  assert.deepEqual(parsed.categorizedItems[0].tags, ['soft-speech', 'Literary']);
+
+  const rKept = ensureFolderPath('English', 'Communication > Rhetoric & Debate', [])!;
+  const rRootTiny = ensureFolderPath('English', 'Solitary States', rKept.folders)!;
+
+  const applied = VocabularyCategorizationEngine.applyCategorizationPlan({
+    language: 'English',
+    decks: [deck],
+    folders: rRootTiny.folders,
+    links: [
+      ...keptWords.map((w) => ({
+        entryId: w.id,
+        folderId: rKept.targetFolder.id,
+        isPrimary: true,
+        assignedAt: 1_700_000_000_000,
+      })),
+      {
+        entryId: tinyRootWord.id,
+        folderId: rRootTiny.targetFolder.id,
+        isPrimary: true,
+        assignedAt: 1_700_000_000_000,
+      },
+    ],
+    exclusions: [],
+    acceptedAssignments: parsed.categorizedItems,
+    acceptedDiscards: [],
+    nowMillis: 1_700_010_000_000,
+  });
+
+  assert.equal(applied.tagsAttachedCount, 3);
+  const appliedWhisper = applied.updatedDecks[0].entries.find((e) => e.id === whisper.id)!;
+  assert.deepEqual(extractVocabTags(appliedWhisper.glossaryDetails), ['soft-speech', 'Literary']);
+
+  const preview = VocabularyCategorizationEngine.previewMicroFolderConsolidation(
+    'English',
+    applied.updatedDecks,
+    applied.updatedFolders,
+    applied.updatedLinks
+  );
+  // Only "Manner of Speaking" (depth 1, 2 words < 10) should be consolidated; "Rhetoric & Debate" has 10 words, "Solitary States" is depth 0
+  assert.equal(preview.totalFoldersToConsolidate, 1);
+  assert.equal(preview.items[0].folderName, 'Manner of Speaking');
+  assert.equal(preview.items[0].targetAncestorDisplay, 'Communication');
+  assert.equal(preview.items[0].tagName, 'Manner of Speaking');
+
+  const outcome = VocabularyCategorizationEngine.consolidateMicroFoldersToTags({
+    language: 'English',
+    decks: applied.updatedDecks,
+    folders: applied.updatedFolders,
+    links: applied.updatedLinks,
+    nowMillis: 1_700_020_000_000,
+  });
+
+  assert.equal(outcome.consolidatedFoldersCount, 1);
+  assert.equal(outcome.taggedEntriesCount, 2);
+  // All 13 original words stay inside the deck untouched
+  assert.equal(outcome.updatedDecks[0].entries.length, 13);
+
+  const commRoot = outcome.updatedFolders.find(
+    (f) => f.name === 'Communication' && f.parentFolderId === null
+  )!;
+  assert.ok(commRoot);
+  assert.equal(
+    outcome.updatedFolders.some((f) => f.name === 'Manner of Speaking'),
+    false
+  );
+  assert.equal(
+    outcome.updatedFolders.some((f) => f.name === 'Rhetoric & Debate'),
+    true
+  );
+  assert.equal(
+    outcome.updatedFolders.some((f) => f.name === 'Solitary States'),
+    true
+  );
+
+  // Whisper is now linked to Communication root AND retains existing tags + new #Manner of Speaking tag
+  assert.equal(
+    outcome.updatedLinks.some((l) => l.entryId === whisper.id && l.folderId === commRoot.id),
+    true
+  );
+  const consolidatedWhisper = outcome.updatedDecks[0].entries.find((e) => e.id === whisper.id)!;
+  assert.deepEqual(extractVocabTags(consolidatedWhisper.glossaryDetails), [
+    'soft-speech',
+    'Literary',
+    'Manner of Speaking',
+  ]);
+});
+

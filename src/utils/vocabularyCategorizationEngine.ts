@@ -8,11 +8,16 @@ import type {
 } from '../types/phase4';
 import { normalizeWordKey } from './vocabularyEngine';
 import {
+  addVocabTags,
+  AI_RECOMMENDED_MAX_DEPTH,
   buildCanonicalFolderPathKey,
   canonicalExclusionKey,
   canonicalizeFolderSegmentKey,
+  extractVocabTags,
   MAX_VOCAB_FOLDER_DEPTH,
   mergeGlossaryDetails,
+  MIN_SUBFOLDER_WORDS_THRESHOLD,
+  normalizeVocabTag,
   parseFolderPathSegments,
 } from './vocabularyFolderUtils';
 import {
@@ -59,6 +64,7 @@ export interface CategorizedAssignmentPreview {
   resolvedPaths: ResolvedFolderPathPreview[];
   categoryLabel: string;
   domain: string;
+  tags: string[];
   reason: string;
   moveFromParent: boolean;
   matchSource: string;
@@ -97,11 +103,57 @@ export interface CategorizationApplyOutcome {
   foldersCreatedCount: number;
   discardedWordsCount: number;
   movedFromParentCount: number;
+  tagsAttachedCount: number;
+}
+
+export interface MicroFolderConsolidationItem {
+  folderId: string;
+  folderName: string;
+  breadcrumbDisplay: string;
+  depth: number;
+  wordCount: number;
+  targetAncestorFolderId: string;
+  targetAncestorDisplay: string;
+  tagName: string;
+}
+
+export interface MicroFolderConsolidationPreview {
+  language: string;
+  minWordsThreshold: number;
+  items: MicroFolderConsolidationItem[];
+  totalFoldersToConsolidate: number;
+  totalWordsToRetag: number;
+}
+
+export interface MicroFolderConsolidationOutcome {
+  updatedDecks: VocabularyDeck[];
+  updatedFolders: VocabularyFolder[];
+  updatedLinks: VocabularyEntryFolderLink[];
+  consolidatedFoldersCount: number;
+  movedLinksCount: number;
+  taggedEntriesCount: number;
 }
 
 export const DEFAULT_CATEGORIZATION_BATCH_SIZE = 25;
 export const ALLOWED_CATEGORIZATION_BATCH_SIZES = [20, 30, 40] as const;
 const MAX_FULL_CONTEXT_FOLDERS = 100;
+
+export const CANONICAL_TOPIC_ROOTS = [
+  'People & Relationships',
+  'Communication & Language',
+  'Mind & Emotion',
+  'Work, Career & Economy',
+  'Society, Law & Politics',
+  'Arts, Culture & Media',
+  'Science & Technology',
+  'Nature & Environment',
+  'Home & Daily Life',
+  'Food & Drink',
+  'Health & Body',
+  'Travel & Places',
+  'Time, Change & Process',
+  'Abstract Concepts & Qualities',
+] as const;
 
 const JUNK_FOLDER_NAMES = new Set([
   'misc',
@@ -337,6 +389,23 @@ function extractStringListField(obj: Record<string, unknown>, keys: string[]): s
   return [];
 }
 
+function extractTagsFromObj(obj: Record<string, unknown>): string[] {
+  const raw = extractStringListField(obj, ['tags', 'tag', 'labels', 'vocabTags']);
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    for (const part of item.split(/[,;|]/)) {
+      const clean = normalizeVocabTag(part);
+      const key = clean.toLowerCase();
+      if (clean && !seen.has(key)) {
+        seen.add(key);
+        out.push(clean);
+      }
+    }
+  }
+  return out;
+}
+
 function rebuildFolderDisplayPath(
   folder: VocabularyFolder,
   langFolders: VocabularyFolder[]
@@ -544,7 +613,7 @@ export const VocabularyCategorizationEngine = {
 
   formatExistingFolderTreeContext(allNodesOrdered: VocabularyFolderNodeSummary[]): string {
     if (allNodesOrdered.length === 0) {
-      return '(No topic folders exist yet for this language. Create clean top-level categories with 1–3 levels, e.g. "Food & Drink > Fruits".)';
+      return `(No topic folders exist yet for this language. Start from broad canonical Topic roots such as: ${CANONICAL_TOPIC_ROOTS.join(', ')}. Keep paths to 1–2 levels, e.g. "Food & Drink > Ingredients".)`;
     }
     if (allNodesOrdered.length <= MAX_FULL_CONTEXT_FOLDERS) {
       return allNodesOrdered
@@ -581,18 +650,26 @@ export const VocabularyCategorizationEngine = {
     const cleanLang = cleanLanguage(language);
     const folderContext = this.formatExistingFolderTreeContext(existingFoldersTree);
     const wordsBlock = buildWordsPromptBlock(batchEntries);
+    const recDepth = AI_RECOMMENDED_MAX_DEPTH;
+    const minCluster = MIN_SUBFOLDER_WORDS_THRESHOLD;
     return [
-      `You are organizing ${cleanLang} vocabulary words into a clean, reusable hierarchical Topic / Semantic Category tree (max depth: ${MAX_VOCAB_FOLDER_DEPTH} levels separated by " > ", e.g. "Food & Drink > Fruits > Citrus").`,
+      `You are organizing ${cleanLang} vocabulary words into:`,
+      `1. Broad **Topic Folders** (1–${recDepth} levels max, separated by " > ", e.g. "Food & Drink" or "Communication & Language > Rhetoric")`,
+      '2. Multi-label **#Tags** ("tags": [...]) for lexical types, registers, tones, grammatical roles, or fine-grained nuances (e.g. "Formal", "Literary", "Slang", "Medical", "Verb of Motion", "Academic", "Criticism").',
+      '',
+      'CANONICAL BROAD TOPIC ROOTS (PREFER THESE UNLESS ALREADY PRESENT BELOW):',
+      CANONICAL_TOPIC_ROOTS.join(', '),
       '',
       `EXISTING TOPIC FOLDERS FOR ${cleanLang} (REUSE THESE EXACT PATHS BEFORE CREATING NEW ONES):`,
       folderContext,
       '',
       'RULES:',
       `1. Classify EVERY word in the input list below. Return ALL ${batchEntries.length} items in order.`,
-      '2. Reuse an existing folder path verbatim whenever the word fits cleanly (or extend an existing parent like "Fruits > Berries"). Only invent a new root folder if no existing root fits.',
-      '3. Keep folder names concise Title Case nouns/topics (2–4 words max per level). Never create generic catch-all folders like "Misc", "Other", "General", or "Uncategorized".',
-      '4. If a word truly cannot belong to any meaningful concrete/semantic topic folder (e.g., pure grammatical particles, pronouns, filler interjections, conjunctions, or vague stray fragments), set "status": "UNCATEGORIZABLE", "folderPaths": [], and explain briefly in "reason".',
-      '5. Output ONLY valid JSON — no prose or markdown commentary outside JSON.',
+      `2. TOPIC FOLDERS MUST BE BROAD & REUSABLE (max ${recDepth} levels). NEVER invent a niche micro-folder for fewer than ${minCluster} words (put the specific nuance/type in "tags" instead!).`,
+      `3. Reuse an existing root or 2-level path verbatim whenever the word fits cleanly. Only create a sub-folder ("Parent > Child") when it represents a broad domain that will hold ${minCluster}+ words. Never create catch-all folders like "Misc", "Other", "General", or "Uncategorized".`,
+      '4. Put lexical types, registers, styles, and fine nuances into "tags" (1–3 concise Title Case tags per word). Do NOT create separate folders for register, tone, or micro-synonyms.',
+      '5. If a word truly cannot belong to any meaningful semantic topic folder (e.g., pure grammatical particles, pronouns, filler interjections, conjunctions), set "status": "UNCATEGORIZABLE", "folderPaths": [], and explain briefly in "reason".',
+      '6. Output ONLY valid JSON — no prose or markdown commentary outside JSON.',
       '',
       'OUTPUT JSON SCHEMA:',
       JSON.stringify(
@@ -603,9 +680,10 @@ export const VocabularyCategorizationEngine = {
               entryId: 'EXACT_ENTRY_ID',
               word: 'EXACT_WORD',
               status: 'CATEGORIZED',
-              folderPaths: ['Food & Drink > Fruits'],
+              folderPaths: ['Food & Drink > Ingredients'],
+              tags: ['Culinary', 'Everyday'],
               categoryLabel: 'Fruit',
-              domain: 'Food & Botany',
+              domain: 'Food & Drink',
               reason: '',
             },
             {
@@ -614,6 +692,7 @@ export const VocabularyCategorizationEngine = {
               word: 'although',
               status: 'UNCATEGORIZABLE',
               folderPaths: [],
+              tags: ['Conjunction', 'Discourse'],
               categoryLabel: 'Conjunction',
               domain: 'Grammar',
               reason: 'Pure grammatical conjunction without a concrete semantic topic',
@@ -637,29 +716,31 @@ export const VocabularyCategorizationEngine = {
   ): string {
     const cleanLang = cleanLanguage(language);
     const parentPath = parentNode.breadcrumbDisplay;
-    const remainingDepth = Math.max(1, MAX_VOCAB_FOLDER_DEPTH - (parentNode.depth + 1));
+    const remainingDepth = Math.max(1, AI_RECOMMENDED_MAX_DEPTH - (parentNode.depth + 1));
+    const minCluster = MIN_SUBFOLDER_WORDS_THRESHOLD;
     const childList =
       existingChildFolders.length === 0
-        ? `(No sub-folders under "${parentPath}" yet — propose 2 to 6 cohesive sub-categories.)`
+        ? `(No sub-folders under "${parentPath}" yet — only propose broad sub-categories expected to hold at least ${minCluster} words.)`
         : existingChildFolders
             .map((c) => `- ${c.breadcrumbDisplay} (${c.cumulativeUniqueWords} words)`)
             .join('\n');
     const wordsBlock = buildWordsPromptBlock(batchEntries);
 
     return [
-      `You are sub-categorizing ${cleanLang} vocabulary words currently inside the folder "${parentPath}" into finer sub-folders beneath "${parentPath}".`,
+      `You are sub-categorizing ${cleanLang} vocabulary words currently inside "${parentPath}" into broad sub-folders beneath "${parentPath}" plus multi-label "tags".`,
       '',
       `PARENT FOLDER: ${parentPath}`,
-      `MAX NEW CHILD LEVELS ALLOWED UNDER THIS PARENT: ${remainingDepth} (total folder depth limit = ${MAX_VOCAB_FOLDER_DEPTH})`,
+      `RECOMMENDED NEW CHILD LEVELS ALLOWED UNDER THIS PARENT: ${remainingDepth} (aim for max ${AI_RECOMMENDED_MAX_DEPTH} levels total; avoid creating micro-folders with <${minCluster} words)`,
       '',
       `EXISTING CHILD SUB-FOLDERS UNDER "${parentPath}":`,
       childList,
       '',
       'RULES:',
-      `1. Every "folderPaths" entry MUST start with "${parentPath} > ..." (for example: "${parentPath} > Citrus" or "${parentPath} > Tropical"). Reuse existing sub-folders above whenever suitable.`,
-      `2. Process ALL ${batchEntries.length} words below.`,
-      `3. If a word belongs right in "${parentPath}" directly or does not meaningfully fit any sub-category, set "status": "CATEGORIZED" with "folderPaths": ["${parentPath}"] OR if misplaced in this topic altogether, set "status": "UNCATEGORIZABLE" with a brief "reason".`,
-      '4. Output ONLY valid JSON — no prose outside the JSON block.',
+      `1. Every "folderPaths" entry MUST start with "${parentPath}" (either keep directly in "${parentPath}" or place in a broad "${parentPath} > Subcategory" with ${minCluster}+ expected words). Reuse existing sub-folders above whenever suitable.`,
+      '2. Put fine nuances, registers, tones, and lexical types into "tags" (1–3 concise tags per word) instead of splitting into tiny 1–4 word sub-folders.',
+      `3. Process ALL ${batchEntries.length} words below.`,
+      `4. If a word belongs right in "${parentPath}" directly or does not meaningfully fit a broad sub-category, set "status": "CATEGORIZED" with "folderPaths": ["${parentPath}"] and capture the nuance in "tags". If misplaced in this topic altogether, set "status": "UNCATEGORIZABLE" with a brief "reason".`,
+      '5. Output ONLY valid JSON — no prose outside the JSON block.',
       '',
       'OUTPUT JSON SCHEMA:',
       JSON.stringify(
@@ -671,6 +752,7 @@ export const VocabularyCategorizationEngine = {
               word: 'EXACT_WORD',
               status: 'CATEGORIZED',
               folderPaths: [`${parentPath} > Subcategory`],
+              tags: ['Formal', 'Nuance'],
               categoryLabel: 'Specific Type',
               domain: parentNode.folder.name,
               reason: '',
@@ -915,6 +997,7 @@ export const VocabularyCategorizationEngine = {
       const reason = String(obj.reason || '').trim();
       const categoryLabel = String(obj.categoryLabel || '').trim();
       const domain = String(obj.domain || '').trim();
+      const tags = extractTagsFromObj(obj);
       const rawPaths = extractStringListField(obj, [
         'folderPaths',
         'folders',
@@ -972,6 +1055,7 @@ export const VocabularyCategorizationEngine = {
           resolvedPaths,
           categoryLabel,
           domain,
+          tags,
           reason,
           moveFromParent: Boolean(subcategorizeParent),
           matchSource,
@@ -1031,6 +1115,7 @@ export const VocabularyCategorizationEngine = {
     const entryTargetFolderIds = new Map<string, string[]>();
     const entryGlossaryPatch = new Map<string, VocabularyGlossaryDetails>();
     const moveFromParentByEntry = new Map<string, boolean>();
+    let tagsAttachedCount = 0;
 
     for (const assignment of acceptedAssignments) {
       const eId = assignment.entry.id;
@@ -1052,13 +1137,24 @@ export const VocabularyCategorizationEngine = {
         const existing = entryTargetFolderIds.get(eId) || [];
         existing.push(...targetIds);
         entryTargetFolderIds.set(eId, existing);
-        if (assignment.categoryLabel.trim() || assignment.domain.trim()) {
-          entryGlossaryPatch.set(eId, {
-            ...(assignment.categoryLabel.trim()
-              ? { categoryLabel: assignment.categoryLabel.trim() }
-              : {}),
-            ...(assignment.domain.trim() ? { domain: assignment.domain.trim() } : {}),
-          });
+        const cleanTags = (assignment.tags || [])
+          .map((t) => normalizeVocabTag(t))
+          .filter(Boolean);
+        if (assignment.categoryLabel.trim() || assignment.domain.trim() || cleanTags.length > 0) {
+          const nextPatch = addVocabTags(
+            {
+              ...(assignment.categoryLabel.trim()
+                ? { categoryLabel: assignment.categoryLabel.trim() }
+                : {}),
+              ...(assignment.domain.trim() ? { domain: assignment.domain.trim() } : {}),
+            },
+            cleanTags
+          );
+          if (nextPatch) {
+            const prevPatch = entryGlossaryPatch.get(eId);
+            const merged = prevPatch ? mergeGlossaryDetails(prevPatch, nextPatch) : nextPatch;
+            if (merged) entryGlossaryPatch.set(eId, merged);
+          }
         }
         if (subcategorizeParentFolderId && assignment.moveFromParent) {
           moveFromParentByEntry.set(eId, true);
@@ -1127,6 +1223,11 @@ export const VocabularyCategorizationEngine = {
               const nextGlossary = patch
                 ? mergeGlossaryDetails(patch, entry.glossaryDetails)
                 : entry.glossaryDetails;
+              if (patch && nextGlossary) {
+                const beforeTags = new Set(extractVocabTags(entry.glossaryDetails).map((t) => t.toLowerCase()));
+                const addedTagsCount = extractVocabTags(nextGlossary).filter((t) => !beforeTags.has(t.toLowerCase())).length;
+                tagsAttachedCount += addedTagsCount;
+              }
               return {
                 ...entry,
                 folderIds: nextFolderIds,
@@ -1203,6 +1304,238 @@ export const VocabularyCategorizationEngine = {
       foldersCreatedCount: Math.max(0, workingFolders.length - initialFolderCount),
       discardedWordsCount: acceptedDiscards.length,
       movedFromParentCount,
+      tagsAttachedCount,
+    };
+  },
+
+  previewMicroFolderConsolidation(
+    language: string,
+    decks: VocabularyDeck[],
+    folders: VocabularyFolder[],
+    links: VocabularyEntryFolderLink[],
+    minWords: number = MIN_SUBFOLDER_WORDS_THRESHOLD
+  ): MicroFolderConsolidationPreview {
+    const cleanLang = cleanLanguage(language);
+    const threshold = Math.max(1, minWords);
+    const tree = compileVocabularyFolderTree(cleanLang, decks, folders, links, {});
+    const candidateSet = new Set(
+      tree.allNodesOrdered
+        .filter((n) => n.depth >= 1 && n.cumulativeUniqueWords < threshold)
+        .map((n) => n.folder.id)
+    );
+
+    const items: MicroFolderConsolidationItem[] = [];
+    const affectedEntryIds = new Set<string>();
+
+    for (const node of tree.allNodesOrdered) {
+      if (!candidateSet.has(node.folder.id)) continue;
+      let cursorId: string | null = node.folder.parentId;
+      let targetNode: VocabularyFolderNodeSummary | null = null;
+      const visited = new Set<string>([node.folder.id]);
+      while (cursorId && !visited.has(cursorId)) {
+        visited.add(cursorId);
+        const ancestor = tree.nodeById.get(cursorId);
+        if (!ancestor) break;
+        if (ancestor.depth === 0 || !candidateSet.has(ancestor.folder.id)) {
+          targetNode = ancestor;
+          break;
+        }
+        cursorId = ancestor.folder.parentId;
+      }
+      if (!targetNode) continue;
+      const tagName = normalizeVocabTag(node.folder.name);
+      for (const eid of node.cumulativeEntryIds) affectedEntryIds.add(eid);
+      items.push({
+        folderId: node.folder.id,
+        folderName: node.folder.name,
+        breadcrumbDisplay: node.breadcrumbDisplay,
+        depth: node.depth,
+        wordCount: node.cumulativeUniqueWords,
+        targetAncestorFolderId: targetNode.folder.id,
+        targetAncestorDisplay: targetNode.breadcrumbDisplay,
+        tagName,
+      });
+    }
+
+    return {
+      language: cleanLang,
+      minWordsThreshold: threshold,
+      items,
+      totalFoldersToConsolidate: items.length,
+      totalWordsToRetag: affectedEntryIds.size,
+    };
+  },
+
+  consolidateMicroFoldersToTags(params: {
+    language: string;
+    decks: VocabularyDeck[];
+    folders: VocabularyFolder[];
+    links: VocabularyEntryFolderLink[];
+    minWords?: number;
+    nowMillis?: number;
+  }): MicroFolderConsolidationOutcome {
+    const {
+      language,
+      decks,
+      folders,
+      links,
+      minWords = MIN_SUBFOLDER_WORDS_THRESHOLD,
+      nowMillis = Date.now(),
+    } = params;
+    const cleanLang = cleanLanguage(language);
+    const preview = this.previewMicroFolderConsolidation(
+      cleanLang,
+      decks,
+      folders,
+      links,
+      minWords
+    );
+    if (preview.items.length === 0) {
+      return {
+        updatedDecks: decks,
+        updatedFolders: folders,
+        updatedLinks: links,
+        consolidatedFoldersCount: 0,
+        movedLinksCount: 0,
+        taggedEntriesCount: 0,
+      };
+    }
+
+    const itemByFolderId = new Map(preview.items.map((it) => [it.folderId, it]));
+    const consolidatedFolderIds = new Set(itemByFolderId.keys());
+
+    const tagsToAttachByEntry = new Map<string, string[]>();
+    const targetsByEntry = new Map<string, Set<string>>();
+    const keptLinks: VocabularyEntryFolderLink[] = [];
+    const existingPairKeys = new Set<string>();
+    const primaryExistingEntries = new Set<string>();
+    const inheritedNotesByEntryTarget = new Map<string, string>();
+    let movedLinksCount = 0;
+
+    for (const link of links) {
+      const item = itemByFolderId.get(link.folderId);
+      if (!item) {
+        const pairKey = `${link.entryId}|${link.folderId}`;
+        if (!existingPairKeys.has(pairKey)) {
+          existingPairKeys.add(pairKey);
+          keptLinks.push(link);
+          if (link.isPrimary) primaryExistingEntries.add(link.entryId);
+        }
+      } else {
+        movedLinksCount++;
+        const tSet = targetsByEntry.get(link.entryId) || new Set<string>();
+        tSet.add(item.targetAncestorFolderId);
+        targetsByEntry.set(link.entryId, tSet);
+        if (item.tagName) {
+          const tList = tagsToAttachByEntry.get(link.entryId) || [];
+          tList.push(item.tagName);
+          tagsToAttachByEntry.set(link.entryId, tList);
+        }
+        if (link.folderNote) {
+          const noteKey = `${link.entryId}|${item.targetAncestorFolderId}`;
+          if (!inheritedNotesByEntryTarget.has(noteKey)) {
+            inheritedNotesByEntryTarget.set(noteKey, link.folderNote);
+          }
+        }
+      }
+    }
+
+    for (const deck of decks) {
+      if (cleanLanguage(deck.language).toLowerCase() !== cleanLang.toLowerCase()) continue;
+      for (const entry of deck.entries) {
+        for (const fId of entry.folderIds || []) {
+          const item = itemByFolderId.get(fId);
+          if (item) {
+            const tSet = targetsByEntry.get(entry.id) || new Set<string>();
+            tSet.add(item.targetAncestorFolderId);
+            targetsByEntry.set(entry.id, tSet);
+            if (item.tagName) {
+              const tList = tagsToAttachByEntry.get(entry.id) || [];
+              tList.push(item.tagName);
+              tagsToAttachByEntry.set(entry.id, tList);
+            }
+          }
+        }
+      }
+    }
+
+    for (const [eId, targetFolderIds] of targetsByEntry.entries()) {
+      let hasPrimary = primaryExistingEntries.has(eId);
+      for (const targetId of targetFolderIds) {
+        const pairKey = `${eId}|${targetId}`;
+        if (!existingPairKeys.has(pairKey)) {
+          existingPairKeys.add(pairKey);
+          const inheritedNote = inheritedNotesByEntryTarget.get(pairKey) || '';
+          keptLinks.push({
+            entryId: eId,
+            folderId: targetId,
+            isPrimary: !hasPrimary,
+            ...(inheritedNote ? { folderNote: inheritedNote } : {}),
+            assignedAt: nowMillis,
+          });
+          if (!hasPrimary) hasPrimary = true;
+        }
+      }
+    }
+
+    const folderIdsByEntry = new Map<string, string[]>();
+    for (const link of keptLinks) {
+      const list = folderIdsByEntry.get(link.entryId) || [];
+      if (!list.includes(link.folderId)) {
+        list.push(link.folderId);
+        folderIdsByEntry.set(link.entryId, list);
+      }
+    }
+
+    const touchedEntryIds = new Set<string>([
+      ...targetsByEntry.keys(),
+      ...tagsToAttachByEntry.keys(),
+    ]);
+    let taggedEntriesCount = 0;
+
+    const updatedDecks =
+      touchedEntryIds.size === 0
+        ? decks
+        : decks.map((deck) => {
+            if (cleanLanguage(deck.language).toLowerCase() !== cleanLang.toLowerCase()) return deck;
+            let deckChanged = false;
+            const nextEntries = deck.entries.map((entry) => {
+              const tagsToAdd = tagsToAttachByEntry.get(entry.id) || [];
+              const hadRemovedFolderId = (entry.folderIds || []).some((fid) =>
+                consolidatedFolderIds.has(fid)
+              );
+              if (!touchedEntryIds.has(entry.id) && !hadRemovedFolderId) return entry;
+              deckChanged = true;
+              const nextFolderIds = Array.from(
+                new Set(
+                  folderIdsByEntry.get(entry.id) ||
+                    (entry.folderIds || []).filter((fid) => !consolidatedFolderIds.has(fid))
+                )
+              );
+              let nextGlossary = entry.glossaryDetails;
+              if (tagsToAdd.length > 0) {
+                taggedEntriesCount++;
+                nextGlossary = addVocabTags(entry.glossaryDetails, tagsToAdd);
+              }
+              return {
+                ...entry,
+                folderIds: nextFolderIds,
+                ...(nextGlossary ? { glossaryDetails: nextGlossary } : {}),
+                updatedAt: nowMillis,
+              };
+            });
+            return deckChanged ? { ...deck, entries: nextEntries, updatedAt: nowMillis } : deck;
+          });
+
+    const updatedFolders = folders.filter((f) => !consolidatedFolderIds.has(f.id));
+
+    return {
+      updatedDecks,
+      updatedFolders,
+      updatedLinks: keptLinks,
+      consolidatedFoldersCount: consolidatedFolderIds.size,
+      movedLinksCount,
+      taggedEntriesCount,
     };
   },
 };

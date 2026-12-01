@@ -11,6 +11,39 @@ data class VocabularyGlossaryDetails(
     val attributes: Map<String, String> = emptyMap(),
     val relatedTerms: List<String> = emptyList()
 ) {
+    fun vocabTags(): List<String> {
+        val raw = attributes[TAGS_ATTR_KEY]?.trim().orEmpty()
+        if (raw.isBlank()) return emptyList()
+        return raw.split(',', ';', '|')
+            .map { normalizeTag(it) }
+            .filter { it.isNotBlank() }
+            .distinctBy { it.lowercase(Locale.ROOT) }
+    }
+
+    fun withTags(tags: List<String>): VocabularyGlossaryDetails {
+        val clean = tags.map { normalizeTag(it) }
+            .filter { it.isNotBlank() }
+            .distinctBy { it.lowercase(Locale.ROOT) }
+        val nextAttrs = attributes.toMutableMap()
+        if (clean.isNotEmpty()) {
+            nextAttrs[TAGS_ATTR_KEY] = clean.joinToString(", ")
+        } else {
+            nextAttrs.remove(TAGS_ATTR_KEY)
+        }
+        return copy(attributes = nextAttrs)
+    }
+
+    fun addingTags(incomingTags: List<String>): VocabularyGlossaryDetails {
+        if (incomingTags.isEmpty()) return this
+        return withTags(vocabTags() + incomingTags)
+    }
+
+    fun removingTag(tagToRemove: String): VocabularyGlossaryDetails {
+        val target = normalizeTag(tagToRemove)
+        if (target.isBlank()) return this
+        return withTags(vocabTags().filterNot { it.equals(target, ignoreCase = true) })
+    }
+
     fun isEmpty(): Boolean {
         return categoryLabel.isBlank() &&
             domain.isBlank() &&
@@ -26,10 +59,17 @@ data class VocabularyGlossaryDetails(
             incoming.attributes.forEach { (k, v) ->
                 val ck = k.trim()
                 val cv = v.trim()
-                if (ck.isNotBlank() && cv.isNotBlank() && !containsKey(ck)) {
+                if (ck.isNotBlank() && cv.isNotBlank() && ck != TAGS_ATTR_KEY && !containsKey(ck)) {
                     put(ck, cv)
                 }
             }
+        }
+        val mergedTags = (vocabTags() + incoming.vocabTags())
+            .map { normalizeTag(it) }
+            .filter { it.isNotBlank() }
+            .distinctBy { it.lowercase(Locale.ROOT) }
+        if (mergedTags.isNotEmpty()) {
+            mergedAttrs[TAGS_ATTR_KEY] = mergedTags.joinToString(", ")
         }
         val mergedRelated = (relatedTerms + incoming.relatedTerms)
             .map { it.trim() }
@@ -63,6 +103,15 @@ data class VocabularyGlossaryDetails(
     }
 
     companion object {
+        const val TAGS_ATTR_KEY = "tags"
+
+        fun normalizeTag(raw: String): String {
+            return raw.trim()
+                .removePrefix("#")
+                .trim()
+                .replace(Regex("\\s+"), " ")
+        }
+
         fun fromJson(obj: JSONObject?): VocabularyGlossaryDetails {
             if (obj == null) return VocabularyGlossaryDetails()
             val attrsObj = obj.optJSONObject("attributes")
@@ -226,6 +275,8 @@ data class VocabularyEntryFolderLink(
 
 object VocabularyFolderPathHelper {
     const val MAX_FOLDER_DEPTH = 6
+    const val AI_RECOMMENDED_MAX_DEPTH = 2
+    const val MIN_SUBFOLDER_WORDS_THRESHOLD = 10
     private val DELIMITER_REGEX = Regex("\\s*(?:>|»|->|/)\\s*")
 
     fun parseSegments(rawPath: String, maxDepth: Int = MAX_FOLDER_DEPTH): List<String> {

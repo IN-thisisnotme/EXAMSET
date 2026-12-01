@@ -71,6 +71,7 @@ fun VocabularyDiscardLockPanel(
     val selectedIds = remember(exclusions) { mutableStateMapOf<String, Boolean>() }
     var showRecheckPermissionGate by remember { mutableStateOf(false) }
     var showClearAllConfirm by remember { mutableStateOf(false) }
+    var pendingUnlockExclusion by remember { mutableStateOf<VocabularyCategorizationExclusion?>(null) }
 
     val entryIdByWordKey = remember(languageDecks) {
         val map = mutableMapOf<String, String>()
@@ -186,7 +187,10 @@ fun VocabularyDiscardLockPanel(
                     onClick = { showRecheckPermissionGate = true },
                     enabled = selectedRecheckEntryIds.isNotEmpty(),
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.amber, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.badgeWarningBg,
+                        contentColor = colors.badgeWarningText
+                    ),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier
                         .heightIn(min = 48.dp)
@@ -285,7 +289,7 @@ fun VocabularyDiscardLockPanel(
                                 )
                             }
                             IconButton(
-                                onClick = { onRemoveExclusion(ex.id) },
+                                onClick = { pendingUnlockExclusion = ex },
                                 modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(
@@ -334,7 +338,10 @@ fun VocabularyDiscardLockPanel(
                         showRecheckPermissionGate = false
                         onUnlockRecheckForEntries(selectedRecheckEntryIds)
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.amber, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.badgeWarningBg,
+                        contentColor = colors.badgeWarningText
+                    ),
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .testTag("vocab_grant_recheck_permission_button")
@@ -348,6 +355,51 @@ fun VocabularyDiscardLockPanel(
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text("Keep Locked", color = colors.inkBold)
+                }
+            }
+        )
+    }
+
+    pendingUnlockExclusion?.let { target ->
+        AlertDialog(
+            onDismissRequest = { pendingUnlockExclusion = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .widthIn(max = 460.dp),
+            containerColor = colors.surface,
+            titleContentColor = colors.inkBold,
+            textContentColor = colors.ink,
+            title = { Text("Unlock \"${target.word}\"?", fontSize = 16.sp, fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "Remove the discard lock on \"${target.word}\" so it re-enters future AI categorization batches?",
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onRemoveExclusion(target.id)
+                        pendingUnlockExclusion = null
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.primaryButtonBg,
+                        contentColor = colors.primaryButtonText
+                    ),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Unlock", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { pendingUnlockExclusion = null },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Keep Locked", color = colors.inkMuted)
                 }
             }
         )
@@ -378,12 +430,15 @@ fun VocabularyDiscardLockPanel(
                         showClearAllConfirm = false
                         onClearAllForLanguage()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.red, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.badgeDangerBg,
+                        contentColor = colors.badgeDangerText
+                    ),
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Icon(Icons.Default.DeleteSweep, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Unlock All")
+                    Text("Unlock All", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {

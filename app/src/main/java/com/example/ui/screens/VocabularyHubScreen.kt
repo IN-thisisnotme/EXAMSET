@@ -62,6 +62,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SortByAlpha
+import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -128,6 +129,7 @@ import com.example.ui.theme.ExamTheme
 import com.example.util.CategorizationApplyOutcome
 import com.example.util.CategorizedAssignmentPreview
 import com.example.util.FeatureToggles
+import com.example.util.MicroFolderConsolidationOutcome
 import com.example.util.SpacedRepetitionEngine
 import com.example.util.TrustedTimeManager
 import com.example.util.UncategorizableDecisionPreview
@@ -165,7 +167,11 @@ private sealed class VocabNavTier {
         val folderId: String,
         val includeSubfolders: Boolean = true
     ) : VocabNavTier()
-    data class MixedFolder(val language: String, val initialTab: Int = 0) : VocabNavTier()
+    data class MixedFolder(
+        val language: String,
+        val initialTab: Int = 0,
+        val initialTagFilter: String = ""
+    ) : VocabNavTier()
     data class AllDueReview(val initialTab: Int = 1) : VocabNavTier()
 }
 
@@ -176,7 +182,7 @@ private val VocabNavTierSaver: Saver<VocabNavTier, Any> = listSaver(
             is VocabNavTier.LanguageFolder -> listOf("lang", tier.language)
             is VocabNavTier.LevelFolder -> listOf("level", tier.language, tier.levelCode, tier.customLevelLabel)
             is VocabNavTier.CustomCategoryFolder -> listOf("custom", tier.language, tier.folderId, tier.includeSubfolders)
-            is VocabNavTier.MixedFolder -> listOf("mixed", tier.language, tier.initialTab)
+            is VocabNavTier.MixedFolder -> listOf("mixed", tier.language, tier.initialTab, tier.initialTagFilter)
             is VocabNavTier.AllDueReview -> listOf("due", tier.initialTab)
         }
     },
@@ -195,7 +201,8 @@ private val VocabNavTierSaver: Saver<VocabNavTier, Any> = listSaver(
             )
             "mixed" -> VocabNavTier.MixedFolder(
                 language = raw.getOrNull(1) as? String ?: "English",
-                initialTab = (raw.getOrNull(2) as? Number)?.toInt() ?: 0
+                initialTab = (raw.getOrNull(2) as? Number)?.toInt() ?: 0,
+                initialTagFilter = raw.getOrNull(3) as? String ?: ""
             )
             "due" -> VocabNavTier.AllDueReview(
                 initialTab = (raw.getOrNull(1) as? Number)?.toInt() ?: 1
@@ -278,6 +285,10 @@ fun VocabularyHubDialog(
     },
     onRemoveCategorizationExclusion: (exclusionId: String) -> Unit = {},
     onClearLanguageCategorizationExclusions: (language: String) -> Unit = {},
+    onConsolidateSmallSubfolders: (language: String) -> MicroFolderConsolidationOutcome = { _ ->
+        MicroFolderConsolidationOutcome(decks, vocabFolders, vocabEntryFolderLinks, 0, 0, 0)
+    },
+    onRemoveEntryTag: (deckId: String, entryId: String, tag: String) -> Unit = { _, _, _ -> },
     scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() }
 ) {
     val colors = ExamTheme.colors
@@ -391,7 +402,7 @@ fun VocabularyHubDialog(
             is VocabNavTier.LanguageFolder -> "vocab:lang:${tier.language}"
             is VocabNavTier.LevelFolder -> "vocab:deck:level:${tier.language}:${tier.levelCode}:${tier.customLevelLabel}"
             is VocabNavTier.CustomCategoryFolder -> "vocab:deck:folder:${tier.language}:${tier.folderId}"
-            is VocabNavTier.MixedFolder -> "vocab:deck:mixed:${tier.language}"
+            is VocabNavTier.MixedFolder -> "vocab:deck:mixed:${tier.language}:${tier.initialTagFilter}"
             is VocabNavTier.AllDueReview -> "vocab:deck:all_due"
         }
     }
@@ -609,6 +620,18 @@ fun VocabularyHubDialog(
                         },
                         onRenameFolder = onRenameFolder,
                         onDeleteFolder = onDeleteFolder,
+                        onOpenTagFilter = { tag ->
+                            navigateForwardToTier(
+                                VocabNavTier.MixedFolder(
+                                    language = tier.language,
+                                    initialTab = 0,
+                                    initialTagFilter = tag
+                                )
+                            )
+                        },
+                        onConsolidateMicroFolders = {
+                            onConsolidateSmallSubfolders(tier.language)
+                        },
                         scrollMemory = scrollMemory
                     )
                 }
@@ -674,6 +697,12 @@ fun VocabularyHubDialog(
                             onResetLevelSrs(tier.language, tier.levelCode, tier.customLevelLabel)
                         },
                         onUnlinkFromFolder = onUnlinkEntryFromFolder,
+                        onRemoveEntryTag = { entryId, tag ->
+                            val realDeckId = compiledLevel.sourceByEntryId[entryId]?.originDeckId
+                            if (!realDeckId.isNullOrBlank()) {
+                                onRemoveEntryTag(realDeckId, entryId, tag)
+                            }
+                        },
                         scrollMemory = scrollMemory,
                         routeKey = routeKeyForTier(tier)
                     )
@@ -728,6 +757,12 @@ fun VocabularyHubDialog(
                             }
                         } else null,
                         onUnlinkFromFolder = onUnlinkEntryFromFolder,
+                        onRemoveEntryTag = { entryId, tag ->
+                            val realDeckId = compiledFolder.sourceByEntryId[entryId]?.originDeckId
+                            if (!realDeckId.isNullOrBlank()) {
+                                onRemoveEntryTag(realDeckId, entryId, tag)
+                            }
+                        },
                         onBack = {
                             scrollMemory.markBack("vocab:lang:${tier.language}")
                             navTier = VocabNavTier.LanguageFolder(tier.language)
@@ -784,6 +819,7 @@ fun VocabularyHubDialog(
                         deck = compiled.virtualDeck,
                         srsMap = compiled.srsByEntryId,
                         initialStudyModeTab = tier.initialTab,
+                        initialTagFilter = tier.initialTagFilter,
                         preferredEnglishVariant = preferredEnglishVariant,
                         ttsSpeaker = ttsSpeaker,
                         isMixedVirtualDeck = true,
@@ -791,6 +827,12 @@ fun VocabularyHubDialog(
                         compiledSources = compiled.sourceByEntryId,
                         categoryTree = folderTree,
                         onUnlinkFromFolder = onUnlinkEntryFromFolder,
+                        onRemoveEntryTag = { entryId, tag ->
+                            val realDeckId = compiled.sourceByEntryId[entryId]?.originDeckId
+                            if (!realDeckId.isNullOrBlank()) {
+                                onRemoveEntryTag(realDeckId, entryId, tag)
+                            }
+                        },
                         onBack = {
                             scrollMemory.markBack("vocab:lang:${tier.language}")
                             navTier = VocabNavTier.LanguageFolder(tier.language)
@@ -873,6 +915,12 @@ fun VocabularyHubDialog(
                             }
                         },
                         onResetSrs = {},
+                        onRemoveEntryTag = { entryId, tag ->
+                            val realDeckId = compiledDue.sourceByEntryId[entryId]?.originDeckId
+                            if (!realDeckId.isNullOrBlank()) {
+                                onRemoveEntryTag(realDeckId, entryId, tag)
+                            }
+                        },
                         scrollMemory = scrollMemory,
                         routeKey = routeKeyForTier(tier)
                     )
@@ -966,7 +1014,8 @@ fun VocabularyHubDialog(
                     )
                 },
                 onRemoveExclusion = onRemoveCategorizationExclusion,
-                onClearAllLanguageExclusions = { onClearLanguageCategorizationExclusions(targetLanguage) }
+                onClearAllLanguageExclusions = { onClearLanguageCategorizationExclusions(targetLanguage) },
+                onConsolidateMicroFolders = { onConsolidateSmallSubfolders(targetLanguage) }
             )
         }
     }
@@ -1778,6 +1827,8 @@ private fun VocabularyLanguageFolderView(
     onCreateFolderPath: (rawPath: String, description: String, parentFolderId: String?) -> Unit = { _, _, _ -> },
     onRenameFolder: (folderId: String, newName: String, description: String) -> Unit = { _, _, _ -> },
     onDeleteFolder: (folderId: String) -> Unit = {},
+    onOpenTagFilter: (tag: String) -> Unit = {},
+    onConsolidateMicroFolders: () -> Unit = {},
     scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() }
 ) {
     val colors = ExamTheme.colors
@@ -1826,6 +1877,26 @@ private fun VocabularyLanguageFolderView(
             exclusions = categorizationExclusions
         )
     }
+    val consolidationPreview = remember(language, decks, vocabFolders, vocabEntryFolderLinks) {
+        VocabularyCategorizationEngine.previewMicroFolderConsolidation(
+            language = language,
+            decks = decks,
+            folders = vocabFolders,
+            links = vocabEntryFolderLinks
+        )
+    }
+    val tagsWithCounts = remember(compiledMixed) {
+        val counts = linkedMapOf<String, Pair<String, Int>>()
+        compiledMixed.virtualDeck.entries.forEach { entry ->
+            entry.glossaryDetails.vocabTags().forEach { tag ->
+                val key = tag.lowercase(Locale.ROOT)
+                val existing = counts[key]
+                counts[key] = if (existing == null) tag to 1 else existing.first to (existing.second + 1)
+            }
+        }
+        counts.values
+            .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first.lowercase(Locale.ROOT) })
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Header with breadcrumb
@@ -1872,7 +1943,10 @@ private fun VocabularyLanguageFolderView(
                 Button(
                     onClick = onOpenImport,
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.primaryButtonBg,
+                        contentColor = colors.primaryButtonText
+                    ),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier
                         .padding(end = 6.dp)
@@ -1929,8 +2003,8 @@ private fun VocabularyLanguageFolderView(
                                 Surface(
                                     onClick = { onChangeEnglishVariant(variant) },
                                     shape = RoundedCornerShape(8.dp),
-                                    color = if (active) colors.teal else colors.surfaceVariant.copy(alpha = 0.6f),
-                                    border = BorderStroke(0.8.dp, if (active) colors.teal else colors.border),
+                                    color = if (active) colors.primaryButtonBg else colors.surfaceVariant.copy(alpha = 0.6f),
+                                    border = BorderStroke(0.8.dp, if (active) colors.primaryButtonBg else colors.border),
                                     modifier = Modifier
                                         .heightIn(min = 40.dp)
                                         .testTag("vocab_lang_variant_${variant.lowercase(Locale.ROOT)}")
@@ -1943,7 +2017,7 @@ private fun VocabularyLanguageFolderView(
                                             text = variant,
                                             fontSize = 11.5.sp,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (active) Color.White else colors.inkBold,
+                                            color = if (active) colors.primaryButtonText else colors.inkBold,
                                             maxLines = 1,
                                             softWrap = false
                                         )
@@ -2020,7 +2094,11 @@ private fun VocabularyLanguageFolderView(
                         folderTree = folderTree,
                         queueStats = categorizationQueueStats,
                         colors = colors,
+                        consolidationPreview = consolidationPreview,
+                        tagsWithCounts = tagsWithCounts,
                         onOpenFolder = onOpenCategoryFolder,
+                        onOpenTagFilter = onOpenTagFilter,
+                        onConsolidateMicroFolders = onConsolidateMicroFolders,
                         onOpenAiCategorize = onOpenAiCategorize,
                         onOpenDiscardedManager = onOpenDiscardedManager,
                         onOpenAiSubcategorize = onOpenAiSubcategorize,
@@ -2060,7 +2138,10 @@ private fun VocabularyLanguageFolderView(
                             Button(
                                 onClick = onOpenImport,
                                 shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = colors.primaryButtonBg,
+                                    contentColor = colors.primaryButtonText
+                                ),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 48.dp)
@@ -2403,6 +2484,7 @@ private fun VocabularyDeckDetailView(
     deck: VocabularyDeck,
     srsMap: Map<String, FlashcardSrsState>,
     initialStudyModeTab: Int = 0,
+    initialTagFilter: String = "",
     preferredEnglishVariant: String = VocabularyLanguageVariants.DEFAULT_ENGLISH_VARIANT,
     ttsSpeaker: VocabularyTtsSpeaker? = null,
     isMixedVirtualDeck: Boolean = false,
@@ -2414,6 +2496,7 @@ private fun VocabularyDeckDetailView(
     onToggleIncludeSubfolders: ((Boolean) -> Unit)? = null,
     onLaunchAiSubcategorize: (() -> Unit)? = null,
     onUnlinkFromFolder: ((entryId: String, folderId: String) -> Unit)? = null,
+    onRemoveEntryTag: ((entryId: String, tag: String) -> Unit)? = null,
     onBack: () -> Unit,
     onAddWords: () -> Unit,
     onOpenAudit: () -> Unit,
@@ -2430,16 +2513,25 @@ private fun VocabularyDeckDetailView(
     var studyModeTab by rememberSaveable(deck.id, initialStudyModeTab) { mutableIntStateOf(initialStudyModeTab) } // 0 = A-Z List, 1 = SM-2 Active Recall
     var listFilter by rememberSaveable(deck.id) { mutableStateOf(VocabListFilter.ALL) }
     var selectedCategoryFilter by rememberSaveable(deck.id) { mutableStateOf("") }
+    var selectedTagFilter by rememberSaveable(deck.id, initialTagFilter) { mutableStateOf(initialTagFilter) }
     var selectedPosFilter by rememberSaveable(deck.id) { mutableStateOf("") }
     var searchQuery by rememberSaveable(deck.id) { mutableStateOf("") }
     var hideMeanings by rememberSaveable(deck.id) { mutableStateOf(false) }
     val expandedIds = remember(deck.id) { mutableStateMapOf<String, Boolean>() }
     var pendingDeleteEntry by remember(deck.id) { mutableStateOf<VocabularyEntry?>(null) }
+    var pendingUnlinkFolder by remember(deck.id) { mutableStateOf<Triple<VocabularyEntry, String, String>?>(null) }
+    var pendingRemoveTag by remember(deck.id) { mutableStateOf<Pair<VocabularyEntry, String>?>(null) }
 
     val sortedEntries = remember(deck.entries) { deck.sortedEntriesAscending() }
     val categoryOptions = remember(sortedEntries) {
         sortedEntries
             .mapNotNull { it.glossaryDetails.categoryLabel.trim().takeIf { lbl -> lbl.isNotBlank() } }
+            .distinctBy { it.lowercase(Locale.ROOT) }
+            .sortedBy { it.lowercase(Locale.ROOT) }
+    }
+    val tagOptions = remember(sortedEntries) {
+        sortedEntries
+            .flatMap { it.glossaryDetails.vocabTags() }
             .distinctBy { it.lowercase(Locale.ROOT) }
             .sortedBy { it.lowercase(Locale.ROOT) }
     }
@@ -2451,11 +2543,12 @@ private fun VocabularyDeckDetailView(
     }
 
     val filteredEntries = remember(
-        sortedEntries, srsMap, listFilter, selectedCategoryFilter, selectedPosFilter, searchQuery
+        sortedEntries, srsMap, listFilter, selectedCategoryFilter, selectedTagFilter, selectedPosFilter, searchQuery
     ) {
         val q = searchQuery.trim().lowercase(Locale.ROOT)
         sortedEntries.filter { entry ->
             val srsStatus = SpacedRepetitionEngine.statusOf(srsMap[entry.id], nowMillis)
+            val entryTags = entry.glossaryDetails.vocabTags()
             val filterMatch = when (listFilter) {
                 VocabListFilter.ALL -> true
                 VocabListFilter.DUE -> srsStatus == FlashcardSrsStatus.DUE || srsStatus == FlashcardSrsStatus.NEW
@@ -2464,6 +2557,8 @@ private fun VocabularyDeckDetailView(
             }
             val categoryMatch = selectedCategoryFilter.isBlank() ||
                 entry.glossaryDetails.categoryLabel.trim().equals(selectedCategoryFilter, ignoreCase = true)
+            val tagMatch = selectedTagFilter.isBlank() ||
+                entryTags.any { it.equals(selectedTagFilter, ignoreCase = true) }
             val posMatch = selectedPosFilter.isBlank() ||
                 entry.partOfSpeech.trim().equals(selectedPosFilter, ignoreCase = true)
             val queryMatch = q.isBlank() ||
@@ -2471,8 +2566,9 @@ private fun VocabularyDeckDetailView(
                 entry.meaning.lowercase(Locale.ROOT).contains(q) ||
                 entry.translation.lowercase(Locale.ROOT).contains(q) ||
                 entry.partOfSpeech.lowercase(Locale.ROOT).contains(q) ||
-                entry.glossaryDetails.categoryLabel.lowercase(Locale.ROOT).contains(q)
-            filterMatch && categoryMatch && posMatch && queryMatch
+                entry.glossaryDetails.categoryLabel.lowercase(Locale.ROOT).contains(q) ||
+                entryTags.any { it.lowercase(Locale.ROOT).contains(q) }
+            filterMatch && categoryMatch && tagMatch && posMatch && queryMatch
         }
     }
 
@@ -2613,7 +2709,7 @@ private fun VocabularyDeckDetailView(
                 memory = scrollMemory,
                 routeKey = routeKey,
                 itemKeys = deckItemKeys,
-                filterSignature = "$listFilter|$selectedCategoryFilter|$selectedPosFilter|$searchQuery|${includeSubfoldersToggle ?: ""}"
+                filterSignature = "$listFilter|$selectedCategoryFilter|$selectedTagFilter|$selectedPosFilter|$searchQuery|${includeSubfoldersToggle ?: ""}"
             )
             LazyColumn(
                 state = deckListState,
@@ -2701,6 +2797,35 @@ private fun VocabularyDeckDetailView(
                             }
                         }
 
+                        if (tagOptions.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .testTag("vocab_deck_tags_filter_row"),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("#Tags:", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = colors.inkMuted)
+                                VocabFilterChip(
+                                    label = "All Tags",
+                                    selected = selectedTagFilter.isBlank(),
+                                    colors = colors,
+                                    onClick = { selectedTagFilter = "" }
+                                )
+                                tagOptions.forEach { tagLabel ->
+                                    VocabFilterChip(
+                                        label = "#$tagLabel",
+                                        selected = selectedTagFilter.equals(tagLabel, ignoreCase = true),
+                                        colors = colors,
+                                        onClick = {
+                                            selectedTagFilter = if (selectedTagFilter.equals(tagLabel, ignoreCase = true)) "" else tagLabel
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
                         if (categoryOptions.isNotEmpty()) {
                             Row(
                                 modifier = Modifier
@@ -2709,9 +2834,9 @@ private fun VocabularyDeckDetailView(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("Type:", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = colors.inkMuted)
+                                Text("Focus:", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = colors.inkMuted)
                                 VocabFilterChip(
-                                    label = "All Types",
+                                    label = "All",
                                     selected = selectedCategoryFilter.isBlank(),
                                     colors = colors,
                                     onClick = { selectedCategoryFilter = "" }
@@ -2797,8 +2922,19 @@ private fun VocabularyDeckDetailView(
                             colors = colors,
                             onToggleExpand = { expandedIds[entry.id] = !isExpanded },
                             onToggleBookmark = { onToggleBookmark(entry.id) },
-                            onUnlinkFolder = onUnlinkFromFolder?.let { cb ->
-                                { fid -> cb(entry.id, fid) }
+                            onUnlinkFolder = onUnlinkFromFolder?.let {
+                                { fid ->
+                                    val crumb = assignedFolders.firstOrNull { it.first == fid }?.second
+                                        ?: categoryTree?.nodeById?.get(fid)?.breadcrumbDisplay
+                                        ?: "this folder"
+                                    pendingUnlinkFolder = Triple(entry, fid, crumb)
+                                }
+                            },
+                            onTapTag = { tag ->
+                                selectedTagFilter = if (selectedTagFilter.equals(tag, ignoreCase = true)) "" else tag
+                            },
+                            onRemoveTag = onRemoveEntryTag?.let {
+                                { tag -> pendingRemoveTag = entry to tag }
                             },
                             onDelete = { pendingDeleteEntry = entry }
                         )
@@ -2835,11 +2971,14 @@ private fun VocabularyDeckDetailView(
                         onDeleteEntry(target.id)
                         pendingDeleteEntry = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.red, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.badgeDangerBg,
+                        contentColor = colors.badgeDangerText
+                    ),
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .testTag("vocab_delete_word_confirm_button")
-                ) { Text("Remove") }
+                ) { Text("Remove", fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
                 TextButton(
@@ -2850,6 +2989,95 @@ private fun VocabularyDeckDetailView(
                 ) {
                     Text("Cancel", color = colors.inkMuted)
                 }
+            }
+        )
+    }
+
+    pendingUnlinkFolder?.let { (targetEntry, folderId, folderName) ->
+        AlertDialog(
+            onDismissRequest = { pendingUnlinkFolder = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .widthIn(max = 460.dp)
+                .testTag("vocab_unlink_folder_dialog"),
+            containerColor = colors.surface,
+            titleContentColor = colors.inkBold,
+            textContentColor = colors.ink,
+            title = { Text("Unlink \"${targetEntry.word}\"?", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+            text = {
+                Text(
+                    "Remove \"${targetEntry.word}\" from topic folder \"$folderName\"? The word and its SM-2 review history stay safe in its proficiency deck.",
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onUnlinkFromFolder?.invoke(targetEntry.id, folderId)
+                        pendingUnlinkFolder = null
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.badgeWarningBg,
+                        contentColor = colors.badgeWarningText
+                    ),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Unlink", fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { pendingUnlinkFolder = null },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Cancel", color = colors.inkMuted) }
+            }
+        )
+    }
+
+    pendingRemoveTag?.let { (targetEntry, tag) ->
+        AlertDialog(
+            onDismissRequest = { pendingRemoveTag = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .widthIn(max = 460.dp)
+                .testTag("vocab_remove_tag_dialog"),
+            containerColor = colors.surface,
+            titleContentColor = colors.inkBold,
+            textContentColor = colors.ink,
+            title = { Text("Remove Tag \"#$tag\"?", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+            text = {
+                Text(
+                    "Remove the #$tag tag from \"${targetEntry.word}\"? The word and its topic folders remain untouched.",
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onRemoveEntryTag?.invoke(targetEntry.id, tag)
+                        if (selectedTagFilter.equals(tag, ignoreCase = true)) {
+                            selectedTagFilter = ""
+                        }
+                        pendingRemoveTag = null
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.badgeDangerBg,
+                        contentColor = colors.badgeDangerText
+                    ),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("vocab_remove_tag_confirm_button")
+                ) { Text("Remove Tag", fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { pendingRemoveTag = null },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Cancel", color = colors.inkMuted) }
             }
         )
     }
@@ -2871,8 +3099,11 @@ private fun VocabularyWordExpandableCard(
     onToggleExpand: () -> Unit,
     onToggleBookmark: () -> Unit,
     onUnlinkFolder: ((folderId: String) -> Unit)? = null,
+    onTapTag: ((tag: String) -> Unit)? = null,
+    onRemoveTag: ((tag: String) -> Unit)? = null,
     onDelete: () -> Unit
 ) {
+    val entryTags = remember(entry.glossaryDetails) { entry.glossaryDetails.vocabTags() }
     val (statusBg, statusFg) = when (srsStatus) {
         FlashcardSrsStatus.NEW -> colors.tealLight to colors.tealDark
         FlashcardSrsStatus.DUE -> colors.amberLight to colors.amber
@@ -3047,6 +3278,52 @@ private fun VocabularyWordExpandableCard(
                                         modifier = Modifier
                                             .size(14.dp)
                                             .clickable { onUnlinkFolder(fId) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (entryTags.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    entryTags.forEach { tag ->
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = colors.blueLight,
+                            border = BorderStroke(0.6.dp, colors.teal.copy(alpha = 0.35f)),
+                            modifier = if (onTapTag != null) {
+                                Modifier.clickable { onTapTag(tag) }
+                            } else Modifier
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "#$tag",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colors.tealDark,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                                if (onRemoveTag != null) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Remove #$tag tag",
+                                        tint = colors.inkMuted,
+                                        modifier = Modifier
+                                            .size(14.dp)
+                                            .clickable { onRemoveTag(tag) }
                                     )
                                 }
                             }
@@ -3272,11 +3549,11 @@ private fun WordOfTheDayCard(
             modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Header: UTC badge + Countdown + Cycle progress + Speak, Bookmark, History & Next actions
+            // Header Row 1: Title badge + Speak, Bookmark, History & Next actions (no clipping)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
                     modifier = Modifier
@@ -3288,41 +3565,13 @@ private fun WordOfTheDayCard(
                     Surface(shape = RoundedCornerShape(6.dp), color = colors.tealLight) {
                         Text(
                             text = "WORD OF THE DAY",
-                            fontSize = 9.5.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = colors.tealDark,
                             letterSpacing = 0.5.sp,
                             maxLines = 1,
                             softWrap = false,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                        )
-                    }
-                    Surface(shape = RoundedCornerShape(6.dp), color = colors.surfaceVariant) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                        ) {
-                            Icon(Icons.Default.Schedule, contentDescription = null, tint = colors.inkMuted, modifier = Modifier.size(12.dp))
-                            Spacer(modifier = Modifier.width(3.dp))
-                            Text(
-                                text = "UTC • ${state.dateLabel} • $countdownLabel",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colors.inkBold,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    }
-                    Surface(shape = RoundedCornerShape(6.dp), color = colors.amberLight) {
-                        Text(
-                            text = "Cycle ${state.cycleNumber} • ${state.seenInCycleCount}/${state.uniqueWordCount}",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.amber,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
                 }
@@ -3387,6 +3636,44 @@ private fun WordOfTheDayCard(
                             modifier = Modifier.size(20.dp)
                         )
                     }
+                }
+            }
+
+            // Header Row 2: Full-width horizontalScroll UTC + Countdown + Cycle progress strip
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(shape = RoundedCornerShape(6.dp), color = colors.surfaceVariant) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                    ) {
+                        Icon(Icons.Default.Schedule, contentDescription = null, tint = colors.inkMuted, modifier = Modifier.size(12.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "UTC • ${state.dateLabel} • $countdownLabel",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.inkBold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+                Surface(shape = RoundedCornerShape(6.dp), color = colors.amberLight) {
+                    Text(
+                        text = "Cycle ${state.cycleNumber} • ${state.seenInCycleCount}/${state.uniqueWordCount}",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.amber,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                    )
                 }
             }
 

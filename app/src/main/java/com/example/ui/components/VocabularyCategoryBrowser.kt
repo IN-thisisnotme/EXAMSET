@@ -31,8 +31,10 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.SubdirectoryArrowRight
+import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -66,11 +68,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.example.model.CompiledVocabularyFolderTree
-import com.example.model.VocabularyFolder
 import com.example.model.VocabularyFolderNodeSummary
 import com.example.model.VocabularyFolderPathHelper
 import com.example.ui.theme.ExamColorPalette
 import com.example.util.CategorizationQueueStats
+import com.example.util.MicroFolderConsolidationPreview
 
 @Composable
 fun VocabularyTopicFolderSection(
@@ -78,7 +80,11 @@ fun VocabularyTopicFolderSection(
     folderTree: CompiledVocabularyFolderTree,
     queueStats: CategorizationQueueStats,
     colors: ExamColorPalette,
+    consolidationPreview: MicroFolderConsolidationPreview? = null,
+    tagsWithCounts: List<Pair<String, Int>> = emptyList(),
     onOpenFolder: (folderId: String, includeSubfolders: Boolean) -> Unit,
+    onOpenTagFilter: (tag: String) -> Unit = {},
+    onConsolidateMicroFolders: () -> Unit = {},
     onOpenAiCategorize: () -> Unit,
     onOpenDiscardedManager: () -> Unit,
     onOpenAiSubcategorize: (folderId: String) -> Unit,
@@ -92,6 +98,7 @@ fun VocabularyTopicFolderSection(
     var showCreateDialogParentId by remember { mutableStateOf<Pair<String?, String>?>(null) }
     var pendingRenameNode by remember { mutableStateOf<VocabularyFolderNodeSummary?>(null) }
     var pendingDeleteNode by remember { mutableStateOf<VocabularyFolderNodeSummary?>(null) }
+    var showConsolidateConfirm by remember { mutableStateOf(false) }
 
     val progressFraction = if (queueStats.totalUniqueWords > 0) {
         (queueStats.categorizedWords.toFloat() / queueStats.totalUniqueWords.toFloat()).coerceIn(0f, 1f)
@@ -132,7 +139,7 @@ fun VocabularyTopicFolderSection(
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "Topic & Type Folders (${folderTree.allNodesOrdered.size})",
+                        text = "Topic Folders (${folderTree.allNodesOrdered.size})",
                         fontSize = 14.5.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = colors.inkBold,
@@ -200,7 +207,10 @@ fun VocabularyTopicFolderSection(
                 Button(
                     onClick = onOpenAiCategorize,
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.primaryButtonBg,
+                        contentColor = colors.primaryButtonText
+                    ),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier
                         .heightIn(min = 48.dp)
@@ -236,6 +246,32 @@ fun VocabularyTopicFolderSection(
                     Text("New Folder", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 }
 
+                if (consolidationPreview != null && consolidationPreview.totalFoldersToConsolidate > 0) {
+                    OutlinedButton(
+                        onClick = { showConsolidateConfirm = true },
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(0.9.dp, colors.teal.copy(alpha = 0.65f)),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = colors.tealLight.copy(alpha = 0.4f),
+                            contentColor = colors.tealDark
+                        ),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("vocab_consolidate_micro_folders_button")
+                    ) {
+                        Icon(Icons.Default.Layers, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = "Consolidate <${consolidationPreview.minWordsThreshold}w (${consolidationPreview.totalFoldersToConsolidate})",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+
                 if (queueStats.excludedWords > 0) {
                     OutlinedButton(
                         onClick = onOpenDiscardedManager,
@@ -263,6 +299,52 @@ fun VocabularyTopicFolderSection(
                 }
             }
 
+            if (tagsWithCounts.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .testTag("vocab_topic_tags_strip"),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Tag, contentDescription = null, tint = colors.tealDark, modifier = Modifier.size(14.dp))
+                    Text(
+                        text = "#Tags:",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.inkMuted,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    tagsWithCounts.take(24).forEach { (tag, count) ->
+                        Surface(
+                            onClick = { onOpenTagFilter(tag) },
+                            shape = RoundedCornerShape(8.dp),
+                            color = colors.surfaceVariant,
+                            border = BorderStroke(0.75.dp, colors.borderLight),
+                            modifier = Modifier
+                                .heightIn(min = 36.dp)
+                                .testTag("vocab_topic_tag_chip_${tag.lowercase()}")
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                            ) {
+                                Text(
+                                    text = "#$tag ($count)",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colors.inkBold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             if (sectionExpanded) {
                 if (folderTree.roots.isEmpty()) {
                     Surface(
@@ -272,7 +354,7 @@ fun VocabularyTopicFolderSection(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "No topic folders yet. Tap \"AI Categorize\" to batch-sort words into semantic trees like Fruits > Citrus or create folders manually (up to ${VocabularyFolderPathHelper.MAX_FOLDER_DEPTH} levels deep).",
+                            text = "No topic folders yet. Tap \"AI Categorize\" to batch-sort words into broad semantic topics (max ${VocabularyFolderPathHelper.AI_RECOMMENDED_MAX_DEPTH} levels) with #tags, or create folders manually.",
                             fontSize = 12.sp,
                             color = colors.inkMuted,
                             lineHeight = 17.sp,
@@ -371,15 +453,97 @@ fun VocabularyTopicFolderSection(
                         onDeleteFolder(target.folder.id)
                         pendingDeleteNode = null
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.red, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.badgeDangerBg,
+                        contentColor = colors.badgeDangerText
+                    ),
                     modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text("Delete Folder") }
+                ) { Text("Delete Folder", fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
                 TextButton(
                     onClick = { pendingDeleteNode = null },
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) { Text("Cancel", color = colors.inkMuted) }
+            }
+        )
+    }
+
+    if (showConsolidateConfirm && consolidationPreview != null && consolidationPreview.totalFoldersToConsolidate > 0) {
+        AlertDialog(
+            onDismissRequest = { showConsolidateConfirm = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .widthIn(max = 500.dp)
+                .testTag("vocab_consolidate_confirm_dialog"),
+            containerColor = colors.surface,
+            titleContentColor = colors.inkBold,
+            textContentColor = colors.ink,
+            title = {
+                Text(
+                    text = "Consolidate ${consolidationPreview.totalFoldersToConsolidate} Micro Sub-folders?",
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 16.sp
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Sub-folders with fewer than ${consolidationPreview.minWordsThreshold} words will be merged into their parent Topic folder and preserved as searchable #tags on ${consolidationPreview.totalWordsToRetag} word(s). A1–C2 decks and SM-2 history are never modified.",
+                        fontSize = 12.5.sp,
+                        lineHeight = 18.sp
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        consolidationPreview.items.take(8).forEach { item ->
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = colors.surfaceVariant,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "${item.breadcrumbDisplay} (${item.wordCount}w) → ${item.targetAncestorDisplay} + #${item.tagName}",
+                                    fontSize = 11.5.sp,
+                                    color = colors.inkBold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+                        if (consolidationPreview.items.size > 8) {
+                            Text(
+                                text = "…and ${consolidationPreview.items.size - 8} more sub-folder(s)",
+                                fontSize = 11.sp,
+                                color = colors.inkMuted
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onConsolidateMicroFolders()
+                        showConsolidateConfirm = false
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.primaryButtonBg,
+                        contentColor = colors.primaryButtonText
+                    ),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("vocab_consolidate_confirm_button")
+                ) {
+                    Text("Consolidate & Tag", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showConsolidateConfirm = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Cancel", color = colors.inkMuted)
+                }
             }
         )
     }
@@ -632,11 +796,14 @@ private fun CreateOrEditVocabFolderDialog(
             Button(
                 onClick = { if (nameInput.isNotBlank()) onSave(nameInput.trim(), descInput.trim()) },
                 enabled = nameInput.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.primaryButtonBg,
+                    contentColor = colors.primaryButtonText
+                ),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .testTag("vocab_topic_folder_save_button")
-            ) { Text("Save") }
+            ) { Text("Save", fontWeight = FontWeight.Bold) }
         },
         dismissButton = {
             TextButton(

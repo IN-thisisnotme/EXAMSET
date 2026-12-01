@@ -52,6 +52,11 @@ import {
   renameFolderAndRebuildPaths,
 } from './utils/vocabularyFolderTree';
 import {
+  MIN_SUBFOLDER_WORDS_THRESHOLD,
+  normalizeVocabTag,
+  removeVocabTag,
+} from './utils/vocabularyFolderUtils';
+import {
   VocabularyCategorizationEngine,
   type CategorizedAssignmentPreview,
   type UncategorizableDecisionPreview,
@@ -936,12 +941,73 @@ const ExamSetWorkspace: React.FC = () => {
     const parts: string[] = [];
     if (outcome.categorizedWordsCount > 0) parts.push(`categorized ${outcome.categorizedWordsCount}`);
     if (outcome.foldersCreatedCount > 0) parts.push(`created ${outcome.foldersCreatedCount} folder(s)`);
+    if (outcome.tagsAttachedCount > 0) parts.push(`attached ${outcome.tagsAttachedCount} tag(s)`);
     if (outcome.movedFromParentCount > 0) parts.push(`refined ${outcome.movedFromParentCount} from parent`);
     if (outcome.discardedWordsCount > 0) parts.push(`locked ${outcome.discardedWordsCount} discarded`);
     if (parts.length > 0) {
       showToast(`Topic Organizer: ${parts.join(', ')}`);
     }
     return outcome;
+  };
+
+  const handleConsolidateSmallVocabSubfolders = (
+    language: string,
+    minWords: number = MIN_SUBFOLDER_WORDS_THRESHOLD
+  ) => {
+    const outcome = VocabularyCategorizationEngine.consolidateMicroFoldersToTags({
+      language,
+      decks: vocabDecks,
+      folders: vocabFolders,
+      links: vocabEntryFolderLinks,
+      minWords,
+    });
+    if (outcome.consolidatedFoldersCount === 0) {
+      showToast(`No micro sub-folders under ${minWords} words to consolidate`);
+      return outcome;
+    }
+    setVocabDecks(outcome.updatedDecks);
+    setVocabFolders(outcome.updatedFolders);
+    setVocabEntryFolderLinks(outcome.updatedLinks);
+    ExamStore.saveVocabDecks(outcome.updatedDecks);
+    ExamStore.saveVocabFolders(outcome.updatedFolders);
+    ExamStore.saveVocabEntryFolderLinks(outcome.updatedLinks);
+    showToast(
+      `Consolidated ${outcome.consolidatedFoldersCount} sub-folder(s) into #tags (${outcome.taggedEntriesCount} word(s) tagged)`
+    );
+    return outcome;
+  };
+
+  const handleRemoveVocabEntryTag = (deckId: string, entryId: string, tag: string) => {
+    const cleanTag = normalizeVocabTag(tag);
+    if (!cleanTag) return;
+    const now = Date.now();
+    let changedCount = 0;
+    const nextDecks = vocabDecks.map((deck) => {
+      const canTouch = deck.id === deckId || deck.entries.some((e) => e.id === entryId);
+      if (!canTouch) return deck;
+      let deckTouched = false;
+      const nextEntries = deck.entries.map((entry) => {
+        if (entry.id !== entryId) return entry;
+        const nextGlossary = removeVocabTag(entry.glossaryDetails, cleanTag);
+        const beforeStr = JSON.stringify(entry.glossaryDetails || null);
+        const afterStr = JSON.stringify(nextGlossary || null);
+        if (beforeStr === afterStr) return entry;
+        deckTouched = true;
+        changedCount++;
+        const nextEntry = { ...entry, updatedAt: now };
+        if (nextGlossary) {
+          nextEntry.glossaryDetails = nextGlossary;
+        } else {
+          delete nextEntry.glossaryDetails;
+        }
+        return nextEntry;
+      });
+      return deckTouched ? { ...deck, entries: nextEntries, updatedAt: now } : deck;
+    });
+    if (changedCount === 0) return;
+    setVocabDecks(nextDecks);
+    ExamStore.saveVocabDecks(nextDecks);
+    showToast(`Removed #${cleanTag} tag (word & SRS preserved)`);
   };
 
   const handleRemoveCategorizationExclusion = (exclusionId: string) => {
@@ -2063,6 +2129,8 @@ const ExamSetWorkspace: React.FC = () => {
               onUnlockCategorizationRecheck={handleUnlockCategorizationRecheck}
               onConsumeCategorizationRecheck={handleConsumeCategorizationRecheck}
               onApplyCategorizationPlan={handleApplyVocabCategorizationPlan}
+              onConsolidateSmallSubfolders={handleConsolidateSmallVocabSubfolders}
+              onRemoveEntryTag={handleRemoveVocabEntryTag}
               onRemoveCategorizationExclusion={handleRemoveCategorizationExclusion}
               onClearLanguageCategorizationExclusions={handleClearLanguageCategorizationExclusions}
               onSaveWotdStates={handleSaveWotdStates}

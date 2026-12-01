@@ -2003,6 +2003,12 @@ fun HomeScreen(
             onClearLanguageCategorizationExclusions = { language ->
                 viewModel.clearLanguageCategorizationExclusions(language)
             },
+            onConsolidateSmallSubfolders = { language ->
+                viewModel.consolidateSmallVocabularySubfolders(language)
+            },
+            onRemoveEntryTag = { deckId, entryId, tag ->
+                viewModel.removeVocabularyEntryTag(deckId, entryId, tag)
+            },
             scrollMemory = viewModel.routeScrollMemory
         )
 

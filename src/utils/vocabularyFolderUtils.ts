@@ -6,7 +6,88 @@ import type {
 } from '../types/phase4';
 
 export const MAX_VOCAB_FOLDER_DEPTH = 6;
+export const AI_RECOMMENDED_MAX_DEPTH = 2;
+export const MIN_SUBFOLDER_WORDS_THRESHOLD = 10;
 const PATH_DELIMITER_REGEX = /\s*(?:>|»|->|\/)\s*/g;
+const TAGS_ATTR_KEY = 'tags';
+
+export function normalizeVocabTag(raw: string): string {
+  return String(raw || '')
+    .trim()
+    .replace(/^#+/, '')
+    .replace(/\s+/g, ' ');
+}
+
+export function extractVocabTagsFromAttributes(
+  attributes: Record<string, string> | undefined | null
+): string[] {
+  if (!attributes) return [];
+  const raw = String(attributes[TAGS_ATTR_KEY] || '').trim();
+  if (!raw) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of raw.split(/[,;|]/)) {
+    const clean = normalizeVocabTag(part);
+    const key = clean.toLowerCase();
+    if (clean && !seen.has(key)) {
+      seen.add(key);
+      out.push(clean);
+    }
+  }
+  return out;
+}
+
+export function extractVocabTags(
+  glossary: VocabularyGlossaryDetails | undefined | null
+): string[] {
+  if (!glossary) return [];
+  return extractVocabTagsFromAttributes(glossary.attributes);
+}
+
+export function withVocabTags(
+  glossary: VocabularyGlossaryDetails | undefined | null,
+  tags: string[]
+): VocabularyGlossaryDetails | undefined {
+  const seen = new Set<string>();
+  const cleanTags: string[] = [];
+  for (const rawTag of tags) {
+    const clean = normalizeVocabTag(rawTag);
+    const key = clean.toLowerCase();
+    if (clean && !seen.has(key)) {
+      seen.add(key);
+      cleanTags.push(clean);
+    }
+  }
+  const attrs: Record<string, string> = { ...(glossary?.attributes || {}) };
+  if (cleanTags.length > 0) {
+    attrs[TAGS_ATTR_KEY] = cleanTags.join(', ');
+  } else {
+    delete attrs[TAGS_ATTR_KEY];
+  }
+  return normalizeGlossaryDetails({
+    categoryLabel: glossary?.categoryLabel || '',
+    domain: glossary?.domain || '',
+    attributes: attrs,
+    relatedTerms: glossary?.relatedTerms || [],
+  });
+}
+
+export function addVocabTags(
+  glossary: VocabularyGlossaryDetails | undefined | null,
+  incomingTags: string[]
+): VocabularyGlossaryDetails | undefined {
+  return withVocabTags(glossary, [...extractVocabTags(glossary), ...incomingTags]);
+}
+
+export function removeVocabTag(
+  glossary: VocabularyGlossaryDetails | undefined | null,
+  tagToRemove: string
+): VocabularyGlossaryDetails | undefined {
+  const removeKey = normalizeVocabTag(tagToRemove).toLowerCase();
+  if (!removeKey) return normalizeGlossaryDetails(glossary);
+  const next = extractVocabTags(glossary).filter((t) => t.toLowerCase() !== removeKey);
+  return withVocabTags(glossary, next);
+}
 
 export function parseFolderPathSegments(
   rawPath: string,
@@ -74,6 +155,11 @@ export function normalizeGlossaryDetails(
       if (ck && cv) attributes[ck] = cv;
     }
   }
+  if (attributes[TAGS_ATTR_KEY]) {
+    const cleanTags = extractVocabTagsFromAttributes(attributes);
+    if (cleanTags.length > 0) attributes[TAGS_ATTR_KEY] = cleanTags.join(', ');
+    else delete attributes[TAGS_ATTR_KEY];
+  }
   const seenRelated = new Set<string>();
   const relatedTerms: string[] = [];
   if (Array.isArray(raw.relatedTerms)) {
@@ -107,7 +193,24 @@ export function mergeGlossaryDetails(
   if (!inc) return b;
   const attributes: Record<string, string> = { ...(b.attributes || {}) };
   for (const [k, v] of Object.entries(inc.attributes || {})) {
+    if (k === TAGS_ATTR_KEY) continue;
     if (!attributes[k]) attributes[k] = v;
+  }
+  const mergedTags = [
+    ...extractVocabTagsFromAttributes(b.attributes),
+    ...extractVocabTagsFromAttributes(inc.attributes),
+  ];
+  const seenTagKeys = new Set<string>();
+  const cleanMergedTags: string[] = [];
+  for (const t of mergedTags) {
+    const tk = t.toLowerCase();
+    if (!seenTagKeys.has(tk)) {
+      seenTagKeys.add(tk);
+      cleanMergedTags.push(t);
+    }
+  }
+  if (cleanMergedTags.length > 0) {
+    attributes[TAGS_ATTR_KEY] = cleanMergedTags.join(', ');
   }
   const seenRelated = new Set<string>();
   const relatedTerms: string[] = [];

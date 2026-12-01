@@ -10,7 +10,11 @@ import com.example.model.PromptPresetMode
 import com.example.model.SrsRating
 import com.example.model.VocabularyDeck
 import com.example.model.VocabularyEntry
+import com.example.model.VocabularyEntryFolderLink
 import com.example.model.VocabularyExample
+import com.example.model.VocabularyFolder
+import com.example.model.VocabularyFolderPathHelper
+import com.example.model.VocabularyGlossaryDetails
 import com.example.model.VocabularyLanguageVariants
 import com.example.model.VocabularyLevel
 import com.example.model.VocabularyPromptConfig
@@ -25,9 +29,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.util.Locale
 
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
 class VocabularyEngineTest {
 
     @Test
@@ -1781,7 +1787,127 @@ class VocabularyEngineTest {
         assertTrue(prompt.contains("EXCLUDE EXISTING A1 English WORDS (135 already saved/queued in A1 English):"))
         assertTrue(prompt.contains("word135"))
     }
+
+    @Test
+    fun vocabTags_andMicroFolderConsolidation_mergeSmallSubfoldersIntoAncestorTagsSafely() {
+        assertEquals(10, VocabularyFolderPathHelper.MIN_SUBFOLDER_WORDS_THRESHOLD)
+
+        // 1. Glossary tag helper round-trip
+        val g1 = VocabularyGlossaryDetails().addingTags(listOf("#Formal", "formal", "Editorial"))
+        assertEquals(listOf("Formal", "Editorial"), g1?.vocabTags())
+        val g2 = g1?.addingTags(listOf("EDITORIAL", "Literary"))
+        assertEquals(listOf("Formal", "Editorial", "Literary"), g2?.vocabTags())
+        val g3 = g2?.removingTag("#editorial")
+        assertEquals(listOf("Formal", "Literary"), g3?.vocabTags())
+
+        // 2. Engine parses tags & consolidates <10-word depth>=1 sub-folders cleanly
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        app.getSharedPreferences("examset_app_prefs", Context.MODE_PRIVATE).edit().clear().commit()
+        val vm = MainViewModel(app)
+
+        val keptEntries = (1..10).map { i ->
+            VocabularyEntry(id = "k$i", word = "DebateWord$i", language = "English", levelCode = "B1", meaning = "Word $i")
+        }
+        val whisper = VocabularyEntry(id = "w1", word = "Whisper", language = "English", levelCode = "A1", meaning = "Speak softly")
+        val murmur = VocabularyEntry(id = "w2", word = "Murmur", language = "English", levelCode = "A1", meaning = "Low continuous sound")
+        val tinyRootEntry = VocabularyEntry(id = "r1", word = "Solitude", language = "English", levelCode = "B2", meaning = "Being alone")
+
+        (keptEntries + listOf(whisper, murmur, tinyRootEntry)).forEach { vm.promoteEnrichedEntryToDeck(it) }
+
+        val keptResult = VocabularyEngine.ensureFolderPath("English", "Communication > Rhetoric & Debate", emptyList())!!
+        val rootTinyResult = VocabularyEngine.ensureFolderPath("English", "Solitary States", keptResult.second)!!
+        val initialLinks = keptEntries.map {
+            VocabularyEntryFolderLink(entryId = it.id, folderId = keptResult.first.id, isPrimary = true)
+        } + VocabularyEntryFolderLink(entryId = tinyRootEntry.id, folderId = rootTinyResult.first.id, isPrimary = true)
+
+        val prompt = VocabularyCategorizationEngine.buildCategorizationPrompt("English", listOf(whisper, murmur), emptyList())
+        assertTrue(prompt.contains("max 2 levels"))
+        assertTrue(prompt.contains("fewer than 10 words"))
+        assertTrue(prompt.contains("\"tags\""))
+
+        val parsed = VocabularyCategorizationEngine.parseCategorizationResponse(
+            rawResponse = """
+                {
+                  "items": [
+                    {
+                      "entryId": "w1",
+                      "word": "Whisper",
+                      "status": "CATEGORIZED",
+                      "folderPaths": ["Communication > Manner of Speaking"],
+                      "categoryLabel": "Soft Speech",
+                      "tags": ["#soft-speech", "Literary", "literary"]
+                    },
+                    {
+                      "entryId": "w2",
+                      "word": "Murmur",
+                      "status": "CATEGORIZED",
+                      "folderPaths": ["Communication > Manner of Speaking"],
+                      "tags": ["poetic"]
+                    }
+                  ]
+                }
+            """.trimIndent(),
+            batchEntries = listOf(whisper, murmur),
+            language = "English",
+            existingFolders = rootTinyResult.second
+        )
+        assertEquals(listOf("soft-speech", "Literary"), parsed.categorizedItems[0].tags)
+
+        val applied = VocabularyCategorizationEngine.applyCategorizationPlan(
+            language = "English",
+            decks = vm.vocabularyDecks.value,
+            folders = rootTinyResult.second,
+            links = initialLinks,
+            exclusions = emptyList(),
+            acceptedAssignments = parsed.categorizedItems,
+            acceptedDiscards = emptyList()
+        )
+        assertEquals(3, applied.tagsAttachedCount)
+
+        val preview = VocabularyCategorizationEngine.previewMicroFolderConsolidation(
+            language = "English",
+            decks = applied.updatedDecks,
+            folders = applied.updatedFolders,
+            links = applied.updatedLinks
+        )
+        assertEquals(1, preview.totalFoldersToConsolidate)
+        assertEquals("Manner of Speaking", preview.items[0].folderName)
+        assertEquals("Communication", preview.items[0].targetAncestorDisplay)
+
+        val consolidated = VocabularyCategorizationEngine.consolidateMicroFoldersToTags(
+            language = "English",
+            decks = applied.updatedDecks,
+            folders = applied.updatedFolders,
+            links = applied.updatedLinks
+        )
+        assertEquals(1, consolidated.consolidatedFoldersCount)
+        assertEquals(2, consolidated.taggedEntriesCount)
+        assertFalse(consolidated.updatedFolders.any { it.name == "Manner of Speaking" })
+        assertTrue(consolidated.updatedFolders.any { it.name == "Rhetoric & Debate" })
+        assertTrue(consolidated.updatedFolders.any { it.name == "Solitary States" })
+
+        val updatedWhisper = consolidated.updatedDecks.flatMap { it.entries }.first { it.id == "w1" }
+        assertEquals(listOf("soft-speech", "Literary", "Manner of Speaking"), updatedWhisper.glossaryDetails.vocabTags())
+
+        // 3. ViewModel consolidate & tag removal actions
+        vm.applyVocabularyCategorizationPlan(
+            language = "English",
+            acceptedAssignments = parsed.categorizedItems,
+            acceptedDiscards = emptyList()
+        )
+        val vmConsolidation = vm.consolidateSmallVocabularySubfolders("English")
+        assertEquals(1, vmConsolidation.consolidatedFoldersCount)
+        val a1Deck = vm.vocabularyDecks.value.first { it.levelCode == "A1" }
+        val w1InVm = a1Deck.entries.first { it.id == "w1" }
+        assertTrue("Manner of Speaking" in w1InVm.glossaryDetails.vocabTags())
+
+        vm.removeVocabularyEntryTag(a1Deck.id, "w1", "Manner of Speaking")
+        val w1AfterTagRemove = vm.vocabularyDecks.value.first { it.id == a1Deck.id }.entries.first { it.id == "w1" }
+        assertFalse("Manner of Speaking" in w1AfterTagRemove.glossaryDetails.vocabTags())
+        assertTrue("soft-speech" in w1AfterTagRemove.glossaryDetails.vocabTags())
+    }
 }
+
 
 
 
