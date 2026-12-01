@@ -187,11 +187,12 @@ fun PortraitKnowledgeStudioBar(
         }
 
         // List | Deck Segmented Switcher
+        // [DEPRECATED 2026-12-01] Reason: Outer 36.dp container with 2.dp padding constrained inner pills to 30.dp (< 36.dp minimum pill height). Expanded outer track to 40.dp so List and Deck pills sit at 36.dp cleanly. Restore if: compact 30.dp inner pills are desired.
         Surface(
             shape = RoundedCornerShape(KnowledgeChromeTokens.PillRadius),
             color = colors.surfaceVariant,
             border = BorderStroke(0.9.dp, colors.border),
-            modifier = Modifier.height(KnowledgeChromeTokens.PillHeight)
+            modifier = Modifier.height(40.dp)
         ) {
             Row(
                 modifier = Modifier.padding(2.dp),
@@ -202,7 +203,7 @@ fun PortraitKnowledgeStudioBar(
                     shape = RoundedCornerShape(8.dp),
                     color = if (!isDeckMode) colors.surface else Color.Transparent,
                     modifier = Modifier
-                        .height(30.dp)
+                        .height(KnowledgeChromeTokens.PillHeight)
                         .testTag("reader_mode_list")
                 ) {
                     Row(
@@ -231,7 +232,7 @@ fun PortraitKnowledgeStudioBar(
                     shape = RoundedCornerShape(8.dp),
                     color = if (isDeckMode) colors.surface else Color.Transparent,
                     modifier = Modifier
-                        .height(30.dp)
+                        .height(KnowledgeChromeTokens.PillHeight)
                         .testTag("reader_mode_deck")
                 ) {
                     Row(
@@ -371,9 +372,10 @@ fun ReaderCollapsibleFilterRow(
                 onClick = onToggleStarredOnly,
                 leadingIcon = { Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(14.dp)) },
                 label = { Text("Starred ($starredCount)", fontSize = 11.sp, maxLines = 1, softWrap = false) },
+                // [DEPRECATED 2026-12-01] Reason: Replaced amber-on-amberLight with high-contrast badgeWarningBg/badgeWarningText. Restore if: theme token mapping reverts.
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = colors.amberLight,
-                    selectedLabelColor = colors.amber
+                    selectedContainerColor = colors.badgeWarningBg,
+                    selectedLabelColor = colors.badgeWarningText
                 )
             )
             FilterChip(

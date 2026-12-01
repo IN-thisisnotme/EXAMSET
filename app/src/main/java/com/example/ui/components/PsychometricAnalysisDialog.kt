@@ -21,16 +21,19 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
+// [DEPRECATED 2026-12-01] Reason: Raw statusBarsPadding/navigationBarsPadding can collapse to 0dp on HyperOS overlays; use rememberStableSafeDrawingTopDp/BottomDp. Restore if: reverting to raw inset modifiers.
+// import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+// import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -272,21 +275,29 @@ fun PsychometricAnalysisDialog(
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val isWideLandscape = maxWidth >= 600.dp
+            val stableTopInset = rememberStableSafeDrawingTopDp(isLandscape = isWideLandscape)
+            val stableBottomInset = rememberStableSafeDrawingBottomDp(isLandscape = isWideLandscape)
+            val hasBottomDock = !isWideLandscape && effectivePaper != null && effectivePaper.questions.isNotEmpty() && report != null
 
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
                 containerColor = colors.background,
-                contentWindowInsets = WindowInsets.safeDrawing,
+                // [DEPRECATED 2026-12-01] Reason: Apply explicit stable decorView inset floors on topBar, bottomBar, and body instead of WindowInsets.safeDrawing + raw statusBarsPadding. Restore if: reverting to Scaffold safeDrawing insets.
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 topBar = {
                     Surface(
                         color = colors.surface,
                         shadowElevation = if (colors.isDark) 0.dp else 2.dp,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("psychometric_top_bar")
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .statusBarsPadding()
+                                // .statusBarsPadding()
+                                .padding(top = stableTopInset)
+                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                         ) {
                             // Subtle energetic top accent bar
                             Box(
@@ -384,7 +395,7 @@ fun PsychometricAnalysisDialog(
                                         IconButton(
                                             onClick = onDismiss,
                                             modifier = Modifier
-                                                .size(40.dp)
+                                                .size(48.dp)
                                                 .testTag("psychometrics_close_button")
                                         ) {
                                             Icon(
@@ -425,7 +436,9 @@ fun PsychometricAnalysisDialog(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .navigationBarsPadding()
+                                    // .navigationBarsPadding()
+                                    .padding(bottom = stableBottomInset)
+                                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                             ) {
                                 HorizontalDivider(color = colors.border, thickness = 0.8.dp)
                                 Row(
@@ -464,7 +477,7 @@ fun PsychometricAnalysisDialog(
                                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
                                         modifier = Modifier
                                             .weight(0.85f)
-                                            .heightIn(min = 44.dp)
+                                            .heightIn(min = 48.dp)
                                     ) {
                                         Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(14.dp))
                                         Spacer(modifier = Modifier.width(3.dp))
@@ -485,7 +498,9 @@ fun PsychometricAnalysisDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(innerPadding),
+                        .padding(innerPadding)
+                        .padding(bottom = if (hasBottomDock) 0.dp else stableBottomInset)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
                     contentAlignment = Alignment.TopCenter
                 ) {
                     Column(

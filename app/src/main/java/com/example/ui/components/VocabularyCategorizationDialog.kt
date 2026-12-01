@@ -792,10 +792,11 @@ private fun OrganizerPromptStep(
                                     color = colors.inkBold
                                 )
                                 if (subcatAutoExpanded) {
+                                    // [DEPRECATED 2026-12-01] Reason: Replaced raw amber text with high-contrast badgeWarningText. Restore if: theme token mapping reverts.
                                     Text(
                                         text = "No direct words here — automatically sampling subtree words.",
                                         fontSize = 11.sp,
-                                        color = colors.amber
+                                        color = colors.badgeWarningText
                                     )
                                 }
                             }
@@ -1256,11 +1257,12 @@ private fun OrganizerReviewStep(
             if (preview.discardedItems.isNotEmpty()) {
                 item {
                     Spacer(modifier = Modifier.size(4.dp))
+                    // [DEPRECATED 2026-12-01] Reason: Replaced amber/amberLight with high-contrast badgeWarningText/badgeWarningBg. Restore if: theme token mapping reverts.
                     Text(
                         text = "UNCATEGORIZABLE / DISCARD LOCK (${preview.discardedItems.size})",
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = colors.amber,
+                        color = colors.badgeWarningText,
                         letterSpacing = 0.6.sp
                     )
                 }
@@ -1269,7 +1271,7 @@ private fun OrganizerReviewStep(
                     val rescuePath = rescuedFolderPathByEntryId[item.entry.id].orEmpty()
                     Card(
                         shape = RoundedCornerShape(11.dp),
-                        colors = CardDefaults.cardColors(containerColor = colors.amberLight.copy(alpha = 0.2f)),
+                        colors = CardDefaults.cardColors(containerColor = colors.badgeWarningBg.copy(alpha = 0.45f)),
                         border = BorderStroke(0.85.dp, colors.amber.copy(alpha = 0.55f))
                     ) {
                         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

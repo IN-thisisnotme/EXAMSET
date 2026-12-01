@@ -375,7 +375,7 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                 if (wizardStep === 'REVIEW' && activeTab === 'ORGANIZER') setWizardStep('PROMPT');
                 else onClose();
               }}
-              className="p-2 rounded-lg border min-w-[40px] min-h-[40px] flex items-center justify-center"
+              className="p-2 rounded-lg border min-w-[40px] min-h-[40px] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2"
               style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
               aria-label="Back"
             >
@@ -398,7 +398,7 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg border min-w-[40px] min-h-[40px] flex items-center justify-center"
+            className="p-2 rounded-lg border min-w-[40px] min-h-[40px] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2"
             style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
             aria-label="Close organizer"
           >
@@ -415,7 +415,7 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
             <button
               type="button"
               onClick={() => setActiveTab('ORGANIZER')}
-              className="py-2 px-3 rounded-lg border text-xs font-bold"
+              className="py-2 px-3 rounded-lg border text-xs font-bold min-h-[36px] focus-visible:outline-none focus-visible:ring-2"
               style={
                 activeTab === 'ORGANIZER'
                   ? { backgroundColor: colors.tealLight, borderColor: colors.teal, color: colors.tealDark }
@@ -427,7 +427,7 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
             <button
               type="button"
               onClick={() => setActiveTab('DISCARDED')}
-              className="py-2 px-3 rounded-lg border text-xs font-bold"
+              className="py-2 px-3 rounded-lg border text-xs font-bold min-h-[36px] focus-visible:outline-none focus-visible:ring-2"
               style={
                 activeTab === 'DISCARDED'
                   ? { backgroundColor: colors.badgeWarningBg, borderColor: colors.amber, color: colors.badgeWarningText }
@@ -443,12 +443,13 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
         <div className="flex-1 overflow-y-auto p-4 space-y-4">
           {activeTab === 'DISCARDED' && !isSubcategorizeMode ? (
             <div className="space-y-4">
+              {/* [DEPRECATED 2026-12-01] Reason: Replaced amberLight/amber banner colors with high-contrast badgeWarningBg/badgeWarningText. Restore if: theme token mapping reverts. */}
               <div
                 className="p-3.5 rounded-xl border space-y-1.5"
-                style={{ backgroundColor: colors.amberLight, borderColor: colors.amber }}
+                style={{ backgroundColor: colors.badgeWarningBg, borderColor: colors.amber }}
               >
                 <div className="flex items-center gap-2 text-xs font-black" style={{ color: colors.inkBold }}>
-                  <Lock className="w-4 h-4" style={{ color: colors.amber }} />
+                  <Lock className="w-4 h-4" style={{ color: colors.badgeWarningText }} />
                   <span>Discard Exclusion Lock ({languageExclusions.length})</span>
                 </div>
                 <p className="text-xs leading-relaxed" style={{ color: colors.ink }}>
@@ -482,7 +483,7 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                           for (const ex of languageExclusions) next[ex.id] = !allSelected;
                           setSelectedExclusionIds(next);
                         }}
-                        className="px-3 py-1.5 rounded-lg border text-xs font-bold"
+                        className="px-3 py-1.5 rounded-lg border text-xs font-bold min-h-[36px] focus-visible:outline-none focus-visible:ring-2"
                         style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.tealDark }}
                       >
                         {languageExclusions.every((ex) => selectedExclusionIds[ex.id])
@@ -492,7 +493,7 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                       <button
                         type="button"
                         onClick={() => setShowClearAllConfirm(true)}
-                        className="px-3 py-1.5 rounded-lg border text-xs font-bold"
+                        className="px-3 py-1.5 rounded-lg border text-xs font-bold min-h-[36px] focus-visible:outline-none focus-visible:ring-2"
                         style={{ backgroundColor: colors.badgeDangerBg, borderColor: colors.red, color: colors.badgeDangerText }}
                       >
                         Unlock All
@@ -503,7 +504,7 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                       type="button"
                       disabled={selectedRecheckEntryIds.size === 0}
                       onClick={() => setShowRecheckPermissionGate(true)}
-                      className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border text-xs font-bold disabled:opacity-45"
+                      className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border text-xs font-bold min-h-[36px] disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2"
                       style={{ backgroundColor: colors.badgeWarningBg, borderColor: colors.amber, color: colors.badgeWarningText }}
                     >
                       <ShieldCheck className="w-4 h-4" />
@@ -686,8 +687,9 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                           <div className="text-xs font-bold" style={{ color: colors.inkBold }}>
                             Include existing child sub-folder words
                           </div>
+                          {/* [DEPRECATED 2026-12-01] Reason: Replaced raw amber text with high-contrast badgeWarningText. Restore if: theme token mapping reverts. */}
                           {subcatBatch?.autoExpandedSubtree && (
-                            <div className="text-[0.6875rem]" style={{ color: colors.amber }}>
+                            <div className="text-[0.6875rem] font-semibold" style={{ color: colors.badgeWarningText }}>
                               No direct words here — automatically sampling subtree words.
                             </div>
                           )}
@@ -782,7 +784,7 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                         <button
                           type="button"
                           onClick={handleCopyPrompt}
-                          className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold min-h-[46px]"
+                          className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold min-h-[46px] focus-visible:outline-none focus-visible:ring-2"
                           style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
                         >
                           <Copy className="w-4 h-4" />
@@ -791,7 +793,7 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                         <button
                           type="button"
                           onClick={() => setWizardStep('REVIEW')}
-                          className="py-2.5 px-4 rounded-xl border text-xs font-bold min-h-[46px]"
+                          className="py-2.5 px-4 rounded-xl border text-xs font-bold min-h-[46px] focus-visible:outline-none focus-visible:ring-2"
                           style={{ backgroundColor: colors.surface, borderColor: colors.teal, color: colors.tealDark }}
                         >
                           Next: Paste AI JSON →
@@ -966,7 +968,7 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                                     onClick={() =>
                                       setEditingEntryId((cur) => (cur === item.entry.id ? null : item.entry.id))
                                     }
-                                    className="p-2 rounded-lg border"
+                                    className="p-2 rounded-lg border min-w-[40px] min-h-[40px] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2"
                                     style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.ink }}
                                     title="Edit folder path"
                                     aria-label={`Edit folder path for ${item.entry.word}`}
@@ -1016,7 +1018,8 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
 
                       {parsePreview.discardedItems.length > 0 && (
                         <div className="space-y-2">
-                          <div className="text-[0.6875rem] font-black uppercase tracking-wider" style={{ color: colors.amber }}>
+                          {/* [DEPRECATED 2026-12-01] Reason: Replaced amber/amberLight with high-contrast badgeWarningText/badgeWarningBg. Restore if: theme token mapping reverts. */}
+                          <div className="text-[0.6875rem] font-black uppercase tracking-wider" style={{ color: colors.badgeWarningText }}>
                             Uncategorizable / Discard Lock ({parsePreview.discardedItems.length})
                           </div>
                           {parsePreview.discardedItems.map((item) => {
@@ -1026,7 +1029,7 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                               <div
                                 key={item.entry.id}
                                 className="p-3 rounded-xl border space-y-2"
-                                style={{ backgroundColor: colors.amberLight, borderColor: colors.amber }}
+                                style={{ backgroundColor: colors.badgeWarningBg, borderColor: colors.amber }}
                               >
                                 <label className="flex items-start gap-2.5 cursor-pointer">
                                   <input

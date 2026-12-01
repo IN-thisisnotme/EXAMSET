@@ -227,7 +227,8 @@ class KnowledgeStudioScreenTest {
         composeTestRule.onNodeWithTag("knowledge_paste_clipboard_button").assertDoesNotExist()
         composeTestRule.onNodeWithTag("study_note_content_input").assertDoesNotExist()
         // Callout renders clean label without stray ** asterisks
-        composeTestRule.onNodeWithText("Review Identification").assertIsDisplayed()
+        // [DEPRECATED 2026-12-01] Reason: SemanticCalloutCard intentionally uppercases callout labels ("REVIEW IDENTIFICATION"). Restore if: callout label casing changes back to mixed case.
+        composeTestRule.onNodeWithText("Review Identification", ignoreCase = true).assertIsDisplayed()
 
         // Switching to Write & Paste reveals raw input, Append, and Paste tools
         composeTestRule.onNodeWithTag("knowledge_editor_write_mode_chip").performClick()

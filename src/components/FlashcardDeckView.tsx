@@ -574,9 +574,10 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
           >
             New: {deckStats.newCount}
           </span>
+          {/* [DEPRECATED 2026-12-01] Reason: Replaced amber-on-amberLight with high-contrast badgeWarningBg/badgeWarningText. Restore if: theme token mapping reverts. */}
           <span
             className="px-2.5 py-1 rounded-lg font-bold font-mono tabular-nums"
-            style={{ backgroundColor: colors.amberLight, color: colors.amber }}
+            style={{ backgroundColor: colors.badgeWarningBg, color: colors.badgeWarningText }}
           >
             Learning: {deckStats.learningCount}
           </span>
@@ -611,7 +612,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
           <button
             type="button"
             onClick={() => setReverseSides((r) => !r)}
-            className="px-2.5 py-1.5 rounded-lg border font-bold whitespace-nowrap"
+            className="min-h-[36px] px-2.5 py-1.5 rounded-lg border font-bold whitespace-nowrap focus-visible:outline-none focus-visible:ring-2"
             style={
               reverseSides
                 ? { backgroundColor: colors.tealLight, color: readableAccent, borderColor: colors.teal }
@@ -624,7 +625,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
           <button
             type="button"
             onClick={() => setShuffleSeed((s) => (s === 0 ? Date.now() : s + 1))}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold whitespace-nowrap"
+            className="min-h-[36px] flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold whitespace-nowrap focus-visible:outline-none focus-visible:ring-2"
             style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
           >
             <Shuffle className="w-3.5 h-3.5" />
@@ -639,7 +640,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
                   onUpdateSrsStates({});
                   setConfirmReset(false);
                 }}
-                className="px-2.5 py-1.5 rounded-lg font-bold text-white whitespace-nowrap"
+                className="min-h-[36px] px-2.5 py-1.5 rounded-lg font-bold text-white whitespace-nowrap focus-visible:outline-none focus-visible:ring-2"
                 style={{ backgroundColor: colors.red }}
               >
                 Confirm Reset
@@ -647,7 +648,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmReset(false)}
-                className="px-2 py-1.5 rounded-lg border font-semibold whitespace-nowrap"
+                className="min-h-[36px] px-2 py-1.5 rounded-lg border font-semibold whitespace-nowrap focus-visible:outline-none focus-visible:ring-2"
                 style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.muted }}
               >
                 Cancel
@@ -657,7 +658,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
             <button
               type="button"
               onClick={() => setConfirmReset(true)}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold whitespace-nowrap"
+              className="min-h-[36px] flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold whitespace-nowrap focus-visible:outline-none focus-visible:ring-2"
               style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.red }}
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -729,9 +730,10 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
               <button
                 type="button"
                 onClick={() => onToggleBookmark(activeCard.blockIndex)}
-                className="p-1.5 rounded-lg border"
+                className="p-1.5 rounded-lg border min-w-[40px] min-h-[40px] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2"
                 style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
                 title="Bookmark Card"
+                aria-label="Bookmark Card"
               >
                 <Star
                   className="w-4 h-4"
@@ -785,11 +787,12 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
               </div>
 
               {/* 4 SM-2 Rating Buttons */}
+              {/* [DEPRECATED 2026-12-01] Reason: Replaced Hard(2) amber-on-amberLight with high-contrast badgeWarningText on badgeWarningBg. Restore if: theme token mapping reverts. */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {(
                   [
                     { rating: 'AGAIN' as SrsRating, label: 'Again (1)', bg: colors.redLight, fg: colors.red, bd: colors.red },
-                    { rating: 'HARD' as SrsRating, label: 'Hard (2)', bg: colors.amberLight, fg: colors.amber, bd: colors.amber },
+                    { rating: 'HARD' as SrsRating, label: 'Hard (2)', bg: colors.badgeWarningBg, fg: colors.badgeWarningText, bd: colors.amber },
                     { rating: 'GOOD' as SrsRating, label: 'Good (3)', bg: colors.tealLight, fg: readableAccent, bd: colors.teal },
                     { rating: 'EASY' as SrsRating, label: 'Easy (4)', bg: colors.greenLight, fg: colors.greenDark, bd: colors.green },
                   ]
@@ -798,7 +801,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
                     key={btn.rating}
                     type="button"
                     onClick={() => handleRate(btn.rating)}
-                    className="p-3 rounded-xl border text-center transition hover:opacity-90"
+                    className="p-3 rounded-xl border text-center min-h-[48px] transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2"
                     style={{ backgroundColor: btn.bg, borderColor: btn.bd, color: btn.fg }}
                   >
                     <div className="text-xs font-black">{btn.label}</div>

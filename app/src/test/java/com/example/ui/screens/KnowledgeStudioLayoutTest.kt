@@ -1,11 +1,14 @@
 package com.example.ui.screens
 
+import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -17,6 +20,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.example.data.StudyNoteEntity
 import com.example.model.KnowledgeCollectionType
 import com.example.model.KnowledgeFormatRule
@@ -25,6 +31,8 @@ import com.example.model.QuestionOptions
 import com.example.ui.components.ExamPaletteSideSheet
 import com.example.ui.components.ExamSetOverlayHost
 import com.example.ui.components.KnowledgeNavigatorSideSheet
+import com.example.ui.components.rememberStableSafeDrawingBottomDp
+import com.example.ui.components.rememberStableSafeDrawingTopDp
 import com.example.ui.theme.ExamSetTheme
 import com.example.util.StudyNoteParser
 import org.junit.Assert.assertTrue
@@ -269,5 +277,112 @@ class KnowledgeStudioLayoutTest {
         composeTestRule.onNodeWithTag("side_palette_close_button").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("exam_palette_side_sheet_panel").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w412dp-h915dp")
+    fun stableSafeDrawingInsets_preserveNonZeroFloorAcrossZeroInsetFramesAndKeepSideSheetBelowStatusBar() {
+        val sampleNote = sampleLongAnswerNote()
+        val blocks = StudyNoteParser.parseBlocks(
+            sampleNote.rawContent,
+            KnowledgeFormatRule(collectionType = KnowledgeCollectionType.LONG_ANSWER)
+        )
+        var capturedHostView: View? = null
+        var expectedTopDp = 0.dp
+        var expectedBottomDp = 0.dp
+        var reportedTopDp = 0.dp
+        var reportedBottomDp = 0.dp
+
+        composeTestRule.setContent {
+            val view = LocalView.current
+            val density = LocalDensity.current
+            capturedHostView = view
+            expectedTopDp = with(density) { 40.toDp() }
+            expectedBottomDp = with(density) { 60.toDp() }
+
+            ExamSetTheme(darkTheme = true) {
+                ExamSetOverlayHost {
+                    reportedTopDp = rememberStableSafeDrawingTopDp()
+                    reportedBottomDp = rememberStableSafeDrawingBottomDp()
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("inset_floor_root_box")
+                    ) {
+                        KnowledgeNavigatorSideSheet(
+                            isOpen = true,
+                            onDismiss = {},
+                            noteTitle = sampleNote.title,
+                            badgeLabel = "LONG ANSWER",
+                            allBlocks = blocks,
+                            bookmarkedIndices = emptySet(),
+                            masteredIndices = emptySet(),
+                            onJumpToBlock = {},
+                            onScrollToTop = {}
+                        )
+                    }
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        val rootView = requireNotNull(capturedHostView).rootView
+        val nonZeroInsets = WindowInsetsCompat.Builder()
+            .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, 40, 0, 0))
+            .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, 60))
+            .build()
+
+        composeTestRule.runOnUiThread {
+            ViewCompat.dispatchApplyWindowInsets(rootView, nonZeroInsets)
+        }
+        composeTestRule.waitForIdle()
+
+        assertTrue(
+            "Expected top safe inset >= $expectedTopDp, got $reportedTopDp",
+            reportedTopDp >= expectedTopDp - 0.5.dp
+        )
+        assertTrue(
+            "Expected bottom safe inset >= $expectedBottomDp, got $reportedBottomDp",
+            reportedBottomDp >= expectedBottomDp - 0.5.dp
+        )
+
+        val rootBounds = composeTestRule.onNodeWithTag("inset_floor_root_box").getBoundsInRoot()
+        val sheetPanelBounds = composeTestRule.onNodeWithTag("knowledge_navigator_sheet_panel")
+            .assertIsDisplayed()
+            .getBoundsInRoot()
+        assertTrue(
+            "Side sheet top (${sheetPanelBounds.top}) overlapped status bar ($expectedTopDp)",
+            sheetPanelBounds.top >= expectedTopDp - 0.5.dp
+        )
+        assertTrue(
+            "Side sheet bottom (${sheetPanelBounds.bottom}) overlapped navigation bar (root ${rootBounds.bottom} - $expectedBottomDp)",
+            sheetPanelBounds.bottom <= rootBounds.bottom - expectedBottomDp + 0.5.dp
+        )
+
+        // Dispatch transient 0-inset frame and confirm per-orientation non-zero floor holds
+        val zeroInsets = WindowInsetsCompat.Builder()
+            .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.NONE)
+            .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.NONE)
+            .build()
+        composeTestRule.runOnUiThread {
+            ViewCompat.dispatchApplyWindowInsets(rootView, zeroInsets)
+        }
+        composeTestRule.waitForIdle()
+
+        assertTrue(
+            "Expected top floor >= $expectedTopDp after 0-inset dispatch, got $reportedTopDp",
+            reportedTopDp >= expectedTopDp - 0.5.dp
+        )
+        assertTrue(
+            "Expected bottom floor >= $expectedBottomDp after 0-inset dispatch, got $reportedBottomDp",
+            reportedBottomDp >= expectedBottomDp - 0.5.dp
+        )
+        val sheetBoundsAfterZero = composeTestRule.onNodeWithTag("knowledge_navigator_sheet_panel")
+            .assertIsDisplayed()
+            .getBoundsInRoot()
+        assertTrue(
+            "Side sheet top collapsed into status bar after 0-inset frame: ${sheetBoundsAfterZero.top}",
+            sheetBoundsAfterZero.top >= expectedTopDp - 0.5.dp
+        )
     }
 }

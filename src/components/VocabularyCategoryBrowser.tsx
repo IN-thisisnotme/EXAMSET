@@ -10,8 +10,10 @@ import {
   Layers,
   Lock,
   Pencil,
+  Search,
   Sparkles,
   Trash2,
+  X,
 } from 'lucide-react';
 import { useTheme } from '../theme/ThemeProvider';
 import { MAX_VOCAB_FOLDER_DEPTH } from '../utils/vocabularyFolderUtils';
@@ -70,6 +72,19 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
 
   const [formPathOrName, setFormPathOrName] = useState('');
   const [formDesc, setFormDesc] = useState('');
+  const [showAllTags, setShowAllTags] = useState(false);
+  const [tagSearchQuery, setTagSearchQuery] = useState('');
+
+  const filteredTags = useMemo(() => {
+    const q = tagSearchQuery.trim().toLowerCase();
+    if (!q) return tagsWithCounts;
+    return tagsWithCounts.filter(({ tag }) => tag.toLowerCase().includes(q));
+  }, [tagsWithCounts, tagSearchQuery]);
+
+  const visibleTags = useMemo(() => {
+    if (showAllTags || tagSearchQuery.trim()) return filteredTags;
+    return filteredTags.slice(0, 12);
+  }, [filteredTags, showAllTags, tagSearchQuery]);
 
   const progressPct =
     queueStats.totalUniqueWords > 0
@@ -233,24 +248,87 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
         </div>
       )}
 
-      {/* Horizontal Scroll #Tags Strip */}
+      {/* Searchable & Expandable #Tags Strip */}
+      {/* [DEPRECATED 2026-12-01] Reason: Fixed slice(0, 24) truncated #tags silently on large decks. Replaced with 12-tag preview + "All Tags (N)" expand toggle + inline search filter. Restore if: 24-tag static strip is desired. */}
       {tagsWithCounts.length > 0 && onOpenTagFilter && (
-        <div className="es-scroll-row min-w-0 max-w-full gap-1.5 items-center text-xs">
-          <span className="inline-flex items-center gap-1 font-bold text-[0.6875rem]" style={{ color: colors.muted }}>
-            <Hash className="w-3.5 h-3.5" style={{ color: colors.tealDark }} />
-            Tags:
-          </span>
-          {tagsWithCounts.slice(0, 24).map(({ tag, count }) => (
-            <button
-              key={tag}
-              type="button"
-              onClick={() => onOpenTagFilter(tag)}
-              className="px-2.5 py-1 rounded-lg border text-[0.6875rem] font-semibold transition hover:opacity-90"
-              style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.borderLight, color: colors.inkBold }}
-            >
-              #{tag} ({count})
-            </button>
-          ))}
+        <div className="space-y-2">
+          {(showAllTags || tagSearchQuery.trim()) && (
+            <div className="relative flex items-center">
+              <Search className="w-3.5 h-3.5 absolute left-3 pointer-events-none" style={{ color: colors.muted }} />
+              <input
+                type="text"
+                value={tagSearchQuery}
+                onChange={(e) => setTagSearchQuery(e.target.value)}
+                placeholder={`Filter ${tagsWithCounts.length} #tags...`}
+                aria-label="Filter topic tags"
+                className="w-full pl-8 pr-9 py-1.5 rounded-lg border text-xs focus-visible:outline-none focus-visible:ring-2"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.border,
+                  color: colors.inkBold,
+                }}
+              />
+              {tagSearchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setTagSearchQuery('')}
+                  aria-label="Clear tag filter"
+                  className="absolute right-1 min-w-[32px] min-h-[32px] flex items-center justify-center rounded hover:opacity-80"
+                  style={{ color: colors.muted }}
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+          )}
+
+          <div
+            className={
+              showAllTags || tagSearchQuery.trim()
+                ? 'flex flex-wrap gap-1.5 items-center text-xs'
+                : 'es-scroll-row min-w-0 max-w-full gap-1.5 items-center text-xs'
+            }
+          >
+            <span className="inline-flex items-center gap-1 font-bold text-[0.6875rem] min-h-[36px]" style={{ color: colors.muted }}>
+              <Hash className="w-3.5 h-3.5" style={{ color: colors.tealDark }} />
+              Tags ({tagsWithCounts.length}):
+            </span>
+            {tagsWithCounts.length > 12 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAllTags((prev) => {
+                    if (prev) setTagSearchQuery('');
+                    return !prev;
+                  });
+                }}
+                className="px-2.5 py-1.5 rounded-lg border text-[0.6875rem] font-bold min-h-[36px] transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2"
+                style={{
+                  backgroundColor: showAllTags ? colors.tealLight : colors.surface,
+                  borderColor: colors.teal,
+                  color: colors.tealDark,
+                }}
+              >
+                {showAllTags ? 'Show fewer' : `All Tags (${tagsWithCounts.length})`}
+              </button>
+            )}
+            {visibleTags.map(({ tag, count }) => (
+              <button
+                key={tag}
+                type="button"
+                onClick={() => onOpenTagFilter(tag)}
+                className="px-2.5 py-1.5 rounded-lg border text-[0.6875rem] font-semibold min-h-[36px] transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2"
+                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.borderLight, color: colors.inkBold }}
+              >
+                #{tag} ({count})
+              </button>
+            ))}
+          </div>
+          {(showAllTags || tagSearchQuery.trim()) && visibleTags.length === 0 && (
+            <p className="text-[0.6875rem]" style={{ color: colors.muted }}>
+              No #tags match “{tagSearchQuery}”.
+            </p>
+          )}
         </div>
       )}
 
@@ -298,7 +376,7 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                       <button
                         type="button"
                         onClick={() => toggleNodeExpand(node.folder.id, node.depth === 0)}
-                        className="p-1.5 rounded hover:opacity-80 min-w-[32px] min-h-[32px] flex items-center justify-center"
+                        className="p-1.5 rounded hover:opacity-80 min-w-[40px] min-h-[40px] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2"
                         aria-label={isExpanded ? `Collapse ${node.folder.name}` : `Expand ${node.folder.name}`}
                       >
                         {isExpanded ? (
@@ -308,7 +386,7 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                         )}
                       </button>
                     ) : (
-                      <span className="p-1.5 flex items-center justify-center">
+                      <span className="min-w-[40px] min-h-[40px] flex items-center justify-center">
                         <Folder className="w-4 h-4" style={{ color: colors.tealDark }} />
                       </span>
                     )}
@@ -316,7 +394,7 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                     <button
                       type="button"
                       onClick={() => onOpenFolder(node.folder.id, true)}
-                      className="text-left min-w-0 flex-1"
+                      className="text-left min-w-0 flex-1 min-h-[40px] flex flex-col justify-center rounded focus-visible:outline-none focus-visible:ring-2"
                     >
                       <div className="flex items-center gap-2 flex-wrap">
                         <span
@@ -328,7 +406,7 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                         {node.dueCount > 0 && (
                           <span
                             className="px-1.5 py-0.5 rounded text-[0.625rem] font-bold"
-                            style={{ backgroundColor: colors.amberLight, color: colors.amber }}
+                            style={{ backgroundColor: colors.badgeWarningBg, color: colors.badgeWarningText }}
                           >
                             {node.dueCount} Due
                           </span>
@@ -345,18 +423,18 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                     <button
                       type="button"
                       onClick={() => onOpenFolder(node.folder.id, true)}
-                      className="flex items-center gap-1 px-2 py-1 rounded border text-[0.6875rem] font-bold"
+                      className="flex items-center gap-1 px-2.5 py-1.5 rounded border text-[0.6875rem] font-bold min-h-[36px] focus-visible:outline-none focus-visible:ring-2"
                       style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.tealDark }}
                       title="Open words in this branch"
                     >
-                      <FolderOpen className="w-3 h-3" />
+                      <FolderOpen className="w-3.5 h-3.5" />
                       Open ({node.cumulativeUniqueWords})
                     </button>
                     {node.childCount > 0 && node.directUniqueWords > 0 && (
                       <button
                         type="button"
                         onClick={() => onOpenFolder(node.folder.id, false)}
-                        className="px-2 py-1 rounded border text-[0.6875rem] font-semibold"
+                        className="px-2.5 py-1.5 rounded border text-[0.6875rem] font-semibold min-h-[36px] focus-visible:outline-none focus-visible:ring-2"
                         style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
                         title="Open direct words only"
                       >
@@ -367,15 +445,15 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                       <button
                         type="button"
                         onClick={() => onOpenAiSubcategorize(node.folder.id)}
-                        className="flex items-center gap-1 px-2 py-1 rounded border text-[0.6875rem] font-bold"
+                        className="flex items-center gap-1 px-2.5 py-1.5 rounded border text-[0.6875rem] font-bold min-h-[36px] focus-visible:outline-none focus-visible:ring-2"
                         style={{
-                          backgroundColor: colors.amberLight,
+                          backgroundColor: colors.badgeWarningBg,
                           borderColor: colors.amber,
-                          color: colors.amber,
+                          color: colors.badgeWarningText,
                         }}
                         title="AI Sub-categorize into child folders"
                       >
-                        <Sparkles className="w-3 h-3" />
+                        <Sparkles className="w-3.5 h-3.5" />
                         Sub-categorize
                       </button>
                     )}
@@ -383,7 +461,7 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                       <button
                         type="button"
                         onClick={() => openCreateModal(node.folder.id, node.breadcrumbDisplay)}
-                        className="p-1.5 rounded border"
+                        className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded border focus-visible:outline-none focus-visible:ring-2"
                         style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.teal }}
                         title="Add sub-folder"
                         aria-label={`Add sub-folder inside ${node.folder.name}`}
@@ -394,7 +472,7 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                     <button
                       type="button"
                       onClick={() => openRenameModal(node)}
-                      className="p-1.5 rounded border"
+                      className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded border focus-visible:outline-none focus-visible:ring-2"
                       style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
                       title="Rename folder"
                       aria-label={`Rename ${node.folder.name}`}
@@ -404,7 +482,7 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                     <button
                       type="button"
                       onClick={() => setDeleteTarget(node)}
-                      className="p-1.5 rounded border"
+                      className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded border focus-visible:outline-none focus-visible:ring-2"
                       style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.red }}
                       title="Delete folder"
                       aria-label={`Delete ${node.folder.name}`}

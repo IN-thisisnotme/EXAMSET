@@ -19,13 +19,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBars
+// [DEPRECATED 2026-12-01] Reason: Raw navigationBars/statusBarsPadding can transiently read 0dp on HyperOS/MIUI overlays; replaced with rememberStableSafeDrawingTopDp/BottomDp. Restore if: reverting to raw inset modifiers.
+// import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.union
+// import androidx.compose.foundation.layout.statusBarsPadding
+// import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -71,6 +72,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -193,6 +195,10 @@ fun EditMetadataDialog(
         )
     }
 
+    val stableTopInset = rememberStableSafeDrawingTopDp()
+    val stableBottomInset = rememberStableSafeDrawingBottomDp()
+    val imeBottomDp = with(LocalDensity.current) { WindowInsets.ime.getBottom(this).toDp() }
+
     // Activity-hosted full-screen Material 3 Sheet (NO Dialog window) so status, nav & IME insets never clip
     Box(
         modifier = Modifier
@@ -213,12 +219,16 @@ fun EditMetadataDialog(
                     color = colors.surfaceVariant,
                     tonalElevation = 2.dp,
                     shadowElevation = 2.dp,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("edit_metadata_top_bar")
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .statusBarsPadding()
+                            // [DEPRECATED 2026-12-01] Reason: Raw .statusBarsPadding() can collapse to 0dp on HyperOS/MIUI overlays; use rememberStableSafeDrawingTopDp. Restore if: reverting to raw statusBarsPadding.
+                            // .statusBarsPadding()
+                            .padding(top = stableTopInset)
                     ) {
                         Box(
                             modifier = Modifier
@@ -324,11 +334,10 @@ fun EditMetadataDialog(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .windowInsetsPadding(
-                                WindowInsets.navigationBars
-                                    .union(WindowInsets.ime)
-                                    .union(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                            )
+                            // [DEPRECATED 2026-12-01] Reason: Raw navigationBars inset can drop to 0dp on HyperOS; preserve non-zero floor alongside IME. Restore if: reverting to raw WindowInsets.navigationBars.
+                            // .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).union(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)))
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                            .padding(bottom = maxOf(stableBottomInset, imeBottomDp))
                     ) {
                         HorizontalDivider(color = colors.border, thickness = 0.8.dp)
                         Row(

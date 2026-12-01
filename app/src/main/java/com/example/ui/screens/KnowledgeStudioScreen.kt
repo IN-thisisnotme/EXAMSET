@@ -2613,7 +2613,9 @@ fun KnowledgeStudioReaderScreen(
                                     }
                                     Button(
                                         onClick = {
+                                            // [DEPRECATED 2026-12-01] Reason: Setting only isDeckMode = true opened Browse Deck without srs_rating_dock despite the Study-First SM-2 banner copy. Restore if: Start Deck should open passive Browse Deck mode.
                                             isDeckMode = true
+                                            recallMode = true
                                         },
                                         shape = RoundedCornerShape(9.dp),
                                         colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),

@@ -6,6 +6,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +26,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
@@ -33,6 +36,7 @@ import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SubdirectoryArrowRight
 import androidx.compose.material.icons.filled.Tag
 import androidx.compose.material3.AlertDialog
@@ -53,6 +57,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -74,6 +79,7 @@ import com.example.ui.theme.ExamColorPalette
 import com.example.util.CategorizationQueueStats
 import com.example.util.MicroFolderConsolidationPreview
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VocabularyTopicFolderSection(
     language: String,
@@ -94,11 +100,23 @@ fun VocabularyTopicFolderSection(
 ) {
     var sectionExpanded by remember(language) { mutableStateOf(true) }
     val expandedNodeIds = remember(language) { mutableStateMapOf<String, Boolean>() }
+    var showAllTags by remember(language) { mutableStateOf(false) }
+    var tagSearchQuery by remember(language) { mutableStateOf("") }
 
     var showCreateDialogParentId by remember { mutableStateOf<Pair<String?, String>?>(null) }
     var pendingRenameNode by remember { mutableStateOf<VocabularyFolderNodeSummary?>(null) }
     var pendingDeleteNode by remember { mutableStateOf<VocabularyFolderNodeSummary?>(null) }
     var showConsolidateConfirm by remember { mutableStateOf(false) }
+
+    val filteredTags = remember(tagsWithCounts, tagSearchQuery) {
+        val q = tagSearchQuery.trim().lowercase()
+        if (q.isEmpty()) tagsWithCounts
+        else tagsWithCounts.filter { (tag, _) -> tag.lowercase().contains(q) }
+    }
+    val visibleTags = remember(filteredTags, showAllTags, tagSearchQuery) {
+        if (showAllTags || tagSearchQuery.isNotBlank()) filteredTags
+        else filteredTags.take(12)
+    }
 
     val progressFraction = if (queueStats.totalUniqueWords > 0) {
         (queueStats.categorizedWords.toFloat() / queueStats.totalUniqueWords.toFloat()).coerceIn(0f, 1f)
@@ -190,7 +208,8 @@ fun VocabularyTopicFolderSection(
                         StatBadgeChip("${queueStats.categorizedWords} Categorized", colors.tealLight, colors.tealDark)
                         StatBadgeChip("${queueStats.remainingEligibleWords} Remaining", colors.surfaceVariant, colors.inkBold)
                         if (queueStats.excludedWords > 0) {
-                            StatBadgeChip("${queueStats.excludedWords} Discarded (Locked)", colors.amberLight, colors.amber)
+                            // [DEPRECATED 2026-12-01] Reason: Replaced amber-on-amberLight with higher-contrast badgeWarningText on badgeWarningBg. Restore if: theme token mapping reverts.
+                            StatBadgeChip("${queueStats.excludedWords} Discarded (Locked)", colors.badgeWarningBg, colors.badgeWarningText)
                         }
                     }
                 }
@@ -278,8 +297,8 @@ fun VocabularyTopicFolderSection(
                         shape = RoundedCornerShape(10.dp),
                         border = BorderStroke(0.9.dp, colors.amber.copy(alpha = 0.65f)),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = colors.amberLight.copy(alpha = 0.35f),
-                            contentColor = colors.amber
+                            containerColor = colors.badgeWarningBg.copy(alpha = 0.55f),
+                            contentColor = colors.badgeWarningText
                         ),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         modifier = Modifier
@@ -300,46 +319,147 @@ fun VocabularyTopicFolderSection(
             }
 
             if (tagsWithCounts.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .testTag("vocab_topic_tags_strip"),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Default.Tag, contentDescription = null, tint = colors.tealDark, modifier = Modifier.size(14.dp))
-                    Text(
-                        text = "#Tags:",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.inkMuted,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                    tagsWithCounts.take(24).forEach { (tag, count) ->
-                        Surface(
-                            onClick = { onOpenTagFilter(tag) },
-                            shape = RoundedCornerShape(8.dp),
-                            color = colors.surfaceVariant,
-                            border = BorderStroke(0.75.dp, colors.borderLight),
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // [DEPRECATED 2026-12-01] Reason: Fixed tagsWithCounts.take(24) silently hid #tags on large vocabularies and used 36.dp tap targets. Replaced with compact 12-tag preview + "All Tags (N)" expand toggle, searchable FlowRow, and 48.dp touch wrappers. Restore if: 24-tag horizontal strip is desired.
+                    if (showAllTags || tagSearchQuery.isNotBlank()) {
+                        OutlinedTextField(
+                            value = tagSearchQuery,
+                            onValueChange = { tagSearchQuery = it },
+                            placeholder = { Text("Filter ${tagsWithCounts.size} #tags...", fontSize = 12.sp) },
+                            leadingIcon = {
+                                Icon(Icons.Default.Search, contentDescription = null, tint = colors.inkMuted, modifier = Modifier.size(17.dp))
+                            },
+                            trailingIcon = {
+                                if (tagSearchQuery.isNotEmpty()) {
+                                    IconButton(
+                                        onClick = { tagSearchQuery = "" },
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .testTag("vocab_topic_tag_search_clear")
+                                    ) {
+                                        Icon(Icons.Default.Close, contentDescription = "Clear tag search", tint = colors.inkMuted)
+                                    }
+                                }
+                            },
+                            singleLine = true,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = colors.teal,
+                                unfocusedBorderColor = colors.border
+                            ),
                             modifier = Modifier
-                                .heightIn(min = 36.dp)
-                                .testTag("vocab_topic_tag_chip_${tag.lowercase()}")
+                                .fillMaxWidth()
+                                .testTag("vocab_topic_tag_search_input")
+                        )
+                    }
+
+                    val tagHeaderAndChips: @Composable () -> Unit = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
+                            Icon(Icons.Default.Tag, contentDescription = null, tint = colors.tealDark, modifier = Modifier.size(14.dp))
+                            Text(
+                                text = "#Tags (${tagsWithCounts.size}):",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.inkMuted,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                        if (tagsWithCounts.size > 12) {
                             Box(
                                 contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .clickable {
+                                        showAllTags = !showAllTags
+                                        if (!showAllTags) tagSearchQuery = ""
+                                    }
+                                    .testTag("vocab_topic_tags_toggle_button")
                             ) {
-                                Text(
-                                    text = "#$tag ($count)",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = colors.inkBold,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (showAllTags) colors.tealLight else colors.surface,
+                                    border = BorderStroke(0.9.dp, colors.teal.copy(alpha = 0.6f)),
+                                    modifier = Modifier.heightIn(min = 34.dp)
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    ) {
+                                        Text(
+                                            text = if (showAllTags) "Show fewer" else "All Tags (${tagsWithCounts.size})",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = colors.tealDark,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
                             }
+                        }
+                        visibleTags.forEach { (tag, count) ->
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .clickable { onOpenTagFilter(tag) }
+                                    .testTag("vocab_topic_tag_chip_${tag.lowercase()}")
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = colors.surfaceVariant,
+                                    border = BorderStroke(0.75.dp, colors.borderLight),
+                                    modifier = Modifier.heightIn(min = 34.dp)
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    ) {
+                                        Text(
+                                            text = "#$tag ($count)",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colors.inkBold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (showAllTags || tagSearchQuery.isNotBlank()) {
+                        FlowRow(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("vocab_topic_tags_strip"),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            tagHeaderAndChips()
+                        }
+                        if (visibleTags.isEmpty()) {
+                            Text(
+                                text = "No #tags match \"$tagSearchQuery\".",
+                                fontSize = 11.5.sp,
+                                color = colors.inkMuted
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .testTag("vocab_topic_tags_strip"),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            tagHeaderAndChips()
                         }
                     }
                 }
@@ -363,8 +483,9 @@ fun VocabularyTopicFolderSection(
                     }
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        val visibleNodes = remember(folderTree, expandedNodeIds.toMap()) {
-                            buildVisibleTreeNodes(folderTree, expandedNodeIds)
+                        // [DEPRECATED 2026-12-01] Reason: expandedNodeIds.toMap() allocated a full map on every recomposition. Switched to derivedStateOf keyed on SnapshotStateMap reads. Restore if: plain Map key is preferred.
+                        val visibleNodes by remember(folderTree, expandedNodeIds) {
+                            derivedStateOf { buildVisibleTreeNodes(folderTree, expandedNodeIds) }
                         }
                         visibleNodes.forEach { node ->
                             val isNodeExpanded = expandedNodeIds[node.folder.id] ?: (node.depth == 0)
@@ -616,7 +737,7 @@ private fun TopicFolderNodeRow(
             } else {
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = if (node.depth == 0) Icons.Default.Folder else Icons.Default.SubdirectoryArrowRight,
@@ -656,12 +777,13 @@ private fun TopicFolderNodeRow(
             }
 
             if (node.dueCount > 0) {
-                Surface(shape = RoundedCornerShape(6.dp), color = colors.amberLight) {
+                // [DEPRECATED 2026-12-01] Reason: Replaced amber-on-amberLight with higher-contrast badgeWarningText on badgeWarningBg. Restore if: theme token mapping reverts.
+                Surface(shape = RoundedCornerShape(6.dp), color = colors.badgeWarningBg) {
                     Text(
                         text = "${node.dueCount} Due",
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        color = colors.amber,
+                        color = colors.badgeWarningText,
                         maxLines = 1,
                         softWrap = false,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)

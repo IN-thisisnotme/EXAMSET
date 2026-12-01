@@ -17,6 +17,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -2447,12 +2449,13 @@ private fun MixedVocabularyFolderCard(
                     )
                 }
                 if (dueCount > 0) {
-                    Surface(shape = RoundedCornerShape(6.dp), color = colors.amberLight) {
+                    // [DEPRECATED 2026-12-01] Reason: Replaced amber-on-amberLight with higher-contrast badgeWarningText on badgeWarningBg. Restore if: theme token mapping reverts.
+                    Surface(shape = RoundedCornerShape(6.dp), color = colors.badgeWarningBg) {
                         Text(
                             text = "$dueCount Due",
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = colors.amber,
+                            color = colors.badgeWarningText,
                             maxLines = 1,
                             softWrap = false,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -2484,6 +2487,7 @@ private fun MixedVocabularyFolderCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun VocabularyDeckDetailView(
     deck: VocabularyDeck,
@@ -2519,6 +2523,7 @@ private fun VocabularyDeckDetailView(
     var listFilter by rememberSaveable(deck.id) { mutableStateOf(VocabListFilter.ALL) }
     var selectedCategoryFilter by rememberSaveable(deck.id) { mutableStateOf("") }
     var selectedTagFilter by rememberSaveable(deck.id, initialTagFilter) { mutableStateOf(initialTagFilter) }
+    var showAllDeckTags by rememberSaveable(deck.id) { mutableStateOf(false) }
     var selectedPosFilter by rememberSaveable(deck.id) { mutableStateOf("") }
     var searchQuery by rememberSaveable(deck.id) { mutableStateOf("") }
     var hideMeanings by rememberSaveable(deck.id) { mutableStateOf(false) }
@@ -2803,22 +2808,36 @@ private fun VocabularyDeckDetailView(
                         }
 
                         if (tagOptions.isNotEmpty()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState())
-                                    .testTag("vocab_deck_tags_filter_row"),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("#Tags:", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = colors.inkMuted)
+                            val visibleDeckTags = remember(tagOptions, showAllDeckTags) {
+                                if (showAllDeckTags) tagOptions else tagOptions.take(12)
+                            }
+                            val deckTagChips: @Composable () -> Unit = {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Text(
+                                        text = "#Tags (${tagOptions.size}):",
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colors.inkMuted
+                                    )
+                                }
                                 VocabFilterChip(
                                     label = "All Tags",
                                     selected = selectedTagFilter.isBlank(),
                                     colors = colors,
                                     onClick = { selectedTagFilter = "" }
                                 )
-                                tagOptions.forEach { tagLabel ->
+                                if (tagOptions.size > 12) {
+                                    VocabFilterChip(
+                                        label = if (showAllDeckTags) "Show fewer" else "All (${tagOptions.size})",
+                                        selected = showAllDeckTags,
+                                        colors = colors,
+                                        onClick = { showAllDeckTags = !showAllDeckTags }
+                                    )
+                                }
+                                visibleDeckTags.forEach { tagLabel ->
                                     VocabFilterChip(
                                         label = "#$tagLabel",
                                         selected = selectedTagFilter.equals(tagLabel, ignoreCase = true),
@@ -2827,6 +2846,28 @@ private fun VocabularyDeckDetailView(
                                             selectedTagFilter = if (selectedTagFilter.equals(tagLabel, ignoreCase = true)) "" else tagLabel
                                         }
                                     )
+                                }
+                            }
+                            if (showAllDeckTags) {
+                                FlowRow(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("vocab_deck_tags_filter_row"),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    deckTagChips()
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState())
+                                        .testTag("vocab_deck_tags_filter_row"),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    deckTagChips()
                                 }
                             }
                         }
@@ -3111,7 +3152,8 @@ private fun VocabularyWordExpandableCard(
     val entryTags = remember(entry.glossaryDetails) { entry.glossaryDetails.vocabTags() }
     val (statusBg, statusFg) = when (srsStatus) {
         FlashcardSrsStatus.NEW -> colors.tealLight to colors.tealDark
-        FlashcardSrsStatus.DUE -> colors.amberLight to colors.amber
+        // [DEPRECATED 2026-12-01] Reason: Replaced amber-on-amberLight with higher-contrast badgeWarningText on badgeWarningBg. Restore if: theme token mapping reverts.
+        FlashcardSrsStatus.DUE -> colors.badgeWarningBg to colors.badgeWarningText
         FlashcardSrsStatus.LEARNING -> colors.surfaceVariant to colors.inkBold
         FlashcardSrsStatus.MASTERED -> colors.greenLight to colors.green
     }
@@ -3276,14 +3318,19 @@ private fun VocabularyWordExpandableCard(
                                     softWrap = false
                                 )
                                 if (onUnlinkFolder != null) {
-                                    Icon(
-                                        imageVector = Icons.Default.Close,
-                                        contentDescription = "Unlink from $breadcrumb",
-                                        tint = colors.inkMuted,
+                                    Box(
+                                        contentAlignment = Alignment.Center,
                                         modifier = Modifier
-                                            .size(14.dp)
+                                            .size(28.dp)
                                             .clickable { onUnlinkFolder(fId) }
-                                    )
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Unlink from $breadcrumb",
+                                            tint = colors.inkMuted,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -3304,32 +3351,37 @@ private fun VocabularyWordExpandableCard(
                             shape = RoundedCornerShape(6.dp),
                             color = colors.blueLight,
                             border = BorderStroke(0.6.dp, colors.teal.copy(alpha = 0.35f)),
-                            modifier = if (onTapTag != null) {
+                            modifier = (if (onTapTag != null) {
                                 Modifier.clickable { onTapTag(tag) }
-                            } else Modifier
+                            } else Modifier).heightIn(min = 34.dp)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
                                     text = "#$tag",
-                                    fontSize = 10.sp,
+                                    fontSize = 10.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = colors.tealDark,
                                     maxLines = 1,
                                     softWrap = false
                                 )
                                 if (onRemoveTag != null) {
-                                    Icon(
-                                        imageVector = Icons.Default.Close,
-                                        contentDescription = "Remove #$tag tag",
-                                        tint = colors.inkMuted,
+                                    Box(
+                                        contentAlignment = Alignment.Center,
                                         modifier = Modifier
-                                            .size(14.dp)
+                                            .size(28.dp)
                                             .clickable { onRemoveTag(tag) }
-                                    )
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Remove #$tag tag",
+                                            tint = colors.inkMuted,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -3341,7 +3393,7 @@ private fun VocabularyWordExpandableCard(
                 Text(
                     text = "Tap to reveal meaning, translation & ${entry.examples.size} context example(s)…",
                     fontSize = 12.sp,
-                    color = colors.amber,
+                    color = colors.badgeWarningText,
                     fontStyle = FontStyle.Italic
                 )
             } else {
@@ -3480,12 +3532,12 @@ private fun VocabFilterChip(
     onClick: () -> Unit
 ) {
     val bg = when {
-        selected && isAccentAmber -> colors.amberLight
+        selected && isAccentAmber -> colors.badgeWarningBg
         selected -> colors.tealLight
         else -> colors.surface
     }
     val fg = when {
-        selected && isAccentAmber -> colors.amber
+        selected && isAccentAmber -> colors.badgeWarningText
         selected -> colors.tealDark
         else -> colors.inkBold
     }
@@ -3494,12 +3546,13 @@ private fun VocabFilterChip(
         selected -> colors.teal
         else -> colors.border
     }
+    // [DEPRECATED 2026-12-01] Reason: 44.dp chip height fell 4.dp below Material 48.dp touch target standard. Upgraded to 48.dp min height. Restore if: 44.dp compact chip height is desired.
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(8.dp),
         color = bg,
         border = BorderStroke(if (selected) 1.1.dp else 0.7.dp, borderColor),
-        modifier = Modifier.heightIn(min = 44.dp)
+        modifier = Modifier.heightIn(min = 48.dp)
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -3984,12 +4037,12 @@ private fun WordOfTheDayHistoryDialog(
                                         val lvl = VocabularyLevel.fromCode(item.levelCode)
                                             .takeUnless { it == VocabularyLevel.MIXED }
                                             ?: VocabularyLevel.INTERMEDIATE
-                                        Surface(shape = RoundedCornerShape(5.dp), color = colors.amberLight) {
+                                        Surface(shape = RoundedCornerShape(5.dp), color = colors.badgeWarningBg) {
                                             Text(
                                                 text = lvl.compactBadgeForLanguage(language, item.customLevelLabel),
                                                 fontSize = 10.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = colors.amber,
+                                                color = colors.badgeWarningText,
                                                 maxLines = 1,
                                                 softWrap = false,
                                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)

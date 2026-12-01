@@ -107,15 +107,16 @@ fun VocabularyDiscardLockPanel(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        // [DEPRECATED 2026-12-01] Reason: Replaced amberLight/amber banner colors with high-contrast badgeWarningBg/badgeWarningText. Restore if: theme token mapping reverts.
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = colors.amberLight.copy(alpha = 0.45f),
+            color = colors.badgeWarningBg.copy(alpha = 0.65f),
             border = BorderStroke(0.9.dp, colors.amber.copy(alpha = 0.55f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Default.Block, contentDescription = null, tint = colors.amber, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Block, contentDescription = null, tint = colors.badgeWarningText, modifier = Modifier.size(18.dp))
                     Text(
                         text = "Discard Exclusion Lock (${exclusions.size})",
                         fontSize = 13.5.sp,

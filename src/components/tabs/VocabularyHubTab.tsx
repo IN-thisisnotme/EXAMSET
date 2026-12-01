@@ -171,6 +171,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('');
   const [selectedPosFilter, setSelectedPosFilter] = useState<string>('');
   const [selectedTagFilter, setSelectedTagFilter] = useState<string>('');
+  const [showAllFilterTags, setShowAllFilterTags] = useState<boolean>(false);
   const [wotdHistoryOpen, setWotdHistoryOpen] = useState<boolean>(false);
   const [pendingDeleteWordId, setPendingDeleteWordId] = useState<string | null>(null);
   const [pendingDeleteDeckId, setPendingDeleteDeckId] = useState<string | null>(null);
@@ -1074,14 +1075,14 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
               </div>
 
               {virtualTagOptions.length > 0 && (
-                <div className="es-scroll-row min-w-0 max-w-full gap-1.5 text-xs items-center">
-                  <span className="font-bold text-[0.6875rem]" style={{ color: colors.muted }}>
-                    #Tags:
+                <div className={showAllFilterTags ? 'flex flex-wrap gap-1.5 text-xs items-center' : 'es-scroll-row min-w-0 max-w-full gap-1.5 text-xs items-center'}>
+                  <span className="font-bold text-[0.6875rem] min-h-[36px] inline-flex items-center" style={{ color: colors.muted }}>
+                    #Tags ({virtualTagOptions.length}):
                   </span>
                   <button
                     type="button"
                     onClick={() => setSelectedTagFilter('')}
-                    className="px-2.5 py-1 rounded-lg border text-[0.6875rem] font-bold"
+                    className="px-2.5 py-1.5 rounded-lg border text-[0.6875rem] font-bold min-h-[36px]"
                     style={
                       !selectedTagFilter
                         ? { backgroundColor: colors.tealLight, borderColor: colors.teal, color: colors.tealDark }
@@ -1090,7 +1091,17 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                   >
                     All Tags
                   </button>
-                  {virtualTagOptions.map((tag) => (
+                  {virtualTagOptions.length > 12 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllFilterTags((v) => !v)}
+                      className="px-2.5 py-1.5 rounded-lg border text-[0.6875rem] font-bold min-h-[36px]"
+                      style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.teal, color: colors.tealDark }}
+                    >
+                      {showAllFilterTags ? 'Show fewer' : `All (${virtualTagOptions.length})`}
+                    </button>
+                  )}
+                  {(showAllFilterTags ? virtualTagOptions : virtualTagOptions.slice(0, 12)).map((tag) => (
                     <button
                       key={tag}
                       type="button"
@@ -1099,7 +1110,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                           cur.toLowerCase() === tag.toLowerCase() ? '' : tag
                         )
                       }
-                      className="px-2.5 py-1 rounded-lg border text-[0.6875rem] font-bold"
+                      className="px-2.5 py-1.5 rounded-lg border text-[0.6875rem] font-bold min-h-[36px]"
                       style={
                         selectedTagFilter.toLowerCase() === tag.toLowerCase()
                           ? { backgroundColor: colors.primaryButtonBg, borderColor: colors.primaryButtonBg, color: colors.primaryButtonText }
@@ -1247,7 +1258,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                 style={
                   view.includeSubfolders
                     ? { backgroundColor: colors.tealLight, borderColor: colors.teal, color: colors.tealDark }
-                    : { backgroundColor: colors.amberLight, borderColor: colors.amber, color: colors.amber }
+                    : { backgroundColor: colors.badgeWarningBg, borderColor: colors.amber, color: colors.badgeWarningText }
                 }
               >
                 {view.includeSubfolders ? 'All Subfolders' : 'Direct Only'}
@@ -1265,7 +1276,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                   })
                 }
                 className="flex items-center gap-1 px-3 py-1.5 rounded-lg border font-bold"
-                style={{ backgroundColor: colors.amberLight, borderColor: colors.amber, color: colors.amber }}
+                style={{ backgroundColor: colors.badgeWarningBg, borderColor: colors.amber, color: colors.badgeWarningText }}
               >
                 <GitBranch className="w-3.5 h-3.5" />
                 AI Sub-categorize
@@ -1304,7 +1315,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                 className="flex items-center gap-1 px-3 py-2 rounded-xl border text-xs font-bold"
                 style={
                   starredOnly
-                    ? { backgroundColor: colors.amberLight, borderColor: colors.amber, color: colors.amber }
+                    ? { backgroundColor: colors.badgeWarningBg, borderColor: colors.amber, color: colors.badgeWarningText }
                     : { backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.ink }
                 }
               >
@@ -1353,14 +1364,14 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
             )}
 
             {folderTagOptions.length > 0 && (
-              <div className="es-scroll-row min-w-0 max-w-full gap-1.5 text-xs items-center">
-                <span className="font-bold text-[0.6875rem]" style={{ color: colors.muted }}>
-                  #Tags:
+              <div className={showAllFilterTags ? 'flex flex-wrap gap-1.5 text-xs items-center' : 'es-scroll-row min-w-0 max-w-full gap-1.5 text-xs items-center'}>
+                <span className="font-bold text-[0.6875rem] min-h-[36px] inline-flex items-center" style={{ color: colors.muted }}>
+                  #Tags ({folderTagOptions.length}):
                 </span>
                 <button
                   type="button"
                   onClick={() => setSelectedTagFilter('')}
-                  className="px-2.5 py-1 rounded-lg border text-[0.6875rem] font-bold"
+                  className="px-2.5 py-1.5 rounded-lg border text-[0.6875rem] font-bold min-h-[36px]"
                   style={
                     !selectedTagFilter
                       ? { backgroundColor: colors.tealLight, borderColor: colors.teal, color: colors.tealDark }
@@ -1369,7 +1380,17 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                 >
                   All Tags
                 </button>
-                {folderTagOptions.map((tag) => (
+                {folderTagOptions.length > 12 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllFilterTags((v) => !v)}
+                    className="px-2.5 py-1.5 rounded-lg border text-[0.6875rem] font-bold min-h-[36px]"
+                    style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.teal, color: colors.tealDark }}
+                  >
+                    {showAllFilterTags ? 'Show fewer' : `All (${folderTagOptions.length})`}
+                  </button>
+                )}
+                {(showAllFilterTags ? folderTagOptions : folderTagOptions.slice(0, 12)).map((tag) => (
                   <button
                     key={tag}
                     type="button"
@@ -1378,7 +1399,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                         cur.toLowerCase() === tag.toLowerCase() ? '' : tag
                       )
                     }
-                    className="px-2.5 py-1 rounded-lg border text-[0.6875rem] font-bold"
+                    className="px-2.5 py-1.5 rounded-lg border text-[0.6875rem] font-bold min-h-[36px]"
                     style={
                       selectedTagFilter.toLowerCase() === tag.toLowerCase()
                         ? { backgroundColor: colors.primaryButtonBg, borderColor: colors.primaryButtonBg, color: colors.primaryButtonText }
@@ -1602,7 +1623,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                 className="flex items-center gap-1 px-3 py-2 rounded-xl border text-xs font-bold"
                 style={
                   starredOnly
-                    ? { backgroundColor: colors.amberLight, borderColor: colors.amber, color: colors.amber }
+                    ? { backgroundColor: colors.badgeWarningBg, borderColor: colors.amber, color: colors.badgeWarningText }
                     : { backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.ink }
                 }
               >
@@ -1651,14 +1672,14 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
             )}
 
             {deckTagOptions.length > 0 && (
-              <div className="es-scroll-row min-w-0 max-w-full gap-1.5 text-xs items-center">
-                <span className="font-bold text-[0.6875rem]" style={{ color: colors.muted }}>
-                  #Tags:
+              <div className={showAllFilterTags ? 'flex flex-wrap gap-1.5 text-xs items-center' : 'es-scroll-row min-w-0 max-w-full gap-1.5 text-xs items-center'}>
+                <span className="font-bold text-[0.6875rem] min-h-[36px] inline-flex items-center" style={{ color: colors.muted }}>
+                  #Tags ({deckTagOptions.length}):
                 </span>
                 <button
                   type="button"
                   onClick={() => setSelectedTagFilter('')}
-                  className="px-2.5 py-1 rounded-lg border text-[0.6875rem] font-bold"
+                  className="px-2.5 py-1.5 rounded-lg border text-[0.6875rem] font-bold min-h-[36px]"
                   style={
                     !selectedTagFilter
                       ? { backgroundColor: colors.tealLight, borderColor: colors.teal, color: colors.tealDark }
@@ -1667,7 +1688,17 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                 >
                   All Tags
                 </button>
-                {deckTagOptions.map((tag) => (
+                {deckTagOptions.length > 12 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllFilterTags((v) => !v)}
+                    className="px-2.5 py-1.5 rounded-lg border text-[0.6875rem] font-bold min-h-[36px]"
+                    style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.teal, color: colors.tealDark }}
+                  >
+                    {showAllFilterTags ? 'Show fewer' : `All (${deckTagOptions.length})`}
+                  </button>
+                )}
+                {(showAllFilterTags ? deckTagOptions : deckTagOptions.slice(0, 12)).map((tag) => (
                   <button
                     key={tag}
                     type="button"
@@ -1676,7 +1707,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                         cur.toLowerCase() === tag.toLowerCase() ? '' : tag
                       )
                     }
-                    className="px-2.5 py-1 rounded-lg border text-[0.6875rem] font-bold"
+                    className="px-2.5 py-1.5 rounded-lg border text-[0.6875rem] font-bold min-h-[36px]"
                     style={
                       selectedTagFilter.toLowerCase() === tag.toLowerCase()
                         ? { backgroundColor: colors.primaryButtonBg, borderColor: colors.primaryButtonBg, color: colors.primaryButtonText }
@@ -2073,7 +2104,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                                     { nextSubTab: 'WORDS' }
                                   );
                                 }}
-                                className="px-2.5 py-1 rounded text-[0.6875rem] font-bold"
+                                className="px-2.5 py-1.5 rounded text-[0.6875rem] font-bold min-h-[36px] focus-visible:outline-none focus-visible:ring-2"
                                 style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
                               >
                                 Open Deck
@@ -2086,7 +2117,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                                     { nextSubTab: 'RECALL' }
                                   );
                                 }}
-                                className="px-2.5 py-1 rounded border text-[0.6875rem] font-bold"
+                                className="px-2.5 py-1.5 rounded border text-[0.6875rem] font-bold min-h-[36px] focus-visible:outline-none focus-visible:ring-2"
                                 style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.tealDark }}
                               >
                                 Train SM-2
@@ -2097,7 +2128,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                               <button
                                 type="button"
                                 onClick={() => handleDeleteDeck(deck.id)}
-                                className="px-2 py-1 rounded border text-[0.625rem] font-bold"
+                                className="px-2.5 py-1.5 rounded border text-[0.625rem] font-bold min-h-[36px] focus-visible:outline-none focus-visible:ring-2"
                                 style={{ backgroundColor: colors.badgeDangerBg, borderColor: colors.red, color: colors.badgeDangerText }}
                               >
                                 Confirm
@@ -2106,11 +2137,12 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                               <button
                                 type="button"
                                 onClick={() => setPendingDeleteDeckId(deck.id)}
-                                className="p-1 rounded border"
+                                className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded border focus-visible:outline-none focus-visible:ring-2"
                                 style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.red }}
                                 title="Delete deck"
+                                aria-label={`Delete deck ${deck.title}`}
                               >
-                                <Trash2 className="w-3 h-3" />
+                                <Trash2 className="w-3.5 h-3.5" />
                               </button>
                             )}
                           </div>

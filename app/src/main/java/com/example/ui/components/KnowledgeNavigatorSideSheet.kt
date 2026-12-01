@@ -263,6 +263,7 @@ private fun KnowledgeNavigatorSheetContent(
             .fillMaxWidth(0.88f)
             .widthIn(max = 400.dp)
             .fillMaxHeight()
+            .testTag("knowledge_navigator_sheet_panel")
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val isCompactHeight = maxHeight < 480.dp
@@ -455,9 +456,10 @@ private fun KnowledgeNavigatorSheetContent(
                                     selected = filter == KnowledgeNavigatorFilter.STARRED,
                                     onClick = { filter = KnowledgeNavigatorFilter.STARRED },
                                     label = { Text("Starred ($starredCount)", fontSize = 11.sp, maxLines = 1, softWrap = false) },
+                                    // [DEPRECATED 2026-12-01] Reason: Replaced amber-on-amberLight with high-contrast badgeWarningBg/badgeWarningText. Restore if: theme token mapping reverts.
                                     colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = colors.amberLight,
-                                        selectedLabelColor = colors.amber
+                                        selectedContainerColor = colors.badgeWarningBg,
+                                        selectedLabelColor = colors.badgeWarningText
                                     )
                                 )
                             }
@@ -528,10 +530,11 @@ private fun KnowledgeNavigatorSheetContent(
                                         Color(0xFF7C3AED),
                                         Color(0xFF6D28D9)
                                     )
+                                    // [DEPRECATED 2026-12-01] Reason: Replaced amber-on-amberLight with high-contrast badgeWarningBg/badgeWarningText. Restore if: theme token mapping reverts.
                                     isStarred -> Triple(
-                                        colors.amberLight,
+                                        colors.badgeWarningBg,
                                         colors.amber,
-                                        colors.amber
+                                        colors.badgeWarningText
                                     )
                                     else -> Triple(
                                         if (colors.isDark) colors.surfaceVariant else Color(0xFFF1F5F9),
