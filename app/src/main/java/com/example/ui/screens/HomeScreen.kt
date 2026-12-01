@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,6 +52,8 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -74,12 +77,16 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -296,23 +303,35 @@ fun HomeScreen(
 
     LaunchedEffect(statusMessage) {
         statusMessage?.let { msg ->
-            snackbarHostState.showSnackbar(msg)
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val showJob = coroutineScope.launch {
+                snackbarHostState.showSnackbar(
+                    message = msg,
+                    duration = SnackbarDuration.Indefinite
+                )
+            }
             viewModel.clearStatusMessage()
+            kotlinx.coroutines.delay(2200L)
+            showJob.cancel()
         }
     }
 
     val pendingTodoCount = remember(studyTodos) { studyTodos.count { !it.isCompleted } }
+    val tokens = ExamTheme.tokens
 
     ExamSetOverlayHost(modifier = modifier.fillMaxSize()) {
     Box(modifier = Modifier.fillMaxSize()) {
     ModalNavigationDrawer(
         drawerState = drawerState,
-        gesturesEnabled = !isFullScreenTestActive && !showPsychometricDialog && !showInputSheet && knowledgeEditorDraft == null && activeKnowledgeReaderNoteId == null && !isEditMetadataOverlayOpen && !isAddQuestionOverlayOpen && !viewModel.showAppGuide && !viewModel.showStudyPlanner && !viewModel.showBrainLab && !viewModel.showVoicePractice && !viewModel.showHeadwordInboxOverlay && !showCountdownsDialog && !showRootKnowledgeLibrary,
+        // [DEPRECATED 2026-12-01] Reason: Allowing edge-swipe opening caused accidental drawer triggers while scrolling or navigating back. Explicit menu button opens drawer; swipe-left closes when open. Restore if: edge-swipe open is requested.
+        // gesturesEnabled = !isFullScreenTestActive && !showPsychometricDialog && ...
+        gesturesEnabled = drawerState.isOpen || drawerState.isAnimationRunning,
         drawerContent = {
             HomeStudioDrawerSheet(
                 savedPapersCount = savedPapers.size,
                 foldersCount = folders.size,
                 colorSchemeTitle = colorSchemePreset.title,
+                appearanceProfileTitle = tokens.profile.title,
                 fontScaleShortTitle = fontScaleMode.title.substringBefore(" "),
                 selectedTab = selectedTab,
                 pendingTodoCount = pendingTodoCount,
@@ -337,7 +356,11 @@ fun HomeScreen(
         }
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val isRailLayout = maxWidth >= 600.dp
+        val isRailLayout = when (tokens.navigationLayout) {
+            com.example.data.NavigationLayoutPreference.AUTO -> maxWidth >= 600.dp
+            com.example.data.NavigationLayoutPreference.BOTTOM_BAR -> false
+            com.example.data.NavigationLayoutPreference.NAVIGATION_RAIL -> true
+        }
         val isCompactHeightLandscape = maxWidth >= 600.dp && maxHeight < 500.dp
         val stableTopInset = rememberStableSafeDrawingTopDp(isLandscape = maxWidth > maxHeight)
         Scaffold(
@@ -345,14 +368,77 @@ fun HomeScreen(
             containerColor = colors.background,
             snackbarHost = {
                 SnackbarHost(hostState = snackbarHostState) { snackbarData ->
-                    Snackbar(
-                        snackbarData = snackbarData,
-                        containerColor = if (colors.isDark) colors.surfaceElevated else colors.navyBanner,
-                        contentColor = if (colors.isDark) colors.inkBold else colors.navyBannerText,
-                        actionColor = colors.teal,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.padding(12.dp)
+                    val dismissState = rememberSwipeToDismissBoxState(
+                        confirmValueChange = { target ->
+                            if (target == SwipeToDismissBoxValue.StartToEnd ||
+                                target == SwipeToDismissBoxValue.EndToStart
+                            ) {
+                                snackbarData.dismiss()
+                                true
+                            } else {
+                                false
+                            }
+                        }
                     )
+                    SwipeToDismissBox(
+                        state = dismissState,
+                        backgroundContent = {},
+                        enableDismissFromStartToEnd = true,
+                        enableDismissFromEndToStart = true
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(tokens.controlRadius),
+                            color = if (colors.isDark) colors.surfaceElevated else colors.navyBanner,
+                            contentColor = if (colors.isDark) colors.inkBold else colors.navyBannerText,
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = if (colors.isDark) colors.teal.copy(alpha = 0.45f) else colors.teal.copy(alpha = 0.35f)
+                            ),
+                            shadowElevation = 4.dp,
+                            modifier = Modifier
+                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                                .widthIn(max = 520.dp)
+                                .fillMaxWidth()
+                                .testTag("app_status_snackbar")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    tint = colors.teal,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = snackbarData.visuals.message,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (colors.isDark) colors.inkBold else colors.navyBannerText,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(
+                                    onClick = { snackbarData.dismiss() },
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("app_status_snackbar_dismiss")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Dismiss notification",
+                                        tint = (if (colors.isDark) colors.inkMuted else colors.navyBannerText.copy(alpha = 0.78f)),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             },
             topBar = {
@@ -1146,10 +1232,12 @@ fun HomeScreen(
         )
     }
 
+    val sheetInMs = tokens.motionDurationMs(220)
+    val sheetOutMs = tokens.motionDurationMs(180)
     AnimatedVisibility(
         visible = showInputSheet,
-        enter = slideInVertically(animationSpec = tween(240), initialOffsetY = { it / 8 }) + fadeIn(animationSpec = tween(200)),
-        exit = slideOutVertically(animationSpec = tween(200), targetOffsetY = { it / 8 }) + fadeOut(animationSpec = tween(160))
+        enter = slideInVertically(animationSpec = tween(sheetInMs), initialOffsetY = { it / 8 }) + fadeIn(animationSpec = tween(sheetInMs)),
+        exit = slideOutVertically(animationSpec = tween(sheetOutMs), targetOffsetY = { it / 8 }) + fadeOut(animationSpec = tween(sheetOutMs))
     ) {
         val activeTargetFolderId = creationTargetFolderId?.takeIf { id ->
             id != "all" && folders.any { it.id == id }

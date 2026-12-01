@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -14,6 +15,9 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -21,8 +25,13 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.offset
+// [DEPRECATED 2026-12-01] Reason: WindowInsets.safeDrawing includes IME height, latching keyboard height permanently into floorBottom (~23% bottom black void). Replaced with systemBars.union(displayCutout). Restore if: IME inset is ever desired inside safeDrawing.
+// import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -30,22 +39,30 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.example.ui.theme.ExamTheme
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 @Stable
 class ExamSetOverlayHostState {
@@ -93,6 +110,14 @@ class ExamSetOverlayHostState {
         order = order - key
     }
 
+    internal fun pruneHidden(activeKey: String?) {
+        val hiddenKeys = entries.filterValues { !it.visible && it.key != activeKey }.keys.toList()
+        hiddenKeys.forEach { k ->
+            entries.remove(k)
+            order = order - k
+        }
+    }
+
     internal fun topVisibleEntry(): Entry? {
         for (i in order.lastIndex downTo 0) {
             val e = entries[order[i]]
@@ -106,8 +131,9 @@ val LocalExamSetOverlayHost = compositionLocalOf<ExamSetOverlayHostState?> { nul
 
 /**
  * In-window overlay host rendered directly inside the Activity Compose hierarchy
- * so side sheets inherit native WindowInsets.safeDrawing (avoiding HyperOS/MIUI
- * Dialog inset suppression) and coordinate BackHandler + spring transitions.
+ * so side sheets inherit native system-bar/cutout insets (avoiding HyperOS/MIUI
+ * Dialog inset suppression and IME latch), prevent accidental stacking, and
+ * support finger-tracking right-swipe dismissal with spring recovery.
  */
 @Composable
 fun ExamSetOverlayHost(
@@ -116,6 +142,18 @@ fun ExamSetOverlayHost(
 ) {
     val hostState = remember { ExamSetOverlayHostState() }
     val safePadding = rememberStableSafeDrawingPadding()
+    val tokens = ExamTheme.tokens
+    val coroutineScope = rememberCoroutineScope()
+    val fadeMs = tokens.motionDurationMs(180)
+    val slideExitMs = tokens.motionDurationMs(180)
+    val topVisible = hostState.topVisibleEntry()
+
+    LaunchedEffect(topVisible?.key, hostState.order.size) {
+        if (hostState.entries.values.any { !it.visible }) {
+            delay((slideExitMs + 60).toLong())
+            hostState.pruneHidden(activeKey = hostState.topVisibleEntry()?.key)
+        }
+    }
 
     CompositionLocalProvider(LocalExamSetOverlayHost provides hostState) {
         Box(modifier = modifier.fillMaxSize()) {
@@ -124,17 +162,19 @@ fun ExamSetOverlayHost(
             val orderedKeys = hostState.order
             orderedKeys.forEach { key ->
                 val entry = hostState.entries[key]
+                // Prevent unintended overlay stacking: only the top-most active overlay shows visibly.
+                val isEntryVisible = entry != null && entry.visible && key == topVisible?.key
                 if (entry != null) {
                     AnimatedVisibility(
-                        visible = entry.visible,
-                        enter = fadeIn(animationSpec = tween(180)),
-                        exit = fadeOut(animationSpec = tween(160)),
+                        visible = isEntryVisible,
+                        enter = fadeIn(animationSpec = tween(fadeMs)),
+                        exit = fadeOut(animationSpec = tween(fadeMs)),
                         modifier = Modifier.fillMaxSize()
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(Color.Black.copy(alpha = 0.55f))
+                                .background(Color.Black.copy(alpha = 0.52f))
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,
@@ -144,19 +184,54 @@ fun ExamSetOverlayHost(
                     }
 
                     AnimatedVisibility(
-                        visible = entry.visible,
+                        visible = isEntryVisible,
                         enter = slideInHorizontally(
                             initialOffsetX = { it },
-                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
-                        ) + fadeIn(animationSpec = tween(180)),
+                            animationSpec = if (fadeMs == 0) tween(0) else spring(stiffness = Spring.StiffnessMediumLow)
+                        ) + fadeIn(animationSpec = tween(fadeMs)),
                         exit = slideOutHorizontally(
                             targetOffsetX = { it },
-                            animationSpec = tween(180)
-                        ) + fadeOut(animationSpec = tween(140)),
+                            animationSpec = tween(slideExitMs)
+                        ) + fadeOut(animationSpec = tween(fadeMs)),
                         modifier = Modifier.fillMaxSize()
                     ) {
+                        val dragOffsetX = remember(key) { Animatable(0f) }
+                        var panelWidthPx by remember(key) { mutableFloatStateOf(0f) }
+                        LaunchedEffect(isEntryVisible) {
+                            if (isEntryVisible) dragOffsetX.snapTo(0f)
+                        }
                         Box(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .onSizeChanged { sz -> panelWidthPx = sz.width.toFloat().coerceAtLeast(1f) }
+                                .offset { IntOffset(dragOffsetX.value.roundToInt().coerceAtLeast(0), 0) }
+                                .draggable(
+                                    orientation = Orientation.Horizontal,
+                                    enabled = isEntryVisible,
+                                    state = rememberDraggableState { delta ->
+                                        coroutineScope.launch {
+                                            val next = (dragOffsetX.value + delta).coerceAtLeast(0f)
+                                            dragOffsetX.snapTo(next)
+                                        }
+                                    },
+                                    onDragStopped = { velocity ->
+                                        val dismissThreshold = (panelWidthPx * 0.28f).coerceAtLeast(140f)
+                                        if (dragOffsetX.value > dismissThreshold || velocity > 750f) {
+                                            entry.onDismiss()
+                                        } else {
+                                            coroutineScope.launch {
+                                                if (fadeMs == 0) {
+                                                    dragOffsetX.snapTo(0f)
+                                                } else {
+                                                    dragOffsetX.animateTo(
+                                                        0f,
+                                                        spring(stiffness = Spring.StiffnessMediumLow)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                ),
                             contentAlignment = Alignment.CenterEnd
                         ) {
                             entry.content(safePadding)
@@ -165,7 +240,6 @@ fun ExamSetOverlayHost(
                 }
             }
 
-            val topVisible = hostState.topVisibleEntry()
             BackHandler(enabled = topVisible != null) {
                 topVisible?.onDismiss?.invoke()
             }
@@ -183,7 +257,9 @@ fun rememberStableSafeDrawingPadding(): PaddingValues {
     val view = LocalView.current
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
-    val composeSafe = WindowInsets.safeDrawing.asPaddingValues()
+    // [DEPRECATED 2026-12-01] Reason: WindowInsets.safeDrawing merges IME keyboard height into bottom inset, permanently latching ~260dp bottom void into floorBottom. Restore if: IME inset is needed in floor calculation.
+    // val composeSafe = WindowInsets.safeDrawing.asPaddingValues()
+    val composeSafe = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues()
 
     val rootView = remember(view) {
         var ctx: Context? = view.context

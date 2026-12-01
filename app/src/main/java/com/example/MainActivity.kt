@@ -32,6 +32,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
             val colorSchemePreset by viewModel.colorSchemePreset.collectAsStateWithLifecycle()
+            val appearanceSettings by viewModel.appearanceSettings.collectAsStateWithLifecycle()
             val isSystemDark = isSystemInDarkTheme()
             val isDark = when (themeMode) {
                 ThemeMode.SYSTEM -> isSystemDark
@@ -57,7 +58,11 @@ class MainActivity : ComponentActivity() {
                     fontScale = effectiveFontScale
                 )
             ) {
-                ExamSetTheme(darkTheme = isDark, colorSchemePreset = colorSchemePreset) {
+                ExamSetTheme(
+                    darkTheme = isDark,
+                    colorSchemePreset = colorSchemePreset,
+                    appearanceSettings = appearanceSettings
+                ) {
                     HomeScreen(viewModel = viewModel)
                 }
             }

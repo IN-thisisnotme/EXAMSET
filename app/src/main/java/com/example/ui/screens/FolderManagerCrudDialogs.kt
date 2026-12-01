@@ -459,46 +459,50 @@ internal fun QuickFeatureFilteredPapersDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
         BackHandler { onDismiss() }
-        val stableTopInset = rememberStableSafeDrawingTopDp()
-        val stableBottomInset = rememberStableSafeDrawingBottomDp()
-        Surface(
-            modifier = Modifier
-                .fillMaxSize()
-                // [DEPRECATED 2026-12-01] Reason: Raw .statusBarsPadding()/.navigationBarsPadding() drops to 0dp on HyperOS Dialog overlays; use stable decorView inset floor. Restore if: reverting to raw inset modifiers.
-                // .statusBarsPadding()
-                // .navigationBarsPadding(),
-                .padding(top = stableTopInset, bottom = stableBottomInset),
-            color = colors.background
-        ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Surface(color = colors.surface, shadowElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(
-                            onClick = onDismiss,
-                            modifier = Modifier.size(48.dp)
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val isLandscape = maxWidth > maxHeight
+            val stableTopInset = rememberStableSafeDrawingTopDp(isLandscape = isLandscape)
+            val stableBottomInset = rememberStableSafeDrawingBottomDp(isLandscape = isLandscape)
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                // [DEPRECATED 2026-12-01] Reason: Outer Surface.padding(top=...) left transparent status-bar strip bleeding underlying Home top bar. Moved inset padding inside header/body. Restore if: reverting to padded outer Surface.
+                // .padding(top = stableTopInset, bottom = stableBottomInset)
+                color = colors.background
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(bottom = stableBottomInset)
+                ) {
+                    Surface(color = colors.surface, shadowElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = stableTopInset)
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Close", tint = colors.inkBold)
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = filterAction.label,
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = colors.inkBold
-                            )
-                            Text(
-                                text = "${filteredList.size} Question Sets",
-                                fontSize = 11.5.sp,
-                                color = colors.inkMuted
-                            )
+                            IconButton(
+                                onClick = onDismiss,
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Close", tint = colors.inkBold)
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = filterAction.label,
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.inkBold
+                                )
+                                Text(
+                                    text = "${filteredList.size} Question Sets",
+                                    fontSize = 11.5.sp,
+                                    color = colors.inkMuted
+                                )
+                            }
                         }
                     }
-                }
 
                 if (filteredList.isEmpty()) {
                     Box(
@@ -595,5 +599,6 @@ internal fun QuickFeatureFilteredPapersDialog(
                 }
             }
         }
+    }
     }
 }

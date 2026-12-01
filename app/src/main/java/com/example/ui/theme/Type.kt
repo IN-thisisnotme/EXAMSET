@@ -35,6 +35,9 @@ val RobotoMonoFontFamily = FontFamily(
     Font(R.font.roboto_mono, FontWeight.Normal)
 )
 
+val EditorialSerifFontFamily = FontFamily.Serif
+val SystemDefaultFontFamily = FontFamily.Default
+
 // Compact tabular numeric style for index chips, badges, and counters
 val TabularIndexTextStyle = TextStyle(
     fontFamily = JetBrainsMonoFontFamily,
@@ -42,83 +45,106 @@ val TabularIndexTextStyle = TextStyle(
     fontFeatureSettings = "tnum"
 )
 
-// Material 3 Typography configured with Plus Jakarta Sans display/titles and Inter body/labels
-val Typography = Typography(
-    headlineLarge = TextStyle(
-        fontFamily = PlusJakartaFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 28.sp,
-        lineHeight = 34.sp,
-        letterSpacing = (-0.25).sp
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = PlusJakartaFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 24.sp,
-        lineHeight = 30.sp,
-        letterSpacing = (-0.2).sp
-    ),
-    titleLarge = TextStyle(
-        fontFamily = PlusJakartaFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 20.sp,
-        lineHeight = 26.sp,
-        letterSpacing = (-0.15).sp
-    ),
-    titleMedium = TextStyle(
-        fontFamily = PlusJakartaFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 17.sp,
-        lineHeight = 23.sp,
-        letterSpacing = (-0.05).sp
-    ),
-    titleSmall = TextStyle(
-        fontFamily = PlusJakartaFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 15.sp,
-        lineHeight = 21.sp,
-        letterSpacing = 0.sp
-    ),
-    bodyLarge = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 15.5.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.1.sp
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 21.sp,
-        letterSpacing = 0.15.sp
-    ),
-    bodySmall = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 12.5.sp,
-        lineHeight = 18.sp,
-        letterSpacing = 0.2.sp
-    ),
-    labelLarge = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 13.5.sp,
-        lineHeight = 19.sp,
-        letterSpacing = 0.1.sp
-    ),
-    labelMedium = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.25.sp
-    ),
-    labelSmall = TextStyle(
-        fontFamily = InterFontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 14.sp,
-        letterSpacing = 0.35.sp
+fun resolveTypography(
+    fontChoice: com.example.data.AppFontChoice = com.example.data.AppFontChoice.INTER,
+    profile: com.example.data.AppearanceProfile = com.example.data.AppearanceProfile.MINIMAL,
+    distractionFreeReading: Boolean = false
+): Typography {
+    val headingFamily = when (fontChoice) {
+        com.example.data.AppFontChoice.INTER -> InterFontFamily
+        com.example.data.AppFontChoice.PLUS_JAKARTA -> PlusJakartaFontFamily
+        com.example.data.AppFontChoice.SERIF -> EditorialSerifFontFamily
+        com.example.data.AppFontChoice.MONO -> JetBrainsMonoFontFamily
+        com.example.data.AppFontChoice.SYSTEM -> SystemDefaultFontFamily
+    }
+    val bodyFamily = when (fontChoice) {
+        com.example.data.AppFontChoice.INTER -> InterFontFamily
+        com.example.data.AppFontChoice.PLUS_JAKARTA -> InterFontFamily
+        com.example.data.AppFontChoice.SERIF -> EditorialSerifFontFamily
+        com.example.data.AppFontChoice.MONO -> JetBrainsMonoFontFamily
+        com.example.data.AppFontChoice.SYSTEM -> SystemDefaultFontFamily
+    }
+    val lineBoost = if (distractionFreeReading || profile == com.example.data.AppearanceProfile.COMFORTABLE) 2f else 0f
+    return Typography(
+        headlineLarge = TextStyle(
+            fontFamily = headingFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 27.sp,
+            lineHeight = (33f + lineBoost).sp,
+            letterSpacing = (-0.3).sp
+        ),
+        headlineMedium = TextStyle(
+            fontFamily = headingFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 23.sp,
+            lineHeight = (29f + lineBoost).sp,
+            letterSpacing = (-0.2).sp
+        ),
+        titleLarge = TextStyle(
+            fontFamily = headingFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 19.sp,
+            lineHeight = (25f + lineBoost).sp,
+            letterSpacing = (-0.15).sp
+        ),
+        titleMedium = TextStyle(
+            fontFamily = headingFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 16.5.sp,
+            lineHeight = (22f + lineBoost).sp,
+            letterSpacing = (-0.05).sp
+        ),
+        titleSmall = TextStyle(
+            fontFamily = headingFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 14.5.sp,
+            lineHeight = (20f + lineBoost).sp,
+            letterSpacing = 0.sp
+        ),
+        bodyLarge = TextStyle(
+            fontFamily = bodyFamily,
+            fontWeight = FontWeight.Normal,
+            fontSize = 15.5.sp,
+            lineHeight = (23f + lineBoost).sp,
+            letterSpacing = 0.05.sp
+        ),
+        bodyMedium = TextStyle(
+            fontFamily = bodyFamily,
+            fontWeight = FontWeight.Normal,
+            fontSize = 14.sp,
+            lineHeight = (20f + lineBoost).sp,
+            letterSpacing = 0.1.sp
+        ),
+        bodySmall = TextStyle(
+            fontFamily = bodyFamily,
+            fontWeight = FontWeight.Normal,
+            fontSize = 12.5.sp,
+            lineHeight = (17.5f + lineBoost * 0.5f).sp,
+            letterSpacing = 0.15.sp
+        ),
+        labelLarge = TextStyle(
+            fontFamily = bodyFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 13.5.sp,
+            lineHeight = 19.sp,
+            letterSpacing = 0.1.sp
+        ),
+        labelMedium = TextStyle(
+            fontFamily = bodyFamily,
+            fontWeight = FontWeight.Medium,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            letterSpacing = 0.2.sp
+        ),
+        labelSmall = TextStyle(
+            fontFamily = bodyFamily,
+            fontWeight = FontWeight.Medium,
+            fontSize = 11.sp,
+            lineHeight = 14.sp,
+            letterSpacing = 0.3.sp
+        )
     )
-)
+}
+
+// [DEPRECATED 2026-12-01] Reason: Default static Typography used Plus Jakarta display; replaced with dynamic Inter-default resolveTypography(). Retained as default fallback.
+val Typography = resolveTypography()

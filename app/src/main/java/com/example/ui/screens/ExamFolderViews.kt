@@ -732,6 +732,7 @@ fun PaperExamCard(
     onDelete: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showCategoryMenu by remember { mutableStateOf(false) }
     val effectiveCategory = remember(paper.manualCategory, paper.title, paper.subject, paper.topic, paper.setNumber, paper.questionCount) {
@@ -742,12 +743,12 @@ fun PaperExamCard(
     val totalMarksLabel = if (totalMarksVal % 1.0 == 0.0) totalMarksVal.toInt().toString() else String.format(Locale.US, "%.2f", totalMarksVal)
 
     Card(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(tokens.cardRadius),
         colors = CardDefaults.cardColors(
             containerColor = if (isSelected) colors.teal.copy(alpha = 0.06f) else colors.surface
         ),
         border = BorderStroke(
-            if (isSelected) 1.8.dp else if (isActive) 1.5.dp else 0.8.dp,
+            if (isSelected) 1.8.dp else if (isActive) 1.5.dp else tokens.cardBorderWidth.coerceAtLeast(0.8.dp),
             if (isSelected) colors.teal else if (isActive) colors.teal else colors.border
         ),
         modifier = Modifier
@@ -756,12 +757,12 @@ fun PaperExamCard(
                 if (isSelectionMode) Modifier.clickable { onToggleSelect() } else Modifier
             )
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            // Row 1: Badges & Status (FlowRow keeps action icons visible at high font scale)
+        Column(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)) {
+            // Row 1: Compact primary identifiers + trailing action icons (prevents badge clipping)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
                     modifier = Modifier
@@ -840,61 +841,6 @@ fun PaperExamCard(
                             }
                         }
                     }
-
-                    // Subject Tag
-                    if (paper.subject.isNotBlank()) {
-                        Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = colors.infoBadgeBg,
-                            border = BorderStroke(0.5.dp, colors.teal.copy(alpha = 0.25f))
-                        ) {
-                            Text(
-                                text = FolderPathHelper.formatDisplayPath(paper.subject).substringAfterLast(">").trim(),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = colors.infoBadgeText,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
-                    }
-
-                    // Attempt Status Chip
-                    if (isCompleted) {
-                        Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = colors.badgeSuccessBg,
-                            border = BorderStroke(0.6.dp, colors.green.copy(alpha = 0.6f))
-                        ) {
-                            val scoreStr = attemptScore?.let { String.format(Locale.US, "%.2f", it) }
-                            Text(
-                                text = if (scoreStr != null) "✓ Completed ($scoreStr pts)" else "✓ Completed",
-                                fontSize = 9.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = colors.badgeSuccessText,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
-                            )
-                        }
-                    } else if (isInProgress) {
-                        Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = colors.badgeWarningBg,
-                            border = BorderStroke(0.6.dp, colors.amber.copy(alpha = 0.6f))
-                        ) {
-                            Text(
-                                text = "⏳ In Progress",
-                                fontSize = 9.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = colors.badgeWarningText,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
-                            )
-                        }
-                    }
                 }
 
                 if (!isSelectionMode) {
@@ -922,6 +868,71 @@ fun PaperExamCard(
                                 contentDescription = "Delete Paper",
                                 tint = colors.red,
                                 modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Dedicated full-width scrollable badge strip for subject & attempt status (eliminates clipping)
+            if (paper.subject.isNotBlank() || isCompleted || isInProgress) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (paper.subject.isNotBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(4.dp),
+                            color = colors.infoBadgeBg,
+                            border = BorderStroke(0.5.dp, colors.teal.copy(alpha = 0.25f))
+                        ) {
+                            Text(
+                                text = FolderPathHelper.formatDisplayPath(paper.subject).substringAfterLast(">").trim(),
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.infoBadgeText,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+
+                    if (isCompleted) {
+                        Surface(
+                            shape = RoundedCornerShape(4.dp),
+                            color = colors.badgeSuccessBg,
+                            border = BorderStroke(0.6.dp, colors.green.copy(alpha = 0.6f))
+                        ) {
+                            val scoreStr = attemptScore?.let { String.format(Locale.US, "%.2f", it) }
+                            Text(
+                                text = if (scoreStr != null) "✓ Completed ($scoreStr pts)" else "✓ Completed",
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.badgeSuccessText,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    } else if (isInProgress) {
+                        Surface(
+                            shape = RoundedCornerShape(4.dp),
+                            color = colors.badgeWarningBg,
+                            border = BorderStroke(0.6.dp, colors.amber.copy(alpha = 0.6f))
+                        ) {
+                            Text(
+                                text = "⏳ In Progress",
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.badgeWarningText,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
                     }
@@ -1008,10 +1019,16 @@ fun PaperExamCard(
                     isInProgress -> colors.amber
                     else -> colors.primaryButtonBg
                 }
-                val primaryBtnContent = if (isCompleted || isInProgress) Color.White else colors.primaryButtonText
+                // [DEPRECATED 2026-12-01] Reason: Fixed Color.White text failed contrast against bright dark-mode green (#34D399) and amber (#FBBF24). Replaced with luminance-aware contrastOn(). Restore if: fixed white button text is preferred.
+                // val primaryBtnContent = if (isCompleted || isInProgress) Color.White else colors.primaryButtonText
+                val primaryBtnContent = if (isCompleted || isInProgress) {
+                    com.example.ui.theme.contrastOn(primaryBtnContainer, darkContent = Color(0xFF0F172A), lightContent = Color.White)
+                } else {
+                    colors.primaryButtonText
+                }
                 Button(
                     onClick = onTakeTest,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = primaryBtnContainer,
                         contentColor = primaryBtnContent

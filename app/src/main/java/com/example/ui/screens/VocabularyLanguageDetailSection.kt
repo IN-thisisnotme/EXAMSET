@@ -209,11 +209,13 @@ internal fun VocabularyLanguageFolderView(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
+                    // [DEPRECATED 2026-12-01] Reason: Redundant prefix caused awkward 2-line wrap ("315 Unique\nWords") in header. Restore if: full breadcrumb prefix is preferred.
+                    // text = "Vocabulary Hub / $language • ${compiledMixed.virtualDeck.entries.size} Unique Words",
                     Text(
-                        text = "Vocabulary Hub / $language • ${compiledMixed.virtualDeck.entries.size} Unique Words",
+                        text = "${compiledMixed.virtualDeck.entries.size} words • Vocabulary Hub",
                         fontSize = 11.5.sp,
                         color = colors.inkMuted,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }

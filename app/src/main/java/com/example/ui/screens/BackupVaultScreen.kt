@@ -485,7 +485,10 @@ fun BackupVaultCenterSection(
                         Button(
                             onClick = { viewModel.createLocalVaultSnapshot() },
                             shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.teal,
+                                contentColor = com.example.ui.theme.contrastOn(colors.teal)
+                            ),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
@@ -499,7 +502,10 @@ fun BackupVaultCenterSection(
                         Button(
                             onClick = { exportVaultLauncher.launch(VaultArchiveEngine.defaultVaultFileName()) },
                             shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = colors.tealDark, contentColor = Color.White),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.tealDark,
+                                contentColor = com.example.ui.theme.contrastOn(colors.tealDark)
+                            ),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .heightIn(min = 48.dp)

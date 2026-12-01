@@ -371,72 +371,94 @@ internal fun WordOfTheDayCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(
+                val wotdLevel = VocabularyLevel.fromCode(entry.levelCode)
+                    .takeUnless { it == VocabularyLevel.MIXED }
+                    ?: VocabularyLevel.INTERMEDIATE
+                Surface(
                     onClick = onOpenSourceLevel,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                    shape = RoundedCornerShape(8.dp),
+                    color = colors.tealLight.copy(alpha = 0.7f),
+                    border = BorderStroke(0.75.dp, colors.teal.copy(alpha = 0.35f)),
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .testTag("vocab_wotd_open_deck_button")
                 ) {
-                    val wotdLevel = VocabularyLevel.fromCode(entry.levelCode)
-                        .takeUnless { it == VocabularyLevel.MIXED }
-                        ?: VocabularyLevel.INTERMEDIATE
-                    Icon(Icons.Default.Folder, contentDescription = null, tint = colors.teal, modifier = Modifier.size(15.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "Open ${wotdLevel.displayTitleForLanguage(state.language, entry.customLevelLabel)}",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.tealDark,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                    ) {
+                        Icon(Icons.Default.Folder, contentDescription = null, tint = colors.tealDark, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = "Open ${wotdLevel.displayTitleForLanguage(state.language, entry.customLevelLabel)}",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.tealDark,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                 }
 
-                TextButton(
+                Surface(
                     onClick = onPracticeMixed,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                    shape = RoundedCornerShape(8.dp),
+                    color = colors.badgeWarningBg,
+                    border = BorderStroke(0.75.dp, colors.amber.copy(alpha = 0.45f)),
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .testTag("vocab_wotd_practice_mixed_button")
                 ) {
-                    Icon(Icons.Default.Psychology, contentDescription = null, tint = colors.amber, modifier = Modifier.size(15.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "Practice Mixed",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.amber,
-                        maxLines = 1,
-                        softWrap = false
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                    ) {
+                        Icon(Icons.Default.Psychology, contentDescription = null, tint = colors.badgeWarningText, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = "Practice Mixed",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.badgeWarningText,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
                 }
 
-                TextButton(
+                Surface(
                     onClick = { expanded = !expanded },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                    shape = RoundedCornerShape(8.dp),
+                    color = colors.surfaceVariant.copy(alpha = 0.75f),
+                    border = BorderStroke(0.75.dp, colors.border),
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
-                    Text(
-                        text = if (expanded) "Hide Details" else "Examples & Synonyms",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.inkMuted,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                    Spacer(modifier = Modifier.width(2.dp))
-                    Icon(
-                        imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                        contentDescription = if (expanded) "Collapse" else "Expand",
-                        tint = colors.inkMuted,
-                        modifier = Modifier.size(16.dp)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = if (expanded) "Hide Details" else "Examples & Synonyms",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.inkBold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Icon(
+                            imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = if (expanded) "Collapse" else "Expand",
+                            tint = colors.inkMuted,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
+
+                Spacer(modifier = Modifier.width(4.dp))
             }
         }
     }
@@ -587,7 +609,10 @@ internal fun WordOfTheDayHistoryDialog(
         confirmButton = {
             Button(
                 onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.teal,
+                    contentColor = com.example.ui.theme.contrastOn(colors.teal)
+                ),
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
                 Text("Close")

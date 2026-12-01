@@ -142,6 +142,160 @@ enum class ColorSchemePreset(
     }
 }
 
+enum class AppearanceProfile(
+    val title: String,
+    val subtitle: String
+) {
+    MINIMAL(
+        title = "Minimal",
+        subtitle = "Clean hairline surfaces, calm Inter typography, zero clutter"
+    ),
+    PROFESSIONAL(
+        title = "Professional",
+        subtitle = "Structured hierarchy, subtle elevation, balanced clarity"
+    ),
+    ADVANCED(
+        title = "Advanced",
+        subtitle = "High information density, compact spacing & side rail priority"
+    ),
+    COMFORTABLE(
+        title = "Comfortable",
+        subtitle = "Generous cushions, softer corners & relaxed reading rhythm"
+    );
+
+    companion object {
+        fun fromString(value: String?): AppearanceProfile =
+            entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: MINIMAL
+    }
+}
+
+enum class AppFontChoice(
+    val title: String,
+    val subtitle: String
+) {
+    INTER("Inter (Default)", "Crisp modern sans-serif engineered for screens"),
+    PLUS_JAKARTA("Plus Jakarta", "Warm geometric headings paired with Inter body"),
+    SERIF("Editorial Serif", "Book-like serif rhythm for long-form reading"),
+    MONO("JetBrains Mono", "Technical tabular cadence for code & formulas"),
+    SYSTEM("System Default", "Device native sans-serif typeface");
+
+    companion object {
+        fun fromString(value: String?): AppFontChoice =
+            entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: INTER
+    }
+}
+
+enum class ContentDensity(val title: String) {
+    COMPACT("Compact"),
+    BALANCED("Balanced"),
+    COMFORTABLE("Comfortable");
+
+    companion object {
+        fun fromString(value: String?): ContentDensity =
+            entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: BALANCED
+    }
+}
+
+enum class CardSurfaceStyle(val title: String) {
+    OUTLINED("Crisp Hairline"),
+    ELEVATED("Subtle Shadow"),
+    TONAL("Soft Tonal");
+
+    companion object {
+        fun fromString(value: String?): CardSurfaceStyle =
+            entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: OUTLINED
+    }
+}
+
+enum class CornerRadiusPreset(val title: String) {
+    SHARP("Crisp (8dp)"),
+    BALANCED("Balanced (12dp)"),
+    ROUNDED("Soft (16dp)");
+
+    companion object {
+        fun fromString(value: String?): CornerRadiusPreset =
+            entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: BALANCED
+    }
+}
+
+enum class NavigationLayoutPreference(val title: String, val subtitle: String) {
+    AUTO("Adaptive", "Bottom bar on phones, Rail on landscape & tablets"),
+    BOTTOM_BAR("Bottom Bar", "Always prefer bottom navigation bar"),
+    NAVIGATION_RAIL("Side Rail", "Always prefer compact side navigation rail");
+
+    companion object {
+        fun fromString(value: String?): NavigationLayoutPreference =
+            entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: AUTO
+    }
+}
+
+enum class AnimationIntensity(val title: String) {
+    STANDARD("Smooth"),
+    SUBTLE("Subtle"),
+    REDUCED("Reduced Motion");
+
+    companion object {
+        fun fromString(value: String?): AnimationIntensity =
+            entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: STANDARD
+    }
+}
+
+data class AppearanceSettings(
+    val profile: AppearanceProfile = AppearanceProfile.MINIMAL,
+    val fontChoice: AppFontChoice = AppFontChoice.INTER,
+    val density: ContentDensity = ContentDensity.BALANCED,
+    val cardStyle: CardSurfaceStyle = CardSurfaceStyle.OUTLINED,
+    val cornerRadius: CornerRadiusPreset = CornerRadiusPreset.BALANCED,
+    val navigationLayout: NavigationLayoutPreference = NavigationLayoutPreference.AUTO,
+    val animationIntensity: AnimationIntensity = AnimationIntensity.STANDARD,
+    val distractionFreeReading: Boolean = false
+) {
+    companion object {
+        fun defaultsFor(profile: AppearanceProfile): AppearanceSettings = when (profile) {
+            AppearanceProfile.MINIMAL -> AppearanceSettings(
+                profile = AppearanceProfile.MINIMAL,
+                fontChoice = AppFontChoice.INTER,
+                density = ContentDensity.BALANCED,
+                cardStyle = CardSurfaceStyle.OUTLINED,
+                cornerRadius = CornerRadiusPreset.BALANCED,
+                navigationLayout = NavigationLayoutPreference.AUTO,
+                animationIntensity = AnimationIntensity.SUBTLE,
+                distractionFreeReading = false
+            )
+            AppearanceProfile.PROFESSIONAL -> AppearanceSettings(
+                profile = AppearanceProfile.PROFESSIONAL,
+                fontChoice = AppFontChoice.PLUS_JAKARTA,
+                density = ContentDensity.BALANCED,
+                cardStyle = CardSurfaceStyle.ELEVATED,
+                cornerRadius = CornerRadiusPreset.SHARP,
+                navigationLayout = NavigationLayoutPreference.AUTO,
+                animationIntensity = AnimationIntensity.STANDARD,
+                distractionFreeReading = false
+            )
+            AppearanceProfile.ADVANCED -> AppearanceSettings(
+                profile = AppearanceProfile.ADVANCED,
+                fontChoice = AppFontChoice.INTER,
+                density = ContentDensity.COMPACT,
+                cardStyle = CardSurfaceStyle.OUTLINED,
+                cornerRadius = CornerRadiusPreset.SHARP,
+                navigationLayout = NavigationLayoutPreference.AUTO,
+                animationIntensity = AnimationIntensity.REDUCED,
+                distractionFreeReading = false
+            )
+            AppearanceProfile.COMFORTABLE -> AppearanceSettings(
+                profile = AppearanceProfile.COMFORTABLE,
+                fontChoice = AppFontChoice.INTER,
+                density = ContentDensity.COMFORTABLE,
+                cardStyle = CardSurfaceStyle.TONAL,
+                cornerRadius = CornerRadiusPreset.ROUNDED,
+                navigationLayout = NavigationLayoutPreference.AUTO,
+                animationIntensity = AnimationIntensity.STANDARD,
+                distractionFreeReading = true
+            )
+        }
+    }
+}
+
 class ThemePreferences(context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences("examset_theme_prefs", Context.MODE_PRIVATE)
 
@@ -163,8 +317,44 @@ class ThemePreferences(context: Context) {
         prefs.edit().putString(KEY_COLOR_SCHEME_PRESET, preset.name).apply()
     }
 
+    fun getAppearanceSettings(): AppearanceSettings {
+        val profile = AppearanceProfile.fromString(prefs.getString(KEY_PROFILE, AppearanceProfile.MINIMAL.name))
+        val base = AppearanceSettings.defaultsFor(profile)
+        return AppearanceSettings(
+            profile = profile,
+            fontChoice = AppFontChoice.fromString(prefs.getString(KEY_FONT_CHOICE, base.fontChoice.name)),
+            density = ContentDensity.fromString(prefs.getString(KEY_DENSITY, base.density.name)),
+            cardStyle = CardSurfaceStyle.fromString(prefs.getString(KEY_CARD_STYLE, base.cardStyle.name)),
+            cornerRadius = CornerRadiusPreset.fromString(prefs.getString(KEY_CORNER_RADIUS, base.cornerRadius.name)),
+            navigationLayout = NavigationLayoutPreference.fromString(prefs.getString(KEY_NAV_LAYOUT, base.navigationLayout.name)),
+            animationIntensity = AnimationIntensity.fromString(prefs.getString(KEY_ANIMATION_INTENSITY, base.animationIntensity.name)),
+            distractionFreeReading = prefs.getBoolean(KEY_DISTRACTION_FREE, base.distractionFreeReading)
+        )
+    }
+
+    fun setAppearanceSettings(settings: AppearanceSettings) {
+        prefs.edit()
+            .putString(KEY_PROFILE, settings.profile.name)
+            .putString(KEY_FONT_CHOICE, settings.fontChoice.name)
+            .putString(KEY_DENSITY, settings.density.name)
+            .putString(KEY_CARD_STYLE, settings.cardStyle.name)
+            .putString(KEY_CORNER_RADIUS, settings.cornerRadius.name)
+            .putString(KEY_NAV_LAYOUT, settings.navigationLayout.name)
+            .putString(KEY_ANIMATION_INTENSITY, settings.animationIntensity.name)
+            .putBoolean(KEY_DISTRACTION_FREE, settings.distractionFreeReading)
+            .apply()
+    }
+
     companion object {
         private const val KEY_THEME_MODE = "key_theme_mode"
         private const val KEY_COLOR_SCHEME_PRESET = "key_color_scheme_preset"
+        private const val KEY_PROFILE = "key_appearance_profile"
+        private const val KEY_FONT_CHOICE = "key_font_choice"
+        private const val KEY_DENSITY = "key_content_density"
+        private const val KEY_CARD_STYLE = "key_card_style"
+        private const val KEY_CORNER_RADIUS = "key_corner_radius"
+        private const val KEY_NAV_LAYOUT = "key_navigation_layout"
+        private const val KEY_ANIMATION_INTENSITY = "key_animation_intensity"
+        private const val KEY_DISTRACTION_FREE = "key_distraction_free_reading"
     }
 }

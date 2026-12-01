@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
@@ -61,6 +62,7 @@ internal fun HomeStudioDrawerSheet(
     savedPapersCount: Int,
     foldersCount: Int,
     colorSchemeTitle: String,
+    appearanceProfileTitle: String = "Minimal",
     fontScaleShortTitle: String,
     selectedTab: Int,
     pendingTodoCount: Int,
@@ -83,22 +85,24 @@ internal fun HomeStudioDrawerSheet(
     onOpenAppGuide: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val drawerTopInset = rememberStableSafeDrawingTopDp()
     val drawerBottomInset = rememberStableSafeDrawingBottomDp()
-    // [DEPRECATED 2026-12-01] Reason: .safeDrawingPadding() inside ModalDrawerSheet allowed the drawer Surface to extend up and cover the status bar. Applied top/bottom clearance outside ModalDrawerSheet so the drawer opens cleanly below the status bar. Restore if: full-bleed status-bar-covering drawer is desired.
+    // [DEPRECATED 2026-12-01] Reason: Outer .padding(top = ..., bottom = ...) floated the drawer box mid-screen; applying safe-area insets inside the scrollable column anchors the drawer cleanly edge-to-edge vertically. Restore if: floating inset card drawer is desired.
     ModalDrawerSheet(
         drawerContainerColor = colors.surface,
         drawerContentColor = colors.inkBold,
-        drawerShape = RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp),
+        drawerShape = RoundedCornerShape(topEnd = tokens.dialogRadius, bottomEnd = tokens.dialogRadius),
         windowInsets = WindowInsets(0, 0, 0, 0),
         modifier = Modifier
-            .padding(top = drawerTopInset, bottom = drawerBottomInset)
-            .widthIn(max = 310.dp)
+            .fillMaxHeight()
+            .widthIn(max = 320.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))
+                .padding(top = drawerTopInset, bottom = drawerBottomInset)
                 .verticalScroll(rememberScrollState())
                 .padding(vertical = 12.dp)
         ) {
@@ -111,14 +115,14 @@ internal fun HomeStudioDrawerSheet(
             ) {
                 Surface(
                     modifier = Modifier.size(40.dp),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     color = colors.teal
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.MenuBook,
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = com.example.ui.theme.contrastOn(colors.teal),
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -142,7 +146,7 @@ internal fun HomeStudioDrawerSheet(
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = colors.border)
 
             Text(
-                text = "PREFERENCES & SCAN",
+                text = "APPEARANCE & SCAN",
                 fontSize = 10.5.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.8.sp,
@@ -171,7 +175,10 @@ internal fun HomeStudioDrawerSheet(
                     Switch(
                         checked = colors.isDark,
                         onCheckedChange = { onToggleThemeMode() },
-                        colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = colors.teal)
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = com.example.ui.theme.contrastOn(colors.teal),
+                            checkedTrackColor = colors.teal
+                        )
                     )
                 },
                 selected = false,
@@ -181,15 +188,24 @@ internal fun HomeStudioDrawerSheet(
             )
 
             NavigationDrawerItem(
-                label = { Text("Color Palette & Theme", fontWeight = FontWeight.Medium) },
+                label = { Text("Appearance & Profile", fontWeight = FontWeight.Medium) },
                 icon = { Icon(Icons.Default.Palette, contentDescription = null, tint = colors.teal) },
                 badge = {
-                    Text(
-                        text = colorSchemeTitle,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.teal
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(tokens.pillRadius),
+                        color = colors.tealLight,
+                        border = androidx.compose.foundation.BorderStroke(0.6.dp, colors.border)
+                    ) {
+                        Text(
+                            text = "$appearanceProfileTitle • $colorSchemeTitle",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.tealDark,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
                 },
                 selected = false,
                 onClick = {
@@ -207,6 +223,7 @@ internal fun HomeStudioDrawerSheet(
                     Text(
                         text = fontScaleShortTitle,
                         fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
                         color = colors.inkMuted
                     )
                 },
@@ -225,7 +242,7 @@ internal fun HomeStudioDrawerSheet(
                     Icon(
                         Icons.Default.DocumentScanner,
                         contentDescription = null,
-                        tint = if (colors.isDark) Color(0xFFF472B6) else Color(0xFFBE185D)
+                        tint = colors.teal
                     )
                 },
                 selected = false,

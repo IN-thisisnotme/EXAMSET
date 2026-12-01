@@ -199,7 +199,7 @@ fun FontSizeSelectorDialog(
                                         Icon(
                                             imageVector = Icons.Default.Check,
                                             contentDescription = "Selected",
-                                            tint = colors.surface,
+                                            tint = com.example.ui.theme.contrastOn(colors.teal),
                                             modifier = Modifier.size(16.dp)
                                         )
                                     }
@@ -293,7 +293,7 @@ fun FontSizeSelectorDialog(
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colors.teal,
-                            contentColor = colors.surface
+                            contentColor = com.example.ui.theme.contrastOn(colors.teal)
                         )
                     ) {
                         Text(

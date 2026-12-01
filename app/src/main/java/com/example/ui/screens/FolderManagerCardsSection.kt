@@ -584,7 +584,7 @@ internal fun TestSeriesHorizontalCard(
                                 text = "ACTIVE",
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White,
+                                color = com.example.ui.theme.contrastOn(colors.tealDark),
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }

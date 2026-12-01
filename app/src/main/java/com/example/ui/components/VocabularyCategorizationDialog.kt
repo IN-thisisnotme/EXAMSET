@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -265,217 +267,230 @@ fun VocabularyCategorizationDialog(
             }
         }
 
-        val stableTopInset = rememberStableSafeDrawingTopDp()
-        val stableBottomInset = rememberStableSafeDrawingBottomDp()
-        // [DEPRECATED 2026-12-01] Reason: Raw .statusBarsPadding()/.navigationBarsPadding() drops inside Dialog on HyperOS; replaced with stable decorView inset floor. Restore if: reverting to raw statusBarsPadding.
-        Surface(
-            color = colors.background,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = stableTopInset, bottom = stableBottomInset)
-                .testTag("vocab_categorization_dialog")
-        ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                // Header
-                Surface(color = colors.surface, shadowElevation = 1.dp) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val isLandscape = maxWidth > maxHeight
+            val isCompactLandscape = maxWidth >= 600.dp && maxHeight < 500.dp
+            val stableTopInset = rememberStableSafeDrawingTopDp(isLandscape = isLandscape)
+            val stableBottomInset = rememberStableSafeDrawingBottomDp(isLandscape = isLandscape)
+            // [DEPRECATED 2026-12-01] Reason: Outer Surface.padding(top = stableTopInset) left a transparent status-bar strip bleeding underlying Vocabulary Hub text. Moved top inset inside header Surface. Restore if: reverting to padded outer Surface.
+            Surface(
+                color = colors.background,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag("vocab_categorization_dialog")
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(bottom = stableBottomInset)
+                ) {
+                    // Header (extends opaque surface color cleanly behind status bar)
+                    Surface(color = colors.surface, shadowElevation = 1.dp) {
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 8.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(top = stableTopInset)
                         ) {
-                            IconButton(
-                                onClick = {
-                                    if (wizardStep == 1 && activeTab == 0) wizardStep = 0 else onDismiss()
-                                },
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("vocab_cat_back_button")
-                            ) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = colors.inkBold)
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = if (subcatBatch != null) {
-                                        "AI Sub-categorize • ${subcatBatch.parentNode.folder.name}"
-                                    } else {
-                                        "$language • AI Topic Organizer"
-                                    },
-                                    fontSize = 16.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = colors.inkBold,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = if (subcatBatch != null) {
-                                        "Parent: ${subcatBatch.parentNode.breadcrumbDisplay} • ${subcatBatch.totalCandidateWords} candidate(s)"
-                                    } else {
-                                        val s = generalBatch?.stats
-                                        "${s?.categorizedWords ?: 0}/${s?.totalUniqueWords ?: 0} categorized • ${s?.remainingEligibleWords ?: 0} queued"
-                                    },
-                                    fontSize = 11.5.sp,
-                                    color = colors.inkMuted,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-
-                        if (subcatBatch == null) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                listOf(
-                                    0 to "AI Organizer",
-                                    1 to "Discarded (${languageExclusions.size})"
-                                ).forEach { (idx, label) ->
-                                    val selected = activeTab == idx
-                                    Surface(
-                                        onClick = { activeTab = idx },
-                                        shape = RoundedCornerShape(9.dp),
-                                        color = if (selected) colors.tealLight else colors.surfaceVariant.copy(alpha = 0.55f),
-                                        border = BorderStroke(if (selected) 1.1.dp else 0.7.dp, if (selected) colors.teal else colors.border),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 48.dp)
-                                            .testTag("vocab_cat_tab_$idx")
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
-                                            Text(
-                                                text = label,
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = if (selected) colors.tealDark else colors.inkBold,
-                                                maxLines = 1,
-                                                softWrap = false
-                                            )
+                                IconButton(
+                                    onClick = {
+                                        if (wizardStep == 1 && activeTab == 0) wizardStep = 0 else onDismiss()
+                                    },
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("vocab_cat_back_button")
+                                ) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = colors.inkBold)
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = if (subcatBatch != null) {
+                                            "AI Sub-categorize • ${subcatBatch.parentNode.folder.name}"
+                                        } else {
+                                            "$language • AI Topic Organizer"
+                                        },
+                                        fontSize = 16.5.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = colors.inkBold,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = if (subcatBatch != null) {
+                                            "Parent: ${subcatBatch.parentNode.breadcrumbDisplay} • ${subcatBatch.totalCandidateWords} candidate(s)"
+                                        } else {
+                                            val s = generalBatch?.stats
+                                            "${s?.categorizedWords ?: 0}/${s?.totalUniqueWords ?: 0} categorized • ${s?.remainingEligibleWords ?: 0} queued"
+                                        },
+                                        fontSize = 11.5.sp,
+                                        color = colors.inkMuted,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
+                            if (subcatBatch == null) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    listOf(
+                                        0 to "AI Organizer",
+                                        1 to "Discarded (${languageExclusions.size})"
+                                    ).forEach { (idx, label) ->
+                                        val selected = activeTab == idx
+                                        Surface(
+                                            onClick = { activeTab = idx },
+                                            shape = RoundedCornerShape(9.dp),
+                                            color = if (selected) colors.teal else colors.surfaceVariant.copy(alpha = 0.55f),
+                                            border = BorderStroke(if (selected) 1.2.dp else 0.7.dp, if (selected) colors.teal else colors.border),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 48.dp)
+                                                .testTag("vocab_cat_tab_$idx")
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+                                                Text(
+                                                    text = label,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (selected) com.example.ui.theme.contrastOn(colors.teal) else colors.inkMuted,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
                     }
-                }
 
-                if (activeTab == 1 && subcatBatch == null) {
-                    VocabularyDiscardLockPanel(
-                        language = language,
-                        exclusions = languageExclusions,
-                        languageDecks = languageDecks,
-                        approvedRecheckEntryIds = approvedRecheckEntryIds,
-                        colors = colors,
-                        onUnlockRecheckForEntries = { entryIds ->
-                            onUnlockRecheckForEntries(entryIds)
-                            activeTab = 0
-                            wizardStep = 0
-                            promptCopiedBanner = false
-                            clearReviewState()
-                            lastApplyOutcome = null
-                        },
-                        onRemoveExclusion = onRemoveExclusion,
-                        onClearAllForLanguage = onClearAllLanguageExclusions,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(16.dp)
-                    )
-                } else {
-                    // 3-Step Guided Stepper Bar (horizontally scrollable for large font scales)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        val steps = listOf(
-                            0 to "1. Prompt",
-                            1 to "2. Review Diff",
-                            2 to "3. Applied ✓"
+                    if (activeTab == 1 && subcatBatch == null) {
+                        VocabularyDiscardLockPanel(
+                            language = language,
+                            exclusions = languageExclusions,
+                            languageDecks = languageDecks,
+                            approvedRecheckEntryIds = approvedRecheckEntryIds,
+                            colors = colors,
+                            onUnlockRecheckForEntries = { entryIds ->
+                                onUnlockRecheckForEntries(entryIds)
+                                activeTab = 0
+                                wizardStep = 0
+                                promptCopiedBanner = false
+                                clearReviewState()
+                                lastApplyOutcome = null
+                            },
+                            onRemoveExclusion = onRemoveExclusion,
+                            onClearAllForLanguage = onClearAllLanguageExclusions,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(16.dp)
                         )
-                        steps.forEach { (stepIdx, label) ->
-                            val active = wizardStep == stepIdx
-                            val completed = stepIdx < wizardStep || (stepIdx == 2 && lastApplyOutcome != null)
-                            val enabled = stepIdx != 2 || lastApplyOutcome != null
-                            Surface(
-                                onClick = {
-                                    if (enabled) wizardStep = stepIdx
-                                },
-                                shape = RoundedCornerShape(9.dp),
-                                color = when {
-                                    active && stepIdx == 2 -> colors.badgeSuccessBg
-                                    active -> colors.primaryButtonBg
-                                    completed -> colors.badgeSuccessBg.copy(alpha = 0.55f)
-                                    else -> colors.surface
-                                },
-                                border = BorderStroke(
-                                    1.dp,
-                                    when {
-                                        active && stepIdx == 2 -> colors.green
+                    } else {
+                        // 3-Step Guided Stepper Bar (horizontally scrollable for large font scales)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            // [DEPRECATED 2026-12-01] Reason: Showing "3. Applied ✓" on Step 1 before any batch was applied implied premature completion. Use "3. Summary" until lastApplyOutcome != null. Restore if: static label is desired.
+                            val steps = listOf(
+                                0 to "1. Prompt",
+                                1 to "2. Review Diff",
+                                2 to if (lastApplyOutcome != null) "3. Applied ✓" else "3. Summary"
+                            )
+                            steps.forEach { (stepIdx, label) ->
+                                val active = wizardStep == stepIdx
+                                val completed = stepIdx < wizardStep || (stepIdx == 2 && lastApplyOutcome != null)
+                                val enabled = stepIdx != 2 || lastApplyOutcome != null
+                                Surface(
+                                    onClick = {
+                                        if (enabled) wizardStep = stepIdx
+                                    },
+                                    shape = RoundedCornerShape(9.dp),
+                                    color = when {
+                                        active && stepIdx == 2 -> colors.badgeSuccessBg
                                         active -> colors.primaryButtonBg
-                                        completed -> colors.green.copy(alpha = 0.5f)
-                                        else -> colors.border
+                                        completed -> colors.badgeSuccessBg.copy(alpha = 0.55f)
+                                        else -> colors.surface
+                                    },
+                                    border = BorderStroke(
+                                        1.dp,
+                                        when {
+                                            active && stepIdx == 2 -> colors.green
+                                            active -> colors.primaryButtonBg
+                                            completed -> colors.green.copy(alpha = 0.5f)
+                                            else -> colors.border
+                                        }
+                                    ),
+                                    modifier = Modifier
+                                        .widthIn(min = 108.dp)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("vocab_cat_step_$stepIdx")
+                                ) {
+                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
+                                        Text(
+                                            text = label,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = when {
+                                                active && stepIdx == 2 -> colors.badgeSuccessText
+                                                active -> colors.primaryButtonText
+                                                completed -> colors.badgeSuccessText
+                                                !enabled -> colors.inkMuted
+                                                else -> colors.inkBold
+                                            },
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
                                     }
-                                ),
-                                modifier = Modifier
-                                    .widthIn(min = 108.dp)
-                                    .heightIn(min = 48.dp)
-                                    .testTag("vocab_cat_step_$stepIdx")
-                            ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
-                                    Text(
-                                        text = label,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = when {
-                                            active && stepIdx == 2 -> colors.badgeSuccessText
-                                            active -> colors.primaryButtonText
-                                            completed -> colors.badgeSuccessText
-                                            !enabled -> colors.inkMuted
-                                            else -> colors.inkBold
-                                        },
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
                                 }
                             }
                         }
-                    }
+                        HorizontalDivider(color = colors.borderLight)
 
-                    when (wizardStep) {
-                        0 -> OrganizerPromptStep(
-                            language = language,
-                            batchEntriesSize = currentBatchEntries.size,
-                            batchWordsPreview = currentBatchEntries.map { it.word },
-                            batchSize = batchSize,
-                            onChangeBatchSize = { batchSize = it },
-                            generalBatchStats = generalBatch?.stats,
-                            skippedExcluded = generalBatch?.skippedExcludedCount ?: 0,
-                            approvedRecheckUsedCount = generalBatch?.approvedRecheckUsedIds?.size ?: 0,
-                            subcatIncludeChildren = includeChildSubfolderWords,
-                            subcatAutoExpanded = subcatBatch?.autoExpandedSubtree == true,
-                            isSubcategorizeMode = subcatBatch != null,
-                            onToggleSubcatIncludeChildren = { includeChildSubfolderWords = it },
-                            existingFoldersCount = if (subcatBatch != null) subcatBatch.existingChildFolders.size else folderTree.allNodesOrdered.size,
-                            consolidationPreview = consolidationPreview,
-                            canConsolidateMicroFolders = onConsolidateMicroFolders != null,
-                            onRequestConsolidate = { showConsolidateConfirm = true },
-                            promptCopiedBanner = promptCopiedBanner,
-                            colors = colors,
-                            onCopyPrompt = {
-                                clipboard.setText(AnnotatedString(compiledPrompt))
-                                promptCopiedBanner = true
-                            },
-                            onProceedToPaste = { wizardStep = 1 },
-                            onDone = onDismiss,
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(horizontal = 16.dp)
-                        )
+                        when (wizardStep) {
+                            0 -> OrganizerPromptStep(
+                                language = language,
+                                batchEntriesSize = currentBatchEntries.size,
+                                batchWordsPreview = currentBatchEntries.map { it.word },
+                                batchSize = batchSize,
+                                onChangeBatchSize = { batchSize = it },
+                                generalBatchStats = generalBatch?.stats,
+                                skippedExcluded = generalBatch?.skippedExcludedCount ?: 0,
+                                approvedRecheckUsedCount = generalBatch?.approvedRecheckUsedIds?.size ?: 0,
+                                subcatIncludeChildren = includeChildSubfolderWords,
+                                subcatAutoExpanded = subcatBatch?.autoExpandedSubtree == true,
+                                isSubcategorizeMode = subcatBatch != null,
+                                isCompactLandscape = isCompactLandscape,
+                                onToggleSubcatIncludeChildren = { includeChildSubfolderWords = it },
+                                existingFoldersCount = if (subcatBatch != null) subcatBatch.existingChildFolders.size else folderTree.allNodesOrdered.size,
+                                consolidationPreview = consolidationPreview,
+                                canConsolidateMicroFolders = onConsolidateMicroFolders != null,
+                                onRequestConsolidate = { showConsolidateConfirm = true },
+                                promptCopiedBanner = promptCopiedBanner,
+                                colors = colors,
+                                onCopyPrompt = {
+                                    clipboard.setText(AnnotatedString(compiledPrompt))
+                                    promptCopiedBanner = true
+                                },
+                                onProceedToPaste = { wizardStep = 1 },
+                                onDone = onDismiss,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                            )
 
                         1 -> OrganizerReviewStep(
                             rawJsonInput = rawJsonInput,
@@ -590,6 +605,7 @@ fun VocabularyCategorizationDialog(
             }
         }
     }
+    }
 
     if (showConsolidateConfirm && onConsolidateMicroFolders != null) {
         val sample = consolidationPreview.items.take(4).joinToString(", ") {
@@ -659,6 +675,7 @@ private fun OrganizerPromptStep(
     subcatIncludeChildren: Boolean,
     subcatAutoExpanded: Boolean,
     isSubcategorizeMode: Boolean,
+    isCompactLandscape: Boolean,
     onToggleSubcatIncludeChildren: (Boolean) -> Unit,
     existingFoldersCount: Int,
     consolidationPreview: MicroFolderConsolidationPreview,
@@ -671,11 +688,16 @@ private fun OrganizerPromptStep(
     onDone: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    LazyColumn(
-        modifier = modifier,
-        contentPadding = PaddingValues(bottom = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .widthIn(max = 760.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            contentPadding = PaddingValues(top = 12.dp, bottom = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
         if (!isSubcategorizeMode && generalBatchStats != null) {
             val total = generalBatchStats.totalUniqueWords.coerceAtLeast(1)
             val pct = ((generalBatchStats.categorizedWords * 100f) / total).toInt().coerceIn(0, 100)
@@ -753,7 +775,7 @@ private fun OrganizerPromptStep(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         listOf(20, 25, 30, 40).forEach { sz ->
                             val selected = batchSize == sz
@@ -764,7 +786,7 @@ private fun OrganizerPromptStep(
                                 border = BorderStroke(if (selected) 1.2.dp else 0.7.dp, if (selected) colors.primaryButtonBg else colors.border),
                                 modifier = Modifier.heightIn(min = 48.dp)
                             ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 14.dp)) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
                                     Text(
                                         text = if (sz == 25) "$sz (Default)" else "$sz words",
                                         fontSize = 12.sp,
@@ -776,6 +798,7 @@ private fun OrganizerPromptStep(
                                 }
                             }
                         }
+                        Spacer(modifier = Modifier.width(4.dp))
                     }
 
                     if (isSubcategorizeMode) {
@@ -946,35 +969,89 @@ private fun OrganizerPromptStep(
                 }
             }
 
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = onCopyPrompt,
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.primaryButtonBg,
-                            contentColor = colors.primaryButtonText
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 50.dp)
-                            .testTag("vocab_cat_copy_prompt_button")
-                    ) {
-                        Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(17.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Copy Categorization Prompt ($batchEntriesSize Words)", fontWeight = FontWeight.Bold)
-                    }
+            if (isCompactLandscape) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = onCopyPrompt,
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.primaryButtonBg,
+                                contentColor = colors.primaryButtonText
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("vocab_cat_copy_prompt_button")
+                        ) {
+                            Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(17.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Copy Categorization Prompt ($batchEntriesSize Words)", fontWeight = FontWeight.Bold)
+                        }
 
-                    OutlinedButton(
-                        onClick = onProceedToPaste,
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, colors.teal),
+                        OutlinedButton(
+                            onClick = onProceedToPaste,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, colors.teal),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("vocab_cat_next_paste_button")
+                        ) {
+                            Text("Next: Paste AI JSON Response →", color = colors.tealDark, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+            }
+        }
+
+        if (batchEntriesSize > 0 && !isCompactLandscape) {
+            Surface(
+                color = colors.surface,
+                shadowElevation = 2.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    HorizontalDivider(color = colors.borderLight)
+                    Column(
                         modifier = Modifier
+                            .widthIn(max = 760.dp)
                             .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("vocab_cat_next_paste_button")
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("Next: Paste AI JSON Response →", color = colors.tealDark, fontWeight = FontWeight.Bold)
+                        Button(
+                            onClick = onCopyPrompt,
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.primaryButtonBg,
+                                contentColor = colors.primaryButtonText
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 50.dp)
+                                .testTag("vocab_cat_copy_prompt_button")
+                        ) {
+                            Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(17.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Copy Categorization Prompt ($batchEntriesSize Words)", fontWeight = FontWeight.Bold)
+                        }
+
+                        OutlinedButton(
+                            onClick = onProceedToPaste,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, colors.teal),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("vocab_cat_next_paste_button")
+                        ) {
+                            Text("Next: Paste AI JSON Response →", color = colors.tealDark, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
@@ -1010,8 +1087,8 @@ private fun OrganizerReviewStep(
     } ?: 0
 
     LazyColumn(
-        modifier = modifier,
-        contentPadding = PaddingValues(bottom = 24.dp),
+        modifier = modifier.imePadding(),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
@@ -1343,7 +1420,7 @@ private fun OrganizerDoneStep(
     val remainingAfterApply = if (isSubcategorizeMode) 0 else generalBatchStats?.remainingEligibleWords ?: 0
     LazyColumn(
         modifier = modifier,
-        contentPadding = PaddingValues(bottom = 24.dp),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {

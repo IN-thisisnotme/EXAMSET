@@ -582,7 +582,9 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                   [
                     { key: 'PROMPT', label: '1. Prompt' },
                     { key: 'REVIEW', label: '2. Review Diff' },
-                    { key: 'DONE', label: '3. Applied ✓' },
+                    // [DEPRECATED 2026-12-01] Reason: Showing "3. Applied ✓" before applying suggested premature completion. Restore if: static label is desired.
+                    // { key: 'DONE', label: '3. Applied ✓' },
+                    { key: 'DONE', label: lastOutcome ? '3. Applied ✓' : '3. Summary' },
                   ] as const
                 ).map((step) => {
                   const active = wizardStep === step.key;

@@ -561,7 +561,10 @@ fun VocabularyTopicFolderSection(
                 Text(
                     buildString {
                         append("Removes topic folder \"${target.breadcrumbDisplay}\"")
-                        if (target.childCount > 0) append(" and its ${target.subFolderIds.size} sub-folder(s)")
+                        if (target.childCount > 0) {
+                            val subLabel = if (target.subFolderIds.size == 1) "1 sub-folder" else "${target.subFolderIds.size} sub-folders"
+                            append(" and its $subLabel")
+                        }
                         append(". All words remain safely stored in their A1–C2 decks with full SM-2 review history.")
                     },
                     fontSize = 13.sp,
@@ -612,7 +615,7 @@ fun VocabularyTopicFolderSection(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Sub-folders with fewer than ${consolidationPreview.minWordsThreshold} words will be merged into their parent Topic folder and preserved as searchable #tags on ${consolidationPreview.totalWordsToRetag} word(s). A1–C2 decks and SM-2 history are never modified.",
+                        text = "Sub-folders with fewer than ${consolidationPreview.minWordsThreshold} words will be merged into their parent Topic folder and preserved as searchable #tags on ${consolidationPreview.totalWordsToRetag} ${if (consolidationPreview.totalWordsToRetag == 1) "word" else "words"}. A1–C2 decks and SM-2 history are never modified.",
                         fontSize = 12.5.sp,
                         lineHeight = 18.sp
                     )
@@ -632,8 +635,9 @@ fun VocabularyTopicFolderSection(
                             }
                         }
                         if (consolidationPreview.items.size > 8) {
+                            val moreCount = consolidationPreview.items.size - 8
                             Text(
-                                text = "…and ${consolidationPreview.items.size - 8} more sub-folder(s)",
+                                text = "…and $moreCount more ${if (moreCount == 1) "sub-folder" else "sub-folders"}",
                                 fontSize = 11.sp,
                                 color = colors.inkMuted
                             )
@@ -739,12 +743,20 @@ private fun TopicFolderNodeRow(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier.size(48.dp)
                 ) {
-                    Icon(
-                        imageVector = if (node.depth == 0) Icons.Default.Folder else Icons.Default.SubdirectoryArrowRight,
-                        contentDescription = null,
-                        tint = colors.tealDark,
-                        modifier = Modifier.size(17.dp)
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = colors.tealLight.copy(alpha = 0.65f),
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (node.depth == 0) Icons.Default.Folder else Icons.Default.SubdirectoryArrowRight,
+                                contentDescription = null,
+                                tint = colors.tealDark,
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
+                    }
                 }
             }
 
@@ -760,12 +772,15 @@ private fun TopicFolderNodeRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+                // [DEPRECATED 2026-12-01] Reason: Replaced mechanical "word(s)"/"sub-folder(s)" with grammatical singular/plural labels. Restore if: static "(s)" strings are desired.
+                val wordUnit = if (node.cumulativeUniqueWords == 1) "word" else "words"
+                val subUnit = if (node.childCount == 1) "sub-folder" else "sub-folders"
                 val countSummary = if (node.childCount > 0 && node.directUniqueWords > 0 && node.directUniqueWords != node.cumulativeUniqueWords) {
                     "${node.directUniqueWords} direct • ${node.cumulativeUniqueWords} total (${node.childCount} sub)"
                 } else if (node.childCount > 0) {
-                    "${node.cumulativeUniqueWords} words • ${node.childCount} sub-folder(s)"
+                    "${node.cumulativeUniqueWords} $wordUnit • ${node.childCount} $subUnit"
                 } else {
-                    "${node.cumulativeUniqueWords} word(s)"
+                    "${node.cumulativeUniqueWords} $wordUnit"
                 }
                 Text(
                     text = countSummary,

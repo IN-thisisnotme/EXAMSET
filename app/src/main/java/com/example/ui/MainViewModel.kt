@@ -22,6 +22,14 @@ import com.example.data.inferDefaultPaperCategory
 import com.example.data.toQuestionPaper
 import com.example.data.SampleData
 import com.example.data.ThemeMode
+import com.example.data.AnimationIntensity
+import com.example.data.AppFontChoice
+import com.example.data.AppearanceProfile
+import com.example.data.AppearanceSettings
+import com.example.data.CardSurfaceStyle
+import com.example.data.ContentDensity
+import com.example.data.CornerRadiusPreset
+import com.example.data.NavigationLayoutPreference
 import com.example.data.ThemePreferences
 import com.example.data.ColorSchemePreset
 import com.example.data.AppFontScaleMode
@@ -216,6 +224,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _colorSchemePreset = MutableStateFlow(themePreferences.getColorSchemePreset())
     val colorSchemePreset: StateFlow<ColorSchemePreset> = _colorSchemePreset.asStateFlow()
 
+    // Centralized Appearance & Personalization settings (profiles, typography, density, layout, motion, reading)
+    private val _appearanceSettings = MutableStateFlow(themePreferences.getAppearanceSettings())
+    val appearanceSettings: StateFlow<AppearanceSettings> = _appearanceSettings.asStateFlow()
+
     // Question card layout style: true for rounded cards, false for borderless exam paper
     private val _isCardBoxed = MutableStateFlow(true)
     val isCardBoxed: StateFlow<Boolean> = _isCardBoxed.asStateFlow()
@@ -405,6 +417,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             knowledgeStudioCoordinator.setFlashcardSrsByNote(data.refreshedFlashcardSrs)
             _themeMode.value = themePreferences.getThemeMode()
             _colorSchemePreset.value = themePreferences.getColorSchemePreset()
+            _appearanceSettings.value = themePreferences.getAppearanceSettings()
             plannerCoordinator.reloadPreferencesAfterRestore()
             _fontScaleMode.value = appPreferences.getFontScaleMode()
             _fontSizeScale.value = appPreferences.getFontSizeScale()
@@ -2847,6 +2860,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _colorSchemePreset.value = preset
         themePreferences.setColorSchemePreset(preset)
     }
+
+    private fun updateAppearanceSettings(transform: (AppearanceSettings) -> AppearanceSettings) {
+        val next = transform(_appearanceSettings.value)
+        _appearanceSettings.value = next
+        themePreferences.setAppearanceSettings(next)
+    }
+
+    fun selectAppearanceProfile(profile: AppearanceProfile) {
+        val next = AppearanceSettings.defaultsFor(profile)
+        _appearanceSettings.value = next
+        themePreferences.setAppearanceSettings(next)
+    }
+
+    fun setAppFontChoice(choice: AppFontChoice) = updateAppearanceSettings { it.copy(fontChoice = choice) }
+    fun setContentDensity(density: ContentDensity) = updateAppearanceSettings { it.copy(density = density) }
+    fun setCardSurfaceStyle(style: CardSurfaceStyle) = updateAppearanceSettings { it.copy(cardStyle = style) }
+    fun setCornerRadiusPreset(preset: CornerRadiusPreset) = updateAppearanceSettings { it.copy(cornerRadius = preset) }
+    fun setNavigationLayoutPreference(pref: NavigationLayoutPreference) = updateAppearanceSettings { it.copy(navigationLayout = pref) }
+    fun setAnimationIntensity(intensity: AnimationIntensity) = updateAppearanceSettings { it.copy(animationIntensity = intensity) }
+    fun setDistractionFreeReading(enabled: Boolean) = updateAppearanceSettings { it.copy(distractionFreeReading = enabled) }
+    fun resetAppearanceToProfile(profile: AppearanceProfile = _appearanceSettings.value.profile) = selectAppearanceProfile(profile)
 
     fun toggleCardBoxed() {
         _isCardBoxed.value = !_isCardBoxed.value
