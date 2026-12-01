@@ -7,7 +7,7 @@ interface MarkdownTableCardProps {
   table: MarkdownTableData;
 }
 
-export const MarkdownTableCard: React.FC<MarkdownTableCardProps> = ({ table }) => {
+export const MarkdownTableCard: React.FC<MarkdownTableCardProps> = React.memo(({ table }) => {
   const { colors, scalePx } = useTheme();
 
   if (!table.headers.length) return null;
@@ -65,6 +65,6 @@ export const MarkdownTableCard: React.FC<MarkdownTableCardProps> = ({ table }) =
       </table>
     </div>
   );
-};
+});
 
 export default MarkdownTableCard;

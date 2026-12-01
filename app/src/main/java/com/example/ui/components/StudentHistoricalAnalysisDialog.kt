@@ -59,7 +59,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -391,7 +391,7 @@ private fun TodayLiveTimerCard(
     pulseAlpha: Float,
     onSetDailyGoal: (Int) -> Unit
 ) {
-    val todaySeconds = todaySecondsFlow?.collectAsState()?.value ?: fallbackTodaySeconds
+    val todaySeconds = todaySecondsFlow?.collectAsStateWithLifecycle()?.value ?: fallbackTodaySeconds
     val colors = ExamTheme.colors
     val goalSeconds = dailyGoalMinutes * 60L
     val progressFraction = if (goalSeconds > 0) {

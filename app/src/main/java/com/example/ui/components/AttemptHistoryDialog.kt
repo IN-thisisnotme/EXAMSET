@@ -66,7 +66,7 @@ fun AttemptHistoryDialog(
                         .fillMaxWidth()
                         .weight(1f, fill = false)
                 ) {
-                    items(attempts) { attempt ->
+                    items(attempts, key = { it.id }) { attempt ->
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()

@@ -43,7 +43,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,8 +73,8 @@ fun ThemePaletteDialog(
 ) {
     val colors = ExamTheme.colors
     val context = LocalContext.current
-    val currentThemeMode by viewModel.themeMode.collectAsState()
-    val activePreset by viewModel.colorSchemePreset.collectAsState()
+    val currentThemeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val activePreset by viewModel.colorSchemePreset.collectAsStateWithLifecycle()
     var selectedCategory by remember { mutableStateOf(ThemeCategory.ALL) }
 
     val filteredPresets = remember(selectedCategory) {

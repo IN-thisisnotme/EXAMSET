@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -23,68 +22,46 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.automirrored.filled.Assignment
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.Assessment
-import androidx.compose.material.icons.filled.Category
-import androidx.compose.material.icons.filled.FlashOn
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Quiz
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.ViewCarousel
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Checklist
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileDownload
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.FlashOn
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Quiz
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.SortByAlpha
-import androidx.compose.material.icons.filled.SubdirectoryArrowRight
 import androidx.compose.material.icons.filled.ViewAgenda
+import androidx.compose.material.icons.filled.ViewCarousel
 import androidx.compose.material.icons.filled.ViewList
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -95,39 +72,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-// [DEPRECATED 2026-12-01] Reason: Raw .statusBarsPadding()/.navigationBarsPadding() drops to 0dp on HyperOS Dialog overlays; use rememberStableSafeDrawingTopDp/BottomDp. Restore if: reverting to raw inset modifiers.
-// import androidx.compose.foundation.layout.statusBarsPadding
-// import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.VerticalDivider
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.PaperEntity
-import com.example.data.StudyNoteEntity
 import com.example.data.effectiveCategory
 import com.example.model.FolderItem
 import com.example.model.PaperCategory
-import com.example.ui.LibraryIndexState
 import com.example.ui.MainViewModel
 import com.example.ui.components.RouteScrollMemoryStore
-import com.example.ui.components.compositeRowKey
 import com.example.ui.components.rememberRouteLazyListState
-import com.example.ui.components.rememberStableSafeDrawingBottomDp
-import com.example.ui.components.rememberStableSafeDrawingTopDp
 import com.example.ui.theme.ExamTheme
 import com.example.ui.theme.parseHexColorSafe
 import com.example.util.ExamNumberGenerator
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 
 /**
@@ -270,24 +230,24 @@ fun FolderManagerTab(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
-    val savedPapers by viewModel.savedPapers.collectAsState()
-    val folders by viewModel.folders.collectAsState()
-    val libraryIndex by viewModel.libraryIndex.collectAsState()
-    val studyNotes by viewModel.studyNotes.collectAsState()
-    val vocabularyDecks by viewModel.vocabularyDecks.collectAsState()
-    val flashcardSrsByNote by viewModel.flashcardSrsByNote.collectAsState()
-    val currentPaperEntityId by viewModel.currentPaperEntityId.collectAsState()
-    val lastOpenedPaper by viewModel.lastOpenedPaper.collectAsState()
-    val currentPaper by viewModel.currentPaper.collectAsState()
-    val showRootKnowledgeLibrary by viewModel.showRootKnowledgeLibrary.collectAsState()
-    val selectedKnowledgeCourse by viewModel.selectedKnowledgeCourse.collectAsState()
-    val selectedKnowledgeSubject by viewModel.selectedKnowledgeSubject.collectAsState()
-    val knowledgeCoursesMap by viewModel.knowledgeCoursesMap.collectAsState()
-    val activeKnowledgeReaderNoteId by viewModel.activeKnowledgeReaderNoteId.collectAsState()
-    val knowledgeEditorDraft by viewModel.knowledgeEditorDraft.collectAsState()
+    val savedPapers by viewModel.savedPapers.collectAsStateWithLifecycle()
+    val folders by viewModel.folders.collectAsStateWithLifecycle()
+    val libraryIndex by viewModel.libraryIndex.collectAsStateWithLifecycle()
+    val studyNotes by viewModel.studyNotes.collectAsStateWithLifecycle()
+    val vocabularyDecks by viewModel.vocabularyDecks.collectAsStateWithLifecycle()
+    val flashcardSrsByNote by viewModel.flashcardSrsByNote.collectAsStateWithLifecycle()
+    val currentPaperEntityId by viewModel.currentPaperEntityId.collectAsStateWithLifecycle()
+    val lastOpenedPaper by viewModel.lastOpenedPaper.collectAsStateWithLifecycle()
+    val currentPaper by viewModel.currentPaper.collectAsStateWithLifecycle()
+    val showRootKnowledgeLibrary by viewModel.showRootKnowledgeLibrary.collectAsStateWithLifecycle()
+    val selectedKnowledgeCourse by viewModel.selectedKnowledgeCourse.collectAsStateWithLifecycle()
+    val selectedKnowledgeSubject by viewModel.selectedKnowledgeSubject.collectAsStateWithLifecycle()
+    val knowledgeCoursesMap by viewModel.knowledgeCoursesMap.collectAsStateWithLifecycle()
+    val activeKnowledgeReaderNoteId by viewModel.activeKnowledgeReaderNoteId.collectAsStateWithLifecycle()
+    val knowledgeEditorDraft by viewModel.knowledgeEditorDraft.collectAsStateWithLifecycle()
 
     // Preserved active folder location state
-    val savedActiveFolderId by viewModel.lastActiveFolderId.collectAsState()
+    val savedActiveFolderId by viewModel.lastActiveFolderId.collectAsStateWithLifecycle()
     var activeFolderId by remember { mutableStateOf(savedActiveFolderId) }
 
     var selectedFolderTab by rememberSaveable { mutableStateOf(FolderExamTab.MOCKS) }
@@ -441,21 +401,6 @@ fun FolderManagerTab(
         }
     }
 
-    // Precomputed subfolder statistics to avoid re-calculating inside scroll loops
-    val subFolderStats = remember(immediateSubfolders, folders, savedPapers) {
-        immediateSubfolders.associate { sub ->
-            val childCount = folders.count { it.parentId == sub.id }
-            val directCount = savedPapers.count { p ->
-                p.folderId == sub.id ||
-                p.subject.equals(sub.name, ignoreCase = true) ||
-                p.topic.contains(sub.name, ignoreCase = true)
-            }
-            val descIds = viewModel.getAllDescendantFolderIds(sub.id)
-            val totalSubtree = savedPapers.count { it.folderId in descIds }
-            sub.id to Triple(childCount, directCount, totalSubtree)
-        }
-    }
-
     // All descendant folder IDs for recursive matching (used for statistics and counting)
     val descendantIds = remember(activeFolderId, folders) {
         if (activeFolderId == "all") emptySet()
@@ -590,26 +535,16 @@ fun FolderManagerTab(
             }
     }
 
-    // Memoized Testbook-style test categorization for zero-lag horizontal and vertical views
-    val categorizedPapers = remember(filteredPapers) {
-        val mocks = mutableListOf<PaperEntity>()
-        val pyqs = mutableListOf<PaperEntity>()
-        val sectionals = mutableListOf<PaperEntity>()
-        val drills = mutableListOf<PaperEntity>()
-        for (p in filteredPapers) {
-            when (detectPaperTestCategory(p)) {
-                ExamTestCategory.PYQ -> pyqs.add(p)
-                ExamTestCategory.MOCK -> mocks.add(p)
-                ExamTestCategory.SECTIONAL -> sectionals.add(p)
-                ExamTestCategory.TOPIC_DRILL -> drills.add(p)
-                ExamTestCategory.ALL -> mocks.add(p)
-            }
+    val openTestForPaper: (PaperEntity) -> Unit = { paper ->
+        val isCompleted = paper.id in libraryIndex.completedPaperIds
+        val isInProgress = paper.id in libraryIndex.inProgressPaperIds
+        when {
+            isCompleted -> viewModel.reviewCompletedPaperAttempt(paper)
+            isInProgress -> viewModel.loadSavedPaper(paper) { viewModel.resumeExam() }
+            else -> viewModel.loadSavedPaper(paper) { viewModel.startExam() }
         }
-        TestCategoryBuckets(mocks, pyqs, sectionals, drills)
+        onNavigateToStudent()
     }
-
-    val totalQuestionsCount = savedPapers.sumOf { it.questionCount }
-    val totalKeysCount = savedPapers.sumOf { it.answerKeyCount }
 
     BoxWithConstraints(
         modifier = modifier.fillMaxSize()
@@ -1297,20 +1232,7 @@ fun FolderManagerTab(
                             viewModel.loadSavedPaper(paper)
                             onNavigateToMaster()
                         },
-                        onTakeTest = { paper ->
-                            val isCompleted = paper.id in libraryIndex.completedPaperIds
-                            val isInProgress = paper.id in libraryIndex.inProgressPaperIds
-                            when {
-                                isCompleted -> viewModel.reviewCompletedPaperAttempt(paper)
-                                isInProgress -> viewModel.loadSavedPaper(paper) {
-                                    viewModel.resumeExam()
-                                }
-                                else -> viewModel.loadSavedPaper(paper) {
-                                    viewModel.startExam()
-                                }
-                            }
-                            onNavigateToStudent()
-                        },
+                        onTakeTest = openTestForPaper,
                         onAssignFolder = { paper ->
                             paperToAssignFolder = paper
                         },
@@ -1360,20 +1282,7 @@ fun FolderManagerTab(
                             viewModel.loadSavedPaper(paper)
                             onNavigateToMaster()
                         },
-                        onTakeTest = { paper ->
-                            val isCompleted = paper.id in libraryIndex.completedPaperIds
-                            val isInProgress = paper.id in libraryIndex.inProgressPaperIds
-                            when {
-                                isCompleted -> viewModel.reviewCompletedPaperAttempt(paper)
-                                isInProgress -> viewModel.loadSavedPaper(paper) {
-                                    viewModel.resumeExam()
-                                }
-                                else -> viewModel.loadSavedPaper(paper) {
-                                    viewModel.startExam()
-                                }
-                            }
-                            onNavigateToStudent()
-                        },
+                        onTakeTest = openTestForPaper,
                         onAssignFolder = { paper ->
                             paperToAssignFolder = paper
                         },
@@ -1509,241 +1418,46 @@ fun FolderManagerTab(
         }
     }
 
-    // New Folder / Sub-Folder Dialog
     if (showNewFolderDialog) {
-        val colorOptions = listOf("#0284C7", "#16A34A", "#D97706", "#7C3AED", "#DC2626", "#0D9488")
-        val isSubFolder = parentFolderForNew != null
-
-        AlertDialog(
-            onDismissRequest = { showNewFolderDialog = false },
-            title = {
-                Text(
-                    text = if (isSubFolder) "Create Sub-Folder" else "Create New Folder",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
+        CreateFolderDialog(
+            parentFolderForNew = parentFolderForNew,
+            newFolderName = newFolderName,
+            onNewFolderNameChange = { newFolderName = it },
+            newFolderColor = newFolderColor,
+            onNewFolderColorChange = { newFolderColor = it },
+            onCreate = { createdName ->
+                val created = viewModel.createFolder(
+                    name = createdName,
+                    color = newFolderColor,
+                    parentId = parentFolderForNew?.id
                 )
-            },
-            text = {
-                Column {
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = if (isSubFolder) colors.tealLight else colors.blueLight,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = if (isSubFolder) Icons.Default.SubdirectoryArrowRight else Icons.Default.Folder,
-                                contentDescription = null,
-                                tint = if (isSubFolder) colors.teal else colors.navyBanner,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (isSubFolder) "Destination: Sub-Folder under ${parentFolderForNew?.name}" else "Destination: Top-Level Folder (Main Category)",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isSubFolder) colors.tealDark else colors.inkBold
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    OutlinedTextField(
-                        value = newFolderName,
-                        onValueChange = { newFolderName = it },
-                        label = { Text(if (isSubFolder) "Sub-Folder Name" else "Folder Name") },
-                        placeholder = { Text(if (isSubFolder) "e.g. Child > Sub-Child" else "e.g. Parent > Child > Sub-Child") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    val delimiterPlaceholder = "\u0000LITERAL_SLASH\u0000"
-                    val normalizedPreview = newFolderName.trim().replace("//", delimiterPlaceholder)
-                    val hasHierarchy = normalizedPreview.contains("/") || normalizedPreview.contains(">")
-                    val hasEscapedSlash = newFolderName.contains("//")
-                    val previewSegments = normalizedPreview.split("/", ">")
-                        .map { it.replace(delimiterPlaceholder, "/").trim() }
-                        .filter { it.isNotBlank() }
-
-                    if (hasHierarchy && previewSegments.size > 1) {
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = colors.blueLight,
-                            border = BorderStroke(1.dp, colors.navyBanner.copy(alpha = 0.25f)),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 6.dp)
-                        ) {
-                            Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Default.SubdirectoryArrowRight,
-                                        contentDescription = null,
-                                        tint = colors.navyBanner,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = "Hierarchy Preview (${previewSegments.size} Levels)",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = colors.navyBanner
-                                    )
-                                }
-                                val fullPreviewChain = if (isSubFolder && parentFolderForNew != null) {
-                                    "${parentFolderForNew?.name} > " + previewSegments.joinToString(" > ")
-                                } else {
-                                    previewSegments.joinToString(" > ")
-                                }
-                                Text(
-                                    text = fullPreviewChain,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = colors.inkBold
-                                )
-                            }
-                        }
-                    } else if (hasEscapedSlash && !hasHierarchy && previewSegments.isNotEmpty()) {
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = colors.tealLight,
-                            border = BorderStroke(1.dp, colors.teal.copy(alpha = 0.3f)),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 6.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    tint = colors.tealDark,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "Literal slash: \"${previewSegments.first()}\"",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = colors.tealDark
-                                )
-                            }
-                        }
-                    }
-
-                    Text(
-                        text = "Tip: Use '/' or '>' to create subfolders (e.g. Prelims/CSAT). Use '//' for literal '/' (e.g. Paper//1).",
-                        fontSize = 10.sp,
-                        color = colors.inkMuted,
-                        lineHeight = 13.sp,
-                        modifier = Modifier.padding(top = 4.dp, start = 2.dp)
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text("Select Color Tag", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.inkMuted)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        colorOptions.forEach { hex ->
-                            val col = parseHexColorSafe(hex)
-                            Surface(
-                                modifier = Modifier
-                                    .size(28.dp)
-                                    .clickable { newFolderColor = hex },
-                                shape = CircleShape,
-                                color = col,
-                                border = if (newFolderColor == hex) BorderStroke(2.dp, colors.inkBold) else null
-                            ) {
-                                if (newFolderColor == hex) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                                    }
-                                }
-                            }
-                        }
-                    }
+                if (created != null && paperToAssignFolder != null) {
+                    val fullPath = viewModel.getFullFolderPath(created.id)
+                    viewModel.assignPaperToFolder(paperToAssignFolder!!, created.id, fullPath)
+                    paperToAssignFolder = null
                 }
+                newFolderName = ""
+                showNewFolderDialog = false
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        if (newFolderName.isNotBlank()) {
-                            val createdName = newFolderName.trim()
-                            val created = viewModel.createFolder(
-                                name = createdName,
-                                color = newFolderColor,
-                                parentId = parentFolderForNew?.id
-                            )
-                            if (created != null && paperToAssignFolder != null) {
-                                val fullPath = viewModel.getFullFolderPath(created.id)
-                                viewModel.assignPaperToFolder(paperToAssignFolder!!, created.id, fullPath)
-                                paperToAssignFolder = null
-                            }
-                            newFolderName = ""
-                            showNewFolderDialog = false
-                        }
-                    }
-                ) {
-                    Text("Create")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showNewFolderDialog = false }) {
-                    Text("Cancel")
-                }
-            }
+            onDismiss = { showNewFolderDialog = false }
         )
     }
 
-    // Delete Folder Confirmation Dialog
-    if (folderToDelete != null) {
-        val target = folderToDelete!!
-        AlertDialog(
-            onDismissRequest = { folderToDelete = null },
-            containerColor = colors.surface,
-            titleContentColor = colors.inkBold,
-            textContentColor = colors.ink,
-            title = { Text("Delete Folder?", fontSize = 16.sp, fontWeight = FontWeight.Bold) },
-            text = {
-                Text(
-                    text = "Are you sure you want to delete \"${target.name}\" and any nested subfolders? Saved test papers will be safely kept and unlinked.",
-                    fontSize = 13.sp,
-                    color = colors.ink
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        if (activeFolderId == target.id) {
-                            navigateToFolder(target.parentId ?: "all")
-                        }
-                        viewModel.deleteFolder(target.id)
-                        folderToDelete = null
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.red, contentColor = Color.White),
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text("Delete", fontWeight = FontWeight.Bold)
+    folderToDelete?.let { target ->
+        DeleteFolderConfirmDialog(
+            target = target,
+            onConfirmDelete = {
+                if (activeFolderId == target.id) {
+                    navigateToFolder(target.parentId ?: "all")
                 }
+                viewModel.deleteFolder(target.id)
+                folderToDelete = null
             },
-            dismissButton = {
-                OutlinedButton(
-                    onClick = { folderToDelete = null },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text("Cancel", color = colors.inkBold)
-                }
-            }
+            onDismiss = { folderToDelete = null }
         )
     }
 
-    // Step 5: Hierarchical Move / Assign Paper to Folder Dialog
-    if (paperToAssignFolder != null) {
-        val targetPaper = paperToAssignFolder!!
+    paperToAssignFolder?.let { targetPaper ->
         AssignFolderTreeDialog(
             targetPaper = targetPaper,
             folders = folders,
@@ -1759,7 +1473,6 @@ fun FolderManagerTab(
         )
     }
 
-    // Step 6: Batch Multi-Set Move Dialog
     if (showBatchMoveDialog && selectedPaperIds.isNotEmpty()) {
         AssignFolderTreeDialog(
             targetPaper = null,
@@ -1779,152 +1492,33 @@ fun FolderManagerTab(
         )
     }
 
-    // Step 8: Rename Folder Dialog
-    if (folderToRename != null) {
-        val target = folderToRename!!
-        AlertDialog(
-            onDismissRequest = { folderToRename = null },
-            icon = {
-                Icon(Icons.Default.Edit, contentDescription = null, tint = colors.navyBanner)
+    folderToRename?.let { target ->
+        RenameFolderDialog(
+            target = target,
+            renameFolderName = renameFolderName,
+            onRenameFolderNameChange = { renameFolderName = it },
+            onConfirmRename = { trimmedName ->
+                viewModel.renameFolder(target.id, trimmedName)
+                folderToRename = null
             },
-            title = {
-                Text("Rename Folder", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            },
-            text = {
-                Column {
-                    Text(
-                        text = "Enter a new name for \"${target.name}\". Contained test sets will automatically update.",
-                        fontSize = 12.5.sp,
-                        color = colors.inkMuted
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    OutlinedTextField(
-                        value = renameFolderName,
-                        onValueChange = { renameFolderName = it },
-                        label = { Text("Folder Name") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        if (renameFolderName.isNotBlank()) {
-                            viewModel.renameFolder(target.id, renameFolderName.trim())
-                            folderToRename = null
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.navyBanner,
-                        contentColor = colors.navyBannerText
-                    )
-                ) {
-                    Text("Rename", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { folderToRename = null }) {
-                    Text("Cancel")
-                }
-            }
+            onDismiss = { folderToRename = null }
         )
     }
 
-    // Step 8: Recolor Folder Dialog
-    if (folderToRecolor != null) {
-        val target = folderToRecolor!!
-        val colorOptions = listOf(
-            "#0284C7", "#16A34A", "#D97706", "#7C3AED", "#DC2626",
-            "#0D9488", "#E11D48", "#2563EB", "#059669", "#475569"
-        )
-        AlertDialog(
-            onDismissRequest = { folderToRecolor = null },
-            title = {
-                Text("Change Folder Color", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+    folderToRecolor?.let { target ->
+        RecolorFolderDialog(
+            target = target,
+            recolorFolderHex = recolorFolderHex,
+            onRecolorFolderHexChange = { recolorFolderHex = it },
+            onApplyColor = {
+                viewModel.recolorFolder(target.id, recolorFolderHex)
+                folderToRecolor = null
             },
-            text = {
-                Column {
-                    Text(
-                        text = "Choose a color badge for \"${target.name}\":",
-                        fontSize = 12.5.sp,
-                        color = colors.inkMuted
-                    )
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        colorOptions.take(5).forEach { hex ->
-                            val col = parseHexColorSafe(hex)
-                            val isSelected = recolorFolderHex.equals(hex, ignoreCase = true)
-                            Surface(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clickable { recolorFolderHex = hex },
-                                shape = CircleShape,
-                                color = col,
-                                border = if (isSelected) BorderStroke(2.5.dp, colors.inkBold) else null
-                            ) {
-                                if (isSelected) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        colorOptions.drop(5).forEach { hex ->
-                            val col = parseHexColorSafe(hex)
-                            val isSelected = recolorFolderHex.equals(hex, ignoreCase = true)
-                            Surface(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clickable { recolorFolderHex = hex },
-                                shape = CircleShape,
-                                color = col,
-                                border = if (isSelected) BorderStroke(2.5.dp, colors.inkBold) else null
-                            ) {
-                                if (isSelected) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.recolorFolder(target.id, recolorFolderHex)
-                        folderToRecolor = null
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.navyBanner,
-                        contentColor = colors.navyBannerText
-                    )
-                ) {
-                    Text("Apply Color", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { folderToRecolor = null }) {
-                    Text("Cancel")
-                }
-            }
+            onDismiss = { folderToRecolor = null }
         )
     }
 
-    // Step 8: Reparent Folder Dialog
-    if (folderToReparent != null) {
-        val target = folderToReparent!!
+    folderToReparent?.let { target ->
         val targetDescendants = remember(target, folders) {
             viewModel.getAllDescendantFolderIds(target.id)
         }
@@ -1940,9 +1534,7 @@ fun FolderManagerTab(
         )
     }
 
-    // Step 9: Duplicate Folder Dialog
-    if (folderToDuplicate != null) {
-        val target = folderToDuplicate!!
+    folderToDuplicate?.let { target ->
         val hasChildren = remember(target, folders) {
             folders.any { it.parentId == target.id }
         }
@@ -1957,7 +1549,6 @@ fun FolderManagerTab(
         )
     }
 
-    // Step 10: Folder Hierarchy Quick Search & Quick-Jump Dialog
     if (showQuickJumpDialog) {
         FolderQuickJumpDialog(
             currentFolderId = activeFolderId,
@@ -1972,7 +1563,6 @@ fun FolderManagerTab(
         )
     }
 
-    // Quick Feature Filtered Papers Modal (Mock Tests, PYPs, Attempted, Weak Areas)
     activeQuickFeatureFilter?.let { filterAction ->
         val filteredList = when (filterAction) {
             QuickFeatureAction.MOCK_TESTS -> libraryIndex.mockPapers
@@ -1981,2067 +1571,32 @@ fun FolderManagerTab(
             QuickFeatureAction.WEAK_AREAS -> libraryIndex.weakAccuracyPapers
             else -> emptyList()
         }
-        Dialog(
-            onDismissRequest = { activeQuickFeatureFilter = null },
-            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
-        ) {
-            BackHandler { activeQuickFeatureFilter = null }
-            val stableTopInset = rememberStableSafeDrawingTopDp()
-            val stableBottomInset = rememberStableSafeDrawingBottomDp()
-            Surface(
-                modifier = Modifier
-                    .fillMaxSize()
-                    // [DEPRECATED 2026-12-01] Reason: Raw .statusBarsPadding()/.navigationBarsPadding() drops to 0dp on HyperOS Dialog overlays; use stable decorView inset floor. Restore if: reverting to raw inset modifiers.
-                    // .statusBarsPadding()
-                    // .navigationBarsPadding(),
-                    .padding(top = stableTopInset, bottom = stableBottomInset),
-                color = colors.background
-            ) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    Surface(color = colors.surface, shadowElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            IconButton(
-                                onClick = { activeQuickFeatureFilter = null },
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Close", tint = colors.inkBold)
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = filterAction.label,
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = colors.inkBold
-                                )
-                                Text(
-                                    text = "${filteredList.size} Question Sets",
-                                    fontSize = 11.5.sp,
-                                    color = colors.inkMuted
-                                )
-                            }
-                        }
-                    }
-
-                    if (filteredList.isEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(24.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "No ${filterAction.label.lowercase()} sets found yet.",
-                                fontSize = 14.sp,
-                                color = colors.inkMuted,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    } else {
-                        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                            val modalCols = if (maxWidth >= 600.dp) 2 else 1
-                            val modalItemKeys = remember(filteredList, modalCols, filterAction) {
-                                if (modalCols > 1) {
-                                    filteredList.chunked(modalCols).map { row ->
-                                        compositeRowKey(row.map { "qf_${filterAction.name}_${it.id}" })
-                                    }
-                                } else {
-                                    filteredList.map { "qf_${filterAction.name}_${it.id}" }
-                                }
-                            }
-                            val modalListState = rememberRouteLazyListState(
-                                memory = scrollMemory,
-                                routeKey = "folders_quick:${filterAction.name}",
-                                itemKeys = modalItemKeys
-                            )
-                            LazyColumn(
-                                state = modalListState,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = if (modalCols > 1) 20.dp else 16.dp),
-                                contentPadding = PaddingValues(vertical = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                if (modalCols > 1) {
-                                    items(filteredList.chunked(modalCols), key = { row -> compositeRowKey(row.map { "qf_${filterAction.name}_${it.id}" }) }) { rowPapers ->
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                        ) {
-                                            rowPapers.forEach { paper ->
-                                                Box(modifier = Modifier.weight(1f)) {
-                                                    PaperExamCard(
-                                                        paper = paper,
-                                                        isActive = paper.id == currentPaperEntityId,
-                                                        isSelectionMode = false,
-                                                        isSelected = false,
-                                                        onToggleSelect = {},
-                                                        isCompleted = paper.id in libraryIndex.completedPaperIds,
-                                                        isInProgress = paper.id in libraryIndex.inProgressPaperIds,
-                                                        attemptScore = libraryIndex.latestSubmittedAttemptByPaperId[paper.id]?.score,
-                                                        detectedLanguages = libraryIndex.paperLanguagesById[paper.id],
-                                                        onOpenMaster = {
-                                                            activeQuickFeatureFilter = null
-                                                            viewModel.loadSavedPaper(paper)
-                                                            onNavigateToMaster()
-                                                        },
-                                                        onTakeTest = {
-                                                            activeQuickFeatureFilter = null
-                                                            val isCompleted = paper.id in libraryIndex.completedPaperIds
-                                                            val isInProgress = paper.id in libraryIndex.inProgressPaperIds
-                                                            when {
-                                                                isCompleted -> viewModel.reviewCompletedPaperAttempt(paper)
-                                                                isInProgress -> viewModel.loadSavedPaper(paper) { viewModel.resumeExam() }
-                                                                else -> viewModel.loadSavedPaper(paper) { viewModel.startExam() }
-                                                            }
-                                                            onNavigateToStudent()
-                                                        },
-                                                        onAssignFolder = {
-                                                            activeQuickFeatureFilter = null
-                                                            paperToAssignFolder = paper
-                                                        },
-                                                        onChangeCategory = { cat -> viewModel.updatePaperCategory(paper.id, cat) },
-                                                        onExport = {
-                                                            val json = viewModel.exportSinglePaperAsJson(paper)
-                                                            triggerShare(json, paper.title)
-                                                        },
-                                                        onDelete = { viewModel.deleteSavedPaper(paper) }
-                                                    )
-                                                }
-                                            }
-                                            if (rowPapers.size == 1) Spacer(modifier = Modifier.weight(1f))
-                                        }
-                                    }
-                                } else {
-                                    items(filteredList, key = { "qf_${filterAction.name}_${it.id}" }) { paper ->
-                                        PaperExamCard(
-                                            paper = paper,
-                                            isActive = paper.id == currentPaperEntityId,
-                                            isSelectionMode = false,
-                                            isSelected = false,
-                                            onToggleSelect = {},
-                                            isCompleted = paper.id in libraryIndex.completedPaperIds,
-                                            isInProgress = paper.id in libraryIndex.inProgressPaperIds,
-                                            attemptScore = libraryIndex.latestSubmittedAttemptByPaperId[paper.id]?.score,
-                                            detectedLanguages = libraryIndex.paperLanguagesById[paper.id],
-                                            onOpenMaster = {
-                                                activeQuickFeatureFilter = null
-                                                viewModel.loadSavedPaper(paper)
-                                                onNavigateToMaster()
-                                            },
-                                            onTakeTest = {
-                                                activeQuickFeatureFilter = null
-                                                val isCompleted = paper.id in libraryIndex.completedPaperIds
-                                                val isInProgress = paper.id in libraryIndex.inProgressPaperIds
-                                                when {
-                                                    isCompleted -> viewModel.reviewCompletedPaperAttempt(paper)
-                                                    isInProgress -> viewModel.loadSavedPaper(paper) { viewModel.resumeExam() }
-                                                    else -> viewModel.loadSavedPaper(paper) { viewModel.startExam() }
-                                                }
-                                                onNavigateToStudent()
-                                            },
-                                            onAssignFolder = {
-                                                activeQuickFeatureFilter = null
-                                                paperToAssignFolder = paper
-                                            },
-                                            onChangeCategory = { cat -> viewModel.updatePaperCategory(paper.id, cat) },
-                                            onExport = {
-                                                val json = viewModel.exportSinglePaperAsJson(paper)
-                                                triggerShare(json, paper.title)
-                                            },
-                                            onDelete = { viewModel.deleteSavedPaper(paper) }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FolderSidebarTreePane(
-    activeFolderId: String,
-    folders: List<FolderItem>,
-    totalPapersCount: Int,
-    libraryIndex: LibraryIndexState,
-    onSelectFolder: (String) -> Unit,
-    onCreateFolder: (parent: FolderItem?) -> Unit,
-    scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() },
-    modifier: Modifier = Modifier
-) {
-    val colors = ExamTheme.colors
-    var treeQuery by rememberSaveable { mutableStateOf("") }
-    val allNodes = remember(folders) { flattenFolderHierarchy(folders) }
-    val visibleNodes = remember(allNodes, treeQuery) {
-        if (treeQuery.isBlank()) allNodes
-        else {
-            val q = treeQuery.trim().lowercase(Locale.getDefault())
-            allNodes.filter {
-                it.folder.name.lowercase(Locale.getDefault()).contains(q) ||
-                    it.fullPath.lowercase(Locale.getDefault()).contains(q)
-            }
-        }
-    }
-    val sidebarKeys = remember(visibleNodes, treeQuery) {
-        buildList {
-            if (treeQuery.isBlank()) add("sidebar_all")
-            visibleNodes.forEach { add("sidebar_${it.folder.id}") }
-        }
-    }
-    val sidebarListState = rememberRouteLazyListState(
-        memory = scrollMemory,
-        routeKey = "folders_sidebar",
-        itemKeys = sidebarKeys,
-        filterSignature = treeQuery
-    )
-
-    Surface(
-        color = colors.surface,
-        modifier = modifier
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Library Tree",
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.inkBold
-                    )
-                    Text(
-                        text = "${folders.size} Folders",
-                        fontSize = 11.sp,
-                        color = colors.inkMuted
-                    )
-                }
-                IconButton(
-                    onClick = { onCreateFolder(null) },
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("sidebar_new_folder_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.CreateNewFolder,
-                        contentDescription = "New Top-Level Folder",
-                        tint = colors.teal,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-
-            if (folders.size > 4) {
-                OutlinedTextField(
-                    value = treeQuery,
-                    onValueChange = { treeQuery = it },
-                    placeholder = { Text("Filter folders...", fontSize = 12.sp) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.inkMuted) },
-                    trailingIcon = {
-                        if (treeQuery.isNotEmpty()) {
-                            IconButton(onClick = { treeQuery = "" }, modifier = Modifier.size(48.dp)) {
-                                Icon(Icons.Default.Clear, contentDescription = "Clear filter", modifier = Modifier.size(14.dp))
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                )
-            }
-
-            HorizontalDivider(color = colors.borderLight)
-
-            LazyColumn(
-                state = sidebarListState,
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                contentPadding = PaddingValues(bottom = 84.dp)
-            ) {
-                if (treeQuery.isBlank()) {
-                    item(key = "sidebar_all") {
-                        val isSelected = activeFolderId == "all"
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isSelected) colors.tealLight else Color.Transparent,
-                            border = if (isSelected) BorderStroke(1.dp, colors.teal.copy(alpha = 0.5f)) else null,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .clickable { onSelectFolder("all") }
-                                .testTag("sidebar_root_all")
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 10.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.FolderOpen,
-                                    contentDescription = null,
-                                    tint = if (isSelected) colors.tealDark else colors.inkMuted,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "All Folders",
-                                    fontSize = 13.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                    color = if (isSelected) colors.tealDark else colors.inkBold,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = colors.surfaceVariant
-                                ) {
-                                    Text(
-                                        text = "$totalPapersCount",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = colors.inkMuted,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                items(visibleNodes, key = { "sidebar_${it.folder.id}" }) { node ->
-                    val isSelected = activeFolderId == node.folder.id
-                    val nodeColor = parseHexColorSafe(node.folder.color)
-                    val totalSets = libraryIndex.folderTotalCounts[node.folder.id] ?: 0
-                    val indent = (node.depth.coerceAtMost(4) * 14).dp
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (isSelected) colors.tealLight else Color.Transparent,
-                        border = if (isSelected) BorderStroke(1.dp, colors.teal.copy(alpha = 0.5f)) else null,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = indent)
-                            .heightIn(min = 48.dp)
-                            .clickable { onSelectFolder(node.folder.id) }
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 8.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (node.depth > 0) {
-                                Icon(
-                                    imageVector = Icons.Default.SubdirectoryArrowRight,
-                                    contentDescription = null,
-                                    tint = colors.inkMuted,
-                                    modifier = Modifier.size(13.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .size(9.dp)
-                                    .background(nodeColor, CircleShape)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = node.folder.name,
-                                fontSize = 12.5.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) colors.tealDark else colors.inkBold,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            if (totalSets > 0) {
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "$totalSets",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (isSelected) colors.tealDark else colors.inkMuted
-                                )
-                            }
-                            IconButton(
-                                onClick = { onCreateFolder(node.folder) },
-                                modifier = Modifier.size(40.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Add,
-                                    contentDescription = "Add subfolder under ${node.folder.name}",
-                                    tint = colors.inkMuted,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/**
- * Segregation Group Header
- */
-@Composable
-private fun SegregationGroupHeader(
-    title: String,
-    count: Int,
-    icon: ImageVector,
-    color: Color
-) {
-    val colors = ExamTheme.colors
-    Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = color.copy(alpha = 0.08f),
-        border = BorderStroke(0.6.dp, color.copy(alpha = 0.3f)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 7.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = color,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = title,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.inkBold
-                )
-            }
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = color.copy(alpha = 0.18f)
-            ) {
-                Text(
-                    text = "$count ${if (count == 1) "Paper" else "Papers"}",
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = color,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                )
-            }
-        }
-    }
-}
-
-/**
- * Categorizes a paper into UPSC/Competitive stage or paper type.
- */
-private fun getStageCategory(paper: PaperEntity): String {
-    val combined = "${paper.title} ${paper.subject} ${paper.topic}".lowercase()
-    return when {
-        "csat" in combined || "paper 2" in combined || "paper ii" in combined -> "CSAT / Paper II"
-        "gs 1" in combined || "gs-1" in combined || "gs i" in combined || "general studies 1" in combined || "general studies i" in combined -> "GS Paper I"
-        "gs 2" in combined || "gs-2" in combined || "gs ii" in combined || "general studies 2" in combined -> "GS Paper II"
-        "gs 3" in combined || "gs-3" in combined || "gs iii" in combined || "general studies 3" in combined -> "GS Paper III"
-        "gs 4" in combined || "gs-4" in combined || "gs iv" in combined || "ethics" in combined -> "GS Paper IV (Ethics)"
-        "prelim" in combined || ("pre" in combined && "cse" in combined) -> "Prelims General"
-        "mains" in combined || ("main" in combined && "cse" in combined) -> "Mains Core"
-        "reasoning" in combined || "logic" in combined || "aptitude" in combined -> "Reasoning & Mental Ability"
-        "history" in combined || "polity" in combined || "geography" in combined || "economy" in combined -> "Core Subject Paper"
-        paper.subject.isNotBlank() && !paper.subject.equals("General", ignoreCase = true) -> paper.subject
-        else -> "General / Mixed Sets"
-    }
-}
-
-/**
- * Normalizes set numbers into structured 2-digit series (Set 01, Set 02, etc.).
- */
-private fun getSetSeriesCategory(paper: PaperEntity): String {
-    val clean = ExamNumberGenerator.formatSetDisplayLabel(paper.setNumber)
-    return "$clean Series"
-}
-
-private data class FlattenedFolderNode(
-    val folder: FolderItem,
-    val depth: Int,
-    val fullPath: String
-)
-
-private fun flattenFolderHierarchy(folders: List<FolderItem>): List<FlattenedFolderNode> {
-    val result = mutableListOf<FlattenedFolderNode>()
-    val visited = mutableSetOf<String>()
-    fun traverse(parentId: String?, currentDepth: Int, currentPathPrefix: String) {
-        val children = folders.filter { it.parentId == parentId }
-        for (child in children) {
-            if (!visited.add(child.id)) continue
-            val path = if (currentPathPrefix.isEmpty()) child.name else "$currentPathPrefix > ${child.name}"
-            result.add(FlattenedFolderNode(child, currentDepth, path))
-            if (currentDepth < 25) {
-                traverse(child.id, currentDepth + 1, path)
-            }
-        }
-    }
-    traverse(null, 0, "")
-    // Any remaining folders not visited (e.g. cycle or orphaned parentId)
-    for (f in folders) {
-        if (visited.add(f.id)) {
-            result.add(FlattenedFolderNode(f, 0, f.name))
-        }
-    }
-    return result
-}
-
-/**
- * Step 5 & 6: Hierarchical Folder Assignment Tree Dialog
- */
-@Composable
-private fun AssignFolderTreeDialog(
-    targetPaper: PaperEntity? = null,
-    batchCount: Int = 1,
-    folders: List<FolderItem>,
-    onAssign: (folderId: String?, displayPath: String) -> Unit,
-    onCreateNewFolder: (parent: FolderItem?) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val colors = ExamTheme.colors
-    val flattenedFolders = remember(folders) { flattenFolderHierarchy(folders) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = if (targetPaper != null) "Move to Folder" else "Move $batchCount Sets to Folder",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 400.dp)
-            ) {
-                Text(
-                    text = if (targetPaper != null) "Select a folder for \"${targetPaper.title}\":" else "Select destination folder for $batchCount question sets:",
-                    fontSize = 12.sp,
-                    color = colors.inkMuted
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-
-                LazyColumn(
-                    modifier = Modifier.weight(1f, fill = false),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    // Option 1: General / No Folder
-                    item {
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onAssign(null, "General") },
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (targetPaper != null && targetPaper.folderId == null) colors.surfaceVariant else Color.Transparent
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(Icons.Default.Folder, contentDescription = null, tint = colors.inkMuted, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("General (No Folder)", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = colors.inkBold)
-                            }
-                        }
-                    }
-
-                    // Hierarchical Folder Tree for any arbitrary nesting depth
-                    flattenedFolders.forEach { node ->
-                        item(key = node.folder.id) {
-                            FolderTreeItem(
-                                folder = node.folder,
-                                depth = node.depth,
-                                isSelected = targetPaper != null && targetPaper.folderId == node.folder.id,
-                                onSelect = { onAssign(node.folder.id, node.fullPath) },
-                                onAddSub = { onCreateNewFolder(node.folder) }
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-                TextButton(
-                    onClick = { onCreateNewFolder(null) },
-                    modifier = Modifier.align(Alignment.Start)
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("+ Create New Main Folder", fontSize = 12.sp)
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close")
-            }
-        }
-    )
-}
-
-/**
- * Step 8: Re-parenting Dialog to move folder in hierarchy without cycle loops
- */
-@Composable
-private fun ReparentFolderDialog(
-    folderToReparent: FolderItem,
-    folders: List<FolderItem>,
-    descendantIds: Set<String>,
-    onReparent: (targetParentId: String?) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val colors = ExamTheme.colors
-    var selectedParentId by remember { mutableStateOf<String?>(folderToReparent.parentId) }
-
-    // Exclude folder itself and all of its descendants from destinations
-    val invalidIds = remember(folderToReparent, descendantIds) {
-        descendantIds + folderToReparent.id
-    }
-
-    val candidates = remember(folders, invalidIds) {
-        flattenFolderHierarchy(folders).filter { it.folder.id !in invalidIds }
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text = "Move Folder",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 420.dp)
-            ) {
-                Text(
-                    text = "Select a new parent folder for \"${folderToReparent.name}\":",
-                    fontSize = 12.5.sp,
-                    color = colors.inkMuted
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                LazyColumn(
-                    modifier = Modifier.weight(1f, fill = false),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    // Option 1: Root / Top-Level
-                    item {
-                        val isSelected = selectedParentId == null
-                        val isCurrentParent = folderToReparent.parentId == null
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { selectedParentId = null },
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (isSelected) colors.navyBanner.copy(alpha = 0.12f) else colors.surfaceVariant.copy(alpha = 0.4f),
-                            border = if (isSelected) BorderStroke(1.5.dp, colors.navyBanner) else BorderStroke(0.5.dp, colors.border)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 10.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Folder,
-                                    contentDescription = null,
-                                    tint = if (isSelected) colors.navyBanner else colors.inkMuted,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Root Level (Top Level / Main Exam)",
-                                        fontSize = 12.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) colors.navyBanner else colors.inkBold
-                                    )
-                                    if (isCurrentParent) {
-                                        Text(
-                                            text = "Current Parent",
-                                            fontSize = 9.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = colors.tealDark
-                                        )
-                                    }
-                                }
-                                if (isSelected) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = null,
-                                        tint = colors.navyBanner,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Candidate destination folders
-                    candidates.forEach { node ->
-                        item(key = node.folder.id) {
-                            val isSelected = selectedParentId == node.folder.id
-                            val isCurrentParent = folderToReparent.parentId == node.folder.id
-                            val nodeColor = parseHexColorSafe(node.folder.color)
-
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { selectedParentId = node.folder.id },
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (isSelected) colors.navyBanner.copy(alpha = 0.12f) else colors.surface,
-                                border = if (isSelected) BorderStroke(1.5.dp, colors.navyBanner) else BorderStroke(0.5.dp, colors.border.copy(alpha = 0.6f))
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(
-                                            start = (10 + (node.depth * 14)).dp,
-                                            end = 10.dp,
-                                            top = 8.dp,
-                                            bottom = 8.dp
-                                        ),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    if (node.depth > 0) {
-                                        Icon(
-                                            imageVector = Icons.Default.SubdirectoryArrowRight,
-                                            contentDescription = null,
-                                            tint = colors.inkMuted,
-                                            modifier = Modifier.size(13.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .size(8.dp)
-                                            .background(nodeColor, CircleShape)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = node.folder.name,
-                                            fontSize = 12.sp,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) colors.navyBanner else colors.inkBold
-                                        )
-                                        if (node.depth > 0) {
-                                            Text(
-                                                text = node.fullPath,
-                                                fontSize = 9.5.sp,
-                                                color = colors.inkMuted,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                        if (isCurrentParent) {
-                                            Text(
-                                                text = "Current Parent",
-                                                fontSize = 9.5.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = colors.tealDark
-                                            )
-                                        }
-                                    }
-                                    if (isSelected) {
-                                        Icon(
-                                            imageVector = Icons.Default.Check,
-                                            contentDescription = null,
-                                            tint = colors.navyBanner,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onReparent(selectedParentId) },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.navyBanner,
-                    contentColor = colors.navyBannerText
-                )
-            ) {
-                Text("Move Here", fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
-    )
-}
-
-/**
- * Step 9: Duplicate Folder Dialog
- * Enables cloning a folder branch with option to duplicate all contained question sets and subfolders.
- */
-@Composable
-private fun DuplicateFolderDialog(
-    folder: FolderItem,
-    hasSubfolders: Boolean,
-    onDuplicate: (newName: String, includePapers: Boolean, includeSubfolders: Boolean) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val colors = ExamTheme.colors
-    var newName by remember { mutableStateOf("${folder.name} (Copy)") }
-    var includePapers by remember { mutableStateOf(true) }
-    var includeSubfolders by remember { mutableStateOf(true) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Default.ContentCopy,
-                    contentDescription = null,
-                    tint = colors.teal,
-                    modifier = Modifier.size(22.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Duplicate Folder", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-            }
-        },
-        text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = "Create a full copy of \"${folder.name}\":",
-                    fontSize = 13.sp,
-                    color = colors.inkMuted
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-                OutlinedTextField(
-                    value = newName,
-                    onValueChange = { newName = it },
-                    label = { Text("Cloned Folder Name") },
-                    singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = colors.teal,
-                        unfocusedBorderColor = colors.border,
-                        focusedLabelColor = colors.teal
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Checkbox: Include question sets
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { includePapers = !includePapers }
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Checkbox(
-                        checked = includePapers,
-                        onCheckedChange = { includePapers = it },
-                        colors = CheckboxDefaults.colors(checkedColor = colors.teal)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Column {
-                        Text("Include all question sets", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = colors.inkBold)
-                        Text("Duplicates contained exam papers with new set bindings", fontSize = 11.sp, color = colors.inkMuted)
-                    }
-                }
-
-                // Checkbox: Include nested subfolders (if any exist)
-                if (hasSubfolders) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { includeSubfolders = !includeSubfolders }
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(
-                            checked = includeSubfolders,
-                            onCheckedChange = { includeSubfolders = it },
-                            colors = CheckboxDefaults.colors(checkedColor = colors.teal)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column {
-                            Text("Include nested subfolders", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = colors.inkBold)
-                            Text("Recursively clones child hierarchy and branch structure", fontSize = 11.sp, color = colors.inkMuted)
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (newName.isNotBlank()) {
-                        onDuplicate(newName.trim(), includePapers, includeSubfolders)
-                    }
-                },
-                enabled = newName.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.navyBanner,
-                    contentColor = colors.navyBannerText
-                )
-            ) {
-                Text("Duplicate", fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        }
-    )
-}
-
-/**
- * Step 10: Folder Hierarchy Quick Search & Quick-Jump Dialog
- * Enables 1-tap navigation directly to any nested folder across the entire hierarchy with instant live search and folder set counts.
- */
-@Composable
-private fun FolderQuickJumpDialog(
-    currentFolderId: String,
-    folders: List<FolderItem>,
-    papers: List<PaperEntity>,
-    viewModel: MainViewModel,
-    onSelectFolder: (folderId: String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val colors = ExamTheme.colors
-    var searchQuery by remember { mutableStateOf("") }
-    val allNodes = remember(folders) { flattenFolderHierarchy(folders) }
-
-    val filteredNodes = remember(searchQuery, allNodes) {
-        if (searchQuery.isBlank()) {
-            allNodes
-        } else {
-            val q = searchQuery.trim().lowercase()
-            allNodes.filter { it.folder.name.lowercase().contains(q) || it.fullPath.lowercase().contains(q) }
-        }
-    }
-
-    val totalLibraryPapers = remember(papers) { papers.size }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Default.Layers,
-                    contentDescription = null,
-                    tint = colors.teal,
-                    modifier = Modifier.size(22.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Column {
-                    Text("Library Quick-Jump", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Text("Jump directly to any folder across the tree", fontSize = 11.sp, color = colors.inkMuted)
-                }
-            }
-        },
-        text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search folders or path...") },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                    trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { searchQuery = "" }) {
-                                Icon(Icons.Default.Clear, contentDescription = "Clear", modifier = Modifier.size(14.dp))
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = colors.teal,
-                        unfocusedBorderColor = colors.border,
-                        focusedLabelColor = colors.teal
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 340.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    // Option 0: Root / All Sets
-                    if (searchQuery.isBlank() || "all folders".contains(searchQuery.lowercase()) || "root".contains(searchQuery.lowercase())) {
-                        item(key = "root-all") {
-                            val isSelected = currentFolderId == "all"
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        onSelectFolder("all")
-                                        onDismiss()
-                                    },
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (isSelected) colors.navyBanner.copy(alpha = 0.12f) else colors.surface,
-                                border = if (isSelected) BorderStroke(1.2.dp, colors.navyBanner) else BorderStroke(0.5.dp, colors.border.copy(alpha = 0.6f))
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(Icons.Default.Folder, contentDescription = null, tint = colors.inkBold, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text("All Folders (Root)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.inkBold)
-                                        Text("Complete library overview", fontSize = 10.sp, color = colors.inkMuted)
-                                    }
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = colors.surfaceVariant
-                                    ) {
-                                        Text(
-                                            text = "$totalLibraryPapers sets",
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = colors.inkMuted,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Nodes
-                    filteredNodes.forEach { node ->
-                        item(key = node.folder.id) {
-                            val isSelected = currentFolderId == node.folder.id
-                            val nodeColor = parseHexColorSafe(node.folder.color)
-                            val directSets = remember(node.folder.id, papers) {
-                                papers.count { it.folderId == node.folder.id }
-                            }
-                            val descendantIds = remember(node.folder.id, folders) {
-                                viewModel.getAllDescendantFolderIds(node.folder.id)
-                            }
-                            val totalSubtreeSets = remember(descendantIds, papers) {
-                                papers.count { it.folderId in descendantIds }
-                            }
-                            val hasChildren = descendantIds.size > 1
-
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        onSelectFolder(node.folder.id)
-                                        onDismiss()
-                                    },
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (isSelected) colors.navyBanner.copy(alpha = 0.12f) else colors.surface,
-                                border = if (isSelected) BorderStroke(1.2.dp, colors.navyBanner) else BorderStroke(0.5.dp, colors.border.copy(alpha = 0.6f))
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(
-                                            start = (8 + (node.depth * 14)).dp,
-                                            end = 10.dp,
-                                            top = 7.dp,
-                                            bottom = 7.dp
-                                        ),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    if (node.depth > 0) {
-                                        Icon(
-                                            imageVector = Icons.Default.SubdirectoryArrowRight,
-                                            contentDescription = null,
-                                            tint = colors.inkMuted,
-                                            modifier = Modifier.size(12.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .size(8.dp)
-                                            .background(nodeColor, CircleShape)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = node.folder.name,
-                                            fontSize = 12.sp,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) colors.navyBanner else colors.inkBold
-                                        )
-                                        if (node.depth > 0) {
-                                            Text(
-                                                text = node.fullPath,
-                                                fontSize = 9.sp,
-                                                color = colors.inkMuted,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Surface(
-                                            shape = RoundedCornerShape(10.dp),
-                                            color = if (isSelected) colors.navyBanner.copy(alpha = 0.15f) else colors.surfaceVariant
-                                        ) {
-                                            Text(
-                                                text = if (hasChildren && totalSubtreeSets > directSets) "$directSets direct • $totalSubtreeSets total" else "$directSets sets",
-                                                fontSize = 9.5.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = if (isSelected) colors.navyBanner else colors.inkMuted,
-                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                            )
-                                        }
-                                        if (isSelected) {
-                                            Icon(
-                                                imageVector = Icons.Default.Check,
-                                                contentDescription = "Active Folder",
-                                                tint = colors.navyBanner,
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close")
-            }
-        }
-    )
-}
-
-@Composable
-private fun FolderTreeItem(
-    folder: FolderItem,
-    depth: Int,
-    isSelected: Boolean,
-    onSelect: () -> Unit,
-    onAddSub: () -> Unit
-) {
-    val colors = ExamTheme.colors
-    val col = parseHexColorSafe(folder.color)
-    val indent = (depth * 18).dp
-
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = indent)
-            .clickable { onSelect() },
-        shape = RoundedCornerShape(8.dp),
-        color = if (isSelected) col.copy(alpha = 0.15f) else Color.Transparent
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (depth > 0) {
-                Icon(
-                    Icons.Default.SubdirectoryArrowRight,
-                    contentDescription = null,
-                    tint = colors.inkMuted,
-                    modifier = Modifier.size(14.dp)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-            }
-            Box(modifier = Modifier.size(9.dp).background(col, CircleShape))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = folder.name,
-                fontSize = 12.sp,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                color = if (isSelected) col else colors.inkBold,
-                modifier = Modifier.weight(1f)
-            )
-
-            IconButton(
-                onClick = onAddSub,
-                modifier = Modifier.size(24.dp)
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "Add subfolder", tint = colors.inkMuted, modifier = Modifier.size(14.dp))
-            }
-        }
-    }
-}
-
-@Composable
-private fun PaperCardItem(
-    paper: PaperEntity,
-    isActive: Boolean,
-    isSelectionMode: Boolean = false,
-    isSelected: Boolean = false,
-    onToggleSelect: () -> Unit = {},
-    folderBreadcrumb: String? = null,
-    onOpenMaster: () -> Unit,
-    onTakeTest: () -> Unit,
-    onAssignFolder: () -> Unit,
-    onExport: () -> Unit = {},
-    onDelete: () -> Unit
-) {
-    val colors = ExamTheme.colors
-    var showDeleteConfirm by remember { mutableStateOf(false) }
-    val dateStr = remember(paper.updatedAt) {
-        val sdf = SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
-        sdf.format(Date(paper.updatedAt))
-    }
-
-    Card(
-        shape = RoundedCornerShape(10.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isSelected) colors.teal.copy(alpha = 0.06f) else colors.surface
-        ),
-        border = BorderStroke(
-            if (isSelected) 1.8.dp else if (isActive) 1.5.dp else 0.8.dp,
-            if (isSelected) colors.teal else if (isActive) Color(0xFF2563EB) else colors.border
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(
-                if (isSelectionMode) Modifier.clickable { onToggleSelect() } else Modifier
-            )
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            // Category & Badges Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (isSelectionMode) {
-                        Checkbox(
-                            checked = isSelected,
-                            onCheckedChange = { onToggleSelect() },
-                            colors = CheckboxDefaults.colors(
-                                checkedColor = colors.teal,
-                                uncheckedColor = colors.inkMuted
-                            ),
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(4.dp),
-                        color = Color(0xFFEFF6FF),
-                        border = BorderStroke(0.5.dp, Color(0xFFBFDBFE)),
-                        modifier = Modifier.clickable(enabled = !isSelectionMode) { onAssignFolder() }
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Folder,
-                                contentDescription = null,
-                                tint = Color(0xFF2563EB),
-                                modifier = Modifier.size(10.dp)
-                            )
-                            Spacer(modifier = Modifier.width(3.dp))
-                            Text(
-                                text = paper.subject.ifBlank { "General" },
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF2563EB)
-                            )
-                            Spacer(modifier = Modifier.width(2.dp))
-                            Icon(
-                                imageVector = Icons.Default.DriveFileMove,
-                                contentDescription = "Move",
-                                tint = Color(0xFF2563EB).copy(alpha = 0.7f),
-                                modifier = Modifier.size(9.dp)
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(4.dp),
-                        color = colors.surfaceVariant,
-                        border = BorderStroke(0.5.dp, colors.border)
-                    ) {
-                        Text(
-                            text = ExamNumberGenerator.formatSetDisplayLabel(paper.setNumber),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.ink,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
-
-                    if (isActive) {
-                        Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = Color(0xFFD1FAE5),
-                            border = BorderStroke(0.5.dp, Color(0xFF10B981))
-                        ) {
-                            Text(
-                                text = "ACTIVE",
-                                fontSize = 9.5.sp,
-                                fontWeight = FontWeight.Black,
-                                color = Color(0xFF047857),
-                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
-                            )
-                        }
-                    }
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = dateStr,
-                        fontSize = 10.5.sp,
-                        color = colors.inkMuted
-                    )
-
-                    if (!isSelectionMode) {
-                        IconButton(
-                            onClick = onExport,
-                            modifier = Modifier.size(28.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.Share,
-                                contentDescription = "Share Paper",
-                                tint = colors.teal,
-                                modifier = Modifier.size(15.dp)
-                            )
-                        }
-
-                        IconButton(
-                            onClick = { showDeleteConfirm = true },
-                            modifier = Modifier
-                                .size(28.dp)
-                                .testTag("delete_paper_card_button")
-                        ) {
-                            Icon(
-                                Icons.Default.Delete,
-                                contentDescription = "Delete Paper",
-                                tint = Color(0xFFEF4444).copy(alpha = 0.85f),
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (folderBreadcrumb != null) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Surface(
-                    shape = RoundedCornerShape(4.dp),
-                    color = colors.teal.copy(alpha = 0.08f),
-                    border = BorderStroke(0.5.dp, colors.teal.copy(alpha = 0.25f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.SubdirectoryArrowRight,
-                            contentDescription = null,
-                            tint = colors.teal,
-                            modifier = Modifier.size(11.dp)
-                        )
-                        Spacer(modifier = Modifier.width(3.dp))
-                        Text(
-                            text = folderBreadcrumb,
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = colors.tealDark,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Title
-            Text(
-                text = paper.title,
-                fontSize = 14.5.sp,
-                fontWeight = FontWeight.Bold,
-                color = colors.inkBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            if (paper.topic.isNotBlank()) {
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = paper.topic,
-                    fontSize = 11.5.sp,
-                    color = colors.inkMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Metrics row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    text = "${paper.questionCount} Questions",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.ink
-                )
-                Text(
-                    text = "${paper.answerKeyCount} Keys",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (paper.answerKeyCount == paper.questionCount && paper.questionCount > 0) Color(0xFF059669) else Color(0xFFD97706)
-                )
-                Text(
-                    text = "${paper.explanationCount} Explanations",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF2563EB)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Bottom actions organized cleanly into responsive primary and secondary rows
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                // Primary Action Buttons (Open in Master & Practice Test)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = onOpenMaster,
-                        shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.primaryButtonBg,
-                            contentColor = colors.primaryButtonText
-                        ),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 38.dp)
-                    ) {
-                        Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.primaryButtonText)
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = "Master View",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false,
-                            color = colors.primaryButtonText
-                        )
-                    }
-
-                    OutlinedButton(
-                        onClick = onTakeTest,
-                        shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF059669)),
-                        border = BorderStroke(1.dp, Color(0xFF059669)),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 38.dp)
-                    ) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color(0xFF059669))
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = "Practice",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false,
-                            color = Color(0xFF059669)
-                        )
-                    }
-                }
-
-                // Secondary Actions (Folder assignment - preserved for future use)
-                // Row(
-                //     modifier = Modifier.fillMaxWidth(),
-                //     horizontalArrangement = Arrangement.SpaceBetween,
-                //     verticalAlignment = Alignment.CenterVertically
-                // ) {
-                //     Surface(
-                //         onClick = onAssignFolder,
-                //         shape = RoundedCornerShape(6.dp),
-                //         color = colors.surfaceVariant,
-                //         border = BorderStroke(0.8.dp, colors.border)
-                //     ) {
-                //         Row(
-                //             modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                //             verticalAlignment = Alignment.CenterVertically
-                //         ) {
-                //             Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(14.dp), tint = colors.teal)
-                //             Spacer(modifier = Modifier.width(5.dp))
-                //             Text("Move Folder", fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = colors.inkBold)
-                //         }
-                //     }
-                // }
-            }
-        }
-    }
-
-    if (showDeleteConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            icon = {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = null,
-                    tint = Color(0xFFEF4444)
-                )
+        QuickFeatureFilteredPapersDialog(
+            filterAction = filterAction,
+            filteredList = filteredList,
+            currentPaperEntityId = currentPaperEntityId,
+            libraryIndex = libraryIndex,
+            scrollMemory = scrollMemory,
+            onOpenMaster = { paper ->
+                activeQuickFeatureFilter = null
+                viewModel.loadSavedPaper(paper)
+                onNavigateToMaster()
             },
-            title = {
-                Text(
-                    text = "Delete Question Paper?",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
-                )
+            onTakeTest = { paper ->
+                activeQuickFeatureFilter = null
+                openTestForPaper(paper)
             },
-            text = {
-                Text(
-                    text = "Are you sure you want to delete \"${paper.title.ifBlank { "Untitled Paper" }}\"? This action cannot be undone.",
-                    fontSize = 13.5.sp,
-                    color = colors.ink
-                )
+            onAssignFolder = { paper ->
+                activeQuickFeatureFilter = null
+                paperToAssignFolder = paper
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showDeleteConfirm = false
-                        onDelete()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
-                ) {
-                    Text("Delete", color = Color.White, fontWeight = FontWeight.Bold)
-                }
+            onChangeCategory = { paper, cat -> viewModel.updatePaperCategory(paper.id, cat) },
+            onExport = { paper ->
+                val json = viewModel.exportSinglePaperAsJson(paper)
+                triggerShare(json, paper.title)
             },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text("Cancel")
-                }
-            }
-        )
-    }
-}
-
-@Composable
-private fun FolderMetricCard(
-    title: String,
-    value: String,
-    valueColor: Color,
-    modifier: Modifier = Modifier
-) {
-    val colors = ExamTheme.colors
-    Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = colors.surfaceVariant.copy(alpha = 0.45f),
-        border = BorderStroke(0.6.dp, colors.border),
-        modifier = modifier
-    ) {
-        Column(
-            modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(text = value, fontSize = 17.sp, fontWeight = FontWeight.Black, color = valueColor)
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(text = title, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, color = colors.inkMuted)
-        }
-    }
-}
-
-@Composable
-private fun TestSeriesCarouselHeader(
-    title: String,
-    subtitle: String,
-    count: Int,
-    color: Color,
-    icon: ImageVector,
-    modifier: Modifier = Modifier
-) {
-    val colors = ExamTheme.colors
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(top = 10.dp, bottom = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.weight(1f)
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = color.copy(alpha = 0.12f),
-                modifier = Modifier.size(32.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = color,
-                        modifier = Modifier.size(17.dp)
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.width(10.dp))
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = title,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.ink
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = color.copy(alpha = 0.14f)
-                    ) {
-                        Text(
-                            text = "$count",
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = color,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
-                        )
-                    }
-                }
-                Text(
-                    text = subtitle,
-                    fontSize = 10.5.sp,
-                    color = colors.inkMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun TestSeriesHorizontalCard(
-    paper: PaperEntity,
-    category: ExamTestCategory,
-    isActive: Boolean,
-    isSelectionMode: Boolean,
-    isSelected: Boolean,
-    folderBreadcrumb: String? = null,
-    onToggleSelect: () -> Unit,
-    onOpenMaster: () -> Unit,
-    onTakeTest: () -> Unit,
-    onAssignFolder: () -> Unit,
-    onExport: () -> Unit,
-    onDelete: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val colors = ExamTheme.colors
-    var showMenu by remember { mutableStateOf(false) }
-    var showDeleteConfirm by remember { mutableStateOf(false) }
-
-    Card(
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isActive) colors.tealLight.copy(alpha = 0.45f) else colors.surface
-        ),
-        border = BorderStroke(
-            width = if (isActive) 1.5.dp else 0.8.dp,
-            color = if (isActive) colors.teal else colors.border
-        ),
-        modifier = modifier
-            .width(285.dp)
-            .clickable {
-                if (isSelectionMode) onToggleSelect() else onOpenMaster()
-            }
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            // Top Row: Category Badge + Active Pill + Menu / Checkbox
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = category.lightColor,
-                        border = BorderStroke(0.5.dp, category.primaryColor.copy(alpha = 0.4f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = category.icon,
-                                contentDescription = null,
-                                tint = category.primaryColor,
-                                modifier = Modifier.size(11.dp)
-                            )
-                            Spacer(modifier = Modifier.width(3.5.dp))
-                            Text(
-                                text = category.shortBadge,
-                                fontSize = 9.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = category.primaryColor
-                            )
-                        }
-                    }
-                    if (isActive) {
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = colors.tealDark
-                        ) {
-                            Text(
-                                text = "ACTIVE",
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
-                    }
-                }
-
-                if (isSelectionMode) {
-                    Checkbox(
-                        checked = isSelected,
-                        onCheckedChange = { onToggleSelect() },
-                        colors = CheckboxDefaults.colors(
-                            checkedColor = colors.teal,
-                            uncheckedColor = colors.inkMuted
-                        ),
-                        modifier = Modifier.size(28.dp)
-                    )
-                } else {
-                    Box {
-                        IconButton(
-                            onClick = { showMenu = true },
-                            modifier = Modifier.size(26.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.MoreVert,
-                                contentDescription = "Options",
-                                tint = colors.inkMuted,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = showMenu,
-                            onDismissRequest = { showMenu = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("Open Master Editor", fontSize = 12.5.sp) },
-                                onClick = {
-                                    showMenu = false
-                                    onOpenMaster()
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Move / Change Folder", fontSize = 12.5.sp) },
-                                onClick = {
-                                    showMenu = false
-                                    onAssignFolder()
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.DriveFileMove, contentDescription = null, modifier = Modifier.size(16.dp))
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Export JSON / Share", fontSize = 12.5.sp) },
-                                onClick = {
-                                    showMenu = false
-                                    onExport()
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Delete Test Set", fontSize = 12.5.sp, color = Color(0xFFEF4444)) },
-                                onClick = {
-                                    showMenu = false
-                                    showDeleteConfirm = true
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Delete, contentDescription = null, tint = Color(0xFFEF4444), modifier = Modifier.size(16.dp))
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Test Title
-            Text(
-                text = paper.title.ifBlank { "Untitled Test Paper" },
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = colors.ink,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                lineHeight = 18.sp
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            // Subtitle / Subject / Folder Location
-            val subtitle = paper.topic.ifBlank { paper.subject.ifBlank { "General Assessment" } }
-            Text(
-                text = subtitle,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Normal,
-                color = colors.inkMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            if (!folderBreadcrumb.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(3.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Folder,
-                        contentDescription = null,
-                        tint = colors.inkMuted,
-                        modifier = Modifier.size(11.dp)
-                    )
-                    Spacer(modifier = Modifier.width(3.dp))
-                    Text(
-                        text = folderBreadcrumb,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = colors.inkMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Spec & Verification Pills Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = colors.surfaceVariant
-                ) {
-                    Text(
-                        text = "${paper.questionCount} Qs",
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.ink,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.5.dp)
-                    )
-                }
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = colors.surfaceVariant
-                ) {
-                    Text(
-                        text = "${paper.durationMinutes} min",
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.ink,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.5.dp)
-                    )
-                }
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = colors.surfaceVariant
-                ) {
-                    val computedMarks = (paper.questionCount * paper.positiveMarks).toInt()
-                    Text(
-                        text = "$computedMarks Marks",
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.ink,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.5.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.weight(1f))
-
-                // Verification indicator
-                val hasKeys = paper.answerKeyCount >= paper.questionCount && paper.questionCount > 0
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = if (hasKeys) Color(0xFFD1FAE5) else Color(0xFFFEF3C7)
-                ) {
-                    Text(
-                        text = if (hasKeys) "✓ ${paper.answerKeyCount} Keys" else "${paper.answerKeyCount}/${paper.questionCount} Keys",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (hasKeys) Color(0xFF047857) else Color(0xFFB45309),
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.5.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // Action Buttons: Take Test (Primary) + Master (Secondary)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Button(
-                    onClick = onTakeTest,
-                    colors = ButtonDefaults.buttonColors(containerColor = category.primaryColor),
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(36.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.PlayArrow,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "Take Test",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                }
-
-                OutlinedButton(
-                    onClick = onOpenMaster,
-                    border = BorderStroke(0.8.dp, colors.border),
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
-                    modifier = Modifier.height(36.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Edit,
-                        contentDescription = null,
-                        tint = colors.ink,
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "Master",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.ink
-                    )
-                }
-            }
-        }
-    }
-
-    if (showDeleteConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            icon = {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = null,
-                    tint = Color(0xFFEF4444)
-                )
-            },
-            title = {
-                Text(
-                    text = "Delete Question Paper?",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
-                )
-            },
-            text = {
-                Text(
-                    text = "Are you sure you want to delete \"${paper.title.ifBlank { "Untitled Paper" }}\"? This action cannot be undone.",
-                    fontSize = 13.5.sp,
-                    color = colors.ink
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showDeleteConfirm = false
-                        onDelete()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEF4444))
-                ) {
-                    Text("Delete", color = Color.White, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) {
-                    Text("Cancel")
-                }
-            }
+            onDelete = { paper -> viewModel.deleteSavedPaper(paper) },
+            onDismiss = { activeQuickFeatureFilter = null }
         )
     }
 }

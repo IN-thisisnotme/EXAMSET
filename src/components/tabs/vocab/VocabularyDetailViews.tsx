@@ -1,0 +1,637 @@
+import React from 'react';
+import { ArrowLeft, Download, GitBranch, Layers, ShieldCheck } from 'lucide-react';
+import { useTheme } from '../../../theme/ThemeProvider';
+import {
+  FlashcardSrsState,
+  SrsRating,
+  VocabularyDeck,
+  VocabularyEntry,
+} from '../../../types/phase4';
+import { getLevelDescriptor } from '../../../utils/vocabularyEngine';
+import { MAX_VOCAB_FOLDER_DEPTH } from '../../../utils/vocabularyFolderUtils';
+import { type CompiledVocabularyFolderTree, type CustomFolderDeckCompilation } from '../../../utils/vocabularyFolderTree';
+import {
+  flattenDecksToQueueItems,
+  VocabQueueEntry,
+  VocabularyRecallView,
+} from '../../VocabularyRecallView';
+import { VocabularyFilterToolbar } from './VocabularyFilterToolbar';
+
+interface SharedCardRendererProps {
+  renderWordCard: (deckId: string, entry: VocabularyEntry, showDeckLabel?: string) => React.ReactNode;
+}
+
+interface SharedFilterStateProps {
+  deckSearch: string;
+  onChangeDeckSearch: (val: string) => void;
+  starredOnly: boolean;
+  onToggleStarredOnly: () => void;
+  selectedCategoryFilter: string;
+  onChangeCategoryFilter: (cat: string) => void;
+  selectedTagFilter: string;
+  onChangeTagFilter: (tag: string) => void;
+  showAllFilterTags: boolean;
+  onToggleShowAllFilterTags: () => void;
+  selectedPosFilter: string;
+  onChangePosFilter: (pos: string) => void;
+  deckSubTab: 'WORDS' | 'RECALL';
+  onChangeDeckSubTab: (sub: 'WORDS' | 'RECALL') => void;
+  srsByDeck: Record<string, Record<string, FlashcardSrsState>>;
+  onRateEntry: (deckId: string, entryId: string, rating: SrsRating) => void;
+  onToggleWordBookmark: (deckId: string, entryId: string) => void;
+  onResetSrsForDecks: (deckIds: string[]) => void;
+}
+
+export interface VirtualCollectionViewProps extends SharedCardRendererProps, SharedFilterStateProps {
+  title: string;
+  subtitle: string;
+  decks: VocabularyDeck[];
+  tagOptions: string[];
+  filteredVirtualItems: VocabQueueEntry[];
+  onBack: () => void;
+}
+
+export const VirtualCollectionView: React.FC<VirtualCollectionViewProps> = ({
+  title,
+  subtitle,
+  decks,
+  tagOptions,
+  filteredVirtualItems,
+  deckSubTab,
+  onChangeDeckSubTab,
+  srsByDeck,
+  onRateEntry,
+  onToggleWordBookmark,
+  onResetSrsForDecks,
+  onBack,
+  renderWordCard,
+  deckSearch,
+  onChangeDeckSearch,
+  starredOnly,
+  onToggleStarredOnly,
+  selectedCategoryFilter,
+  onChangeCategoryFilter,
+  selectedTagFilter,
+  onChangeTagFilter,
+  showAllFilterTags,
+  onToggleShowAllFilterTags,
+  selectedPosFilter,
+  onChangePosFilter,
+}) => {
+  const { colors } = useTheme();
+  const queueItems = flattenDecksToQueueItems(decks);
+
+  return (
+    <div className="space-y-4">
+      <div
+        className="p-4 rounded-xl border es-scroll-row min-w-0 max-w-full justify-between gap-3"
+        style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+      >
+        <div className="flex items-center gap-3 flex-shrink-0">
+          <button
+            type="button"
+            onClick={onBack}
+            className="flex items-center gap-1 px-3 py-1.5 rounded-lg border text-xs font-bold"
+            style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back
+          </button>
+          <div className="min-w-0">
+            <h3 className="text-base font-black es-clamp-2" style={{ color: colors.inkBold }}>
+              {title}
+            </h3>
+            <p className="text-xs es-scroll-x" style={{ color: colors.muted }}>
+              {subtitle}
+            </p>
+          </div>
+        </div>
+
+        <div
+          className="flex rounded-lg border p-0.5 text-xs"
+          style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+        >
+          <button
+            type="button"
+            onClick={() => onChangeDeckSubTab('RECALL')}
+            className="px-3 py-1.5 rounded-md font-bold"
+            style={
+              deckSubTab === 'RECALL'
+                ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }
+                : { color: colors.ink }
+            }
+          >
+            SM-2 Recall
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeDeckSubTab('WORDS')}
+            className="px-3 py-1.5 rounded-md font-bold"
+            style={
+              deckSubTab === 'WORDS'
+                ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }
+                : { color: colors.ink }
+            }
+          >
+            Word List ({filteredVirtualItems.length})
+          </button>
+        </div>
+      </div>
+
+      {deckSubTab === 'RECALL' ? (
+        <VocabularyRecallView
+          title={title}
+          items={filteredVirtualItems.length > 0 ? filteredVirtualItems : queueItems}
+          srsByDeck={srsByDeck}
+          onRateEntry={onRateEntry}
+          onToggleBookmark={onToggleWordBookmark}
+          onResetSrs={onResetSrsForDecks}
+        />
+      ) : (
+        <div className="space-y-3">
+          <VocabularyFilterToolbar
+            searchPlaceholder="Filter words or #tags..."
+            deckSearch={deckSearch}
+            onChangeDeckSearch={onChangeDeckSearch}
+            starredOnly={starredOnly}
+            onToggleStarredOnly={onToggleStarredOnly}
+            selectedCategoryFilter={selectedCategoryFilter}
+            onChangeCategoryFilter={onChangeCategoryFilter}
+            tagOptions={tagOptions}
+            selectedTagFilter={selectedTagFilter}
+            onChangeTagFilter={onChangeTagFilter}
+            showAllFilterTags={showAllFilterTags}
+            onToggleShowAllFilterTags={onToggleShowAllFilterTags}
+            selectedPosFilter={selectedPosFilter}
+            onChangePosFilter={onChangePosFilter}
+          />
+
+          {filteredVirtualItems.length === 0 ? (
+            <div
+              className="p-8 rounded-xl border text-center text-xs"
+              style={{
+                backgroundColor: colors.surfaceVariant,
+                borderColor: colors.border,
+                color: colors.muted,
+              }}
+            >
+              No matching words found.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {filteredVirtualItems.map((it) => renderWordCard(it.deckId, it.entry, it.deckTitle))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export interface FolderDetailViewProps extends SharedCardRendererProps, SharedFilterStateProps {
+  language: string;
+  folderId: string;
+  includeSubfolders: boolean;
+  compiledCustomFolder: CustomFolderDeckCompilation;
+  activeFolderTree: CompiledVocabularyFolderTree | null;
+  filteredCustomFolderItems: Array<{ entry: VocabularyEntry; deckId: string; deckTitle: string }>;
+  onToggleIncludeSubfolders: () => void;
+  onOpenAiSubcategorize: () => void;
+  onBack: () => void;
+}
+
+export const FolderDetailView: React.FC<FolderDetailViewProps> = ({
+  language,
+  folderId,
+  includeSubfolders,
+  compiledCustomFolder,
+  activeFolderTree,
+  filteredCustomFolderItems,
+  onToggleIncludeSubfolders,
+  onOpenAiSubcategorize,
+  onBack,
+  renderWordCard,
+  deckSubTab,
+  onChangeDeckSubTab,
+  srsByDeck,
+  onRateEntry,
+  onToggleWordBookmark,
+  onResetSrsForDecks,
+  deckSearch,
+  onChangeDeckSearch,
+  starredOnly,
+  onToggleStarredOnly,
+  selectedCategoryFilter,
+  onChangeCategoryFilter,
+  selectedTagFilter,
+  onChangeTagFilter,
+  showAllFilterTags,
+  onToggleShowAllFilterTags,
+  selectedPosFilter,
+  onChangePosFilter,
+}) => {
+  const { colors } = useTheme();
+  const activeNode = activeFolderTree?.nodeById.get(folderId);
+  const canSubcategorize = Boolean(
+    activeNode &&
+      activeNode.cumulativeUniqueWords > 0 &&
+      activeNode.depth + 1 < MAX_VOCAB_FOLDER_DEPTH
+  );
+
+  const folderCatOptions = Array.from(
+    new Set(
+      compiledCustomFolder.virtualDeck.entries
+        .map((e) => (e.glossaryDetails?.categoryLabel || '').trim())
+        .filter(Boolean)
+    )
+  ).sort((a, b) => a.localeCompare(b));
+
+  const folderPosOptions = Array.from(
+    new Set(
+      compiledCustomFolder.virtualDeck.entries
+        .map((e) => (e.partOfSpeech || '').trim())
+        .filter(Boolean)
+    )
+  ).sort((a, b) => a.localeCompare(b));
+
+  const folderTagOptionsMap = new Map<string, string>();
+  for (const e of compiledCustomFolder.virtualDeck.entries) {
+    const rawTags = Array.isArray(e.glossaryDetails?.attributes?.tags)
+      ? e.glossaryDetails!.attributes!.tags
+      : [];
+    for (const raw of rawTags) {
+      const t = String(raw || '').trim();
+      if (!t) continue;
+      const key = t.toLowerCase();
+      if (!folderTagOptionsMap.has(key)) folderTagOptionsMap.set(key, t);
+    }
+  }
+  const folderTagOptions = Array.from(folderTagOptionsMap.values()).sort((a, b) =>
+    a.localeCompare(b)
+  );
+
+  const recallQueueItems: VocabQueueEntry[] = compiledCustomFolder.virtualDeck.entries.map(
+    (entry) => ({
+      deckId:
+        compiledCustomFolder.sourceDeckIdByEntryId[entry.id] || compiledCustomFolder.virtualDeck.id,
+      deckTitle: compiledCustomFolder.sourceDeckTitleByEntryId[entry.id] || language,
+      entry,
+    })
+  );
+
+  return (
+    <div className="space-y-4">
+      <div
+        className="p-4 rounded-xl border flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+        style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+      >
+        <div className="flex items-start gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            className="flex items-center gap-1 px-3 py-2 rounded-lg border text-xs font-bold"
+            style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
+          >
+            <ArrowLeft className="w-4 h-4" />
+            {language}
+          </button>
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span
+                className="px-2 py-0.5 rounded text-[0.625rem] font-black border"
+                style={{
+                  backgroundColor: colors.tealLight,
+                  color: colors.tealDark,
+                  borderColor: colors.teal,
+                }}
+              >
+                Topic Folder
+              </span>
+              <span className="text-[0.6875rem]" style={{ color: colors.muted }}>
+                {compiledCustomFolder.virtualDeck.domain} •{' '}
+                {compiledCustomFolder.virtualDeck.entries.length} word(s)
+              </span>
+            </div>
+            <h3 className="text-base sm:text-lg font-black mt-0.5 es-clamp-2" style={{ color: colors.inkBold }}>
+              {compiledCustomFolder.virtualDeck.title}
+            </h3>
+          </div>
+        </div>
+
+        <div className="es-scroll-row min-w-0 max-w-full gap-1.5 text-xs">
+          <div
+            className="flex rounded-lg border p-0.5"
+            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+          >
+            <button
+              type="button"
+              onClick={() => onChangeDeckSubTab('WORDS')}
+              className="px-3 py-1.5 rounded-md font-bold"
+              style={
+                deckSubTab === 'WORDS'
+                  ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }
+                  : { color: colors.ink }
+              }
+            >
+              A–Z Word List
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeDeckSubTab('RECALL')}
+              className="flex items-center gap-1 px-3 py-1.5 rounded-md font-bold"
+              style={
+                deckSubTab === 'RECALL'
+                  ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }
+                  : { color: colors.ink }
+              }
+            >
+              <Layers className="w-3.5 h-3.5" />
+              SM-2 Recall
+            </button>
+          </div>
+
+          {activeNode && activeNode.childCount > 0 && (
+            <button
+              type="button"
+              onClick={onToggleIncludeSubfolders}
+              className="px-3 py-1.5 rounded-lg border font-bold"
+              style={
+                includeSubfolders
+                  ? { backgroundColor: colors.tealLight, borderColor: colors.teal, color: colors.tealDark }
+                  : {
+                      backgroundColor: colors.badgeWarningBg,
+                      borderColor: colors.amber,
+                      color: colors.badgeWarningText,
+                    }
+              }
+            >
+              {includeSubfolders ? 'All Subfolders' : 'Direct Only'}
+            </button>
+          )}
+
+          {canSubcategorize && (
+            <button
+              type="button"
+              onClick={onOpenAiSubcategorize}
+              className="flex items-center gap-1 px-3 py-1.5 rounded-lg border font-bold"
+              style={{
+                backgroundColor: colors.badgeWarningBg,
+                borderColor: colors.amber,
+                color: colors.badgeWarningText,
+              }}
+            >
+              <GitBranch className="w-3.5 h-3.5" />
+              AI Sub-categorize
+            </button>
+          )}
+        </div>
+      </div>
+
+      {deckSubTab === 'RECALL' ? (
+        <VocabularyRecallView
+          title={compiledCustomFolder.virtualDeck.title}
+          items={recallQueueItems}
+          srsByDeck={srsByDeck}
+          onRateEntry={onRateEntry}
+          onToggleBookmark={onToggleWordBookmark}
+          onResetSrs={onResetSrsForDecks}
+        />
+      ) : (
+        <div className="space-y-3">
+          <VocabularyFilterToolbar
+            searchPlaceholder="Filter words in this topic folder..."
+            deckSearch={deckSearch}
+            onChangeDeckSearch={onChangeDeckSearch}
+            starredOnly={starredOnly}
+            onToggleStarredOnly={onToggleStarredOnly}
+            categoryOptions={folderCatOptions}
+            selectedCategoryFilter={selectedCategoryFilter}
+            onChangeCategoryFilter={onChangeCategoryFilter}
+            tagOptions={folderTagOptions}
+            selectedTagFilter={selectedTagFilter}
+            onChangeTagFilter={onChangeTagFilter}
+            showAllFilterTags={showAllFilterTags}
+            onToggleShowAllFilterTags={onToggleShowAllFilterTags}
+            posOptions={folderPosOptions}
+            selectedPosFilter={selectedPosFilter}
+            onChangePosFilter={onChangePosFilter}
+          />
+
+          {filteredCustomFolderItems.length === 0 ? (
+            <div
+              className="p-8 rounded-xl border text-center text-xs"
+              style={{
+                backgroundColor: colors.surfaceVariant,
+                borderColor: colors.border,
+                color: colors.muted,
+              }}
+            >
+              No matching words in this topic folder.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {filteredCustomFolderItems.map((it) =>
+                renderWordCard(it.deckId, it.entry, it.deckTitle)
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+export interface DeckDetailViewProps extends SharedCardRendererProps, SharedFilterStateProps {
+  language: string;
+  selectedDeck: VocabularyDeck;
+  deckCategoryOptions: string[];
+  deckTagOptions: string[];
+  deckPosOptions: string[];
+  filteredDeckEntries: VocabularyEntry[];
+  onBack: () => void;
+  onOpenAuditModal: (deck: VocabularyDeck) => void;
+  onExportDeckJson: (deck: VocabularyDeck) => void;
+}
+
+export const DeckDetailView: React.FC<DeckDetailViewProps> = ({
+  language,
+  selectedDeck,
+  deckCategoryOptions,
+  deckTagOptions,
+  deckPosOptions,
+  filteredDeckEntries,
+  onBack,
+  onOpenAuditModal,
+  onExportDeckJson,
+  renderWordCard,
+  deckSubTab,
+  onChangeDeckSubTab,
+  srsByDeck,
+  onRateEntry,
+  onToggleWordBookmark,
+  onResetSrsForDecks,
+  deckSearch,
+  onChangeDeckSearch,
+  starredOnly,
+  onToggleStarredOnly,
+  selectedCategoryFilter,
+  onChangeCategoryFilter,
+  selectedTagFilter,
+  onChangeTagFilter,
+  showAllFilterTags,
+  onToggleShowAllFilterTags,
+  selectedPosFilter,
+  onChangePosFilter,
+}) => {
+  const { colors } = useTheme();
+  const queueItems = flattenDecksToQueueItems([selectedDeck]);
+
+  return (
+    <div className="space-y-4">
+      <div
+        className="p-4 rounded-xl border flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+        style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+      >
+        <div className="flex items-start gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            className="flex items-center gap-1 px-3 py-2 rounded-lg border text-xs font-bold"
+            style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
+          >
+            <ArrowLeft className="w-4 h-4" />
+            {language}
+          </button>
+          <div>
+            <div className="flex items-center gap-2">
+              <span
+                className="px-2 py-0.5 rounded text-[0.625rem] font-black border"
+                style={{
+                  backgroundColor: colors.tealLight,
+                  color: colors.tealDark,
+                  borderColor: colors.teal,
+                }}
+              >
+                {
+                  getLevelDescriptor(
+                    selectedDeck.levelCode,
+                    selectedDeck.language,
+                    selectedDeck.customLevelLabel
+                  ).shortBadge
+                }
+              </span>
+              <span className="text-[0.6875rem]" style={{ color: colors.muted }}>
+                {selectedDeck.domain} • {selectedDeck.entries.length} word(s)
+              </span>
+            </div>
+            <h3 className="text-base sm:text-lg font-black mt-0.5 es-clamp-2" style={{ color: colors.inkBold }}>
+              {selectedDeck.title}
+            </h3>
+          </div>
+        </div>
+
+        <div className="es-scroll-row min-w-0 max-w-full gap-1.5 text-xs">
+          <div
+            className="flex rounded-lg border p-0.5"
+            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+          >
+            <button
+              type="button"
+              onClick={() => onChangeDeckSubTab('WORDS')}
+              className="px-3 py-1.5 rounded-md font-bold"
+              style={
+                deckSubTab === 'WORDS'
+                  ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }
+                  : { color: colors.ink }
+              }
+            >
+              A–Z Word List
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeDeckSubTab('RECALL')}
+              className="flex items-center gap-1 px-3 py-1.5 rounded-md font-bold"
+              style={
+                deckSubTab === 'RECALL'
+                  ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }
+                  : { color: colors.ink }
+              }
+            >
+              <Layers className="w-3.5 h-3.5" />
+              SM-2 Recall
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onOpenAuditModal(selectedDeck)}
+            className="flex items-center gap-1 px-3 py-1.5 rounded-lg border font-bold"
+            style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.tealDark }}
+          >
+            <ShieldCheck className="w-3.5 h-3.5" />
+            Audit
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onExportDeckJson(selectedDeck)}
+            className="flex items-center gap-1 px-3 py-1.5 rounded-lg border font-bold"
+            style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
+          >
+            <Download className="w-3.5 h-3.5" />
+            Export JSON
+          </button>
+        </div>
+      </div>
+
+      {deckSubTab === 'RECALL' ? (
+        <VocabularyRecallView
+          title={selectedDeck.title}
+          items={queueItems}
+          srsByDeck={srsByDeck}
+          onRateEntry={onRateEntry}
+          onToggleBookmark={onToggleWordBookmark}
+          onResetSrs={onResetSrsForDecks}
+        />
+      ) : (
+        <div className="space-y-3">
+          <VocabularyFilterToolbar
+            searchPlaceholder="Filter words in this deck..."
+            deckSearch={deckSearch}
+            onChangeDeckSearch={onChangeDeckSearch}
+            starredOnly={starredOnly}
+            onToggleStarredOnly={onToggleStarredOnly}
+            categoryOptions={deckCategoryOptions}
+            selectedCategoryFilter={selectedCategoryFilter}
+            onChangeCategoryFilter={onChangeCategoryFilter}
+            tagOptions={deckTagOptions}
+            selectedTagFilter={selectedTagFilter}
+            onChangeTagFilter={onChangeTagFilter}
+            showAllFilterTags={showAllFilterTags}
+            onToggleShowAllFilterTags={onToggleShowAllFilterTags}
+            posOptions={deckPosOptions}
+            selectedPosFilter={selectedPosFilter}
+            onChangePosFilter={onChangePosFilter}
+          />
+
+          {filteredDeckEntries.length === 0 ? (
+            <div
+              className="p-8 rounded-xl border text-center text-xs"
+              style={{
+                backgroundColor: colors.surfaceVariant,
+                borderColor: colors.border,
+                color: colors.muted,
+              }}
+            >
+              No matching words in this deck.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {filteredDeckEntries.map((entry) => renderWordCard(selectedDeck.id, entry))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};

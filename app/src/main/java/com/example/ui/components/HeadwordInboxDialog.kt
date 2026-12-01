@@ -57,7 +57,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,8 +93,8 @@ fun HeadwordInboxDialog(
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
 
-    val inboxItems by viewModel.headwordInbox.collectAsState()
-    val dismissedKeys by viewModel.dismissedWordKeys.collectAsState()
+    val inboxItems by viewModel.headwordInbox.collectAsStateWithLifecycle()
+    val dismissedKeys by viewModel.dismissedWordKeys.collectAsStateWithLifecycle()
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedLang by remember(initialLanguageFilter) {

@@ -21,7 +21,7 @@ interface StructuredQuestionViewProps {
   className?: string;
 }
 
-export const StructuredQuestionView: React.FC<StructuredQuestionViewProps> = ({
+export const StructuredQuestionView: React.FC<StructuredQuestionViewProps> = React.memo(({
   questionText,
   formula,
   diagramLabel,
@@ -237,6 +237,6 @@ export const StructuredQuestionView: React.FC<StructuredQuestionViewProps> = ({
       {renderExtras()}
     </div>
   );
-};
+});
 
 export default StructuredQuestionView;

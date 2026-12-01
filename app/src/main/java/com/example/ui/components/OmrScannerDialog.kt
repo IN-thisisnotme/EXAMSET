@@ -1321,7 +1321,7 @@ private fun ScannedResultReviewView(
                 .weight(1f),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            items(filteredList) { item ->
+            items(filteredList, key = { it.questionNum }) { item ->
                 val officialQuestion = paper.questions.getOrNull(item.questionNum - 1)
                 val isNeutralized = officialQuestion?.isNeutralized == true
                 val officialAnswerRaw = officialQuestion?.correctAnswer.orEmpty()

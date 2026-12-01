@@ -44,7 +44,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -77,8 +77,8 @@ fun ShareSystemTab(
     val colors = ExamTheme.colors
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
-    val currentPaper by viewModel.currentPaper.collectAsState()
-    val savedPapers by viewModel.savedPapers.collectAsState()
+    val currentPaper by viewModel.currentPaper.collectAsStateWithLifecycle()
+    val savedPapers by viewModel.savedPapers.collectAsStateWithLifecycle()
 
     var pastedJson by remember { mutableStateOf("") }
     var copiedJson by remember { mutableStateOf(false) }

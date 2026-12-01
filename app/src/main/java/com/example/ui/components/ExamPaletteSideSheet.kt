@@ -604,7 +604,10 @@ private fun ExamPaletteSheetContent(
                         .weight(1f)
                         .testTag("side_palette_grid")
                 ) {
-                    itemsIndexed(filteredQuestionsWithOriginalIndex) { _, (origIdx, q) ->
+                    itemsIndexed(
+                        items = filteredQuestionsWithOriginalIndex,
+                        key = { _, (origIdx, q) -> "palette_${origIdx}_${q.num}" }
+                    ) { _, (origIdx, q) ->
                         val isCurrent = currentQuestionNum == q.num
 
                         val (bubbleBg, bubbleBorder, bubbleTextColor) = if (isCbtMode) {

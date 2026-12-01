@@ -81,7 +81,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -128,9 +128,9 @@ fun PsychometricAnalysisDialog(
 ) {
     val context = LocalContext.current
     val colors = ExamTheme.colors
-    val savedPapers by viewModel.savedPapers.collectAsState()
-    val allAttempts by viewModel.allAttempts.collectAsState()
-    val lastOpenedPaper by viewModel.lastOpenedPaper.collectAsState()
+    val savedPapers by viewModel.savedPapers.collectAsStateWithLifecycle()
+    val allAttempts by viewModel.allAttempts.collectAsStateWithLifecycle()
+    val lastOpenedPaper by viewModel.lastOpenedPaper.collectAsStateWithLifecycle()
 
     var selectedPaperEntityId by remember {
         mutableStateOf<Long?>(

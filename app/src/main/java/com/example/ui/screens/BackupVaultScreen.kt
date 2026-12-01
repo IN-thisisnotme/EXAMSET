@@ -71,7 +71,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -111,24 +111,24 @@ fun BackupVaultCenterSection(
     val colors = ExamTheme.colors
     val context = LocalContext.current
 
-    val savedPapers by viewModel.savedPapers.collectAsState()
-    val studyNotes by viewModel.studyNotes.collectAsState()
-    val folders by viewModel.folders.collectAsState()
-    val allAttempts by viewModel.allAttempts.collectAsState()
-    val vocabularyDecks by viewModel.vocabularyDecks.collectAsState()
-    val promptPresets by viewModel.promptPresets.collectAsState()
-    val examCountdowns by viewModel.examCountdowns.collectAsState()
-    val studyTodos by viewModel.studyTodos.collectAsState()
+    val savedPapers by viewModel.savedPapers.collectAsStateWithLifecycle()
+    val studyNotes by viewModel.studyNotes.collectAsStateWithLifecycle()
+    val folders by viewModel.folders.collectAsStateWithLifecycle()
+    val allAttempts by viewModel.allAttempts.collectAsStateWithLifecycle()
+    val vocabularyDecks by viewModel.vocabularyDecks.collectAsStateWithLifecycle()
+    val promptPresets by viewModel.promptPresets.collectAsStateWithLifecycle()
+    val examCountdowns by viewModel.examCountdowns.collectAsStateWithLifecycle()
+    val studyTodos by viewModel.studyTodos.collectAsStateWithLifecycle()
     val totalVocabWords = remember(vocabularyDecks) { vocabularyDecks.sumOf { it.entries.size } }
-    val backupSnapshots by viewModel.backupSnapshots.collectAsState()
-    val backupOpState by viewModel.backupOpState.collectAsState()
-    val restorePreview by viewModel.restorePreview.collectAsState()
-    val driveStatus by viewModel.driveStatus.collectAsState()
-    val oneDriveStatus by viewModel.oneDriveStatus.collectAsState()
-    val linkedCloudFileStatus by viewModel.linkedCloudFileStatus.collectAsState()
-    val isNetworkTimeSynced by viewModel.isNetworkTimeSynced.collectAsState()
-    val remoteCloudBackups by viewModel.remoteCloudBackups.collectAsState()
-    val autoBackupSchedule by viewModel.autoBackupSchedule.collectAsState()
+    val backupSnapshots by viewModel.backupSnapshots.collectAsStateWithLifecycle()
+    val backupOpState by viewModel.backupOpState.collectAsStateWithLifecycle()
+    val restorePreview by viewModel.restorePreview.collectAsStateWithLifecycle()
+    val driveStatus by viewModel.driveStatus.collectAsStateWithLifecycle()
+    val oneDriveStatus by viewModel.oneDriveStatus.collectAsStateWithLifecycle()
+    val linkedCloudFileStatus by viewModel.linkedCloudFileStatus.collectAsStateWithLifecycle()
+    val isNetworkTimeSynced by viewModel.isNetworkTimeSynced.collectAsStateWithLifecycle()
+    val remoteCloudBackups by viewModel.remoteCloudBackups.collectAsStateWithLifecycle()
+    val autoBackupSchedule by viewModel.autoBackupSchedule.collectAsStateWithLifecycle()
 
     var clientIdConfigProvider by remember { mutableStateOf<CloudProviderType?>(null) }
     var showUnlinkCloudFileConfirm by remember { mutableStateOf(false) }

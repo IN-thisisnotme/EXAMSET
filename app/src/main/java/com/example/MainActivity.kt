@@ -7,7 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
@@ -30,8 +30,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         handleOAuthIntent(intent)
         setContent {
-            val themeMode by viewModel.themeMode.collectAsState()
-            val colorSchemePreset by viewModel.colorSchemePreset.collectAsState()
+            val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+            val colorSchemePreset by viewModel.colorSchemePreset.collectAsStateWithLifecycle()
             val isSystemDark = isSystemInDarkTheme()
             val isDark = when (themeMode) {
                 ThemeMode.SYSTEM -> isSystemDark
@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
             // In-App Typography Scaling:
             // STANDARD_FIXED locks fontScale to 1.0f, immunizing the app against OS system font changes.
             // FOLLOW_SYSTEM safely clamps system font scale to prevent aggressive wrapping or truncation.
-            val fontScaleMode by viewModel.fontScaleMode.collectAsState()
+            val fontScaleMode by viewModel.fontScaleMode.collectAsStateWithLifecycle()
             val currentDensity = LocalDensity.current
             val effectiveFontScale = when (fontScaleMode) {
                 // [DEPRECATED 2026-11-25] Reason: Expanded safe upper clamp to 1.6f now that adaptive layouts and dialogs wrap cleanly. Restore if: restricting OS scaling to 1.35f.

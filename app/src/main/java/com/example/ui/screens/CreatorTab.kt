@@ -63,7 +63,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -119,10 +119,10 @@ fun CreatorTab(
     val colors = ExamTheme.colors
     val context = LocalContext.current
 
-    val currentPaper by viewModel.currentPaper.collectAsState()
-    // val fontSizeScale by viewModel.fontSizeScale.collectAsState()
-    val folders by viewModel.folders.collectAsState()
-    val savedPapers by viewModel.savedPapers.collectAsState()
+    val currentPaper by viewModel.currentPaper.collectAsStateWithLifecycle()
+    // val fontSizeScale by viewModel.fontSizeScale.collectAsStateWithLifecycle()
+    val folders by viewModel.folders.collectAsStateWithLifecycle()
+    val savedPapers by viewModel.savedPapers.collectAsStateWithLifecycle()
 
     var previewMode by rememberSaveable { mutableStateOf("live") } // "live" or "list"
     var selectedPreviewIndex by rememberSaveable { mutableIntStateOf(0) }

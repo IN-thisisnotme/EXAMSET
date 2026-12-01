@@ -766,7 +766,7 @@ test('categorization engine parses tags, attaches them, and consolidates micro-f
   assert.equal(outcome.updatedDecks[0].entries.length, 13);
 
   const commRoot = outcome.updatedFolders.find(
-    (f) => f.name === 'Communication' && f.parentFolderId === null
+    (f) => f.name === 'Communication' && f.parentId === null
   )!;
   assert.ok(commRoot);
   assert.equal(

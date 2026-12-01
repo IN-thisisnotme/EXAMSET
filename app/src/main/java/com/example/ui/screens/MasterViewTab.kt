@@ -123,7 +123,7 @@ import com.example.ui.components.computeQuestionDiffs
 import com.example.ui.components.rememberStableSafeDrawingTopDp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -162,14 +162,14 @@ fun MasterViewTab(
 ) {
     val colors = ExamTheme.colors
     val coroutineScope = rememberCoroutineScope()
-    val currentPaper by viewModel.currentPaper.collectAsState()
-    val currentPaperEntityId by viewModel.currentPaperEntityId.collectAsState()
-    val isLoadingPaper by viewModel.isLoadingPaper.collectAsState()
-    val lastOpenedPaper by viewModel.lastOpenedPaper.collectAsState()
-    val autoSaveStatus by viewModel.autoSaveStatus.collectAsState()
-    val lastSavedTime by viewModel.lastSavedTime.collectAsState()
-    val folders by viewModel.folders.collectAsState()
-    val examConfig by viewModel.examConfig.collectAsState()
+    val currentPaper by viewModel.currentPaper.collectAsStateWithLifecycle()
+    val currentPaperEntityId by viewModel.currentPaperEntityId.collectAsStateWithLifecycle()
+    val isLoadingPaper by viewModel.isLoadingPaper.collectAsStateWithLifecycle()
+    val lastOpenedPaper by viewModel.lastOpenedPaper.collectAsStateWithLifecycle()
+    val autoSaveStatus by viewModel.autoSaveStatus.collectAsStateWithLifecycle()
+    val lastSavedTime by viewModel.lastSavedTime.collectAsStateWithLifecycle()
+    val folders by viewModel.folders.collectAsStateWithLifecycle()
+    val examConfig by viewModel.examConfig.collectAsStateWithLifecycle()
 
     var isEditMode by remember { mutableStateOf(false) }
     var originalQuestionsSnapshot by remember { mutableStateOf<List<McqQuestion>?>(null) }
@@ -870,7 +870,10 @@ fun MasterViewTab(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        itemsIndexed(filteredQuestions) { qIdx, q ->
+                        itemsIndexed(
+                            items = filteredQuestions,
+                            key = { qIdx, q -> "jump_${qIdx}_${q.num}" }
+                        ) { qIdx, q ->
                             val hasKey = q.correctAnswer != null
                             val isChanged = currentDiffs.any { it.questionNum == q.num }
 
@@ -1932,7 +1935,7 @@ fun AddQuestionDialog(
 ) {
     val context = LocalContext.current
     val colors = ExamTheme.colors
-    val currentPaper by viewModel.currentPaper.collectAsState()
+    val currentPaper by viewModel.currentPaper.collectAsStateWithLifecycle()
     val totalExistingQuestions = currentPaper?.questions?.size ?: 0
 
     var selectedTab by remember { mutableIntStateOf(0) } // 0: Form Entry, 1: Paste & Append

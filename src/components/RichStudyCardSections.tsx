@@ -35,7 +35,7 @@ export const SemanticCalloutBox: React.FC<{
   label: string;
   body: string;
   className?: string;
-}> = ({ label, body, className = '' }) => {
+}> = React.memo(({ label, body, className = '' }) => {
   const { colors, isDark, scalePx } = useTheme();
   const readableAccent = isDark ? colors.inkBold : colors.tealDark;
   const tone = classifyCalloutTone(label);
@@ -98,12 +98,12 @@ export const SemanticCalloutBox: React.FC<{
       </div>
     </div>
   );
-};
+});
 
 export const SubheadingBanner: React.FC<{
   label: string;
   className?: string;
-}> = ({ label, className = '' }) => {
+}> = React.memo(({ label, className = '' }) => {
   const { colors, scalePx } = useTheme();
   const cleanLabel = label.trim().replace(/:+$/, '');
   return (
@@ -121,12 +121,12 @@ export const SubheadingBanner: React.FC<{
       </span>
     </div>
   );
-};
+});
 
 export const HierarchyParagraph: React.FC<{
   text: string;
   className?: string;
-}> = ({ text, className = '' }) => {
+}> = React.memo(({ text, className = '' }) => {
   const { colors, isDark, scalePx } = useTheme();
   const readableAccent = isDark ? colors.inkBold : colors.tealDark;
   const trimmed = (text || '').trim();
@@ -198,12 +198,12 @@ export const HierarchyParagraph: React.FC<{
       })}
     </div>
   );
-};
+});
 
 export const HierarchyBulletRow: React.FC<{
   level: number;
   text: string;
-}> = ({ level, text }) => {
+}> = React.memo(({ level, text }) => {
   const { colors, scalePx } = useTheme();
   const clampedLevel = Math.max(1, Math.min(3, level));
   const indentPx = (clampedLevel - 1) * 14;
@@ -342,7 +342,7 @@ type MultiLinerBlock = Extract<StudyNoteBlock, { kind: 'multi_liner_card' }>;
 export const RichStudyCardSections: React.FC<{
   block: MultiLinerBlock;
   hideExtras?: boolean;
-}> = ({ block, hideExtras = false }) => {
+}> = React.memo(({ block, hideExtras = false }) => {
   const { colors, isDark, scalePx } = useTheme();
   const formulaInk = isDark ? colors.inkBold : colors.tealDark;
   const sections: StudyNoteCardSection[] | undefined =
@@ -431,6 +431,6 @@ export const RichStudyCardSections: React.FC<{
       )}
     </div>
   );
-};
+});
 
 export default RichStudyCardSections;

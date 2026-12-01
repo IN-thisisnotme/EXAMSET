@@ -82,7 +82,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.IconButton
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.model.FlashcardPromptConfig
 import com.example.model.KnowledgeCollectionType
 import com.example.model.KnowledgeFormatRule
@@ -119,11 +119,11 @@ fun PromptGeneratorTab(
     val knowledgeState = viewModel.knowledgePromptState
     val flashcardState = viewModel.flashcardPromptState
     val vocabState = viewModel.vocabularyPromptState
-    val promptPresets by viewModel.promptPresets.collectAsState()
-    val folders by viewModel.folders.collectAsState()
-    val vocabularyDecks by viewModel.vocabularyDecks.collectAsState()
-    val headwordInbox by viewModel.headwordInbox.collectAsState()
-    val dismissedWordKeys by viewModel.dismissedWordKeys.collectAsState()
+    val promptPresets by viewModel.promptPresets.collectAsStateWithLifecycle()
+    val folders by viewModel.folders.collectAsStateWithLifecycle()
+    val vocabularyDecks by viewModel.vocabularyDecks.collectAsStateWithLifecycle()
+    val headwordInbox by viewModel.headwordInbox.collectAsStateWithLifecycle()
+    val dismissedWordKeys by viewModel.dismissedWordKeys.collectAsStateWithLifecycle()
 
     var copied by remember { mutableStateOf(false) }
     var showConfirmResetDialog by remember { mutableStateOf(false) }

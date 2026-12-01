@@ -58,7 +58,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -93,8 +93,8 @@ fun BrainLabScreen(
     scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() }
 ) {
     val colors = ExamTheme.colors
-    val stats by viewModel.brainLabStats.collectAsState()
-    val settings by viewModel.brainLabSettings.collectAsState()
+    val stats by viewModel.brainLabStats.collectAsStateWithLifecycle()
+    val settings by viewModel.brainLabSettings.collectAsStateWithLifecycle()
 
     var selectedPillar by rememberSaveable {
         mutableStateOf(initialActivity?.pillar ?: BrainLabPillar.WORKING_MEMORY)

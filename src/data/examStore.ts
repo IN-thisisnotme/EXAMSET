@@ -27,6 +27,11 @@ import {
   type VocabHydratedState,
 } from './vocabIdbStore';
 import {
+  hasIndexedDbSupport,
+  WorkspaceIdbStore,
+  type WorkspaceStoreKey,
+} from './workspaceIdbStore';
+import {
   DEFAULT_BRAIN_LAB_SETTINGS,
   DEFAULT_POMODORO_CONFIG,
   EMPTY_BRAIN_LAB_STATS,
@@ -188,6 +193,40 @@ function pruneVaultSnapshotList(snapshots: VaultSnapshotRecord[]): {
   return { kept, evictedIds };
 }
 
+export interface WorkspaceHydratedState {
+  fromIdb: boolean;
+  papers: QuestionPaper[];
+  folders: FolderItem[];
+  attempts: AttemptRecord[];
+  sessions: Record<string, ActiveExamSession>;
+  countdowns: ExamCountdownTarget[];
+  studyNotes: StudyNoteRecord[];
+  knowledgeCourses: KnowledgeCoursesMap;
+  headwordInbox: HeadwordQueueItem[];
+  dismissedHeadwords: string[];
+  wotdStates: Record<string, LanguageWordOfTheDayState>;
+  promptPresets: PromptPreset[];
+  studyTodos: StudyTodoItem[];
+  dailyAnalytics: Record<string, DailyStudyAnalytics>;
+  vaultSnapshots: VaultSnapshotRecord[];
+}
+
+function normalizePaperEntry(p: QuestionPaper): QuestionPaper {
+  return {
+    ...p,
+    metadata: {
+      ...p.metadata,
+      folderId: p.metadata.folderId || 'default',
+      rollNumber: p.metadata.rollNumber || '0000000001',
+      bookletNumber: p.metadata.bookletNumber || '0000001',
+      positiveMarks: p.metadata.positiveMarks ?? 2.0,
+      negativeMarks: p.metadata.negativeMarks ?? 0.66,
+      unattendedMarks: p.metadata.unattendedMarks ?? 0.0,
+      msqScoringPolicy: p.metadata.msqScoringPolicy || 'ALL_OR_NOTHING',
+    },
+  };
+}
+
 export function normalizePaperMetadata(paper: QuestionPaper): QuestionPaper {
   const now = Date.now();
   return {
@@ -296,35 +335,170 @@ export const ExamStore = {
     }
   },
 
+  async hydrateWorkspaceState(): Promise<WorkspaceHydratedState> {
+    const readLegacy = (): Partial<Record<WorkspaceStoreKey, unknown>> => {
+      const legacyPapers = (() => {
+        const stored = safeReadJson<QuestionPaper[] | null>(KEYS.PAPERS_LIBRARY, null);
+        if (Array.isArray(stored)) return stored.map(normalizePaperEntry);
+        const legacyActive = safeReadJson<QuestionPaper | null>(KEYS.ACTIVE_PAPER, null);
+        return legacyActive ? [normalizePaperMetadata(legacyActive)] : [];
+      })();
+
+      const rawFolders = safeReadJson<FolderItem[]>(KEYS.FOLDERS, []);
+      const assignedFolderIds = new Set(legacyPapers.map((p) => p.metadata.folderId || 'default'));
+      const cleanedFolders = rawFolders.filter(
+        (f) => f.id === 'default' || !LEGACY_SAMPLE_FOLDER_IDS.has(f.id) || assignedFolderIds.has(f.id)
+      );
+      if (!cleanedFolders.some((f) => f.id === 'default')) {
+        cleanedFolders.unshift(DEFAULT_ROOT_FOLDER);
+      }
+
+      return {
+        papers: legacyPapers,
+        folders: cleanedFolders,
+        attempts: safeReadJson<AttemptRecord[]>(KEYS.ATTEMPTS, []),
+        sessions: safeReadJson<Record<string, ActiveExamSession>>(KEYS.SESSIONS, {}),
+        countdowns: safeReadJson<ExamCountdownTarget[]>(KEYS.COUNTDOWNS, []),
+        study_notes: (safeReadJson<StudyNoteRecord[] | null>(KEYS.STUDY_NOTES, null) || []).map((n) =>
+          this.normalizeStudyNote(n)
+        ),
+        knowledge_courses: this.normalizeKnowledgeCoursesMap(
+          safeReadJson<unknown>(KEYS.KNOWLEDGE_COURSES, {})
+        ),
+        headword_inbox: safeReadJson<HeadwordQueueItem[]>(KEYS.HEADWORD_INBOX, []),
+        headword_dismissed: safeReadJson<string[]>(KEYS.HEADWORD_DISMISSED, []),
+        wotd_states: safeReadJson<Record<string, LanguageWordOfTheDayState>>(KEYS.WOTD_STATES, {}),
+        prompt_presets: safeReadJson<PromptPreset[]>(KEYS.PROMPT_PRESETS, []),
+        study_todos: safeReadJson<StudyTodoItem[]>(KEYS.STUDY_TODOS, []),
+        daily_analytics: safeReadJson<Record<string, DailyStudyAnalytics>>(KEYS.DAILY_ANALYTICS, {}),
+        vault_snapshots: safeReadJson<VaultSnapshotRecord[]>(KEYS.VAULT_SNAPSHOTS, []),
+      };
+    };
+
+    const reclaimLegacyLocalStorage = () => {
+      if (typeof localStorage === 'undefined') return;
+      const keysToReclaim = [
+        KEYS.ACTIVE_PAPER,
+        KEYS.PAPERS_LIBRARY,
+        KEYS.FOLDERS,
+        KEYS.ATTEMPTS,
+        KEYS.SESSIONS,
+        KEYS.COUNTDOWNS,
+        KEYS.STUDY_NOTES,
+        KEYS.KNOWLEDGE_COURSES,
+        KEYS.HEADWORD_INBOX,
+        KEYS.HEADWORD_DISMISSED,
+        KEYS.WOTD_STATES,
+        KEYS.PROMPT_PRESETS,
+        KEYS.STUDY_TODOS,
+        KEYS.DAILY_ANALYTICS,
+        KEYS.VAULT_SNAPSHOTS,
+      ];
+      for (const k of keysToReclaim) {
+        try {
+          localStorage.removeItem(k);
+        } catch {
+          // ignore
+        }
+      }
+    };
+
+    const res = await WorkspaceIdbStore.hydrateWithMigration(readLegacy, reclaimLegacyLocalStorage);
+    const papers = (Array.isArray(res.values.papers) ? (res.values.papers as QuestionPaper[]) : this.loadPapers()).map(
+      normalizePaperEntry
+    );
+    const rawFolders = Array.isArray(res.values.folders)
+      ? (res.values.folders as FolderItem[])
+      : this.loadFolders(papers);
+    const folders = rawFolders.some((f) => f.id === 'default')
+      ? rawFolders
+      : [DEFAULT_ROOT_FOLDER, ...rawFolders];
+    const attempts = (
+      Array.isArray(res.values.attempts) ? (res.values.attempts as AttemptRecord[]) : this.loadAttempts()
+    ).sort((a, b) => b.submittedAt - a.submittedAt);
+    const sessions =
+      (res.values.sessions as Record<string, ActiveExamSession> | undefined) ||
+      this.getAllActiveSessions();
+    const countdowns = Array.isArray(res.values.countdowns)
+      ? (res.values.countdowns as ExamCountdownTarget[])
+      : this.loadCountdowns();
+    const studyNotes = (
+      Array.isArray(res.values.study_notes)
+        ? (res.values.study_notes as StudyNoteRecord[])
+        : this.loadStudyNotes()
+    )
+      .map((n) => this.normalizeStudyNote(n))
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+    const knowledgeCourses = this.normalizeKnowledgeCoursesMap(
+      res.values.knowledge_courses ?? this.loadKnowledgeCoursesMap()
+    );
+    const headwordInbox = Array.isArray(res.values.headword_inbox)
+      ? (res.values.headword_inbox as HeadwordQueueItem[])
+      : this.loadHeadwordInbox();
+    const dismissedHeadwords = Array.isArray(res.values.headword_dismissed)
+      ? (res.values.headword_dismissed as string[])
+      : this.loadDismissedHeadwords();
+    const wotdStates =
+      (res.values.wotd_states as Record<string, LanguageWordOfTheDayState> | undefined) ||
+      this.loadWotdStates();
+    const promptPresets = Array.isArray(res.values.prompt_presets)
+      ? (res.values.prompt_presets as PromptPreset[])
+      : this.loadPromptPresets();
+    const studyTodos = Array.isArray(res.values.study_todos)
+      ? (res.values.study_todos as StudyTodoItem[])
+      : this.loadStudyTodos();
+    const dailyAnalytics =
+      (res.values.daily_analytics as Record<string, DailyStudyAnalytics> | undefined) ||
+      this.loadDailyAnalytics();
+    const vaultSnapshots = (
+      Array.isArray(res.values.vault_snapshots)
+        ? (res.values.vault_snapshots as VaultSnapshotRecord[])
+        : this.loadVaultSnapshots()
+    ).sort((a, b) => b.createdAt - a.createdAt);
+
+    return {
+      fromIdb: res.fromIdb,
+      papers,
+      folders,
+      attempts,
+      sessions,
+      countdowns,
+      studyNotes,
+      knowledgeCourses,
+      headwordInbox,
+      dismissedHeadwords,
+      wotdStates,
+      promptPresets,
+      studyTodos,
+      dailyAnalytics,
+      vaultSnapshots,
+    };
+  },
+
   loadPapers(_seedPaper?: QuestionPaper): QuestionPaper[] {
+    const cached = WorkspaceIdbStore.getCached<QuestionPaper[]>('papers');
+    if (cached.hit) {
+      return cached.value.map(normalizePaperEntry);
+    }
+
     const stored = safeReadJson<QuestionPaper[] | null>(KEYS.PAPERS_LIBRARY, null);
     if (Array.isArray(stored)) {
-      return stored.map((p) => ({
-        ...p,
-        metadata: {
-          ...p.metadata,
-          folderId: p.metadata.folderId || 'default',
-          rollNumber: p.metadata.rollNumber || '0000000001',
-          bookletNumber: p.metadata.bookletNumber || '0000001',
-          positiveMarks: p.metadata.positiveMarks ?? 2.0,
-          negativeMarks: p.metadata.negativeMarks ?? 0.66,
-          unattendedMarks: p.metadata.unattendedMarks ?? 0.0,
-          msqScoringPolicy: p.metadata.msqScoringPolicy || 'ALL_OR_NOTHING',
-        },
-      }));
+      return stored.map(normalizePaperEntry);
     }
 
     const legacyActive = safeReadJson<QuestionPaper | null>(KEYS.ACTIVE_PAPER, null);
     if (legacyActive) {
       const norm = normalizePaperMetadata(legacyActive);
-      safeWriteJson(KEYS.PAPERS_LIBRARY, [norm]);
+      this.savePapers([norm]);
       return [norm];
     }
     return [];
   },
 
   savePapers(papers: QuestionPaper[]): void {
-    safeWriteJson(KEYS.PAPERS_LIBRARY, papers);
+    WorkspaceIdbStore.setAndPersist('papers', papers, () =>
+      safeWriteJson(KEYS.PAPERS_LIBRARY, papers)
+    );
   },
 
   upsertPaper(paper: QuestionPaper): QuestionPaper[] {
@@ -347,7 +521,9 @@ export const ExamStore = {
       }
       return;
     }
-    safeWriteJson(KEYS.ACTIVE_PAPER, paper);
+    if (!hasIndexedDbSupport()) {
+      safeWriteJson(KEYS.ACTIVE_PAPER, paper);
+    }
     try {
       localStorage.setItem(KEYS.ACTIVE_PAPER_ID, paper.metadata.id);
     } catch {
@@ -373,7 +549,8 @@ export const ExamStore = {
   },
 
   loadFolders(papers: QuestionPaper[]): FolderItem[] {
-    const raw = safeReadJson<FolderItem[]>(KEYS.FOLDERS, []);
+    const cached = WorkspaceIdbStore.getCached<FolderItem[]>('folders');
+    const raw = cached.hit ? cached.value : safeReadJson<FolderItem[]>(KEYS.FOLDERS, []);
     const assignedFolderIds = new Set(papers.map((p) => p.metadata.folderId || 'default'));
 
     // Cleanup legacy empty boilerplate sample folders
@@ -386,7 +563,7 @@ export const ExamStore = {
     }
 
     if (cleaned.length !== raw.length) {
-      safeWriteJson(KEYS.FOLDERS, cleaned);
+      this.saveFolders(cleaned);
     }
     return cleaned;
   },
@@ -395,11 +572,14 @@ export const ExamStore = {
     const withDefault = folders.some((f) => f.id === 'default')
       ? folders
       : [DEFAULT_ROOT_FOLDER, ...folders];
-    safeWriteJson(KEYS.FOLDERS, withDefault);
+    WorkspaceIdbStore.setAndPersist('folders', withDefault, () =>
+      safeWriteJson(KEYS.FOLDERS, withDefault)
+    );
   },
 
   loadAttempts(paperId?: string): AttemptRecord[] {
-    const all = safeReadJson<AttemptRecord[]>(KEYS.ATTEMPTS, []);
+    const cached = WorkspaceIdbStore.getCached<AttemptRecord[]>('attempts');
+    const all = cached.hit ? cached.value : safeReadJson<AttemptRecord[]>(KEYS.ATTEMPTS, []);
     const sorted = [...all].sort((a, b) => b.submittedAt - a.submittedAt);
     return paperId ? sorted.filter((a) => a.paperId === paperId) : sorted;
   },
@@ -407,49 +587,69 @@ export const ExamStore = {
   saveAttempt(record: AttemptRecord): AttemptRecord[] {
     const all = this.loadAttempts();
     const next = [record, ...all].slice(0, 150);
-    safeWriteJson(KEYS.ATTEMPTS, next);
+    this.saveAttempts(next);
     return next;
   },
 
   saveAttempts(attempts: AttemptRecord[]): boolean {
-    return safeWriteJson(KEYS.ATTEMPTS, attempts.slice(0, 500));
+    const trimmed = attempts.slice(0, 500);
+    if (hasIndexedDbSupport()) {
+      WorkspaceIdbStore.setAndPersist('attempts', trimmed, () =>
+        safeWriteJson(KEYS.ATTEMPTS, trimmed)
+      );
+      return true;
+    }
+    return safeWriteJson(KEYS.ATTEMPTS, trimmed);
   },
 
   deleteAttempt(attemptId: string): AttemptRecord[] {
     const next = this.loadAttempts().filter((a) => a.id !== attemptId);
-    safeWriteJson(KEYS.ATTEMPTS, next);
+    this.saveAttempts(next);
     return next;
   },
 
   getActiveSession(paperId: string): ActiveExamSession | null {
-    const map = safeReadJson<Record<string, ActiveExamSession>>(KEYS.SESSIONS, {});
+    const map = this.getAllActiveSessions();
     return map[paperId] || null;
   },
 
   getAllActiveSessions(): Record<string, ActiveExamSession> {
+    const cached = WorkspaceIdbStore.getCached<Record<string, ActiveExamSession>>('sessions');
+    if (cached.hit) return cached.value;
     return safeReadJson<Record<string, ActiveExamSession>>(KEYS.SESSIONS, {});
   },
 
   saveAllActiveSessions(sessions: Record<string, ActiveExamSession>): boolean {
-    return safeWriteJson(KEYS.SESSIONS, sessions || {});
+    const safeSessions = sessions || {};
+    if (hasIndexedDbSupport()) {
+      WorkspaceIdbStore.setAndPersist('sessions', safeSessions, () =>
+        safeWriteJson(KEYS.SESSIONS, safeSessions)
+      );
+      return true;
+    }
+    return safeWriteJson(KEYS.SESSIONS, safeSessions);
   },
 
   saveActiveSession(paperId: string, session: ActiveExamSession | null): void {
-    const map = safeReadJson<Record<string, ActiveExamSession>>(KEYS.SESSIONS, {});
+    const map = { ...this.getAllActiveSessions() };
     if (session === null) {
       delete map[paperId];
     } else {
       map[paperId] = session;
     }
-    safeWriteJson(KEYS.SESSIONS, map);
+    this.saveAllActiveSessions(map);
   },
 
   loadCountdowns(): ExamCountdownTarget[] {
+    const cached = WorkspaceIdbStore.getCached<ExamCountdownTarget[]>('countdowns');
+    if (cached.hit) return cached.value;
     return safeReadJson<ExamCountdownTarget[]>(KEYS.COUNTDOWNS, []);
   },
 
   saveCountdowns(items: ExamCountdownTarget[]): void {
-    safeWriteJson(KEYS.COUNTDOWNS, items);
+    WorkspaceIdbStore.setAndPersist('countdowns', items, () =>
+      safeWriteJson(KEYS.COUNTDOWNS, items)
+    );
   },
 
   loadDefaultCountdownLeadMinutes(): number {
@@ -564,16 +764,24 @@ export const ExamStore = {
   },
 
   loadKnowledgeCoursesMap(): KnowledgeCoursesMap {
+    const cached = WorkspaceIdbStore.getCached<KnowledgeCoursesMap>('knowledge_courses');
+    if (cached.hit) return this.normalizeKnowledgeCoursesMap(cached.value);
     const stored = safeReadJson<unknown>(KEYS.KNOWLEDGE_COURSES, {});
     return this.normalizeKnowledgeCoursesMap(stored);
   },
 
   saveKnowledgeCoursesMap(map: KnowledgeCoursesMap): void {
-    safeWriteJson(KEYS.KNOWLEDGE_COURSES, this.normalizeKnowledgeCoursesMap(map));
+    const normalized = this.normalizeKnowledgeCoursesMap(map);
+    WorkspaceIdbStore.setAndPersist('knowledge_courses', normalized, () =>
+      safeWriteJson(KEYS.KNOWLEDGE_COURSES, normalized)
+    );
   },
 
   loadStudyNotes(_seedNotes: StudyNoteRecord[] = []): StudyNoteRecord[] {
-    const stored = safeReadJson<StudyNoteRecord[] | null>(KEYS.STUDY_NOTES, null);
+    const cached = WorkspaceIdbStore.getCached<StudyNoteRecord[]>('study_notes');
+    const stored = cached.hit
+      ? cached.value
+      : safeReadJson<StudyNoteRecord[] | null>(KEYS.STUDY_NOTES, null);
     if (stored && Array.isArray(stored) && stored.length > 0) {
       return [...stored].map((n) => this.normalizeStudyNote(n)).sort((a, b) => b.updatedAt - a.updatedAt);
     }
@@ -581,9 +789,9 @@ export const ExamStore = {
   },
 
   saveStudyNotes(notes: StudyNoteRecord[]): void {
-    safeWriteJson(
-      KEYS.STUDY_NOTES,
-      notes.map((n) => this.normalizeStudyNote(n))
+    const normalized = notes.map((n) => this.normalizeStudyNote(n));
+    WorkspaceIdbStore.setAndPersist('study_notes', normalized, () =>
+      safeWriteJson(KEYS.STUDY_NOTES, normalized)
     );
   },
 
@@ -594,13 +802,29 @@ export const ExamStore = {
     const legacySrs = safeReadJson<Record<string, Record<string, FlashcardSrsState>>>(KEYS.VOCAB_SRS, {});
     const legacyExclusions =
       safeReadJson<VocabularyCategorizationExclusion[] | null>(KEYS.VOCAB_CATEGORIZATION_EXCLUSIONS, null) || [];
-    return VocabIdbStore.hydrateWithMigration(
+    const res = await VocabIdbStore.hydrateWithMigration(
       legacyDecks,
       legacyFolders,
       legacyLinks,
       legacySrs,
       legacyExclusions
     );
+    if (res.fromIdb && typeof localStorage !== 'undefined') {
+      for (const k of [
+        KEYS.VOCAB_DECKS,
+        KEYS.VOCAB_FOLDERS,
+        KEYS.VOCAB_ENTRY_LINKS,
+        KEYS.VOCAB_SRS,
+        KEYS.VOCAB_CATEGORIZATION_EXCLUSIONS,
+      ]) {
+        try {
+          localStorage.removeItem(k);
+        } catch {
+          // ignore
+        }
+      }
+    }
+    return res;
   },
 
   loadVocabDecks(_seedDecks: VocabularyDeck[] = []): VocabularyDeck[] {
@@ -623,10 +847,14 @@ export const ExamStore = {
       idx?.links || this.loadVocabEntryFolderLinks(),
       idx?.srsByDeck || this.loadVocabSrs()
     );
-    void VocabIdbStore.saveDecks(decks).catch((err) =>
-      console.warn('VocabIdbStore saveDecks failed:', err)
-    );
-    safeWriteJson(KEYS.VOCAB_DECKS, decks);
+    if (!hasIndexedDbSupport()) {
+      safeWriteJson(KEYS.VOCAB_DECKS, decks);
+      return;
+    }
+    void VocabIdbStore.saveDecks(decks).catch((err) => {
+      console.warn('VocabIdbStore saveDecks failed:', err);
+      safeWriteJson(KEYS.VOCAB_DECKS, decks);
+    });
   },
 
   loadVocabFolders(): VocabularyFolder[] {
@@ -666,11 +894,16 @@ export const ExamStore = {
       links,
       idx?.srsByDeck || this.loadVocabSrs()
     );
-    void VocabIdbStore.saveFoldersAndLinks(folders, links).catch((err) =>
-      console.warn('VocabIdbStore saveFoldersAndLinks failed:', err)
-    );
-    safeWriteJson(KEYS.VOCAB_FOLDERS, folders);
-    safeWriteJson(KEYS.VOCAB_ENTRY_LINKS, links);
+    if (!hasIndexedDbSupport()) {
+      safeWriteJson(KEYS.VOCAB_FOLDERS, folders);
+      safeWriteJson(KEYS.VOCAB_ENTRY_LINKS, links);
+      return;
+    }
+    void VocabIdbStore.saveFoldersAndLinks(folders, links).catch((err) => {
+      console.warn('VocabIdbStore saveFoldersAndLinks failed:', err);
+      safeWriteJson(KEYS.VOCAB_FOLDERS, folders);
+      safeWriteJson(KEYS.VOCAB_ENTRY_LINKS, links);
+    });
   },
 
   loadVocabSrs(): Record<string, Record<string, FlashcardSrsState>> {
@@ -689,10 +922,14 @@ export const ExamStore = {
       idx?.links || this.loadVocabEntryFolderLinks(),
       srsMap
     );
-    void VocabIdbStore.saveAllSrs(srsMap).catch((err) =>
-      console.warn('VocabIdbStore saveAllSrs failed:', err)
-    );
-    safeWriteJson(KEYS.VOCAB_SRS, srsMap);
+    if (!hasIndexedDbSupport()) {
+      safeWriteJson(KEYS.VOCAB_SRS, srsMap);
+      return;
+    }
+    void VocabIdbStore.saveAllSrs(srsMap).catch((err) => {
+      console.warn('VocabIdbStore saveAllSrs failed:', err);
+      safeWriteJson(KEYS.VOCAB_SRS, srsMap);
+    });
   },
 
   saveSingleVocabSrs(
@@ -708,10 +945,14 @@ export const ExamStore = {
       idx?.links || this.loadVocabEntryFolderLinks(),
       fullSrsMap
     );
-    void VocabIdbStore.putSingleSrs(deckId, entryId, state).catch((err) =>
-      console.warn('VocabIdbStore putSingleSrs failed:', err)
-    );
-    safeWriteJson(KEYS.VOCAB_SRS, fullSrsMap);
+    if (!hasIndexedDbSupport()) {
+      safeWriteJson(KEYS.VOCAB_SRS, fullSrsMap);
+      return;
+    }
+    void VocabIdbStore.putSingleSrs(deckId, entryId, state).catch((err) => {
+      console.warn('VocabIdbStore putSingleSrs failed:', err);
+      safeWriteJson(KEYS.VOCAB_SRS, fullSrsMap);
+    });
   },
 
   loadVocabCategorizationExclusions(): VocabularyCategorizationExclusion[] {
@@ -734,10 +975,14 @@ export const ExamStore = {
       idx?.srsByDeck || this.loadVocabSrs(),
       items
     );
-    void VocabIdbStore.saveCategorizationExclusions(items).catch((err) =>
-      console.warn('VocabIdbStore saveCategorizationExclusions failed:', err)
-    );
-    safeWriteJson(KEYS.VOCAB_CATEGORIZATION_EXCLUSIONS, items);
+    if (!hasIndexedDbSupport()) {
+      safeWriteJson(KEYS.VOCAB_CATEGORIZATION_EXCLUSIONS, items);
+      return;
+    }
+    void VocabIdbStore.saveCategorizationExclusions(items).catch((err) => {
+      console.warn('VocabIdbStore saveCategorizationExclusions failed:', err);
+      safeWriteJson(KEYS.VOCAB_CATEGORIZATION_EXCLUSIONS, items);
+    });
   },
 
   replaceVocabSnapshot(
@@ -750,6 +995,14 @@ export const ExamStore = {
     const resolvedExclusions =
       categorizationExclusions ?? this.loadVocabCategorizationExclusions();
     buildVocabMemoryIndex(decks, folders, links, srsMap, resolvedExclusions);
+    if (!hasIndexedDbSupport()) {
+      safeWriteJson(KEYS.VOCAB_DECKS, decks);
+      safeWriteJson(KEYS.VOCAB_FOLDERS, folders);
+      safeWriteJson(KEYS.VOCAB_ENTRY_LINKS, links);
+      safeWriteJson(KEYS.VOCAB_SRS, srsMap);
+      safeWriteJson(KEYS.VOCAB_CATEGORIZATION_EXCLUSIONS, resolvedExclusions);
+      return;
+    }
     void VocabIdbStore.replaceSnapshotInDb(
       null,
       decks,
@@ -758,14 +1011,14 @@ export const ExamStore = {
       srsMap,
       true,
       resolvedExclusions
-    ).catch((err) =>
-      console.warn('VocabIdbStore replaceSnapshotInDb failed:', err)
-    );
-    safeWriteJson(KEYS.VOCAB_DECKS, decks);
-    safeWriteJson(KEYS.VOCAB_FOLDERS, folders);
-    safeWriteJson(KEYS.VOCAB_ENTRY_LINKS, links);
-    safeWriteJson(KEYS.VOCAB_SRS, srsMap);
-    safeWriteJson(KEYS.VOCAB_CATEGORIZATION_EXCLUSIONS, resolvedExclusions);
+    ).catch((err) => {
+      console.warn('VocabIdbStore replaceSnapshotInDb failed:', err);
+      safeWriteJson(KEYS.VOCAB_DECKS, decks);
+      safeWriteJson(KEYS.VOCAB_FOLDERS, folders);
+      safeWriteJson(KEYS.VOCAB_ENTRY_LINKS, links);
+      safeWriteJson(KEYS.VOCAB_SRS, srsMap);
+      safeWriteJson(KEYS.VOCAB_CATEGORIZATION_EXCLUSIONS, resolvedExclusions);
+    });
   },
 
   loadEnglishVariant(): string {
@@ -785,35 +1038,52 @@ export const ExamStore = {
   },
 
   loadHeadwordInbox(): HeadwordQueueItem[] {
+    const cached = WorkspaceIdbStore.getCached<HeadwordQueueItem[]>('headword_inbox');
+    if (cached.hit) return cached.value;
     return safeReadJson<HeadwordQueueItem[]>(KEYS.HEADWORD_INBOX, []);
   },
 
   saveHeadwordInbox(items: HeadwordQueueItem[]): void {
-    safeWriteJson(KEYS.HEADWORD_INBOX, items);
+    WorkspaceIdbStore.setAndPersist('headword_inbox', items, () =>
+      safeWriteJson(KEYS.HEADWORD_INBOX, items)
+    );
   },
 
   loadDismissedHeadwords(): string[] {
+    const cached = WorkspaceIdbStore.getCached<string[]>('headword_dismissed');
+    if (cached.hit) return cached.value;
     return safeReadJson<string[]>(KEYS.HEADWORD_DISMISSED, []);
   },
 
   saveDismissedHeadwords(keys: string[]): void {
-    safeWriteJson(KEYS.HEADWORD_DISMISSED, keys.slice(-2000));
+    const trimmed = keys.slice(-2000);
+    WorkspaceIdbStore.setAndPersist('headword_dismissed', trimmed, () =>
+      safeWriteJson(KEYS.HEADWORD_DISMISSED, trimmed)
+    );
   },
 
   loadWotdStates(): Record<string, LanguageWordOfTheDayState> {
+    const cached = WorkspaceIdbStore.getCached<Record<string, LanguageWordOfTheDayState>>('wotd_states');
+    if (cached.hit) return cached.value;
     return safeReadJson<Record<string, LanguageWordOfTheDayState>>(KEYS.WOTD_STATES, {});
   },
 
   saveWotdStates(states: Record<string, LanguageWordOfTheDayState>): void {
-    safeWriteJson(KEYS.WOTD_STATES, states);
+    WorkspaceIdbStore.setAndPersist('wotd_states', states, () =>
+      safeWriteJson(KEYS.WOTD_STATES, states)
+    );
   },
 
   loadPromptPresets(): PromptPreset[] {
+    const cached = WorkspaceIdbStore.getCached<PromptPreset[]>('prompt_presets');
+    if (cached.hit) return cached.value;
     return safeReadJson<PromptPreset[]>(KEYS.PROMPT_PRESETS, []);
   },
 
   savePromptPresets(presets: PromptPreset[]): void {
-    safeWriteJson(KEYS.PROMPT_PRESETS, presets);
+    WorkspaceIdbStore.setAndPersist('prompt_presets', presets, () =>
+      safeWriteJson(KEYS.PROMPT_PRESETS, presets)
+    );
   },
 
   loadDictationConfig(): DictationConfig {
@@ -828,11 +1098,15 @@ export const ExamStore = {
   // --- Phase 5 Persistence Methods ---
 
   loadStudyTodos(): StudyTodoItem[] {
+    const cached = WorkspaceIdbStore.getCached<StudyTodoItem[]>('study_todos');
+    if (cached.hit) return cached.value;
     return safeReadJson<StudyTodoItem[]>(KEYS.STUDY_TODOS, []);
   },
 
   saveStudyTodos(todos: StudyTodoItem[]): void {
-    safeWriteJson(KEYS.STUDY_TODOS, todos);
+    WorkspaceIdbStore.setAndPersist('study_todos', todos, () =>
+      safeWriteJson(KEYS.STUDY_TODOS, todos)
+    );
   },
 
   loadPomodoroConfig(): PomodoroConfig {
@@ -845,11 +1119,15 @@ export const ExamStore = {
   },
 
   loadDailyAnalytics(): Record<string, DailyStudyAnalytics> {
+    const cached = WorkspaceIdbStore.getCached<Record<string, DailyStudyAnalytics>>('daily_analytics');
+    if (cached.hit) return cached.value;
     return safeReadJson<Record<string, DailyStudyAnalytics>>(KEYS.DAILY_ANALYTICS, {});
   },
 
   saveDailyAnalytics(map: Record<string, DailyStudyAnalytics>): void {
-    safeWriteJson(KEYS.DAILY_ANALYTICS, map);
+    WorkspaceIdbStore.setAndPersist('daily_analytics', map, () =>
+      safeWriteJson(KEYS.DAILY_ANALYTICS, map)
+    );
   },
 
   recordStudyTimeSeconds(seconds: number, nowMs: number = Date.now()): Record<string, DailyStudyAnalytics> {
@@ -920,12 +1198,20 @@ export const ExamStore = {
   },
 
   loadVaultSnapshots(): VaultSnapshotRecord[] {
-    return safeReadJson<VaultSnapshotRecord[]>(KEYS.VAULT_SNAPSHOTS, []).sort(
-      (a, b) => b.createdAt - a.createdAt
-    );
+    const cached = WorkspaceIdbStore.getCached<VaultSnapshotRecord[]>('vault_snapshots');
+    const list = cached.hit
+      ? cached.value
+      : safeReadJson<VaultSnapshotRecord[]>(KEYS.VAULT_SNAPSHOTS, []);
+    return [...list].sort((a, b) => b.createdAt - a.createdAt);
   },
 
   saveVaultSnapshots(snapshots: VaultSnapshotRecord[]): boolean {
+    if (hasIndexedDbSupport()) {
+      WorkspaceIdbStore.setAndPersist('vault_snapshots', snapshots, () =>
+        safeWriteJson(KEYS.VAULT_SNAPSHOTS, snapshots)
+      );
+      return true;
+    }
     return safeWriteJson(KEYS.VAULT_SNAPSHOTS, snapshots);
   },
 

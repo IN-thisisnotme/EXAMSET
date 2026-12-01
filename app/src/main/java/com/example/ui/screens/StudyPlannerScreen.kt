@@ -87,7 +87,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -481,7 +481,7 @@ private fun LiveFocusClockCard(
     onDisableDndImmediately: () -> Unit,
     onOpenBrainCalmBreak: () -> Unit
 ) {
-    val state by pomodoroStateFlow.collectAsState()
+    val state by pomodoroStateFlow.collectAsStateWithLifecycle()
     val colors = ExamTheme.colors
     val context = LocalContext.current
 

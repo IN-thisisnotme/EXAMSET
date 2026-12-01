@@ -1,29 +1,19 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
-  ArrowLeft,
   Bell,
   BookMarked,
-  BookOpen,
   Brain,
   CalendarCheck,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Eye,
   FileText,
   Folder,
   Globe,
-  HelpCircle,
-  Menu,
   Mic,
-  MoreHorizontal,
-  Palette,
   Printer,
   Share2,
   Sparkles,
-  Type,
-  X,
 } from 'lucide-react';
 import {
   AttemptRecord,
@@ -44,24 +34,8 @@ import {
   VocabularyDeck,
   VocabularyEntryFolderLink,
   VocabularyFolder,
-  VocabularyGlossaryDetails,
 } from './types/phase4';
-import {
-  collectFolderSubtreeIds,
-  ensureFolderPath,
-  renameFolderAndRebuildPaths,
-} from './utils/vocabularyFolderTree';
-import {
-  MAX_VOCAB_FOLDER_DEPTH,
-  MIN_SUBFOLDER_WORDS_THRESHOLD,
-  normalizeVocabTag,
-  removeVocabTag,
-} from './utils/vocabularyFolderUtils';
-import {
-  VocabularyCategorizationEngine,
-  type CategorizedAssignmentPreview,
-  type UncategorizableDecisionPreview,
-} from './utils/vocabularyCategorizationEngine';
+import { VocabularyCategorizationEngine } from './utils/vocabularyCategorizationEngine';
 import {
   type AutoBackupSchedule,
   type BackupManifest,
@@ -72,8 +46,8 @@ import {
   type PomodoroConfig,
   type RestoreMode,
   type RestorePreview,
-  type StudyDueSuggestion,
   type StudyTodoItem,
+  type StudyDueSuggestion,
   type VaultSnapshotRecord,
 } from './types/phase5';
 import { ThemeProvider, useTheme } from './theme/ThemeProvider';
@@ -82,45 +56,41 @@ import { DEFAULT_ROOT_FOLDER, ExamStore, normalizePaperMetadata } from './data/e
 // import { STARTER_STUDY_NOTES, STARTER_VOCAB_DECKS } from './data/phase4Seeds';
 import { applyVaultRestoreToState, buildVaultArchive, type WorkspaceBackupState } from './utils/vaultArchiveEngine';
 import { CloudSyncEngine } from './utils/cloudSyncEngine';
-import {
-  dispatchBrowserCountdownNotification,
-  evaluateDueCountdownAlerts,
-  formatLeadDuration,
-  playWebCountdownChime,
-  vibrateCountdownPattern,
-  type FiredCountdownAlert,
-} from './utils/countdownAlertEngine';
-import { ThemePaletteModal } from './components/ThemePaletteModal';
-import { FontScaleModal } from './components/FontScaleModal';
-import { InputModal } from './components/InputModal';
-import { BatchImportModal } from './components/BatchImportModal';
-import { EditMetadataModal } from './components/EditMetadataModal';
-import { AuditResolutionModal } from './components/AuditResolutionModal';
-import { ExamCountdownsModal } from './components/ExamCountdownsModal';
-import { StudyNoteEditorModal } from './components/StudyNoteEditorModal';
-import { VocabularyImportModal } from './components/VocabularyImportModal';
-import { VocabularyAuditModal } from './components/VocabularyAuditModal';
-import { HeadwordInboxModal } from './components/HeadwordInboxModal';
-import { AppGuideModal } from './components/AppGuideModal';
-import { CreatorTab } from './components/tabs/CreatorTab';
-import { MasterViewTab } from './components/tabs/MasterViewTab';
-import { PrintGeneratorTab } from './components/tabs/PrintGeneratorTab';
-import { StudentPortalTab } from './components/tabs/StudentPortalTab';
-import { FolderManagerTab } from './components/tabs/FolderManagerTab';
-import { KnowledgeStudioTab } from './components/tabs/KnowledgeStudioTab';
-import { NotebookDictationTab } from './components/tabs/NotebookDictationTab';
-import { VocabularyHubTab } from './components/tabs/VocabularyHubTab';
-import { PromptGeneratorTab } from './components/tabs/PromptGeneratorTab';
-import { ShareSystemTab } from './components/tabs/ShareSystemTab';
-import { StudyPlannerTab } from './components/tabs/StudyPlannerTab';
-import { BrainLabTab } from './components/tabs/BrainLabTab';
-import { BackupVaultTab } from './components/tabs/BackupVaultTab';
+import { formatLeadDuration } from './utils/countdownAlertEngine';
 import { useRouteScrollMemory } from './hooks/useRouteScrollMemory';
 import {
   markRouteBack,
   markRouteForward,
   markRouteTabRestore,
 } from './utils/routeScrollMemory';
+import { type ActiveTab } from './types/navigation';
+import { useAutoBackupGuard } from './hooks/useAutoBackupGuard';
+import { useCountdownAlertMonitor } from './hooks/useCountdownAlertMonitor';
+import { useVocabActions } from './hooks/useVocabActions';
+import {
+  AppTopHeader,
+  DesktopNavigationRail,
+  MobileBottomNav,
+  type NavItemConfig,
+} from './components/AppNavigationChrome';
+import { AppModalsHost } from './components/AppModalsHost';
+
+export type { ActiveTab } from './types/navigation';
+export { DEFAULT_PAPER } from './data/defaultPaper';
+
+const CreatorTab = React.lazy(() => import('./components/tabs/CreatorTab'));
+const MasterViewTab = React.lazy(() => import('./components/tabs/MasterViewTab'));
+const PrintGeneratorTab = React.lazy(() => import('./components/tabs/PrintGeneratorTab'));
+const StudentPortalTab = React.lazy(() => import('./components/tabs/StudentPortalTab'));
+const FolderManagerTab = React.lazy(() => import('./components/tabs/FolderManagerTab'));
+const KnowledgeStudioTab = React.lazy(() => import('./components/tabs/KnowledgeStudioTab'));
+const NotebookDictationTab = React.lazy(() => import('./components/tabs/NotebookDictationTab'));
+const VocabularyHubTab = React.lazy(() => import('./components/tabs/VocabularyHubTab'));
+const PromptGeneratorTab = React.lazy(() => import('./components/tabs/PromptGeneratorTab'));
+const ShareSystemTab = React.lazy(() => import('./components/tabs/ShareSystemTab'));
+const StudyPlannerTab = React.lazy(() => import('./components/tabs/StudyPlannerTab'));
+const BrainLabTab = React.lazy(() => import('./components/tabs/BrainLabTab'));
+const BackupVaultTab = React.lazy(() => import('./components/tabs/BackupVaultTab'));
 
 const SIMPLE_SCROLL_TABS = new Set<ActiveTab>([
   'creator',
@@ -133,119 +103,14 @@ const SIMPLE_SCROLL_TABS = new Set<ActiveTab>([
   'share',
 ]);
 
-export type ActiveTab =
-  | 'creator'
-  | 'master'
-  | 'print'
-  | 'student_portal'
-  | 'folders'
-  | 'knowledge_studio'
-  | 'dictation'
-  | 'vocabulary_hub'
-  | 'prompt_generator'
-  | 'study_planner'
-  | 'brain_lab'
-  | 'backup_vault'
-  | 'share';
-
-export const DEFAULT_PAPER: QuestionPaper = {
-  metadata: {
-    id: 'paper-default-01',
-    title: 'National Science & Technology Olympiad',
-    subject: 'General Science',
-    topic: 'Physics, Chemistry & Ecology Core',
-    setNumber: '01',
-    targetExam: 'Standard Assessment',
-    rollNumber: '0000000001',
-    bookletNumber: '0000001',
-    durationMinutes: 30,
-    positiveMarks: 2.0,
-    negativeMarks: 0.66,
-    unattendedMarks: 0.0,
-    msqScoringPolicy: 'ALL_OR_NOTHING',
-    createdAt: 1700000000000,
-    folderId: 'default',
-  },
-  questions: [
-    {
-      id: 'q1',
-      num: 1,
-      question:
-        'Which chemical compound is commonly known as dry ice and sublimes directly into gas at -78.5°C?',
-      questionType: 'factual',
-      options: {
-        a: 'Solid Carbon Dioxide (CO₂)',
-        b: 'Solid Nitrogen (N₂)',
-        c: 'Solid Carbon Monoxide (CO)',
-        d: 'Solid Methane (CH₄)',
-      },
-      correctAnswer: 'A',
-      explanation:
-        'Dry ice is the solid form of carbon dioxide (CO₂). Under atmospheric pressure, it sublimes directly into vapor without entering a liquid phase.',
-    },
-    {
-      id: 'q2',
-      num: 2,
-      question: 'What is the approximate velocity of light in a complete vacuum?',
-      questionType: 'factual',
-      options: {
-        a: '3 × 10⁶ m/s',
-        b: '3 × 10⁸ m/s',
-        c: '3 × 10¹⁰ m/s',
-        d: '1.5 × 10⁸ m/s',
-      },
-      correctAnswer: 'B',
-      explanation:
-        'The speed of light in vacuum is defined as exactly 299,792,458 m/s, approximately 3 × 10⁸ m/s.',
-    },
-    {
-      id: 'q3',
-      num: 3,
-      question:
-        'Assertion (A): Graphene exhibits exceptionally high electrical conductivity at room temperature.\nReason (R): Each carbon atom in graphene is sp² hybridized, leaving one delocalized pi-electron free to move across the planar honeycomb lattice.',
-      questionType: 'assertion-reason',
-      options: {
-        a: 'Both (A) and (R) are true, and (R) is the correct explanation of (A).',
-        b: 'Both (A) and (R) are true, but (R) is not the correct explanation of (A).',
-        c: '(A) is true, but (R) is false.',
-        d: '(A) is false, but (R) is true.',
-      },
-      correctAnswer: 'A',
-      explanation:
-        'The sp² hybridization in a 2D honeycomb lattice creates conjugated delocalized pi bands with very high electron mobility.',
-    },
-    {
-      id: 'q4',
-      num: 4,
-      question: 'What is the pH value of pure neutral water at standard room temperature (25°C)?',
-      questionType: 'factual',
-      options: {
-        a: '5.5',
-        b: '7.0',
-        c: '8.5',
-        d: '0.0',
-      },
-      correctAnswer: 'B',
-      explanation:
-        'Pure water at 25°C has equal concentrations of H⁺ and OH⁻ ions ($10^{-7}$ mol/L), yielding pH = 7.0.',
-    },
-    {
-      id: 'q5',
-      num: 5,
-      question:
-        'Which of the following organelles in eukaryotic cells generate adenosine triphosphate (ATP) via oxidative phosphorylation?',
-      questionType: 'conceptual',
-      options: {
-        a: 'Endoplasmic Reticulum',
-        b: 'Golgi Apparatus',
-        c: 'Mitochondria',
-        d: 'Lysosome',
-      },
-      correctAnswer: 'C',
-      explanation:
-        'Mitochondria house the electron transport chain and ATP synthase along their inner cristae.',
-    },
-  ],
+const TabMountNotifier: React.FC<{
+  tab: ActiveTab;
+  onMounted: (tab: ActiveTab) => void;
+}> = ({ tab, onMounted }) => {
+  useLayoutEffect(() => {
+    onMounted(tab);
+  }, [tab, onMounted]);
+  return null;
 };
 
 const ExamSetWorkspace: React.FC = () => {
@@ -257,7 +122,6 @@ const ExamSetWorkspace: React.FC = () => {
     fontScaleMode,
     setFontScaleMode,
     colors,
-    isDark,
   } = useTheme();
   const [activeTab, setActiveTab] = useState<ActiveTab>('creator');
   const [tabHistory, setTabHistory] = useState<ActiveTab[]>([]);
@@ -275,9 +139,20 @@ const ExamSetWorkspace: React.FC = () => {
     studyNoteRequestCloseRef.current = fn;
   }, []);
 
+  const [loadedTabs, setLoadedTabs] = useState<Set<ActiveTab>>(() => new Set(['creator']));
+  const markTabLoaded = useCallback((tab: ActiveTab) => {
+    setLoadedTabs((prev) => {
+      if (prev.has(tab)) return prev;
+      const next = new Set(prev);
+      next.add(tab);
+      return next;
+    });
+  }, []);
+
   useRouteScrollMemory({
     routeKey: `tab:${activeTab}`,
     enabled: SIMPLE_SCROLL_TABS.has(activeTab),
+    contentReady: !SIMPLE_SCROLL_TABS.has(activeTab) || loadedTabs.has(activeTab),
   });
 
   const [papers, setPapers] = useState<QuestionPaper[]>(() => {
@@ -296,8 +171,6 @@ const ExamSetWorkspace: React.FC = () => {
   const [defaultCountdownLeadMinutes, setDefaultCountdownLeadMinutes] = useState<number>(() =>
     ExamStore.loadDefaultCountdownLeadMinutes()
   );
-  const [activeCountdownAlert, setActiveCountdownAlert] = useState<FiredCountdownAlert | null>(null);
-  const snoozedTimersRef = useRef<Record<string, number>>({});
   const [attempts, setAttempts] = useState<AttemptRecord[]>(() => ExamStore.loadAttempts());
 
   // Phase 4 Persistent State (Clean start matching Android)
@@ -326,66 +199,6 @@ const ExamSetWorkspace: React.FC = () => {
   const [approvedCategorizationRecheckIds, setApprovedCategorizationRecheckIds] = useState<
     Set<string>
   >(() => new Set());
-  const vocabIdbHydratedRef = useRef(false);
-  useEffect(() => {
-    let active = true;
-    void ExamStore.hydrateVocabState().then((hydrated) => {
-      if (!active) return;
-      vocabIdbHydratedRef.current = true;
-      if (hydrated.fromIdb) {
-        const subChildMigration = VocabularyCategorizationEngine.migrateSubChildFoldersToTags({
-          decks: hydrated.decks,
-          folders: hydrated.folders,
-          links: hydrated.links,
-        });
-        setVocabDecks(subChildMigration.updatedDecks);
-        setVocabFolders(subChildMigration.updatedFolders);
-        setVocabEntryFolderLinks(subChildMigration.updatedLinks);
-        setVocabSrs(hydrated.srsByDeck);
-        setVocabCategorizationExclusions(hydrated.categorizationExclusions);
-        if (subChildMigration.consolidatedFoldersCount > 0) {
-          ExamStore.replaceVocabSnapshot(
-            subChildMigration.updatedDecks,
-            subChildMigration.updatedFolders,
-            subChildMigration.updatedLinks,
-            hydrated.srsByDeck,
-            hydrated.categorizationExclusions
-          );
-        }
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (vocabFolders.length === 0) return;
-    const byId = new Map(vocabFolders.map((f) => [f.id, f]));
-    const hasSubChild = vocabFolders.some((f) => {
-      if (!f.parentId) return false;
-      const parent = byId.get(f.parentId);
-      return Boolean(parent?.parentId);
-    });
-    if (!hasSubChild) return;
-    const migration = VocabularyCategorizationEngine.migrateSubChildFoldersToTags({
-      decks: vocabDecks,
-      folders: vocabFolders,
-      links: vocabEntryFolderLinks,
-    });
-    if (migration.consolidatedFoldersCount > 0) {
-      setVocabDecks(migration.updatedDecks);
-      setVocabFolders(migration.updatedFolders);
-      setVocabEntryFolderLinks(migration.updatedLinks);
-      ExamStore.replaceVocabSnapshot(
-        migration.updatedDecks,
-        migration.updatedFolders,
-        migration.updatedLinks,
-        vocabSrs,
-        vocabCategorizationExclusions
-      );
-    }
-  }, [vocabFolders, vocabDecks, vocabEntryFolderLinks, vocabSrs, vocabCategorizationExclusions]);
   const [englishVariant, setEnglishVariant] = useState<string>(() =>
     ExamStore.loadEnglishVariant()
   );
@@ -429,6 +242,7 @@ const ExamSetWorkspace: React.FC = () => {
     subject?: string;
     topic?: string;
   } | null>(null);
+
   // Phase 5 Persistent State
   const [studyTodos, setStudyTodos] = useState<StudyTodoItem[]>(() => ExamStore.loadStudyTodos());
   const [pomodoroConfig, setPomodoroConfig] = useState<PomodoroConfig>(() =>
@@ -461,31 +275,120 @@ const ExamSetWorkspace: React.FC = () => {
   const [auditVocabDeck, setAuditVocabDeck] = useState<VocabularyDeck | null>(null);
   const [showHeadwordInboxModal, setShowHeadwordInboxModal] = useState<boolean>(false);
 
-  const showToast = (message: string) => {
+  const showToast = useCallback((message: string) => {
     setNotification(message);
     setTimeout(() => {
       setNotification((cur) => (cur === message ? null : cur));
     }, 3200);
-  };
+  }, []);
 
-  const navigateTab = useCallback(
-    (nextTab: ActiveTab, pushHistory: boolean = true) => {
-      setMobileMenuOpen(false);
-      setActiveTab((prev) => {
-        if (prev === nextTab) return prev;
-        if (pushHistory) {
-          setTabHistory((hist) => [...hist.slice(-19), prev]);
+  const navigateTab = useCallback((nextTab: ActiveTab, pushHistory: boolean = true) => {
+    setMobileMenuOpen(false);
+    setActiveTab((prev) => {
+      if (prev === nextTab) return prev;
+      if (pushHistory) {
+        setTabHistory((hist) => [...hist.slice(-19), prev]);
+      }
+      if (SIMPLE_SCROLL_TABS.has(nextTab)) {
+        markRouteTabRestore(`tab:${nextTab}`);
+      }
+      return nextTab;
+    });
+  }, []);
+
+  const vocabIdbHydratedRef = useRef(false);
+  useEffect(() => {
+    let active = true;
+    void ExamStore.hydrateVocabState().then((hydrated) => {
+      if (!active) return;
+      vocabIdbHydratedRef.current = true;
+      if (hydrated.fromIdb) {
+        const subChildMigration = VocabularyCategorizationEngine.migrateSubChildFoldersToTags({
+          decks: hydrated.decks,
+          folders: hydrated.folders,
+          links: hydrated.links,
+        });
+        setVocabDecks(subChildMigration.updatedDecks);
+        setVocabFolders(subChildMigration.updatedFolders);
+        setVocabEntryFolderLinks(subChildMigration.updatedLinks);
+        setVocabSrs(hydrated.srsByDeck);
+        setVocabCategorizationExclusions(hydrated.categorizationExclusions);
+        if (subChildMigration.consolidatedFoldersCount > 0) {
+          ExamStore.replaceVocabSnapshot(
+            subChildMigration.updatedDecks,
+            subChildMigration.updatedFolders,
+            subChildMigration.updatedLinks,
+            hydrated.srsByDeck,
+            hydrated.categorizationExclusions
+          );
         }
-        if (SIMPLE_SCROLL_TABS.has(nextTab)) {
-          markRouteTabRestore(`tab:${nextTab}`);
-        }
-        return nextTab;
-      });
-    },
-    []
-  );
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const workspaceIdbHydratedRef = useRef(false);
+  useEffect(() => {
+    let active = true;
+    void ExamStore.hydrateWorkspaceState().then((hydrated) => {
+      if (!active) return;
+      workspaceIdbHydratedRef.current = true;
+      if (hydrated.fromIdb) {
+        setPapers(hydrated.papers);
+        setCurrentPaper((prev) => prev ?? ExamStore.getActivePaper());
+        setFolders(hydrated.folders);
+        setAttempts(hydrated.attempts);
+        setCountdowns(hydrated.countdowns);
+        setStudyNotes(hydrated.studyNotes);
+        setKnowledgeCourses(hydrated.knowledgeCourses);
+        setHeadwordInbox(hydrated.headwordInbox);
+        setDismissedHeadwords(hydrated.dismissedHeadwords);
+        setWotdStates(hydrated.wotdStates);
+        setPromptPresets(hydrated.promptPresets);
+        setStudyTodos(hydrated.studyTodos);
+        setDailyAnalytics(hydrated.dailyAnalytics);
+        setVaultSnapshots(hydrated.vaultSnapshots);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
+    if (vocabFolders.length === 0) return;
+    const byId = new Map(vocabFolders.map((f) => [f.id, f]));
+    const hasSubChild = vocabFolders.some((f) => {
+      if (!f.parentId) return false;
+      const parent = byId.get(f.parentId);
+      return Boolean(parent?.parentId);
+    });
+    if (!hasSubChild) return;
+    const migration = VocabularyCategorizationEngine.migrateSubChildFoldersToTags({
+      decks: vocabDecks,
+      folders: vocabFolders,
+      links: vocabEntryFolderLinks,
+    });
+    if (migration.consolidatedFoldersCount > 0) {
+      setVocabDecks(migration.updatedDecks);
+      setVocabFolders(migration.updatedFolders);
+      setVocabEntryFolderLinks(migration.updatedLinks);
+      ExamStore.replaceVocabSnapshot(
+        migration.updatedDecks,
+        migration.updatedFolders,
+        migration.updatedLinks,
+        vocabSrs,
+        vocabCategorizationExclusions
+      );
+    }
+  }, [vocabFolders, vocabDecks, vocabEntryFolderLinks, vocabSrs, vocabCategorizationExclusions]);
+
+  useEffect(() => {
+    if (!workspaceIdbHydratedRef.current && currentPaper === null) {
+      return;
+    }
     ExamStore.setActivePaper(currentPaper);
   }, [currentPaper]);
 
@@ -496,47 +399,14 @@ const ExamSetWorkspace: React.FC = () => {
         navigateTab('backup_vault', false);
       }
     });
-  }, [navigateTab]);
+  }, [navigateTab, showToast]);
 
-  const fireCountdownAlertFeedback = useCallback((alert: FiredCountdownAlert) => {
-    if (alert.vibrate) vibrateCountdownPattern();
-    if (alert.sound) void playWebCountdownChime();
-    dispatchBrowserCountdownNotification(alert);
-    setActiveCountdownAlert(alert);
-  }, []);
-
-  useEffect(() => {
-    const timers = snoozedTimersRef.current;
-    return () => {
-      Object.values(timers).forEach((tid) => window.clearTimeout(tid));
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!countdowns.some((cd) => cd.alertEnabled)) return;
-    const checkDue = () => {
-      const firedSet = new Set(ExamStore.loadFiredCountdownAlerts());
-      const dueAlerts = evaluateDueCountdownAlerts(countdowns, firedSet, Date.now());
-      for (const alert of dueAlerts) {
-        ExamStore.markFiredCountdownAlert(alert.alertKey);
-        fireCountdownAlertFeedback(alert);
-      }
-    };
-    checkDue();
-    const intervalId = window.setInterval(checkDue, 5000);
-    const onVisibilityOrFocus = () => {
-      if (document.visibilityState === 'visible') {
-        checkDue();
-      }
-    };
-    document.addEventListener('visibilitychange', onVisibilityOrFocus);
-    window.addEventListener('focus', onVisibilityOrFocus);
-    return () => {
-      window.clearInterval(intervalId);
-      document.removeEventListener('visibilitychange', onVisibilityOrFocus);
-      window.removeEventListener('focus', onVisibilityOrFocus);
-    };
-  }, [countdowns, fireCountdownAlertFeedback]);
+  const {
+    activeCountdownAlert,
+    dismissCountdownAlert,
+    clearSnoozeTimerForId,
+    handleSnoozeCountdownAlert,
+  } = useCountdownAlertMonitor(countdowns, showToast);
 
   const handleSavePaper = (paper: QuestionPaper, silent: boolean = false) => {
     const normalized = normalizePaperMetadata(paper);
@@ -679,11 +549,7 @@ const ExamSetWorkspace: React.FC = () => {
       const updated = next.find((c) => c.id === prev.id);
       if (!nextIds.has(prev.id) || (updated && JSON.stringify(updated) !== JSON.stringify(prev))) {
         ExamStore.clearFiredCountdownAlertsForId(prev.id);
-        const pendingTimer = snoozedTimersRef.current[prev.id];
-        if (pendingTimer) {
-          window.clearTimeout(pendingTimer);
-          delete snoozedTimersRef.current[prev.id];
-        }
+        clearSnoozeTimerForId(prev.id);
       }
     }
     for (const item of next) {
@@ -693,24 +559,6 @@ const ExamSetWorkspace: React.FC = () => {
     }
     setCountdowns(next);
     ExamStore.saveCountdowns(next);
-  };
-
-  const handleSnoozeCountdownAlert = (alert: FiredCountdownAlert, minutes: number = 10) => {
-    setActiveCountdownAlert(null);
-    const existingTimer = snoozedTimersRef.current[alert.countdownId];
-    if (existingTimer) {
-      window.clearTimeout(existingTimer);
-    }
-    snoozedTimersRef.current[alert.countdownId] = window.setTimeout(() => {
-      delete snoozedTimersRef.current[alert.countdownId];
-      fireCountdownAlertFeedback({
-        ...alert,
-        alertKey: `${alert.countdownId}|SNOOZE|${Date.now()}`,
-        stage: 'SNOOZE',
-        leadMinutes: minutes,
-      });
-    }, minutes * 60_000);
-    showToast(`Snoozed "${alert.title}" for ${minutes}m`);
   };
 
   const handleSaveAttempt = (record: AttemptRecord) => {
@@ -786,297 +634,20 @@ const ExamSetWorkspace: React.FC = () => {
     showToast('Study note removed');
   };
 
-  const handleUpdateVocabDecks = (next: VocabularyDeck[]) => {
-    setVocabDecks(next);
-    ExamStore.saveVocabDecks(next);
-  };
-
-  const handleUpdateVocabSrs = (next: Record<string, Record<string, FlashcardSrsState>>) => {
-    setVocabSrs(next);
-    ExamStore.saveVocabSrs(next);
-  };
-
-  const handleUpsertVocabFolderPath = (
-    language: string,
-    rawPath: string,
-    description: string = '',
-    parentFolderId: string | null = null
-  ) => {
-    const cleanInput = rawPath.trim();
-    if (!cleanInput) return;
-    let fullPath = cleanInput;
-    if (parentFolderId) {
-      const byId = new Map(vocabFolders.map((f) => [f.id, f]));
-      const segs: string[] = [];
-      let cur = byId.get(parentFolderId);
-      const seen = new Set<string>();
-      while (cur && !seen.has(cur.id)) {
-        seen.add(cur.id);
-        segs.unshift(cur.name);
-        cur = cur.parentId ? byId.get(cur.parentId) : undefined;
-      }
-      if (segs.length >= MAX_VOCAB_FOLDER_DEPTH) {
-        showToast(
-          `Topic folders allow max ${MAX_VOCAB_FOLDER_DEPTH} levels (Parent > Child). Use #tags for finer distinctions.`
-        );
-        return;
-      }
-      if (segs.length > 0) fullPath = `${segs.join(' > ')} > ${cleanInput}`;
-    }
-    const ensured = ensureFolderPath(language, fullPath, vocabFolders, description);
-    if (!ensured) return;
-    setVocabFolders(ensured.folders);
-    ExamStore.saveVocabFolders(ensured.folders);
-    showToast(`Saved folder "${ensured.targetFolder.name}"`);
-  };
-
-  const handleRenameVocabFolder = (folderId: string, newName: string, description: string = '') => {
-    const nextFolders = renameFolderAndRebuildPaths(folderId, newName, description, vocabFolders);
-    setVocabFolders(nextFolders);
-    ExamStore.saveVocabFolders(nextFolders);
-    showToast(`Updated folder "${newName.trim()}"`);
-  };
-
-  const handleDeleteVocabFolder = (folderId: string) => {
-    const target = vocabFolders.find((f) => f.id === folderId);
-    if (!target) return;
-    const idsToDelete = collectFolderSubtreeIds(folderId, vocabFolders);
-    const nextFolders = vocabFolders.filter((f) => !idsToDelete.has(f.id));
-    const nextLinks = vocabEntryFolderLinks.filter((l) => !idsToDelete.has(l.folderId));
-    const now = Date.now();
-    const nextDecks = vocabDecks.map((deck) => {
-      let touched = false;
-      const nextEntries = deck.entries.map((entry) => {
-        const filtered = (entry.folderIds || []).filter((fid) => !idsToDelete.has(fid));
-        if (filtered.length !== (entry.folderIds?.length || 0)) {
-          touched = true;
-          return { ...entry, folderIds: filtered, updatedAt: now };
-        }
-        return entry;
-      });
-      return touched ? { ...deck, entries: nextEntries, updatedAt: now } : deck;
-    });
-    setVocabFolders(nextFolders);
-    setVocabEntryFolderLinks(nextLinks);
-    setVocabDecks(nextDecks);
-    ExamStore.saveVocabFolders(nextFolders);
-    ExamStore.saveVocabEntryFolderLinks(nextLinks);
-    ExamStore.saveVocabDecks(nextDecks);
-    showToast(`Removed folder "${target.name}" (A1–C2 cards & SRS preserved)`);
-  };
-
-  const handleUnlinkEntryFromVocabFolder = (entryId: string, folderId: string) => {
-    const nextLinks = vocabEntryFolderLinks.filter(
-      (l) => !(l.entryId === entryId && l.folderId === folderId)
-    );
-    if (nextLinks.length === vocabEntryFolderLinks.length) return;
-    const remainingFolderIds = nextLinks.filter((l) => l.entryId === entryId).map((l) => l.folderId);
-    const now = Date.now();
-    const nextDecks = vocabDecks.map((deck) => {
-      let touched = false;
-      const nextEntries = deck.entries.map((e) => {
-        if (e.id === entryId) {
-          touched = true;
-          return { ...e, folderIds: remainingFolderIds, updatedAt: now };
-        }
-        return e;
-      });
-      return touched ? { ...deck, entries: nextEntries, updatedAt: now } : deck;
-    });
-    setVocabEntryFolderLinks(nextLinks);
-    setVocabDecks(nextDecks);
-    ExamStore.saveVocabEntryFolderLinks(nextLinks);
-    ExamStore.saveVocabDecks(nextDecks);
-    showToast('Unlinked word from folder (A1–C2 card kept)');
-  };
-
-  const handleAssignEntryToFolder = (
-    entryId: string,
-    folderId: string,
-    glossaryPatch?: VocabularyGlossaryDetails
-  ) => {
-    const now = Date.now();
-    let nextLinks = vocabEntryFolderLinks.slice();
-    const exists = nextLinks.some((l) => l.entryId === entryId && l.folderId === folderId);
-    if (!exists) {
-      const hasPrimary = nextLinks.some((l) => l.entryId === entryId && l.isPrimary);
-      nextLinks.push({
-        entryId,
-        folderId,
-        isPrimary: !hasPrimary,
-        assignedAt: now,
-      });
-    }
-    const nextFolderIds = nextLinks.filter((l) => l.entryId === entryId).map((l) => l.folderId);
-    const nextDecks = vocabDecks.map((deck) => {
-      let touched = false;
-      const nextEntries = deck.entries.map((e) => {
-        if (e.id !== entryId) return e;
-        touched = true;
-        return {
-          ...e,
-          folderIds: nextFolderIds,
-          ...(glossaryPatch ? { glossaryDetails: glossaryPatch } : {}),
-          updatedAt: now,
-        };
-      });
-      return touched ? { ...deck, entries: nextEntries, updatedAt: now } : deck;
-    });
-    const nextExclusions = vocabCategorizationExclusions.filter((ex) => ex.entryId !== entryId);
-    setVocabEntryFolderLinks(nextLinks);
-    setVocabDecks(nextDecks);
-    setVocabCategorizationExclusions(nextExclusions);
-    ExamStore.saveVocabEntryFolderLinks(nextLinks);
-    ExamStore.saveVocabDecks(nextDecks);
-    ExamStore.saveVocabCategorizationExclusions(nextExclusions);
-    showToast('Assigned word to topic folder');
-  };
-
-  const handleUnlockCategorizationRecheck = (entryIds: Set<string>) => {
-    if (entryIds.size === 0) return;
-    setApprovedCategorizationRecheckIds((prev) => {
-      const next = new Set(prev);
-      for (const id of entryIds) next.add(id);
-      return next;
-    });
-  };
-
-  const handleConsumeCategorizationRecheck = (entryIds?: Set<string>) => {
-    if (!entryIds || entryIds.size === 0) {
-      setApprovedCategorizationRecheckIds(new Set());
-      return;
-    }
-    setApprovedCategorizationRecheckIds((prev) => {
-      const next = new Set(prev);
-      for (const id of entryIds) next.delete(id);
-      return next;
-    });
-  };
-
-  const handleApplyVocabCategorizationPlan = (params: {
-    language: string;
-    acceptedAssignments: CategorizedAssignmentPreview[];
-    acceptedDiscards: UncategorizableDecisionPreview[];
-    subcategorizeParentFolderId?: string | null;
-  }) => {
-    const outcome = VocabularyCategorizationEngine.applyCategorizationPlan({
-      language: params.language,
-      decks: vocabDecks,
-      folders: vocabFolders,
-      links: vocabEntryFolderLinks,
-      exclusions: vocabCategorizationExclusions,
-      acceptedAssignments: params.acceptedAssignments,
-      acceptedDiscards: params.acceptedDiscards,
-      subcategorizeParentFolderId: params.subcategorizeParentFolderId || null,
-      recheckApprovedEntryIds: approvedCategorizationRecheckIds,
-    });
-    setVocabDecks(outcome.updatedDecks);
-    setVocabFolders(outcome.updatedFolders);
-    setVocabEntryFolderLinks(outcome.updatedLinks);
-    setVocabCategorizationExclusions(outcome.updatedExclusions);
-    ExamStore.saveVocabDecks(outcome.updatedDecks);
-    ExamStore.saveVocabFolders(outcome.updatedFolders);
-    ExamStore.saveVocabEntryFolderLinks(outcome.updatedLinks);
-    ExamStore.saveVocabCategorizationExclusions(outcome.updatedExclusions);
-
-    const processedIds = new Set<string>([
-      ...params.acceptedAssignments.map((a) => a.entry.id),
-      ...params.acceptedDiscards.map((d) => d.entry.id),
-    ]);
-    if (processedIds.size > 0 && approvedCategorizationRecheckIds.size > 0) {
-      handleConsumeCategorizationRecheck(processedIds);
-    }
-
-    const parts: string[] = [];
-    if (outcome.categorizedWordsCount > 0) parts.push(`categorized ${outcome.categorizedWordsCount}`);
-    if (outcome.foldersCreatedCount > 0) parts.push(`created ${outcome.foldersCreatedCount} folder(s)`);
-    if (outcome.tagsAttachedCount > 0) parts.push(`attached ${outcome.tagsAttachedCount} tag(s)`);
-    if (outcome.movedFromParentCount > 0) parts.push(`refined ${outcome.movedFromParentCount} from parent`);
-    if (outcome.discardedWordsCount > 0) parts.push(`locked ${outcome.discardedWordsCount} discarded`);
-    if (parts.length > 0) {
-      showToast(`Topic Organizer: ${parts.join(', ')}`);
-    }
-    return outcome;
-  };
-
-  const handleConsolidateSmallVocabSubfolders = (
-    language: string,
-    minWords: number = MIN_SUBFOLDER_WORDS_THRESHOLD
-  ) => {
-    const outcome = VocabularyCategorizationEngine.consolidateMicroFoldersToTags({
-      language,
-      decks: vocabDecks,
-      folders: vocabFolders,
-      links: vocabEntryFolderLinks,
-      minWords,
-    });
-    if (outcome.consolidatedFoldersCount === 0) {
-      showToast(`No micro sub-folders under ${minWords} words to consolidate`);
-      return outcome;
-    }
-    setVocabDecks(outcome.updatedDecks);
-    setVocabFolders(outcome.updatedFolders);
-    setVocabEntryFolderLinks(outcome.updatedLinks);
-    ExamStore.saveVocabDecks(outcome.updatedDecks);
-    ExamStore.saveVocabFolders(outcome.updatedFolders);
-    ExamStore.saveVocabEntryFolderLinks(outcome.updatedLinks);
-    showToast(
-      `Consolidated ${outcome.consolidatedFoldersCount} sub-folder(s) into #tags (${outcome.taggedEntriesCount} word(s) tagged)`
-    );
-    return outcome;
-  };
-
-  const handleRemoveVocabEntryTag = (deckId: string, entryId: string, tag: string) => {
-    const cleanTag = normalizeVocabTag(tag);
-    if (!cleanTag) return;
-    const now = Date.now();
-    let changedCount = 0;
-    const nextDecks = vocabDecks.map((deck) => {
-      const canTouch = deck.id === deckId || deck.entries.some((e) => e.id === entryId);
-      if (!canTouch) return deck;
-      let deckTouched = false;
-      const nextEntries = deck.entries.map((entry) => {
-        if (entry.id !== entryId) return entry;
-        const nextGlossary = removeVocabTag(entry.glossaryDetails, cleanTag);
-        const beforeStr = JSON.stringify(entry.glossaryDetails || null);
-        const afterStr = JSON.stringify(nextGlossary || null);
-        if (beforeStr === afterStr) return entry;
-        deckTouched = true;
-        changedCount++;
-        const nextEntry = { ...entry, updatedAt: now };
-        if (nextGlossary) {
-          nextEntry.glossaryDetails = nextGlossary;
-        } else {
-          delete nextEntry.glossaryDetails;
-        }
-        return nextEntry;
-      });
-      return deckTouched ? { ...deck, entries: nextEntries, updatedAt: now } : deck;
-    });
-    if (changedCount === 0) return;
-    setVocabDecks(nextDecks);
-    ExamStore.saveVocabDecks(nextDecks);
-    showToast(`Removed #${cleanTag} tag (word & SRS preserved)`);
-  };
-
-  const handleRemoveCategorizationExclusion = (exclusionId: string) => {
-    const next = vocabCategorizationExclusions.filter((ex) => ex.id !== exclusionId);
-    if (next.length === vocabCategorizationExclusions.length) return;
-    setVocabCategorizationExclusions(next);
-    ExamStore.saveVocabCategorizationExclusions(next);
-    showToast('Removed word from discard exclusion lock');
-  };
-
-  const handleClearLanguageCategorizationExclusions = (language: string) => {
-    const cleanLang = (language.trim() || 'English').toLowerCase();
-    const next = vocabCategorizationExclusions.filter(
-      (ex) => (ex.language.trim() || 'English').toLowerCase() !== cleanLang
-    );
-    if (next.length === vocabCategorizationExclusions.length) return;
-    setVocabCategorizationExclusions(next);
-    ExamStore.saveVocabCategorizationExclusions(next);
-    showToast(`Cleared discarded word locks for ${language}`);
-  };
+  const vocabActions = useVocabActions({
+    vocabDecks,
+    setVocabDecks,
+    vocabFolders,
+    setVocabFolders,
+    vocabEntryFolderLinks,
+    setVocabEntryFolderLinks,
+    vocabCategorizationExclusions,
+    setVocabCategorizationExclusions,
+    approvedCategorizationRecheckIds,
+    setApprovedCategorizationRecheckIds,
+    setVocabSrs,
+    showToast,
+  });
 
   const handleChangeEnglishVariant = (vr: string) => {
     setEnglishVariant(vr);
@@ -1197,82 +768,13 @@ const ExamSetWorkspace: React.FC = () => {
     showToast(`Auto-backup schedule set to ${labelMap[schedule]}`);
   };
 
-  const lastAutoBackupAtRef = useRef(lastAutoBackupAt);
-  lastAutoBackupAtRef.current = lastAutoBackupAt;
-
-  const workspaceBackupStateRef = useRef(workspaceBackupState);
-  workspaceBackupStateRef.current = workspaceBackupState;
-
-  const workspaceBackupSignature = useMemo(
-    () => JSON.stringify(workspaceBackupState),
-    [workspaceBackupState]
-  );
-  const lastBackedUpSignatureRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (autoBackupSchedule === 'OFF') {
-      lastBackedUpSignatureRef.current = workspaceBackupSignature;
-      return;
-    }
-
-    const runSilentAutoGuard = async (signatureAtRun: string) => {
-      try {
-        const { document, rawJson } = buildVaultArchive(
-          workspaceBackupStateRef.current,
-          'Auto-Backup Guard'
-        );
-        const snap: VaultSnapshotRecord = {
-          id: `snap-auto-${Date.now()}`,
-          label: `Auto Backup (${document.manifest.counts.papersCount} Sets, ${document.manifest.counts.notesCount} Notes)`,
-          kind: 'pre_restore',
-          createdAt: Date.now(),
-          manifest: document.manifest,
-          rawJson,
-          sizeBytes: rawJson.length,
-        };
-        const next = await ExamStore.addVaultSnapshotWithBlob(snap);
-        setVaultSnapshots(next);
-
-        const now = Date.now();
-        lastAutoBackupAtRef.current = now;
-        lastBackedUpSignatureRef.current = signatureAtRun;
-        setLastAutoBackupAt(now);
-        ExamStore.saveLastAutoBackupAt(now);
-
-        const disk = await CloudSyncEngine.getLinkedDiskStatus();
-        if (disk.isLinked && disk.permissionState === 'granted') {
-          await CloudSyncEngine.syncToLinkedDiskFile(rawJson, undefined, true);
-        }
-      } catch {
-        // Silent guard must not disrupt active study or exam session
-      }
-    };
-
-    if (autoBackupSchedule === 'ON_CHANGE') {
-      if (lastBackedUpSignatureRef.current === null) {
-        lastBackedUpSignatureRef.current = workspaceBackupSignature;
-        return;
-      }
-      if (lastBackedUpSignatureRef.current === workspaceBackupSignature) {
-        return;
-      }
-      const elapsed = Date.now() - lastAutoBackupAtRef.current;
-      const delayMs = elapsed >= 60_000 ? 15_000 : Math.max(15_000, 60_000 - elapsed);
-      const t = setTimeout(() => {
-        void runSilentAutoGuard(workspaceBackupSignature);
-      }, delayMs);
-      return () => clearTimeout(t);
-    }
-
-    const cadenceMs =
-      autoBackupSchedule === 'EVERY_6H' ? 6 * 60 * 60 * 1000 : 24 * 60 * 60 * 1000;
-    const checkTimer = setInterval(() => {
-      if (Date.now() - ExamStore.loadLastAutoBackupAt() >= cadenceMs) {
-        void runSilentAutoGuard(workspaceBackupSignature);
-      }
-    }, 60_000);
-    return () => clearInterval(checkTimer);
-  }, [autoBackupSchedule, workspaceBackupSignature]);
+  useAutoBackupGuard({
+    autoBackupSchedule,
+    lastAutoBackupAt,
+    workspaceBackupState,
+    onUpdateVaultSnapshots: setVaultSnapshots,
+    onUpdateLastAutoBackupAt: setLastAutoBackupAt,
+  });
 
   const handleCreateSnapshot = async (
     label: string,
@@ -1282,7 +784,9 @@ const ExamSetWorkspace: React.FC = () => {
     let manifest: BackupManifest;
     try {
       const parsed = JSON.parse(rawJson) as { manifest?: BackupManifest };
-      manifest = parsed.manifest || buildVaultArchive(workspaceBackupState, 'ExamSet Browser Vault').document.manifest;
+      manifest =
+        parsed.manifest ||
+        buildVaultArchive(workspaceBackupState, 'ExamSet Browser Vault').document.manifest;
     } catch {
       manifest = buildVaultArchive(workspaceBackupState, 'ExamSet Browser Vault').document.manifest;
     }
@@ -1681,14 +1185,7 @@ const ExamSetWorkspace: React.FC = () => {
     [studyTodos]
   );
 
-  const navItems: {
-    id: ActiveTab;
-    label: string;
-    shortLabel: string;
-    icon: React.ReactNode;
-    badge?: string;
-    group: 'exam' | 'study' | 'focus';
-  }[] = useMemo(
+  const navItems: NavItemConfig[] = useMemo(
     () => [
       { id: 'creator', label: 'Exam Workbench', shortLabel: 'Workbench', icon: <FileText className="w-4 h-4 flex-shrink-0" />, group: 'exam' },
       { id: 'master', label: 'Master View', shortLabel: 'Master', icon: <Eye className="w-4 h-4 flex-shrink-0" />, badge: currentPaper ? `${currentPaper.questions.length}` : undefined, group: 'exam' },
@@ -1707,18 +1204,11 @@ const ExamSetWorkspace: React.FC = () => {
     [currentPaper, papers.length, studyNotes.length, totalVocabWords, openTodoCount, vaultSnapshots.length]
   );
 
-  const navGroupLabels: Record<'exam' | 'study' | 'focus', string> = {
-    exam: 'Assessment',
-    study: 'Study & Languages',
-    focus: 'Focus & Backup',
-  };
-
   return (
     <div
       className="min-h-[100dvh] flex flex-col font-sans transition-colors duration-200 overflow-x-hidden"
       style={{ backgroundColor: colors.bg, color: colors.ink }}
     >
-      {/* Toast Notification (Positioned above Mobile Bottom Nav) */}
       {notification && (
         <div
           className="fixed bottom-20 md:bottom-5 right-3 sm:right-5 left-3 sm:left-auto z-50 flex items-center gap-2 px-4 py-2.5 rounded-xl shadow-2xl border max-w-md"
@@ -1733,620 +1223,325 @@ const ExamSetWorkspace: React.FC = () => {
         </div>
       )}
 
-      {/* Top Sticky Header */}
-      <header
-        data-sticky-header="app"
-        className="sticky top-0 z-40 border-b backdrop-blur-md pt-[env(safe-area-inset-top,0px)]"
-        style={{
-          backgroundColor: colors.surface,
-          borderColor: colors.border,
-        }}
-      >
-        <div className="max-w-[1600px] mx-auto px-3 sm:px-5 lg:px-6">
-          <div className="flex items-center justify-between min-h-[3.5rem] py-1.5 gap-2 sm:gap-3 es-landscape-app-header-row">
-            {/* Brand + Active Set Summary */}
-            <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-              {canGoBackInApp && (
-                <button
-                  type="button"
-                  onClick={() => handleBackStep(true)}
-                  className="min-h-[38px] px-2.5 py-1.5 flex items-center gap-1 rounded-xl border text-xs font-bold transition flex-shrink-0"
-                  style={{ backgroundColor: colors.tealLight, borderColor: colors.teal, color: colors.tealDark }}
-                  title="Step Back (or press browser Back / Esc)"
-                  aria-label="Go back to previous view"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                  <span className="hidden sm:inline">Back</span>
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setRailExpanded((v) => !v)}
-                className="hidden lg:flex min-w-[40px] min-h-[40px] items-center justify-center rounded-xl border transition flex-shrink-0"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
-                title={railExpanded ? 'Collapse Sidebar Rail' : 'Expand Sidebar Rail'}
-                aria-label="Toggle workspace navigation rail"
-              >
-                {railExpanded ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-              </button>
-              <div
-                className="w-9 h-9 rounded-xl flex items-center justify-center font-black shadow-sm flex-shrink-0"
-                style={{ backgroundColor: colors.navyBanner, color: colors.navyBannerText }}
-              >
-                <BookOpen className="w-5 h-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 min-w-0">
-                  <h1 className="text-base sm:text-lg font-black tracking-tight flex-shrink-0" style={{ color: colors.inkBold }}>
-                    ExamSet
-                  </h1>
-                  <span
-                    className="hidden sm:inline-block text-[0.625rem] px-2.5 py-0.5 rounded-full font-bold border truncate"
-                    style={{
-                      backgroundColor: colors.tealLight,
-                      color: colors.tealDark,
-                      borderColor: colors.border,
-                    }}
-                  >
-                    Set {currentPaper ? currentPaper.metadata.setNumber || '01' : '--'} • A4 OMR • SM-2
-                  </span>
-                </div>
-                <p
-                  className="es-scroll-x text-[0.6875rem] font-medium"
-                  style={{ color: colors.muted }}
-                  title={
-                    currentPaper
-                      ? `${currentPaper.metadata.title} (${currentPaper.questions.length} Qs)`
-                      : 'Clean workspace — Create or Import a Question Set or Restore Vault'
-                  }
-                >
-                  {currentPaper ? (
-                    <>
-                      {currentPaper.metadata.title}{' '}
-                      <span className="tabular-nums opacity-85">({currentPaper.questions.length} Qs)</span>
-                    </>
-                  ) : (
-                    'Clean Workspace • Ready to Create, Import, or Restore'
-                  )}
-                </p>
-              </div>
-            </div>
+      <AppTopHeader
+        currentPaper={currentPaper}
+        activeTab={activeTab}
+        navItems={navItems}
+        canGoBackInApp={canGoBackInApp}
+        railExpanded={railExpanded}
+        mobileMenuOpen={mobileMenuOpen}
+        onBackStep={() => handleBackStep(true)}
+        onToggleRailExpanded={() => setRailExpanded((v) => !v)}
+        onNavigateTab={navigateTab}
+        onOpenAppGuide={() => setShowAppGuideModal(true)}
+        onOpenThemeModal={() => setShowThemeModal(true)}
+        onOpenFontModal={() => setShowFontModal(true)}
+        onToggleMobileMenu={() => setMobileMenuOpen((o) => !o)}
+      />
 
-            {/* Theme / Typography / App Guide Controls + Mobile Toggle */}
-            <div className="flex items-center gap-1.5 flex-shrink-0">
-              <button
-                type="button"
-                onClick={() => setShowAppGuideModal(true)}
-                className="min-h-[40px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-bold transition"
-                style={{ backgroundColor: colors.tealLight, borderColor: colors.border, color: colors.tealDark }}
-                title="App Guide & Feature Finder"
-              >
-                <HelpCircle className="w-4 h-4 flex-shrink-0" style={{ color: colors.teal }} />
-                <span className="hidden sm:inline">Guide</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowThemeModal(true)}
-                className="min-h-[40px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-bold transition"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
-                title="Color Scheme & Light/Dark Mode"
-              >
-                <Palette className="w-4 h-4 flex-shrink-0" style={{ color: colors.teal }} />
-                <span className="hidden md:inline">{isDark ? 'Dark' : 'Light'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowFontModal(true)}
-                className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border transition"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
-                title="Typography & System Scaling"
-                aria-label="Typography & System Scaling"
-              >
-                <Type className="w-4 h-4" style={{ color: colors.teal }} />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen((o) => !o)}
-                className="lg:hidden min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
-                aria-label="Toggle Full Navigation"
-              >
-                {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-              </button>
-            </div>
-          </div>
-
-          {/* Tablet Portrait (md only) Horizontal Scrollable Navigation Strip */}
-          <nav
-            className="hidden md:flex lg:hidden es-scroll-row min-w-0 max-w-full gap-1 pb-2 pt-1 border-t"
-            style={{ borderColor: colors.borderLight }}
-          >
-            {navItems.map((item, idx) => {
-              const isActive = activeTab === item.id;
-              const prevGroup = idx > 0 ? navItems[idx - 1].group : item.group;
-              return (
-                <React.Fragment key={item.id}>
-                  {idx > 0 && item.group !== prevGroup && (
-                    <span
-                      className="h-5 w-px mx-1 flex-shrink-0"
-                      style={{ backgroundColor: colors.border }}
-                    />
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => navigateTab(item.id)}
-                    className="min-h-[38px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition flex-shrink-0"
-                    style={
-                      isActive
-                        ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }
-                        : { color: colors.inkMuted, backgroundColor: 'transparent' }
-                    }
-                  >
-                    {item.icon}
-                    <span>{item.shortLabel}</span>
-                    {item.badge && (
-                      <span
-                        className="ml-0.5 text-[0.625rem] px-1.5 py-0.2 rounded-full font-bold"
-                        style={
-                          isActive
-                            ? { backgroundColor: 'rgba(255,255,255,0.22)', color: colors.primaryButtonText }
-                            : { backgroundColor: colors.surfaceVariant, color: colors.ink }
-                        }
-                      >
-                        {item.badge}
-                      </span>
-                    )}
-                  </button>
-                </React.Fragment>
-              );
-            })}
-          </nav>
-        </div>
-
-        {/* Mobile / Compact Full Workspace Drawer Menu */}
-        {mobileMenuOpen && (
-          <div
-            className="lg:hidden border-t px-3 py-3 space-y-2 shadow-xl max-h-[70dvh] overflow-y-auto"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
-          >
-            {(['exam', 'study', 'focus'] as const).map((grp) => (
-              <div key={grp} className="space-y-1">
-                <div
-                  className="px-2 pt-1 text-[0.625rem] font-black uppercase tracking-wider"
-                  style={{ color: colors.muted }}
-                >
-                  {navGroupLabels[grp]}
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                  {navItems
-                    .filter((item) => item.group === grp)
-                    .map((item) => {
-                      const isActive = activeTab === item.id;
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => navigateTab(item.id)}
-                          className="w-full min-h-[44px] flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition"
-                          style={
-                            isActive
-                              ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }
-                              : { color: colors.ink, backgroundColor: colors.surfaceVariant }
-                          }
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            {item.icon}
-                            <span className="truncate">{item.label}</span>
-                          </div>
-                          {item.badge && (
-                            <span className="text-[0.6875rem] px-2 py-0.5 rounded-full bg-black/15 flex-shrink-0">
-                              {item.badge}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </header>
-
-      {/* Main Responsive Shell: Desktop/Landscape Navigation Rail + Adaptive Workspace */}
       <div className="flex-1 max-w-[1600px] w-full mx-auto flex gap-4 lg:gap-5 px-2.5 sm:px-5 lg:px-6 pt-3 sm:pt-5 pb-24 md:pb-6">
-        {/* Desktop & Landscape Tablet Left Navigation Rail */}
-        <aside
-          className={`hidden lg:flex flex-col flex-shrink-0 rounded-2xl border p-2.5 self-start sticky top-[4.5rem] max-h-[calc(100dvh-5.5rem)] overflow-y-auto transition-all duration-200 ${
-            railExpanded ? 'w-60' : 'w-[72px]'
-          }`}
-          style={{ backgroundColor: colors.surface, borderColor: colors.border, boxShadow: colors.cardShadow }}
-        >
-          <div className="space-y-3">
-            {(['exam', 'study', 'focus'] as const).map((grp) => (
-              <div key={grp} className="space-y-1">
-                {railExpanded && (
-                  <div
-                    className="px-2.5 pt-1 text-[0.625rem] font-black uppercase tracking-wider"
-                    style={{ color: colors.muted }}
-                  >
-                    {navGroupLabels[grp]}
-                  </div>
-                )}
-                {navItems
-                  .filter((item) => item.group === grp)
-                  .map((item) => {
-                    const isActive = activeTab === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => navigateTab(item.id)}
-                        title={item.label}
-                        className={`w-full min-h-[42px] flex items-center rounded-xl text-xs font-bold transition ${
-                          railExpanded ? 'justify-between px-3 py-2 gap-2' : 'justify-center px-2 py-2 relative'
-                        }`}
-                        style={
-                          isActive
-                            ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }
-                            : { color: colors.inkMuted, backgroundColor: 'transparent' }
-                        }
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          {item.icon}
-                          {railExpanded && <span className="truncate">{item.label}</span>}
-                        </div>
-                        {railExpanded && item.badge && (
-                          <span
-                            className="text-[0.625rem] px-1.5 py-0.5 rounded-full font-bold flex-shrink-0"
-                            style={
-                              isActive
-                                ? { backgroundColor: 'rgba(255,255,255,0.22)', color: colors.primaryButtonText }
-                                : { backgroundColor: colors.surfaceVariant, color: colors.ink }
-                            }
-                          >
-                            {item.badge}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-              </div>
-            ))}
-          </div>
-        </aside>
+        <DesktopNavigationRail
+          activeTab={activeTab}
+          navItems={navItems}
+          railExpanded={railExpanded}
+          onNavigateTab={navigateTab}
+        />
 
-        {/* Primary Workspace Card */}
         <main className="flex-1 min-w-0">
           <section
             className="rounded-2xl border p-3.5 sm:p-5 lg:p-6 min-h-[calc(100dvh-10rem)] transition-colors"
             style={{ backgroundColor: colors.surface, borderColor: colors.border, boxShadow: colors.cardShadow }}
           >
-          {activeTab === 'creator' && (
-            <CreatorTab
-              currentPaper={currentPaper}
-              onSavePaper={handleSavePaper}
-              onNavigateToMaster={() => navigateTab('master')}
-              onNavigateToStudentPortal={() => navigateTab('student_portal')}
-              onNavigateToPrint={() => navigateTab('print')}
-              onOpenCreateModal={() => {
-                setCreateDefaultFolderId(currentPaper?.metadata.folderId || 'default');
-                setCreateInitialText('');
-                setShowCreateModal(true);
-              }}
-              onOpenBatchImportModal={() => setShowBatchImportModal(true)}
-              onNavigateToVault={() => navigateTab('backup_vault')}
-              onOpenEditMetadata={() => currentPaper && setEditingMetadataPaper(currentPaper)}
-              onOpenAuditModal={() => currentPaper && setShowAuditModal(true)}
-            />
-          )}
+            <Suspense
+              fallback={
+                <div className="py-12 text-center text-xs font-semibold" style={{ color: colors.muted }}>
+                  Loading workspace module...
+                </div>
+              }
+            >
+              {activeTab === 'creator' && (
+                <CreatorTab
+                  currentPaper={currentPaper}
+                  onSavePaper={handleSavePaper}
+                  onNavigateToMaster={() => navigateTab('master')}
+                  onNavigateToStudentPortal={() => navigateTab('student_portal')}
+                  onNavigateToPrint={() => navigateTab('print')}
+                  onOpenCreateModal={() => {
+                    setCreateDefaultFolderId(currentPaper?.metadata.folderId || 'default');
+                    setCreateInitialText('');
+                    setShowCreateModal(true);
+                  }}
+                  onOpenBatchImportModal={() => setShowBatchImportModal(true)}
+                  onNavigateToVault={() => navigateTab('backup_vault')}
+                  onOpenEditMetadata={() => currentPaper && setEditingMetadataPaper(currentPaper)}
+                  onOpenAuditModal={() => currentPaper && setShowAuditModal(true)}
+                />
+              )}
 
-          {activeTab === 'master' && (
-            <MasterViewTab
-              currentPaper={currentPaper}
-              onUpdatePaper={handleSavePaper}
-              onOpenCreateModal={() => {
-                setCreateDefaultFolderId('default');
-                setCreateInitialText('');
-                setShowCreateModal(true);
-              }}
-              onOpenBatchImportModal={() => setShowBatchImportModal(true)}
-              onNavigateToVault={() => navigateTab('backup_vault')}
-              onOpenEditMetadata={() => currentPaper && setEditingMetadataPaper(currentPaper)}
-              onOpenAuditModal={() => currentPaper && setShowAuditModal(true)}
-              registerBackHandler={registerTabBackHandler}
-            />
-          )}
+              {activeTab === 'master' && (
+                <MasterViewTab
+                  currentPaper={currentPaper}
+                  onUpdatePaper={handleSavePaper}
+                  onOpenCreateModal={() => {
+                    setCreateDefaultFolderId('default');
+                    setCreateInitialText('');
+                    setShowCreateModal(true);
+                  }}
+                  onOpenBatchImportModal={() => setShowBatchImportModal(true)}
+                  onNavigateToVault={() => navigateTab('backup_vault')}
+                  onOpenEditMetadata={() => currentPaper && setEditingMetadataPaper(currentPaper)}
+                  onOpenAuditModal={() => currentPaper && setShowAuditModal(true)}
+                  registerBackHandler={registerTabBackHandler}
+                />
+              )}
 
-          {activeTab === 'print' && (
-            <PrintGeneratorTab
-              currentPaper={currentPaper}
-              allPapers={papers}
-              onOpenCreateModal={() => {
-                setCreateDefaultFolderId('default');
-                setCreateInitialText('');
-                setShowCreateModal(true);
-              }}
-              onOpenBatchImportModal={() => setShowBatchImportModal(true)}
-              onNavigateToVault={() => navigateTab('backup_vault')}
-            />
-          )}
+              {activeTab === 'print' && (
+                <PrintGeneratorTab
+                  currentPaper={currentPaper}
+                  allPapers={papers}
+                  onOpenCreateModal={() => {
+                    setCreateDefaultFolderId('default');
+                    setCreateInitialText('');
+                    setShowCreateModal(true);
+                  }}
+                  onOpenBatchImportModal={() => setShowBatchImportModal(true)}
+                  onNavigateToVault={() => navigateTab('backup_vault')}
+                />
+              )}
 
-          {activeTab === 'student_portal' && (
-            <StudentPortalTab
-              currentPaper={currentPaper}
-              attempts={attempts}
-              onSaveAttempt={handleSaveAttempt}
-              onDeleteAttempt={handleDeleteAttempt}
-              onOpenCreateModal={() => {
-                setCreateDefaultFolderId('default');
-                setCreateInitialText('');
-                setShowCreateModal(true);
-              }}
-              onOpenBatchImportModal={() => setShowBatchImportModal(true)}
-              onNavigateToVault={() => navigateTab('backup_vault')}
-              registerBackHandler={registerTabBackHandler}
-            />
-          )}
+              {activeTab === 'student_portal' && (
+                <StudentPortalTab
+                  currentPaper={currentPaper}
+                  attempts={attempts}
+                  onSaveAttempt={handleSaveAttempt}
+                  onDeleteAttempt={handleDeleteAttempt}
+                  onOpenCreateModal={() => {
+                    setCreateDefaultFolderId('default');
+                    setCreateInitialText('');
+                    setShowCreateModal(true);
+                  }}
+                  onOpenBatchImportModal={() => setShowBatchImportModal(true)}
+                  onNavigateToVault={() => navigateTab('backup_vault')}
+                  registerBackHandler={registerTabBackHandler}
+                />
+              )}
 
-          {activeTab === 'folders' && (
-            <FolderManagerTab
-              currentPaper={currentPaper}
-              papers={papers}
-              folders={folders}
-              countdowns={countdowns}
-              onSelectPaper={handleSelectPaper}
-              onNavigateToMaster={() => navigateTab('master')}
-              onNavigateToStudentPortal={() => navigateTab('student_portal')}
-              onOpenCreateModal={(folderId) => {
-                setCreateDefaultFolderId(folderId || 'default');
-                setCreateInitialText('');
-                setShowCreateModal(true);
-              }}
-              onOpenBatchImportModal={() => setShowBatchImportModal(true)}
-              onOpenEditMetadata={(paper) => setEditingMetadataPaper(paper)}
-              onOpenCountdownsModal={() => setShowCountdownsModal(true)}
-              onCreateFolder={handleCreateFolder}
-              onDeleteFolder={handleDeleteFolder}
-              onMovePapersToFolder={handleMovePapersToFolder}
-              onDeletePapers={handleDeletePapers}
-              onTogglePaperCompleted={handleTogglePaperCompleted}
-              studyNotes={studyNotes}
-              onOpenKnowledgeNote={(noteId) => {
-                markRouteForward(`knowledge:NOTE:${noteId}:READER`);
-                setRequestedStudyNoteId(noteId);
-                navigateTab('knowledge_studio');
-              }}
-              registerBackHandler={registerTabBackHandler}
-            />
-          )}
+              {activeTab === 'folders' && (
+                <FolderManagerTab
+                  currentPaper={currentPaper}
+                  papers={papers}
+                  folders={folders}
+                  countdowns={countdowns}
+                  onSelectPaper={handleSelectPaper}
+                  onNavigateToMaster={() => navigateTab('master')}
+                  onNavigateToStudentPortal={() => navigateTab('student_portal')}
+                  onOpenCreateModal={(folderId) => {
+                    setCreateDefaultFolderId(folderId || 'default');
+                    setCreateInitialText('');
+                    setShowCreateModal(true);
+                  }}
+                  onOpenBatchImportModal={() => setShowBatchImportModal(true)}
+                  onOpenEditMetadata={(paper) => setEditingMetadataPaper(paper)}
+                  onOpenCountdownsModal={() => setShowCountdownsModal(true)}
+                  onCreateFolder={handleCreateFolder}
+                  onDeleteFolder={handleDeleteFolder}
+                  onMovePapersToFolder={handleMovePapersToFolder}
+                  onDeletePapers={handleDeletePapers}
+                  onTogglePaperCompleted={handleTogglePaperCompleted}
+                  studyNotes={studyNotes}
+                  onOpenKnowledgeNote={(noteId) => {
+                    markRouteForward(`knowledge:NOTE:${noteId}:READER`);
+                    setRequestedStudyNoteId(noteId);
+                    navigateTab('knowledge_studio');
+                  }}
+                  registerBackHandler={registerTabBackHandler}
+                />
+              )}
 
-          {activeTab === 'knowledge_studio' && (
-            <KnowledgeStudioTab
-              notes={studyNotes}
-              papers={papers}
-              attempts={attempts}
-              folders={folders}
-              registeredCoursesMap={knowledgeCourses}
-              initialSelectedNoteId={requestedStudyNoteId}
-              onClearInitialSelectedNoteId={() => setRequestedStudyNoteId(null)}
-              onSaveCoursesMap={handleSaveKnowledgeCourses}
-              onSaveNote={handleSaveStudyNote}
-              onSaveNotesBatch={handleSaveStudyNotesBatch}
-              onDeleteNote={handleDeleteStudyNote}
-              onOpenEditor={(note, prefill) => {
-                setEditingStudyNote(note || null);
-                setStudyNotePrefill(prefill || null);
-                setShowStudyNoteModal(true);
-              }}
-              onSendNoteToDictation={(noteId) => {
-                setDictationTargetNoteId(noteId);
-                navigateTab('dictation');
-              }}
-              onNotify={showToast}
-              registerBackHandler={registerTabBackHandler}
-              onOpenThemeModal={() => setShowThemeModal(true)}
-              onOpenFontModal={() => setShowFontModal(true)}
-            />
-          )}
+              {activeTab === 'knowledge_studio' && (
+                <KnowledgeStudioTab
+                  notes={studyNotes}
+                  papers={papers}
+                  attempts={attempts}
+                  folders={folders}
+                  registeredCoursesMap={knowledgeCourses}
+                  initialSelectedNoteId={requestedStudyNoteId}
+                  onClearInitialSelectedNoteId={() => setRequestedStudyNoteId(null)}
+                  onSaveCoursesMap={handleSaveKnowledgeCourses}
+                  onSaveNote={handleSaveStudyNote}
+                  onSaveNotesBatch={handleSaveStudyNotesBatch}
+                  onDeleteNote={handleDeleteStudyNote}
+                  onOpenEditor={(note, prefill) => {
+                    setEditingStudyNote(note || null);
+                    setStudyNotePrefill(prefill || null);
+                    setShowStudyNoteModal(true);
+                  }}
+                  onSendNoteToDictation={(noteId) => {
+                    setDictationTargetNoteId(noteId);
+                    navigateTab('dictation');
+                  }}
+                  onNotify={showToast}
+                  registerBackHandler={registerTabBackHandler}
+                  onOpenThemeModal={() => setShowThemeModal(true)}
+                  onOpenFontModal={() => setShowFontModal(true)}
+                />
+              )}
 
-          {activeTab === 'dictation' && (
-            <NotebookDictationTab
-              studyNotes={studyNotes}
-              initialNoteId={dictationTargetNoteId}
-              dictationConfig={dictationConfig}
-              onSaveConfig={handleSaveDictationConfig}
-            />
-          )}
+              {activeTab === 'dictation' && (
+                <NotebookDictationTab
+                  studyNotes={studyNotes}
+                  initialNoteId={dictationTargetNoteId}
+                  dictationConfig={dictationConfig}
+                  onSaveConfig={handleSaveDictationConfig}
+                />
+              )}
 
-          {activeTab === 'vocabulary_hub' && (
-            <VocabularyHubTab
-              decks={vocabDecks}
-              srsByDeck={vocabSrs}
-              vocabFolders={vocabFolders}
-              vocabEntryFolderLinks={vocabEntryFolderLinks}
-              categorizationExclusions={vocabCategorizationExclusions}
-              approvedRecheckEntryIds={approvedCategorizationRecheckIds}
-              englishVariant={englishVariant}
-              headwordInbox={headwordInbox}
-              wotdStates={wotdStates}
-              onChangeEnglishVariant={handleChangeEnglishVariant}
-              onUpdateDecks={handleUpdateVocabDecks}
-              onUpdateSrs={handleUpdateVocabSrs}
-              onUpsertFolderPath={handleUpsertVocabFolderPath}
-              onRenameFolder={handleRenameVocabFolder}
-              onDeleteFolder={handleDeleteVocabFolder}
-              onUnlinkEntryFromFolder={handleUnlinkEntryFromVocabFolder}
-              onAssignEntryToFolder={handleAssignEntryToFolder}
-              onUnlockCategorizationRecheck={handleUnlockCategorizationRecheck}
-              onConsumeCategorizationRecheck={handleConsumeCategorizationRecheck}
-              onApplyCategorizationPlan={handleApplyVocabCategorizationPlan}
-              onConsolidateSmallSubfolders={handleConsolidateSmallVocabSubfolders}
-              onRemoveEntryTag={handleRemoveVocabEntryTag}
-              onRemoveCategorizationExclusion={handleRemoveCategorizationExclusion}
-              onClearLanguageCategorizationExclusions={handleClearLanguageCategorizationExclusions}
-              onSaveWotdStates={handleSaveWotdStates}
-              onOpenImportModal={(lang) => {
-                setVocabImportDefaultLang(lang || 'English');
-                setShowVocabImportModal(true);
-              }}
-              onOpenHeadwordInbox={() => setShowHeadwordInboxModal(true)}
-              onOpenAuditModal={(deck) => setAuditVocabDeck(deck)}
-              registerBackHandler={registerTabBackHandler}
-            />
-          )}
+              {activeTab === 'vocabulary_hub' && (
+                <VocabularyHubTab
+                  decks={vocabDecks}
+                  srsByDeck={vocabSrs}
+                  vocabFolders={vocabFolders}
+                  vocabEntryFolderLinks={vocabEntryFolderLinks}
+                  categorizationExclusions={vocabCategorizationExclusions}
+                  approvedRecheckEntryIds={approvedCategorizationRecheckIds}
+                  englishVariant={englishVariant}
+                  headwordInbox={headwordInbox}
+                  wotdStates={wotdStates}
+                  onChangeEnglishVariant={handleChangeEnglishVariant}
+                  onUpdateDecks={vocabActions.handleUpdateVocabDecks}
+                  onUpdateSrs={vocabActions.handleUpdateVocabSrs}
+                  onUpsertFolderPath={vocabActions.handleUpsertVocabFolderPath}
+                  onRenameFolder={vocabActions.handleRenameVocabFolder}
+                  onDeleteFolder={vocabActions.handleDeleteVocabFolder}
+                  onUnlinkEntryFromFolder={vocabActions.handleUnlinkEntryFromVocabFolder}
+                  onAssignEntryToFolder={vocabActions.handleAssignEntryToFolder}
+                  onUnlockCategorizationRecheck={vocabActions.handleUnlockCategorizationRecheck}
+                  onConsumeCategorizationRecheck={vocabActions.handleConsumeCategorizationRecheck}
+                  onApplyCategorizationPlan={vocabActions.handleApplyVocabCategorizationPlan}
+                  onConsolidateSmallSubfolders={vocabActions.handleConsolidateSmallVocabSubfolders}
+                  onRemoveEntryTag={vocabActions.handleRemoveVocabEntryTag}
+                  onRemoveCategorizationExclusion={vocabActions.handleRemoveCategorizationExclusion}
+                  onClearLanguageCategorizationExclusions={vocabActions.handleClearLanguageCategorizationExclusions}
+                  onSaveWotdStates={handleSaveWotdStates}
+                  onOpenImportModal={(lang) => {
+                    setVocabImportDefaultLang(lang || 'English');
+                    setShowVocabImportModal(true);
+                  }}
+                  onOpenHeadwordInbox={() => setShowHeadwordInboxModal(true)}
+                  onOpenAuditModal={(deck) => setAuditVocabDeck(deck)}
+                  registerBackHandler={registerTabBackHandler}
+                />
+              )}
 
-          {activeTab === 'prompt_generator' && (
-            <PromptGeneratorTab
-              presets={promptPresets}
-              onSavePresets={handleSavePromptPresets}
-              vocabDecks={vocabDecks}
-              folders={folders}
-              defaultEnglishVariant={englishVariant}
-              onNavigateToCreator={() => navigateTab('creator')}
-              onNavigateToKnowledge={() => navigateTab('knowledge_studio')}
-              onSendToCreator={(promptText) => {
-                setCreateDefaultFolderId(currentPaper?.metadata.folderId || 'default');
-                setCreateInitialText(promptText);
-                setShowCreateModal(true);
-              }}
-              onCreateStudyNoteFromPrompt={(collectionType, subject, topic) => {
-                setEditingStudyNote(null);
-                setStudyNotePrefill({ collectionType, subject, topic });
-                navigateTab('knowledge_studio');
-                setShowStudyNoteModal(true);
-              }}
-              onOpenVocabImport={() => {
-                navigateTab('vocabulary_hub');
-                setShowVocabImportModal(true);
-              }}
-              onOpenHeadwordInbox={() => {
-                navigateTab('vocabulary_hub');
-                setShowHeadwordInboxModal(true);
-              }}
-            />
-          )}
+              {activeTab === 'prompt_generator' && (
+                <PromptGeneratorTab
+                  presets={promptPresets}
+                  onSavePresets={handleSavePromptPresets}
+                  vocabDecks={vocabDecks}
+                  folders={folders}
+                  defaultEnglishVariant={englishVariant}
+                  onNavigateToCreator={() => navigateTab('creator')}
+                  onNavigateToKnowledge={() => navigateTab('knowledge_studio')}
+                  onSendToCreator={(promptText) => {
+                    setCreateDefaultFolderId(currentPaper?.metadata.folderId || 'default');
+                    setCreateInitialText(promptText);
+                    setShowCreateModal(true);
+                  }}
+                  onCreateStudyNoteFromPrompt={(collectionType, subject, topic) => {
+                    setEditingStudyNote(null);
+                    setStudyNotePrefill({ collectionType, subject, topic });
+                    navigateTab('knowledge_studio');
+                    setShowStudyNoteModal(true);
+                  }}
+                  onOpenVocabImport={() => {
+                    navigateTab('vocabulary_hub');
+                    setShowVocabImportModal(true);
+                  }}
+                  onOpenHeadwordInbox={() => {
+                    navigateTab('vocabulary_hub');
+                    setShowHeadwordInboxModal(true);
+                  }}
+                />
+              )}
 
-          {activeTab === 'study_planner' && (
-            <StudyPlannerTab
-              papers={papers}
-              studyNotes={studyNotes}
-              vocabDecks={vocabDecks}
-              vocabSrs={vocabSrs}
-              headwordInbox={headwordInbox}
-              activeSessions={ExamStore.getAllActiveSessions()}
-              countdowns={countdowns}
-              todos={studyTodos}
-              pomodoroConfig={pomodoroConfig}
-              dailyAnalytics={dailyAnalytics}
-              onSaveTodos={handleSaveTodos}
-              onSavePomodoroConfig={handleSavePomodoroConfig}
-              onRecordFocusSeconds={handleRecordStudySeconds}
-              onOpenCountdownsModal={() => setShowCountdownsModal(true)}
-              onJumpToSuggestion={handleJumpToSuggestion}
-              onJumpToTodoLink={handleJumpToTodoLink}
-              onNotify={showToast}
-            />
-          )}
+              {activeTab === 'study_planner' && (
+                <StudyPlannerTab
+                  papers={papers}
+                  studyNotes={studyNotes}
+                  vocabDecks={vocabDecks}
+                  vocabSrs={vocabSrs}
+                  headwordInbox={headwordInbox}
+                  activeSessions={ExamStore.getAllActiveSessions()}
+                  countdowns={countdowns}
+                  todos={studyTodos}
+                  pomodoroConfig={pomodoroConfig}
+                  dailyAnalytics={dailyAnalytics}
+                  onSaveTodos={handleSaveTodos}
+                  onSavePomodoroConfig={handleSavePomodoroConfig}
+                  onRecordFocusSeconds={handleRecordStudySeconds}
+                  onOpenCountdownsModal={() => setShowCountdownsModal(true)}
+                  onJumpToSuggestion={handleJumpToSuggestion}
+                  onJumpToTodoLink={handleJumpToTodoLink}
+                  onNotify={showToast}
+                />
+              )}
 
-          {activeTab === 'brain_lab' && (
-            <BrainLabTab
-              stats={brainLabStats}
-              settings={brainLabSettings}
-              onSaveStats={handleSaveBrainLabStats}
-              onSaveSettings={handleSaveBrainLabSettings}
-              onRecordStudySeconds={handleRecordStudySeconds}
-              onNotify={showToast}
-            />
-          )}
+              {activeTab === 'brain_lab' && (
+                <BrainLabTab
+                  stats={brainLabStats}
+                  settings={brainLabSettings}
+                  onSaveStats={handleSaveBrainLabStats}
+                  onSaveSettings={handleSaveBrainLabSettings}
+                  onRecordStudySeconds={handleRecordStudySeconds}
+                  onNotify={showToast}
+                />
+              )}
 
-          {activeTab === 'backup_vault' && (
-            <BackupVaultTab
-              workspaceState={workspaceBackupState}
-              snapshots={vaultSnapshots}
-              autoBackupSchedule={autoBackupSchedule}
-              lastAutoBackupAt={lastAutoBackupAt}
-              onChangeAutoBackupSchedule={handleChangeAutoBackupSchedule}
-              onCreateSnapshot={handleCreateSnapshot}
-              onDeleteSnapshot={handleDeleteSnapshot}
-              onExecuteRestore={handleExecuteRestore}
-              onImportPromptPresets={handleSavePromptPresets}
-              onNotify={showToast}
-            />
-          )}
+              {activeTab === 'backup_vault' && (
+                <BackupVaultTab
+                  workspaceState={workspaceBackupState}
+                  snapshots={vaultSnapshots}
+                  autoBackupSchedule={autoBackupSchedule}
+                  lastAutoBackupAt={lastAutoBackupAt}
+                  onChangeAutoBackupSchedule={handleChangeAutoBackupSchedule}
+                  onCreateSnapshot={handleCreateSnapshot}
+                  onDeleteSnapshot={handleDeleteSnapshot}
+                  onExecuteRestore={handleExecuteRestore}
+                  onImportPromptPresets={handleSavePromptPresets}
+                  onNotify={showToast}
+                />
+              )}
 
-          {activeTab === 'share' && (
-            <ShareSystemTab
-              currentPaper={currentPaper}
-              allPapers={papers}
-              onImportPaper={(paper) => {
-                handleSavePaper(paper);
-                navigateTab('master');
-              }}
-              onImportPapers={handleBatchImport}
-              onOpenBatchImport={() => setShowBatchImportModal(true)}
-              onOpenCreateModal={() => {
-                setCreateDefaultFolderId('default');
-                setCreateInitialText('');
-                setShowCreateModal(true);
-              }}
-            />
-          )}
+              {activeTab === 'share' && (
+                <ShareSystemTab
+                  currentPaper={currentPaper}
+                  allPapers={papers}
+                  onImportPaper={(paper) => {
+                    handleSavePaper(paper);
+                    navigateTab('master');
+                  }}
+                  onImportPapers={handleBatchImport}
+                  onOpenBatchImport={() => setShowBatchImportModal(true)}
+                  onOpenCreateModal={() => {
+                    setCreateDefaultFolderId('default');
+                    setCreateInitialText('');
+                    setShowCreateModal(true);
+                  }}
+                />
+              )}
+              <TabMountNotifier tab={activeTab} onMounted={markTabLoaded} />
+            </Suspense>
           </section>
         </main>
       </div>
 
-      {/* Mobile Bottom Quick-Navigation Bar */}
-      <nav
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t grid grid-cols-5 backdrop-blur-md"
-        style={{
-          backgroundColor: colors.surface,
-          borderColor: colors.border,
-          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
-        }}
-        aria-label="Mobile quick navigation"
-      >
-        {[
-          { id: 'folders' as const, label: 'Library', icon: <Folder className="w-4 h-4" /> },
-          { id: 'master' as const, label: 'Master', icon: <Eye className="w-4 h-4" /> },
-          { id: 'student_portal' as const, label: 'Test', icon: <CheckCircle2 className="w-4 h-4" /> },
-          { id: 'knowledge_studio' as const, label: 'Study', icon: <BookMarked className="w-4 h-4" /> },
-        ].map((item) => {
-          const active = activeTab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => navigateTab(item.id)}
-              className="min-h-[54px] flex flex-col items-center justify-center gap-0.5 text-[0.625rem] font-bold es-landscape-bottom-nav-btn"
-              style={{
-                color: active ? colors.teal : colors.muted,
-                backgroundColor: active ? colors.tealLight : 'transparent',
-              }}
-            >
-              {item.icon}
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
-        <button
-          type="button"
-          onClick={() => setMobileMenuOpen((o) => !o)}
-          className="min-h-[54px] flex flex-col items-center justify-center gap-0.5 text-[0.625rem] font-bold es-landscape-bottom-nav-btn"
-          style={{
-            color: mobileMenuOpen ? colors.teal : colors.muted,
-            backgroundColor: mobileMenuOpen ? colors.tealLight : 'transparent',
-          }}
-        >
-          <MoreHorizontal className="w-4 h-4" />
-          <span>More</span>
-        </button>
-      </nav>
+      <MobileBottomNav
+        activeTab={activeTab}
+        mobileMenuOpen={mobileMenuOpen}
+        onNavigateTab={navigateTab}
+        onToggleMobileMenu={() => setMobileMenuOpen((o) => !o)}
+      />
 
-      {/* Footer (hidden on small phones to save space above bottom nav) */}
       <footer
         className="hidden md:block border-t py-3 px-4 text-center text-xs"
         style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.muted }}
@@ -2354,227 +1549,91 @@ const ExamSetWorkspace: React.FC = () => {
         ExamSet Suite • A4 OMR • SM-2 &amp; Dictation • Vocabulary Hub • Study Planner &amp; Focus • Brain Lab • Cloud &amp; Disk Backup Vault
       </footer>
 
-      {/* Global Dialogs & Workflow Modals */}
-      <ThemePaletteModal isOpen={showThemeModal} onClose={() => setShowThemeModal(false)} />
-      <FontScaleModal isOpen={showFontModal} onClose={() => setShowFontModal(false)} />
-
-      {showCreateModal && (
-        <InputModal
-          isOpen={showCreateModal}
-          folders={folders}
-          existingPapers={papers}
-          defaultFolderId={createDefaultFolderId}
-          initialText={createInitialText}
-          onCreatePaper={handleCreatePaper}
-          onClose={() => {
-            setShowCreateModal(false);
-            setCreateInitialText('');
-          }}
-        />
-      )}
-
-      {showBatchImportModal && (
-        <BatchImportModal
-          isOpen={showBatchImportModal}
-          folders={folders}
-          existingPapers={papers}
-          defaultFolderId={currentPaper?.metadata.folderId || 'default'}
-          onImportBatch={handleBatchImport}
-          onClose={() => setShowBatchImportModal(false)}
-        />
-      )}
-
-      {editingMetadataPaper && (
-        <EditMetadataModal
-          isOpen={Boolean(editingMetadataPaper)}
-          paper={editingMetadataPaper}
-          folders={folders}
-          existingPapers={papers}
-          onSaveMetadata={(updated) => {
-            handleSavePaper(updated);
-            setEditingMetadataPaper(null);
-          }}
-          onClose={() => setEditingMetadataPaper(null)}
-        />
-      )}
-
-      {showAuditModal && currentPaper && (
-        <AuditResolutionModal
-          isOpen={showAuditModal}
-          paper={currentPaper}
-          onUpdatePaper={(updated) => handleSavePaper(updated)}
-          onClose={() => setShowAuditModal(false)}
-        />
-      )}
-
-      {showCountdownsModal && (
-        <ExamCountdownsModal
-          isOpen={showCountdownsModal}
-          countdowns={countdowns}
-          defaultLeadMinutes={defaultCountdownLeadMinutes}
-          onSaveDefaultLeadMinutes={handleSaveDefaultCountdownLeadMinutes}
-          onSaveCountdowns={handleSaveCountdowns}
-          onClose={() => setShowCountdownsModal(false)}
-        />
-      )}
-
-      {activeCountdownAlert && (
-        <div
-          className="fixed inset-0 z-[70] flex items-center justify-center p-4"
-          style={{ backgroundColor: 'rgba(15, 23, 42, 0.65)' }}
-          onClick={() => setActiveCountdownAlert(null)}
-        >
-          <div
-            className="w-full max-w-md rounded-2xl shadow-2xl p-5 space-y-3"
-            style={{
-              backgroundColor: colors.surface,
-              border: `2px solid ${colors.teal}`,
-              color: colors.ink,
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start gap-3">
-              <div
-                className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
-                style={{ backgroundColor: colors.tealLight, color: colors.teal }}
-              >
-                <Bell className="w-5 h-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-xs font-bold uppercase tracking-wide" style={{ color: colors.tealDark }}>
-                  {activeCountdownAlert.stage === 'EARLY'
-                    ? `Countdown Alert — in ${formatLeadDuration(activeCountdownAlert.leadMinutes)}`
-                    : activeCountdownAlert.stage === 'ZERO'
-                    ? 'Countdown Reached — Starting Now!'
-                    : 'Snoozed Countdown Reminder'}
-                </div>
-                <h3 className="text-base font-extrabold mt-0.5 break-words" style={{ color: colors.inkBold }}>
-                  {activeCountdownAlert.title}
-                </h3>
-              </div>
-            </div>
-
-            {activeCountdownAlert.customMessage && (
-              <div
-                className="p-3 rounded-xl text-sm font-medium border"
-                style={{
-                  backgroundColor: colors.tealLight,
-                  borderColor: colors.teal,
-                  color: colors.inkBold,
-                }}
-              >
-                {activeCountdownAlert.customMessage}
-              </div>
-            )}
-
-            <div className="text-xs" style={{ color: colors.muted }}>
-              Scheduled: {activeCountdownAlert.scheduleText}
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => handleSnoozeCountdownAlert(activeCountdownAlert, 10)}
-                className="px-4 py-2 rounded-xl text-xs font-bold border"
-                style={{
-                  backgroundColor: colors.surfaceVariant,
-                  borderColor: colors.border,
-                  color: colors.inkBold,
-                }}
-              >
-                Snooze 10m
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveCountdownAlert(null)}
-                className="px-4 py-2 rounded-xl text-xs font-bold"
-                style={{
-                  backgroundColor: colors.teal,
-                  color: colors.onAccentText,
-                }}
-              >
-                Dismiss
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Phase 4 Modals */}
-      {showStudyNoteModal && (
-        <StudyNoteEditorModal
-          isOpen={showStudyNoteModal}
-          initialNote={editingStudyNote}
-          prefill={studyNotePrefill}
-          papers={papers}
-          folders={folders}
-          registeredCoursesMap={knowledgeCourses}
-          existingNotes={studyNotes}
-          onSaveNote={handleSaveStudyNote}
-          onRegisterCloseRequest={registerStudyNoteCloseRequest}
-          onClose={() => {
-            setShowStudyNoteModal(false);
-            setEditingStudyNote(null);
-            setStudyNotePrefill(null);
-          }}
-        />
-      )}
-
-      {showVocabImportModal && (
-        <VocabularyImportModal
-          isOpen={showVocabImportModal}
-          decks={vocabDecks}
-          defaultLanguage={vocabImportDefaultLang}
-          defaultEnglishVariant={englishVariant}
-          onCompleteImport={(updatedDecks, msg) => {
-            handleUpdateVocabDecks(updatedDecks);
-            setShowVocabImportModal(false);
-            showToast(msg);
-          }}
-          onClose={() => setShowVocabImportModal(false)}
-        />
-      )}
-
-      {auditVocabDeck && (
-        <VocabularyAuditModal
-          isOpen={Boolean(auditVocabDeck)}
-          deck={vocabDecks.find((d) => d.id === auditVocabDeck.id) || auditVocabDeck}
-          allDecks={vocabDecks}
-          onUpdateDeck={(updated) => {
-            const next = vocabDecks.map((d) => (d.id === updated.id ? updated : d));
-            handleUpdateVocabDecks(next);
-            setAuditVocabDeck(updated);
-            showToast(`Updated audited deck "${updated.title}"`);
-          }}
-          onClose={() => setAuditVocabDeck(null)}
-        />
-      )}
-
-      {showHeadwordInboxModal && (
-        <HeadwordInboxModal
-          isOpen={showHeadwordInboxModal}
-          inbox={headwordInbox}
-          dismissedKeys={dismissedHeadwords}
-          decks={vocabDecks}
-          defaultEnglishVariant={englishVariant}
-          onSaveInbox={(items) => {
-            setHeadwordInbox(items);
-            ExamStore.saveHeadwordInbox(items);
-          }}
-          onDismissKey={(compositeKey, itemId) => {
-            const nextInbox = headwordInbox.filter((x) => x.id !== itemId);
-            const nextDismissed = Array.from(new Set([...dismissedHeadwords, compositeKey]));
-            setHeadwordInbox(nextInbox);
-            setDismissedHeadwords(nextDismissed);
-            ExamStore.saveHeadwordInbox(nextInbox);
-            ExamStore.saveDismissedHeadwords(nextDismissed);
-          }}
-          onClose={() => setShowHeadwordInboxModal(false)}
-        />
-      )}
-      <AppGuideModal
-        isOpen={showAppGuideModal}
-        onClose={() => setShowAppGuideModal(false)}
+      <AppModalsHost
+        papers={papers}
+        currentPaper={currentPaper}
+        folders={folders}
+        countdowns={countdowns}
+        defaultCountdownLeadMinutes={defaultCountdownLeadMinutes}
+        activeCountdownAlert={activeCountdownAlert}
+        studyNotes={studyNotes}
+        knowledgeCourses={knowledgeCourses}
+        vocabDecks={vocabDecks}
+        englishVariant={englishVariant}
+        headwordInbox={headwordInbox}
+        dismissedHeadwords={dismissedHeadwords}
+        showThemeModal={showThemeModal}
+        onCloseThemeModal={() => setShowThemeModal(false)}
+        showFontModal={showFontModal}
+        onCloseFontModal={() => setShowFontModal(false)}
+        showCreateModal={showCreateModal}
+        createDefaultFolderId={createDefaultFolderId}
+        createInitialText={createInitialText}
+        onCreatePaper={handleCreatePaper}
+        onCloseCreateModal={() => {
+          setShowCreateModal(false);
+          setCreateInitialText('');
+        }}
+        showBatchImportModal={showBatchImportModal}
+        onImportBatch={handleBatchImport}
+        onCloseBatchImportModal={() => setShowBatchImportModal(false)}
+        editingMetadataPaper={editingMetadataPaper}
+        onSaveMetadata={(updated) => {
+          handleSavePaper(updated);
+          setEditingMetadataPaper(null);
+        }}
+        onCloseEditMetadata={() => setEditingMetadataPaper(null)}
+        showAuditModal={showAuditModal}
+        onUpdateAuditedPaper={(updated) => handleSavePaper(updated)}
+        onCloseAuditModal={() => setShowAuditModal(false)}
+        showCountdownsModal={showCountdownsModal}
+        onSaveDefaultLeadMinutes={handleSaveDefaultCountdownLeadMinutes}
+        onSaveCountdowns={handleSaveCountdowns}
+        onCloseCountdownsModal={() => setShowCountdownsModal(false)}
+        onSnoozeCountdownAlert={handleSnoozeCountdownAlert}
+        onDismissCountdownAlert={dismissCountdownAlert}
+        showStudyNoteModal={showStudyNoteModal}
+        editingStudyNote={editingStudyNote}
+        studyNotePrefill={studyNotePrefill}
+        onSaveStudyNote={handleSaveStudyNote}
+        onRegisterStudyNoteCloseRequest={registerStudyNoteCloseRequest}
+        onCloseStudyNoteModal={() => {
+          setShowStudyNoteModal(false);
+          setEditingStudyNote(null);
+          setStudyNotePrefill(null);
+        }}
+        showVocabImportModal={showVocabImportModal}
+        vocabImportDefaultLang={vocabImportDefaultLang}
+        onCompleteVocabImport={(updatedDecks, msg) => {
+          vocabActions.handleUpdateVocabDecks(updatedDecks);
+          setShowVocabImportModal(false);
+          showToast(msg);
+        }}
+        onCloseVocabImportModal={() => setShowVocabImportModal(false)}
+        auditVocabDeck={auditVocabDeck}
+        onUpdateAuditedVocabDeck={(updated) => {
+          const next = vocabDecks.map((d) => (d.id === updated.id ? updated : d));
+          vocabActions.handleUpdateVocabDecks(next);
+          setAuditVocabDeck(updated);
+          showToast(`Updated audited deck "${updated.title}"`);
+        }}
+        onCloseVocabAuditModal={() => setAuditVocabDeck(null)}
+        showHeadwordInboxModal={showHeadwordInboxModal}
+        onSaveHeadwordInbox={(items) => {
+          setHeadwordInbox(items);
+          ExamStore.saveHeadwordInbox(items);
+        }}
+        onDismissHeadwordKey={(compositeKey, itemId) => {
+          const nextInbox = headwordInbox.filter((x) => x.id !== itemId);
+          const nextDismissed = Array.from(new Set([...dismissedHeadwords, compositeKey]));
+          setHeadwordInbox(nextInbox);
+          setDismissedHeadwords(nextDismissed);
+          ExamStore.saveHeadwordInbox(nextInbox);
+          ExamStore.saveDismissedHeadwords(nextDismissed);
+        }}
+        onCloseHeadwordInboxModal={() => setShowHeadwordInboxModal(false)}
+        showAppGuideModal={showAppGuideModal}
+        onCloseAppGuideModal={() => setShowAppGuideModal(false)}
         onNavigateDestination={handleGuideNavigate}
       />
     </div>

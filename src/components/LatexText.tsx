@@ -51,7 +51,7 @@ const renderRichTokens = (raw: string, defaultBold: boolean, codeBg: string, key
   });
 };
 
-export const LatexText: React.FC<LatexTextProps> = ({
+export const LatexText: React.FC<LatexTextProps> = React.memo(({
   text,
   className = '',
   style,
@@ -99,6 +99,6 @@ export const LatexText: React.FC<LatexTextProps> = ({
       })}
     </span>
   );
-};
+});
 
 export default LatexText;
