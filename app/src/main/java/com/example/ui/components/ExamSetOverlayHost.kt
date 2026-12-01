@@ -25,9 +25,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -172,8 +175,8 @@ fun ExamSetOverlayHost(
 
 /**
  * Remembers per-orientation non-zero WindowInsets.safeDrawing top/bottom floors
- * backed by ViewCompat root window insets so transient zero-inset frames during
- * rotation or OEM window updates never collapse header/footer clearance.
+ * backed by Activity decorView root window insets so transient zero-inset frames
+ * during overlay mounts, Dialog windows, rotation, or OEM updates never collapse clearance.
  */
 @Composable
 fun rememberStableSafeDrawingPadding(): PaddingValues {
@@ -182,9 +185,7 @@ fun rememberStableSafeDrawingPadding(): PaddingValues {
     val layoutDirection = LocalLayoutDirection.current
     val composeSafe = WindowInsets.safeDrawing.asPaddingValues()
 
-    val isLandscape = view.width > 0 && view.height > 0 && view.width > view.height
-
-    val hostInsets = remember(view, isLandscape, view.width, view.height) {
+    val rootView = remember(view) {
         var ctx: Context? = view.context
         var activity: Activity? = null
         while (ctx is ContextWrapper) {
@@ -194,7 +195,45 @@ fun rememberStableSafeDrawingPadding(): PaddingValues {
             }
             ctx = ctx.baseContext
         }
-        val rootView = activity?.window?.decorView ?: view
+        activity?.window?.decorView ?: view
+    }
+
+    var insetTick by remember(view, rootView) { mutableIntStateOf(0) }
+    DisposableEffect(view, rootView) {
+        val layoutListener = android.view.View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            insetTick++
+        }
+        val attachListener = object : android.view.View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: android.view.View) {
+                ViewCompat.requestApplyInsets(v)
+                insetTick++
+            }
+            override fun onViewDetachedFromWindow(v: android.view.View) = Unit
+        }
+        view.addOnLayoutChangeListener(layoutListener)
+        view.addOnAttachStateChangeListener(attachListener)
+        if (rootView !== view) {
+            rootView.addOnLayoutChangeListener(layoutListener)
+        }
+        onDispose {
+            view.removeOnLayoutChangeListener(layoutListener)
+            view.removeOnAttachStateChangeListener(attachListener)
+            if (rootView !== view) {
+                rootView.removeOnLayoutChangeListener(layoutListener)
+            }
+        }
+    }
+    LaunchedEffect(view) {
+        ViewCompat.requestApplyInsets(view)
+        insetTick++
+    }
+
+    val refW = if (rootView.width > 0) rootView.width else view.width
+    val refH = if (rootView.height > 0) rootView.height else view.height
+    val isLandscape = refW > 0 && refH > 0 && refW > refH
+
+    // [DEPRECATED 2026-12-01] Reason: Static remember(view, isLandscape, view.width, view.height) could miss post-attach/layout rootWindowInsets updates on Frame 1. Replaced with insetTick-backed decorView query. Restore if: reverting to static remember.
+    val hostInsets = remember(view, rootView, isLandscape, insetTick) {
         ViewCompat.getRootWindowInsets(rootView)?.getInsets(
             WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
         )
@@ -243,6 +282,13 @@ fun rememberStableSafeDrawingTopDp(isLandscape: Boolean): Dp {
 }
 
 @Composable
+fun rememberStableSafeDrawingTopDp(): Dp {
+    val view = LocalView.current
+    val isLandscape = view.width > 0 && view.height > 0 && view.width > view.height
+    return rememberStableSafeDrawingTopDp(isLandscape = isLandscape)
+}
+
+@Composable
 fun rememberStableSafeDrawingBottomDp(isLandscape: Boolean): Dp {
     val padding = rememberStableSafeDrawingPadding()
     val liveBottom = padding.calculateBottomPadding()
@@ -251,4 +297,11 @@ fun rememberStableSafeDrawingBottomDp(isLandscape: Boolean): Dp {
         orientationBottomFloor = liveBottom
     }
     return maxOf(liveBottom, orientationBottomFloor)
+}
+
+@Composable
+fun rememberStableSafeDrawingBottomDp(): Dp {
+    val view = LocalView.current
+    val isLandscape = view.width > 0 && view.height > 0 && view.width > view.height
+    return rememberStableSafeDrawingBottomDp(isLandscape = isLandscape)
 }

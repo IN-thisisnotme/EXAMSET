@@ -14,7 +14,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useTheme } from '../theme/ThemeProvider';
-import { AI_RECOMMENDED_MAX_DEPTH, MAX_VOCAB_FOLDER_DEPTH } from '../utils/vocabularyFolderUtils';
+import { MAX_VOCAB_FOLDER_DEPTH } from '../utils/vocabularyFolderUtils';
 import type {
   CompiledVocabularyFolderTree,
   VocabularyFolderNodeSummary,
@@ -144,7 +144,7 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
             </div>
             <p className="text-xs" style={{ color: colors.muted }}>
               {queueStats.totalUniqueWords === 0
-                ? 'Organize words by semantic meaning (e.g. Food > Fruits > Citrus)'
+                ? 'Organize words by semantic meaning (e.g. Food & Drink > Fruits) + #tags'
                 : `${queueStats.categorizedWords}/${queueStats.totalUniqueWords} categorized • ${queueStats.remainingEligibleWords} queued`}
             </p>
           </div>
@@ -265,7 +265,7 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
               color: colors.muted,
             }}
           >
-            No topic folders yet for {language}. Click <strong>AI Categorize</strong> to batch-sort words into broad semantic topics (max {AI_RECOMMENDED_MAX_DEPTH} levels) with searchable <em>#tags</em>, or create nested folders manually.
+            No topic folders yet for {language}. Click <strong>AI Categorize</strong> to batch-sort words into 1–{MAX_VOCAB_FOLDER_DEPTH} level semantic topics with searchable <em>#tags</em>, or create 1–{MAX_VOCAB_FOLDER_DEPTH} level folders manually.
           </div>
         ) : (
           <div className="space-y-1.5">
@@ -432,8 +432,8 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
               </h4>
               <p className="text-xs mt-1" style={{ color: colors.muted }}>
                 {createDialog.parentFolderId
-                  ? `Creating inside "${createDialog.parentBreadcrumb}"`
-                  : `Use " > " for nested paths (e.g. Food & Drink > Fruits). Max ${MAX_VOCAB_FOLDER_DEPTH} levels.`}
+                  ? `Creating child folder inside "${createDialog.parentBreadcrumb}" (max ${MAX_VOCAB_FOLDER_DEPTH} levels; use #tags for deeper distinctions)`
+                  : `Use " > " for 2-level paths (e.g. Food & Drink > Fruits). Max ${MAX_VOCAB_FOLDER_DEPTH} levels; use #tags for finer distinctions.`}
               </p>
             </div>
             <div className="space-y-3">
@@ -441,7 +441,7 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                 type="text"
                 value={formPathOrName}
                 onChange={(e) => setFormPathOrName(e.target.value)}
-                placeholder={createDialog.parentFolderId ? 'e.g. Citrus' : 'e.g. Food & Drink > Fruits'}
+                placeholder={createDialog.parentFolderId ? 'e.g. Fruits' : 'e.g. Food & Drink > Fruits'}
                 className="w-full px-3 py-2 rounded-lg border text-xs"
                 style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
               />

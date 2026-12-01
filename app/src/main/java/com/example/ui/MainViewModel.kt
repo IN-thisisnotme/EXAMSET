@@ -1134,6 +1134,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 srsByDeck = _vocabularySrsByDeck.value
             )
             val parentNode = tree.nodeById[parentFolderId]
+            if (parentNode != null && parentNode.depth + 1 >= VocabularyFolderPathHelper.MAX_FOLDER_DEPTH) {
+                _statusMessage.value = "Topic folders allow max ${VocabularyFolderPathHelper.MAX_FOLDER_DEPTH} levels (Parent > Child). Use #tags for finer distinctions."
+                return null
+            }
             if (parentNode != null) {
                 "${parentNode.breadcrumbDisplay} > $cleanInput"
             } else {
@@ -2868,10 +2872,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 VocabularyRepository.loadSnapshot(db, appPreferences)
             }.getOrNull()
             if (migratedVocab != null) {
+                val subChildMigration = VocabularyCategorizationEngine.migrateSubChildFoldersToTags(
+                    decks = migratedVocab.decks,
+                    folders = migratedVocab.folders,
+                    links = migratedVocab.links
+                )
+                if (subChildMigration.consolidatedFoldersCount > 0) {
+                    runCatching {
+                        VocabularyRepository.replaceSnapshot(
+                            db = db,
+                            appPrefs = appPreferences,
+                            decks = subChildMigration.updatedDecks,
+                            folders = subChildMigration.updatedFolders,
+                            links = subChildMigration.updatedLinks,
+                            srsByDeck = migratedVocab.srsByDeck,
+                            mirrorToPrefs = false
+                        )
+                    }
+                }
                 withContext(Dispatchers.Main) {
-                    _vocabularyDecks.value = migratedVocab.decks
-                    _vocabularyFolders.value = migratedVocab.folders
-                    _vocabularyEntryFolderLinks.value = migratedVocab.links
+                    _vocabularyDecks.value = subChildMigration.updatedDecks
+                    _vocabularyFolders.value = subChildMigration.updatedFolders
+                    _vocabularyEntryFolderLinks.value = subChildMigration.updatedLinks
                     _vocabularySrsByDeck.value = migratedVocab.srsByDeck
                     _vocabCategorizationExclusions.value = appPreferences.getVocabCategorizationExclusions()
                     refreshActiveWordOfTheDay()
@@ -6381,9 +6403,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     activeKnowledgePresetId = refreshedKPresetId
                     activeFlashcardPresetId = refreshedFPresetId
                     activeVocabularyPresetId = refreshedVPresetId
-                    _vocabularyDecks.value = refreshedVocabDecks
-                    _vocabularyFolders.value = refreshedVocabFolders
-                    _vocabularyEntryFolderLinks.value = refreshedVocabLinks
+                    val restoredSubChildMigration = VocabularyCategorizationEngine.migrateSubChildFoldersToTags(
+                        decks = refreshedVocabDecks,
+                        folders = refreshedVocabFolders,
+                        links = refreshedVocabLinks
+                    )
+                    if (restoredSubChildMigration.consolidatedFoldersCount > 0) {
+                        persistFullVocabStateAsync(
+                            decks = restoredSubChildMigration.updatedDecks,
+                            folders = restoredSubChildMigration.updatedFolders,
+                            links = restoredSubChildMigration.updatedLinks,
+                            srsByDeck = refreshedVocabSrs
+                        )
+                    }
+                    _vocabularyDecks.value = restoredSubChildMigration.updatedDecks
+                    _vocabularyFolders.value = restoredSubChildMigration.updatedFolders
+                    _vocabularyEntryFolderLinks.value = restoredSubChildMigration.updatedLinks
                     _vocabularySrsByDeck.value = refreshedVocabSrs
                     _vocabCategorizationExclusions.value = appPreferences.getVocabCategorizationExclusions()
                     _approvedCategorizationRecheckIds.value = emptySet()

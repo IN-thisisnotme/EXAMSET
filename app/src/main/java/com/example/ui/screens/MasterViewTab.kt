@@ -102,7 +102,8 @@ import androidx.compose.ui.platform.LocalContext
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.statusBarsPadding
+// [DEPRECATED 2026-12-01] Reason: Raw .statusBarsPadding() drops to 0dp on HyperOS Dialog overlays; use rememberStableSafeDrawingTopDp. Restore if: reverting to raw statusBarsPadding.
+// import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.CircularProgressIndicator
@@ -119,6 +120,7 @@ import com.example.ui.components.KnowledgeChromeTokens
 import com.example.ui.components.ReaderJumpChip
 import com.example.ui.components.ReviewChangesDialog
 import com.example.ui.components.computeQuestionDiffs
+import com.example.ui.components.rememberStableSafeDrawingTopDp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -2022,7 +2024,9 @@ fun AddQuestionDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .statusBarsPadding()
+                                // [DEPRECATED 2026-12-01] Reason: Raw .statusBarsPadding() drops to 0dp on HyperOS Dialog overlays; use rememberStableSafeDrawingTopDp. Restore if: reverting to raw statusBarsPadding.
+                                // .statusBarsPadding()
+                                .padding(top = rememberStableSafeDrawingTopDp())
                                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                                 .padding(horizontal = 16.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,

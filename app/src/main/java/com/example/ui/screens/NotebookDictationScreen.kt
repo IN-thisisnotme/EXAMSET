@@ -19,10 +19,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
+// [DEPRECATED 2026-12-01] Reason: Raw .statusBarsPadding()/.navigationBarsPadding() drops to 0dp on HyperOS overlays; use rememberStableSafeDrawingTopDp/BottomDp. Restore if: reverting to raw inset modifiers.
+// import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+// import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -82,6 +83,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.StudyNoteEntity
+import com.example.ui.components.rememberStableSafeDrawingBottomDp
+import com.example.ui.components.rememberStableSafeDrawingTopDp
 import com.example.ui.theme.ExamTheme
 import com.example.ui.theme.RobotoMonoFontFamily
 import com.example.util.DictationConfig
@@ -143,11 +146,15 @@ fun NotebookDictationScreen(
             .distinct()
     }
 
+    val stableTopInset = rememberStableSafeDrawingTopDp()
+    val stableBottomInset = rememberStableSafeDrawingBottomDp()
     Surface(
         modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding()
-            .navigationBarsPadding()
+            // [DEPRECATED 2026-12-01] Reason: Raw .statusBarsPadding()/.navigationBarsPadding() drops to 0dp on HyperOS overlays; use stable decorView inset floor. Restore if: reverting to raw inset modifiers.
+            // .statusBarsPadding()
+            // .navigationBarsPadding()
+            .padding(top = stableTopInset, bottom = stableBottomInset)
             .testTag("notebook_dictation_screen"),
         color = colors.background
     ) {

@@ -16,7 +16,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+// [DEPRECATED 2026-12-01] Reason: Raw .statusBarsPadding() inside Dialog(decorFitsSystemWindows = false) is suppressed on HyperOS/MIUI; use rememberStableSafeDrawingTopDp/BottomDp. Restore if: reverting to raw statusBarsPadding.
+// import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -264,12 +265,14 @@ fun VocabularyCategorizationDialog(
             }
         }
 
+        val stableTopInset = rememberStableSafeDrawingTopDp()
+        val stableBottomInset = rememberStableSafeDrawingBottomDp()
+        // [DEPRECATED 2026-12-01] Reason: Raw .statusBarsPadding()/.navigationBarsPadding() drops inside Dialog on HyperOS; replaced with stable decorView inset floor. Restore if: reverting to raw statusBarsPadding.
         Surface(
             color = colors.background,
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
+                .padding(top = stableTopInset, bottom = stableBottomInset)
                 .testTag("vocab_categorization_dialog")
         ) {
             Column(modifier = Modifier.fillMaxSize()) {

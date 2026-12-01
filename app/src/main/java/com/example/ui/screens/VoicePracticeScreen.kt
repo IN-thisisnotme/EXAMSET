@@ -30,10 +30,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+// [DEPRECATED 2026-12-01] Reason: Raw .statusBarsPadding()/.navigationBarsPadding() drops to 0dp on HyperOS overlays; use rememberStableSafeDrawingTopDp/BottomDp. Restore if: reverting to raw inset modifiers.
+// import androidx.compose.foundation.layout.navigationBarsPadding
+// import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -138,6 +139,8 @@ import com.example.model.VoiceSourceFilter
 import com.example.ui.components.FontSizeSelectorDialog
 import com.example.ui.components.LatexText
 import com.example.ui.components.RouteScrollMemoryStore
+import com.example.ui.components.rememberStableSafeDrawingBottomDp
+import com.example.ui.components.rememberStableSafeDrawingTopDp
 import com.example.ui.components.VoiceLanguageSelectorBar
 import com.example.ui.components.rememberRouteScrollState
 import com.example.ui.components.VoiceLocalTakesPlayerCard
@@ -731,6 +734,8 @@ fun VoicePracticeScreen(
         )
     }
 
+    val stableTopInset = rememberStableSafeDrawingTopDp()
+    val stableBottomInset = rememberStableSafeDrawingBottomDp()
     val rootContainerModifier = if (embeddedInTab) {
         Modifier
             .fillMaxSize()
@@ -738,8 +743,10 @@ fun VoicePracticeScreen(
     } else {
         Modifier
             .fillMaxSize()
-            .statusBarsPadding()
-            .navigationBarsPadding()
+            // [DEPRECATED 2026-12-01] Reason: Raw .statusBarsPadding()/.navigationBarsPadding() drops to 0dp on HyperOS full-screen overlays; use stable decorView inset floor. Restore if: reverting to raw inset modifiers.
+            // .statusBarsPadding()
+            // .navigationBarsPadding()
+            .padding(top = stableTopInset, bottom = stableBottomInset)
             .testTag("voice_practice_screen")
     }
 

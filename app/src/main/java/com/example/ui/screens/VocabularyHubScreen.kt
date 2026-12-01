@@ -27,9 +27,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+// [DEPRECATED 2026-12-01] Reason: Raw .statusBarsPadding() drops to 0dp on HyperOS/MIUI full-screen overlays; use rememberStableSafeDrawingTopDp/BottomDp. Restore if: reverting to raw statusBarsPadding.
+// import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import com.example.ui.components.rememberStableSafeDrawingBottomDp
+import com.example.ui.components.rememberStableSafeDrawingTopDp
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -456,12 +459,14 @@ fun VocabularyHubDialog(
             stepBackOneTier()
         }
 
+        val stableTopInset = rememberStableSafeDrawingTopDp()
+        val stableBottomInset = rememberStableSafeDrawingBottomDp()
+        // [DEPRECATED 2026-12-01] Reason: Raw .statusBarsPadding()/.navigationBarsPadding() collapsed to 0dp on HyperOS full-screen overlays. Replaced with stable decorView inset floor. Restore if: reverting to raw statusBarsPadding.
         Surface(
             color = colors.background,
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
+                .padding(top = stableTopInset, bottom = stableBottomInset)
         ) {
             when (val tier = navTier) {
                 VocabNavTier.LanguagesRoot -> {

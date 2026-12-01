@@ -21,7 +21,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+// [DEPRECATED 2026-12-01] Reason: Raw .statusBarsPadding() drops to 0dp on HyperOS/MIUI full-screen overlays; use rememberStableSafeDrawingTopDp/BottomDp. Restore if: reverting to raw statusBarsPadding.
+// import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -196,12 +197,14 @@ fun HeadwordInboxDialog(
     ) {
         BackHandler { onDismiss() }
 
+        val stableTopInset = rememberStableSafeDrawingTopDp()
+        val stableBottomInset = rememberStableSafeDrawingBottomDp()
+        // [DEPRECATED 2026-12-01] Reason: Raw .statusBarsPadding()/.navigationBarsPadding() collapsed to 0dp on HyperOS; replaced with stable decorView inset floor. Restore if: reverting to raw statusBarsPadding.
         Surface(
             color = colors.background,
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
+                .padding(top = stableTopInset, bottom = stableBottomInset)
                 .imePadding()
         ) {
             Column(modifier = Modifier.fillMaxSize()) {

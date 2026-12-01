@@ -27,11 +27,13 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+// [DEPRECATED 2026-12-01] Reason: Raw .statusBarsPadding() drops to 0dp on HyperOS overlays; use rememberStableSafeDrawingTopDp. Restore if: reverting to raw statusBarsPadding.
+// import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import com.example.ui.components.rememberStableSafeDrawingTopDp
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -385,11 +387,12 @@ fun VocabularyImportDialog(
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
                     // Top Bar
+                    val importTopInset = rememberStableSafeDrawingTopDp()
                     Surface(color = colors.surface, shadowElevation = 1.dp) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .statusBarsPadding()
+                                .padding(top = importTopInset)
                                 .padding(horizontal = 8.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -1089,11 +1092,12 @@ private fun SmartVocabularyRoutingStep(
             .testTag("vocab_smart_route_step")
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
+            val routeTopInset = rememberStableSafeDrawingTopDp()
             Surface(color = colors.surface, shadowElevation = 1.dp) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .statusBarsPadding()
+                        .padding(top = routeTopInset)
                         .padding(horizontal = 8.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1548,11 +1552,12 @@ fun VocabularyDuplicateMergeReviewHub(
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             // Header
+            val dupTopInset = rememberStableSafeDrawingTopDp()
             Surface(color = colors.surface, shadowElevation = 1.dp) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .statusBarsPadding()
+                        .padding(top = dupTopInset)
                         .padding(horizontal = 8.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1950,11 +1955,12 @@ fun VocabularyAuditHubDialog(
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 // Header
+                val auditTopInset = rememberStableSafeDrawingTopDp()
                 Surface(color = colors.surface, shadowElevation = 1.dp) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .statusBarsPadding()
+                            .padding(top = auditTopInset)
                             .padding(horizontal = 8.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {

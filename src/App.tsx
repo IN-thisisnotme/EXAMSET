@@ -52,6 +52,7 @@ import {
   renameFolderAndRebuildPaths,
 } from './utils/vocabularyFolderTree';
 import {
+  MAX_VOCAB_FOLDER_DEPTH,
   MIN_SUBFOLDER_WORDS_THRESHOLD,
   normalizeVocabTag,
   removeVocabTag,
@@ -332,17 +333,59 @@ const ExamSetWorkspace: React.FC = () => {
       if (!active) return;
       vocabIdbHydratedRef.current = true;
       if (hydrated.fromIdb) {
-        setVocabDecks(hydrated.decks);
-        setVocabFolders(hydrated.folders);
-        setVocabEntryFolderLinks(hydrated.links);
+        const subChildMigration = VocabularyCategorizationEngine.migrateSubChildFoldersToTags({
+          decks: hydrated.decks,
+          folders: hydrated.folders,
+          links: hydrated.links,
+        });
+        setVocabDecks(subChildMigration.updatedDecks);
+        setVocabFolders(subChildMigration.updatedFolders);
+        setVocabEntryFolderLinks(subChildMigration.updatedLinks);
         setVocabSrs(hydrated.srsByDeck);
         setVocabCategorizationExclusions(hydrated.categorizationExclusions);
+        if (subChildMigration.consolidatedFoldersCount > 0) {
+          ExamStore.replaceVocabSnapshot(
+            subChildMigration.updatedDecks,
+            subChildMigration.updatedFolders,
+            subChildMigration.updatedLinks,
+            hydrated.srsByDeck,
+            hydrated.categorizationExclusions
+          );
+        }
       }
     });
     return () => {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    if (vocabFolders.length === 0) return;
+    const byId = new Map(vocabFolders.map((f) => [f.id, f]));
+    const hasSubChild = vocabFolders.some((f) => {
+      if (!f.parentId) return false;
+      const parent = byId.get(f.parentId);
+      return Boolean(parent?.parentId);
+    });
+    if (!hasSubChild) return;
+    const migration = VocabularyCategorizationEngine.migrateSubChildFoldersToTags({
+      decks: vocabDecks,
+      folders: vocabFolders,
+      links: vocabEntryFolderLinks,
+    });
+    if (migration.consolidatedFoldersCount > 0) {
+      setVocabDecks(migration.updatedDecks);
+      setVocabFolders(migration.updatedFolders);
+      setVocabEntryFolderLinks(migration.updatedLinks);
+      ExamStore.replaceVocabSnapshot(
+        migration.updatedDecks,
+        migration.updatedFolders,
+        migration.updatedLinks,
+        vocabSrs,
+        vocabCategorizationExclusions
+      );
+    }
+  }, [vocabFolders, vocabDecks, vocabEntryFolderLinks, vocabSrs, vocabCategorizationExclusions]);
   const [englishVariant, setEnglishVariant] = useState<string>(() =>
     ExamStore.loadEnglishVariant()
   );
@@ -771,6 +814,12 @@ const ExamSetWorkspace: React.FC = () => {
         seen.add(cur.id);
         segs.unshift(cur.name);
         cur = cur.parentId ? byId.get(cur.parentId) : undefined;
+      }
+      if (segs.length >= MAX_VOCAB_FOLDER_DEPTH) {
+        showToast(
+          `Topic folders allow max ${MAX_VOCAB_FOLDER_DEPTH} levels (Parent > Child). Use #tags for finer distinctions.`
+        );
+        return;
       }
       if (segs.length > 0) fullPath = `${segs.join(' > ')} > ${cleanInput}`;
     }
@@ -1305,17 +1354,23 @@ const ExamSetWorkspace: React.FC = () => {
     setKnowledgeCourses(restoredCourses);
     ExamStore.saveKnowledgeCoursesMap(restoredCourses);
 
-    setVocabDecks(merged.vocabDecks);
-    const nextVocabFolders = merged.vocabFolders || [];
-    const nextVocabLinks = merged.vocabEntryFolderLinks || [];
+    const restoredVocabMigration = VocabularyCategorizationEngine.migrateSubChildFoldersToTags({
+      decks: merged.vocabDecks,
+      folders: merged.vocabFolders || [],
+      links: merged.vocabEntryFolderLinks || [],
+    });
+    const nextVocabDecks = restoredVocabMigration.updatedDecks;
+    const nextVocabFolders = restoredVocabMigration.updatedFolders;
+    const nextVocabLinks = restoredVocabMigration.updatedLinks;
     const nextVocabExclusions = merged.vocabCategorizationExclusions || [];
+    setVocabDecks(nextVocabDecks);
     setVocabFolders(nextVocabFolders);
     setVocabEntryFolderLinks(nextVocabLinks);
     setVocabCategorizationExclusions(nextVocabExclusions);
     setApprovedCategorizationRecheckIds(new Set());
     setVocabSrs(merged.vocabSrs);
     ExamStore.replaceVocabSnapshot(
-      merged.vocabDecks,
+      nextVocabDecks,
       nextVocabFolders,
       nextVocabLinks,
       merged.vocabSrs,

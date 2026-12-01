@@ -267,12 +267,18 @@ private fun ExamPaletteSheetContent(
 
     val readableAccent = if (colors.isDark) colors.inkBold else colors.tealDark
 
+    val topSafeInset = safePadding.calculateTopPadding()
+    val bottomSafeInset = safePadding.calculateBottomPadding()
+    val endSafeInset = safePadding.calculateEndPadding(layoutDirection)
+
+    // [DEPRECATED 2026-12-01] Reason: Top/bottom safe padding inside Surface caused the opaque side sheet panel to extend behind and cover the status bar. Moved outside Surface before fillMaxHeight(). Restore if: edge-to-edge full-height sheet Surface is desired.
     Surface(
         shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp),
         color = colors.surface,
         border = BorderStroke(1.dp, colors.border),
         shadowElevation = 16.dp,
         modifier = modifier
+            .padding(top = topSafeInset, bottom = bottomSafeInset, end = endSafeInset)
             .fillMaxWidth(0.88f)
             .widthIn(max = 400.dp)
             .fillMaxHeight()
@@ -292,18 +298,16 @@ private fun ExamPaletteSheetContent(
                 }
             }
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(end = safePadding.calculateEndPadding(layoutDirection))
+                modifier = Modifier.fillMaxSize()
             ) {
-                // Top Header Row (respects top status bar / cutout inset)
+                // Top Header Row (sheet already starts cleanly below status bar)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(
                             start = 16.dp,
                             end = 16.dp,
-                            top = safePadding.calculateTopPadding() + if (isCompactHeight) 6.dp else 10.dp
+                            top = if (isCompactHeight) 6.dp else 10.dp
                         ),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -784,7 +788,7 @@ private fun ExamPaletteSheetContent(
                     Spacer(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(safePadding.calculateBottomPadding() + 8.dp)
+                            .height(8.dp)
                     )
                 }
             }

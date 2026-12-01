@@ -101,8 +101,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+// [DEPRECATED 2026-12-01] Reason: Raw .statusBarsPadding()/.navigationBarsPadding() drops to 0dp on HyperOS Dialog overlays; use rememberStableSafeDrawingTopDp/BottomDp. Restore if: reverting to raw inset modifiers.
+// import androidx.compose.foundation.layout.statusBarsPadding
+// import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -120,6 +121,8 @@ import com.example.ui.MainViewModel
 import com.example.ui.components.RouteScrollMemoryStore
 import com.example.ui.components.compositeRowKey
 import com.example.ui.components.rememberRouteLazyListState
+import com.example.ui.components.rememberStableSafeDrawingBottomDp
+import com.example.ui.components.rememberStableSafeDrawingTopDp
 import com.example.ui.theme.ExamTheme
 import com.example.ui.theme.parseHexColorSafe
 import com.example.util.ExamNumberGenerator
@@ -1983,11 +1986,15 @@ fun FolderManagerTab(
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
         ) {
             BackHandler { activeQuickFeatureFilter = null }
+            val stableTopInset = rememberStableSafeDrawingTopDp()
+            val stableBottomInset = rememberStableSafeDrawingBottomDp()
             Surface(
                 modifier = Modifier
                     .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding(),
+                    // [DEPRECATED 2026-12-01] Reason: Raw .statusBarsPadding()/.navigationBarsPadding() drops to 0dp on HyperOS Dialog overlays; use stable decorView inset floor. Restore if: reverting to raw inset modifiers.
+                    // .statusBarsPadding()
+                    // .navigationBarsPadding(),
+                    .padding(top = stableTopInset, bottom = stableBottomInset),
                 color = colors.background
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {

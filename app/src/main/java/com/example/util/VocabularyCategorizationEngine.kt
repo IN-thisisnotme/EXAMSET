@@ -352,6 +352,9 @@ object VocabularyCategorizationEngine {
             srsByDeck = emptyMap()
         )
         val parentNode = tree.nodeById[parentFolderId] ?: return null
+        if (parentNode.depth + 1 >= VocabularyFolderPathHelper.MAX_FOLDER_DEPTH) {
+            return null
+        }
         val autoExpanded = !includeChildSubfolderWords &&
             parentNode.directEntryIds.isEmpty() &&
             parentNode.cumulativeEntryIds.isNotEmpty()
@@ -379,28 +382,23 @@ object VocabularyCategorizationEngine {
     fun formatExistingFolderTreeContext(
         allNodesOrdered: List<VocabularyFolderNodeSummary>
     ): String {
-        if (allNodesOrdered.isEmpty()) {
+        val allowedNodes = allNodesOrdered.filter { it.depth < VocabularyFolderPathHelper.MAX_FOLDER_DEPTH }
+        if (allowedNodes.isEmpty()) {
             val canonicalHint = CANONICAL_TOPIC_ROOTS.joinToString(", ")
             return "(No topic folders exist yet for this language. Start from broad canonical Topic roots such as: $canonicalHint. Keep paths to 1–2 levels, e.g. \"Food & Drink > Ingredients\".)"
         }
-        if (allNodesOrdered.size <= MAX_FULL_CONTEXT_FOLDERS) {
-            return allNodesOrdered.joinToString("\n") { node ->
+        if (allowedNodes.size <= MAX_FULL_CONTEXT_FOLDERS) {
+            return allowedNodes.joinToString("\n") { node ->
                 "- ${node.breadcrumbDisplay} (${node.cumulativeUniqueWords} words)"
             }
         }
-        val topRootsAndDepth1 = allNodesOrdered.filter { it.depth <= 1 }
-        val remainingBudget = (MAX_FULL_CONTEXT_FOLDERS - topRootsAndDepth1.size).coerceAtLeast(15)
-        val topDeeper = allNodesOrdered
-            .filter { it.depth >= 2 }
-            .sortedByDescending { it.cumulativeUniqueWords }
-            .take(remainingBudget)
-        val selected = (topRootsAndDepth1 + topDeeper)
-            .distinctBy { it.folder.id }
+        val selected = allowedNodes
+            .sortedWith(compareBy<VocabularyFolderNodeSummary>({ it.depth }, { -it.cumulativeUniqueWords }))
             .take(MAX_FULL_CONTEXT_FOLDERS)
         val lines = selected.map { "- ${it.breadcrumbDisplay} (${it.cumulativeUniqueWords} words)" }
         return buildString {
             append(lines.joinToString("\n"))
-            append("\n(Showing ${selected.size} priority branches out of ${allNodesOrdered.size} total folders; reuse exact breadcrumbs above whenever a word fits.)")
+            append("\n(Showing ${selected.size} priority branches out of ${allowedNodes.size} total folders; reuse exact breadcrumbs above whenever a word fits.)")
         }
     }
 
@@ -429,9 +427,9 @@ $folderContext
 
 RULES:
 1. Classify EVERY word in the input list below. Return ALL ${batchEntries.size} items in order.
-2. TOPIC FOLDERS MUST BE BROAD & REUSABLE (max $recDepth levels). NEVER invent a niche micro-folder for fewer than $minCluster words (put the specific nuance/type in "tags" instead!).
+2. TOPIC FOLDERS ARE STRICTLY MAX $recDepth LEVELS ("Parent" or "Parent > Child"). NEVER create a 3rd-level child-of-child ("A > B > C") or a niche micro-folder for fewer than $minCluster words (put any finer subcategory/nuance in "tags" instead!).
 3. Reuse an existing root or 2-level path verbatim whenever the word fits cleanly. Only create a sub-folder ("Parent > Child") when it represents a broad domain that will hold $minCluster+ words. Never create catch-all folders like "Misc", "Other", "General", or "Uncategorized".
-4. Put lexical types, registers, styles, and fine nuances into "tags" (1–3 concise Title Case tags per word). Do NOT create separate folders for register, tone, or micro-synonyms.
+4. Put 3rd-level distinctions, lexical types, registers, styles, and fine nuances into "tags" (1–3 concise Title Case tags per word). Do NOT create sub-child folders ("A > B > C") or separate folders for register, tone, or micro-synonyms.
 5. If a word truly cannot belong to any meaningful semantic topic folder (e.g., pure grammatical particles, pronouns, filler interjections, conjunctions), set "status": "UNCATEGORIZABLE", "folderPaths": [], and explain briefly in "reason".
 6. Output ONLY valid JSON — no prose or markdown commentary outside JSON.
 
@@ -476,7 +474,7 @@ $wordsBlock
     ): String {
         val cleanLang = cleanLanguage(language)
         val parentPath = parentNode.breadcrumbDisplay
-        val remainingDepth = (VocabularyFolderPathHelper.AI_RECOMMENDED_MAX_DEPTH - (parentNode.depth + 1)).coerceAtLeast(1)
+        val remainingDepth = (VocabularyFolderPathHelper.MAX_FOLDER_DEPTH - (parentNode.depth + 1)).coerceAtLeast(0)
         val minCluster = VocabularyFolderPathHelper.MIN_SUBFOLDER_WORDS_THRESHOLD
         val childList = if (existingChildFolders.isEmpty()) {
             "(No sub-folders under \"$parentPath\" yet — only propose broad sub-categories expected to hold at least $minCluster words.)"
@@ -491,14 +489,14 @@ $wordsBlock
 You are sub-categorizing $cleanLang vocabulary words currently inside "$parentPath" into broad sub-folders beneath "$parentPath" plus multi-label "tags".
 
 PARENT FOLDER: $parentPath
-RECOMMENDED NEW CHILD LEVELS ALLOWED UNDER THIS PARENT: $remainingDepth (aim for max ${VocabularyFolderPathHelper.AI_RECOMMENDED_MAX_DEPTH} levels total; avoid creating micro-folders with <$minCluster words)
+NEW CHILD LEVELS ALLOWED UNDER THIS PARENT: $remainingDepth (strict max ${VocabularyFolderPathHelper.MAX_FOLDER_DEPTH} levels total — NEVER create 3rd-level child-of-child folders; avoid micro-folders with <$minCluster words)
 
 EXISTING CHILD SUB-FOLDERS UNDER "$parentPath":
 $childList
 
 RULES:
-1. Every "folderPaths" entry MUST start with "$parentPath" (either keep directly in "$parentPath" or place in a broad "$parentPath > Subcategory" with $minCluster+ expected words). Reuse existing sub-folders above whenever suitable.
-2. Put fine nuances, registers, tones, and lexical types into "tags" (1–3 concise tags per word) instead of splitting into tiny 1–4 word sub-folders.
+1. Every "folderPaths" entry MUST start with "$parentPath" (either keep directly in "$parentPath" or place in a broad "$parentPath > Subcategory" with $minCluster+ expected words; never nest deeper than ${VocabularyFolderPathHelper.MAX_FOLDER_DEPTH} levels). Reuse existing sub-folders above whenever suitable.
+2. Put 3rd-level distinctions, fine nuances, registers, tones, and lexical types into "tags" (1–3 concise tags per word) instead of creating sub-child folders or splitting into tiny 1–4 word folders.
 3. Process ALL ${batchEntries.size} words below.
 4. If a word belongs right in "$parentPath" directly or does not meaningfully fit a broad sub-category, set "status": "CATEGORIZED" with "folderPaths": ["$parentPath"] and capture the nuance in "tags". If misplaced in this topic altogether, set "status": "UNCATEGORIZABLE" with a brief "reason".
 5. Output ONLY valid JSON — no prose outside the JSON block.
@@ -822,6 +820,39 @@ $wordsBlock
             .distinctBy { it.lowercase(Locale.ROOT) }
     }
 
+    fun extractOverflowSubChildTags(
+        rawPaths: List<String>,
+        subcategorizeParent: VocabularyFolderNodeSummary? = null
+    ): List<String> {
+        val parentBreadcrumb = subcategorizeParent?.breadcrumbDisplay?.trim().orEmpty()
+        val parentCanonicalPrefix = subcategorizeParent?.folder?.canonicalPathKey?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        val parentSegs = if (parentBreadcrumb.isNotBlank()) {
+            VocabularyFolderPathHelper.parseAllSegments(parentBreadcrumb)
+        } else {
+            emptyList()
+        }
+        val extra = mutableListOf<String>()
+        rawPaths.forEach { raw ->
+            var segments = VocabularyFolderPathHelper.parseAllSegments(raw)
+            if (segments.isEmpty()) return@forEach
+            if (subcategorizeParent != null && parentSegs.isNotEmpty()) {
+                val candCanonical = VocabularyFolderPathHelper.buildCanonicalPathKey(segments).lowercase(Locale.ROOT)
+                val alreadyUnderParent = candCanonical == parentCanonicalPrefix ||
+                    candCanonical.startsWith("$parentCanonicalPrefix > ")
+                if (!alreadyUnderParent) {
+                    segments = parentSegs + segments
+                }
+            }
+            if (segments.size > VocabularyFolderPathHelper.MAX_FOLDER_DEPTH) {
+                segments.drop(VocabularyFolderPathHelper.MAX_FOLDER_DEPTH).forEach { seg ->
+                    val normalized = VocabularyGlossaryDetails.normalizeTag(seg)
+                    if (normalized.isNotBlank()) extra.add(normalized)
+                }
+            }
+        }
+        return extra.distinctBy { it.lowercase(Locale.ROOT) }
+    }
+
     fun parseCategorizationResponse(
         rawResponse: String,
         batchEntries: List<VocabularyEntry>,
@@ -960,6 +991,11 @@ $wordsBlock
                 existingFolders = existingFolders,
                 subcategorizeParent = subcategorizeParent
             )
+            val overflowSubChildTags = extractOverflowSubChildTags(rawPaths, subcategorizeParent)
+            val mergedTags = (tags + overflowSubChildTags)
+                .map { VocabularyGlossaryDetails.normalizeTag(it) }
+                .filter { it.isNotBlank() }
+                .distinctBy { it.lowercase(Locale.ROOT) }
 
             if (resolvedPaths.isEmpty()) {
                 discardedItems.add(
@@ -977,7 +1013,7 @@ $wordsBlock
                         resolvedPaths = resolvedPaths,
                         categoryLabel = categoryLabel,
                         domain = domain,
-                        tags = tags,
+                        tags = mergedTags,
                         reason = reason,
                         moveFromParent = subcategorizeParent != null,
                         matchSource = matchSource
@@ -1410,6 +1446,179 @@ $wordsBlock
             updatedFolders = updatedFolders,
             updatedLinks = keptLinks,
             consolidatedFoldersCount = consolidatedFolderIds.size,
+            movedLinksCount = movedLinksCount,
+            taggedEntriesCount = taggedEntriesCount
+        )
+    }
+
+    /**
+     * Flattens any "child of child" vocabulary folders (depth >= MAX_FOLDER_DEPTH) across all languages
+     * into their depth == (MAX_FOLDER_DEPTH - 1) ancestor folder, converting every dropped sub-child
+     * folder name into searchable #tags on affected entries while leaving A1–C2 decks & SM-2 SRS intact.
+     */
+    fun migrateSubChildFoldersToTags(
+        decks: List<VocabularyDeck>,
+        folders: List<VocabularyFolder>,
+        links: List<VocabularyEntryFolderLink>,
+        maxDepth: Int = VocabularyFolderPathHelper.MAX_FOLDER_DEPTH,
+        nowMillis: Long = System.currentTimeMillis()
+    ): MicroFolderConsolidationOutcome {
+        if (folders.isEmpty()) {
+            return MicroFolderConsolidationOutcome(
+                updatedDecks = decks,
+                updatedFolders = folders,
+                updatedLinks = links,
+                consolidatedFoldersCount = 0,
+                movedLinksCount = 0,
+                taggedEntriesCount = 0
+            )
+        }
+        val cappedMaxDepth = maxDepth.coerceAtLeast(1)
+        val foldersByLang = folders.groupBy { cleanLanguage(it.language).lowercase(Locale.ROOT) }
+        val targetAncestorByRemovedId = mutableMapOf<String, String>()
+        val tagsToAttachByRemovedId = mutableMapOf<String, List<String>>()
+
+        foldersByLang.forEach { (_, langFolders) ->
+            val byId = langFolders.associateBy { it.id }
+            langFolders.forEach { folder ->
+                val chain = mutableListOf<VocabularyFolder>()
+                val visited = mutableSetOf<String>()
+                var cur: VocabularyFolder? = folder
+                while (cur != null && visited.add(cur.id)) {
+                    chain.add(0, cur)
+                    cur = cur.parentId?.let { byId[it] }
+                }
+                if (chain.size > cappedMaxDepth) {
+                    val ancestor = chain[cappedMaxDepth - 1]
+                    val droppedTags = chain.drop(cappedMaxDepth)
+                        .map { VocabularyGlossaryDetails.normalizeTag(it.name) }
+                        .filter { it.isNotBlank() }
+                        .distinctBy { it.lowercase(Locale.ROOT) }
+                    targetAncestorByRemovedId[folder.id] = ancestor.id
+                    tagsToAttachByRemovedId[folder.id] = droppedTags
+                }
+            }
+        }
+
+        if (targetAncestorByRemovedId.isEmpty()) {
+            return MicroFolderConsolidationOutcome(
+                updatedDecks = decks,
+                updatedFolders = folders,
+                updatedLinks = links,
+                consolidatedFoldersCount = 0,
+                movedLinksCount = 0,
+                taggedEntriesCount = 0
+            )
+        }
+
+        val removedFolderIds = targetAncestorByRemovedId.keys
+        val tagsToAttachByEntry = mutableMapOf<String, MutableList<String>>()
+        val targetsByEntry = mutableMapOf<String, MutableSet<String>>()
+        val keptLinks = mutableListOf<VocabularyEntryFolderLink>()
+        val existingPairKeys = mutableSetOf<Pair<String, String>>()
+        val primaryExistingEntries = mutableSetOf<String>()
+        val inheritedNotesByEntryTarget = mutableMapOf<Pair<String, String>, String>()
+        var movedLinksCount = 0
+
+        links.forEach { link ->
+            val targetId = targetAncestorByRemovedId[link.folderId]
+            if (targetId == null) {
+                if (existingPairKeys.add(link.entryId to link.folderId)) {
+                    keptLinks.add(link)
+                    if (link.isPrimary) primaryExistingEntries.add(link.entryId)
+                }
+            } else {
+                movedLinksCount++
+                targetsByEntry.getOrPut(link.entryId) { linkedSetOf() }.add(targetId)
+                val extraTags = tagsToAttachByRemovedId[link.folderId].orEmpty()
+                if (extraTags.isNotEmpty()) {
+                    tagsToAttachByEntry.getOrPut(link.entryId) { mutableListOf() }.addAll(extraTags)
+                }
+                if (link.folderNote.isNotBlank()) {
+                    inheritedNotesByEntryTarget.putIfAbsent(link.entryId to targetId, link.folderNote)
+                }
+            }
+        }
+
+        decks.forEach { deck ->
+            deck.entries.forEach { entry ->
+                entry.folderIds.forEach { fId ->
+                    val targetId = targetAncestorByRemovedId[fId]
+                    if (targetId != null) {
+                        targetsByEntry.getOrPut(entry.id) { linkedSetOf() }.add(targetId)
+                        val extraTags = tagsToAttachByRemovedId[fId].orEmpty()
+                        if (extraTags.isNotEmpty()) {
+                            tagsToAttachByEntry.getOrPut(entry.id) { mutableListOf() }.addAll(extraTags)
+                        }
+                    }
+                }
+            }
+        }
+
+        targetsByEntry.forEach { (eId, targetFolderIds) ->
+            var hasPrimary = eId in primaryExistingEntries
+            targetFolderIds.forEach { targetId ->
+                val pair = eId to targetId
+                if (existingPairKeys.add(pair)) {
+                    keptLinks.add(
+                        VocabularyEntryFolderLink(
+                            entryId = eId,
+                            folderId = targetId,
+                            isPrimary = !hasPrimary,
+                            folderNote = inheritedNotesByEntryTarget[pair].orEmpty(),
+                            assignedAt = nowMillis
+                        )
+                    )
+                    if (!hasPrimary) hasPrimary = true
+                }
+            }
+        }
+
+        val folderIdsByEntry = mutableMapOf<String, List<String>>()
+        keptLinks.groupBy { it.entryId }.forEach { (eId, list) ->
+            folderIdsByEntry[eId] = list.map { it.folderId }.distinct()
+        }
+
+        val touchedEntryIds = (targetsByEntry.keys + tagsToAttachByEntry.keys).toSet()
+        var taggedEntriesCount = 0
+        val updatedDecks = if (touchedEntryIds.isEmpty()) {
+            decks
+        } else {
+            decks.map { deck ->
+                var deckChanged = false
+                val nextEntries = deck.entries.map { entry ->
+                    val tagsToAdd = tagsToAttachByEntry[entry.id].orEmpty()
+                    val hadRemovedFolderId = entry.folderIds.any { it in removedFolderIds }
+                    if (entry.id !in touchedEntryIds && !hadRemovedFolderId) {
+                        entry
+                    } else {
+                        deckChanged = true
+                        val nextFolderIds = (folderIdsByEntry[entry.id]
+                            ?: entry.folderIds.filterNot { it in removedFolderIds }).distinct()
+                        val nextGlossary = if (tagsToAdd.isNotEmpty()) {
+                            taggedEntriesCount++
+                            entry.glossaryDetails.addingTags(tagsToAdd)
+                        } else {
+                            entry.glossaryDetails
+                        }
+                        entry.copy(
+                            folderIds = nextFolderIds,
+                            glossaryDetails = nextGlossary,
+                            updatedAt = nowMillis
+                        )
+                    }
+                }
+                if (deckChanged) deck.copy(entries = nextEntries, updatedAt = nowMillis) else deck
+            }
+        }
+
+        val updatedFolders = folders.filterNot { it.id in removedFolderIds }
+
+        return MicroFolderConsolidationOutcome(
+            updatedDecks = updatedDecks,
+            updatedFolders = updatedFolders,
+            updatedLinks = keptLinks,
+            consolidatedFoldersCount = removedFolderIds.size,
             movedLinksCount = movedLinksCount,
             taggedEntriesCount = taggedEntriesCount
         )

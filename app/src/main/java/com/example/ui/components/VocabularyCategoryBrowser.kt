@@ -354,7 +354,7 @@ fun VocabularyTopicFolderSection(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "No topic folders yet. Tap \"AI Categorize\" to batch-sort words into broad semantic topics (max ${VocabularyFolderPathHelper.AI_RECOMMENDED_MAX_DEPTH} levels) with #tags, or create folders manually.",
+                            text = "No topic folders yet. Tap \"AI Categorize\" to batch-sort words into 1–${VocabularyFolderPathHelper.MAX_FOLDER_DEPTH} level topics with #tags, or create folders manually.",
                             fontSize = 12.sp,
                             color = colors.inkMuted,
                             lineHeight = 17.sp,
@@ -391,9 +391,9 @@ fun VocabularyTopicFolderSection(
         CreateOrEditVocabFolderDialog(
             title = if (parentId == null) "New $language Topic Folder" else "Add Sub-folder",
             subtitle = if (parentId == null) {
-                "Use \" > \" for nested hierarchies (e.g. Food & Drink > Fruits). Max ${VocabularyFolderPathHelper.MAX_FOLDER_DEPTH} levels."
+                "Use \" > \" for 2-level paths (e.g. Food & Drink > Fruits). Max ${VocabularyFolderPathHelper.MAX_FOLDER_DEPTH} levels; use #tags for finer distinctions."
             } else {
-                "Creating inside \"$parentDisplay\""
+                "Creating child folder inside \"$parentDisplay\" (max ${VocabularyFolderPathHelper.MAX_FOLDER_DEPTH} levels; use #tags for finer distinctions)"
             },
             initialNameOrPath = "",
             initialDescription = "",

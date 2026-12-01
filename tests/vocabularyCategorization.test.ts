@@ -120,10 +120,10 @@ function makeWorkspace(
   };
 }
 
-test('compileVocabularyFolderTree tracks direct vs cumulative counts and direct/tree decks', () => {
+test('compileVocabularyFolderTree tracks direct vs cumulative counts and clamps 3rd-level paths at depth 2', () => {
+  const snack = makeEntry('e-snack', 'Snack', 'Noun', 'A1', 'General Food');
   const apple = makeEntry('e-apple', 'Apple', 'Noun', 'A1', 'Fruit');
   const banana = makeEntry('e-banana', 'Banana', 'Noun', 'A1', 'Fruit');
-  const lemon = makeEntry('e-lemon', 'Lemon', 'Noun', 'A1', 'Citrus Fruit');
   const carrot = makeEntry('e-carrot', 'Carrot', 'Noun', 'A1', 'Vegetable');
 
   const deck: VocabularyDeck = {
@@ -135,25 +135,29 @@ test('compileVocabularyFolderTree tracks direct vs cumulative counts and direct/
     levelCode: 'A1',
     customLevelLabel: '',
     domain: 'General',
-    entries: [apple, banana, lemon, carrot],
+    entries: [snack, apple, banana, carrot],
     createdAt: 1_700_000_000_000,
     updatedAt: 1_700_000_000_000,
   };
 
-  const r1 = ensureFolderPath('English', 'Food & Drink > Fruits', [])!;
+  const r0 = ensureFolderPath('English', 'Food & Drink', [])!;
+  const r1 = ensureFolderPath('English', 'Food & Drink > Fruits', r0.folders)!;
   const r2 = ensureFolderPath('English', 'Food & Drink > Fruits > Citrus', r1.folders)!;
   const r3 = ensureFolderPath('English', 'Food & Drink > Vegetables', r2.folders)!;
   const folders = r3.folders;
 
   const foodId = folders.find((f) => f.name === 'Food & Drink')!.id;
   const fruitsId = folders.find((f) => f.name === 'Fruits')!.id;
-  const citrusId = r2.targetFolder.id;
   const vegId = r3.targetFolder.id;
 
+  // 3rd-level creation clamps cleanly onto depth-1 Fruits without creating a child-of-child folder
+  assert.equal(r2.targetFolder.id, fruitsId);
+  assert.equal(r2.folders.length, r1.folders.length);
+
   const links: VocabularyEntryFolderLink[] = [
+    { entryId: snack.id, folderId: foodId, isPrimary: true, assignedAt: 1_700_000_000_000 },
     { entryId: apple.id, folderId: fruitsId, isPrimary: true, assignedAt: 1_700_000_000_000 },
     { entryId: banana.id, folderId: fruitsId, isPrimary: true, assignedAt: 1_700_000_000_000 },
-    { entryId: lemon.id, folderId: citrusId, isPrimary: true, assignedAt: 1_700_000_000_000 },
     { entryId: carrot.id, folderId: vegId, isPrimary: true, assignedAt: 1_700_000_000_000 },
   ];
 
@@ -181,46 +185,47 @@ test('compileVocabularyFolderTree tracks direct vs cumulative counts and direct/
     1_700_000_500_000
   );
 
-  assert.equal(tree.nodeById.get(foodId)!.directUniqueWords, 0);
+  assert.equal(tree.nodeById.get(foodId)!.directUniqueWords, 1);
   assert.equal(tree.nodeById.get(foodId)!.cumulativeUniqueWords, 4);
   assert.equal(tree.nodeById.get(fruitsId)!.directUniqueWords, 2);
-  assert.equal(tree.nodeById.get(fruitsId)!.cumulativeUniqueWords, 3);
+  assert.equal(tree.nodeById.get(fruitsId)!.cumulativeUniqueWords, 2);
   assert.equal(tree.nodeById.get(fruitsId)!.masteredCount, 1);
-  assert.equal(tree.nodeById.get(fruitsId)!.dueCount, 2);
+  assert.equal(tree.nodeById.get(fruitsId)!.dueCount, 1);
   assert.equal(tree.unlinkedUniqueWords, 0);
 
-  const directDeck = compileCustomFolderVocabularyDeck('English', fruitsId, [deck], folders, links, {}, false);
+  const directDeck = compileCustomFolderVocabularyDeck('English', foodId, [deck], folders, links, {}, false);
   assert.deepEqual(
     directDeck.virtualDeck.entries.map((e) => e.word),
-    ['Apple', 'Banana']
+    ['Snack']
   );
 
-  const treeDeck = compileCustomFolderVocabularyDeck('English', fruitsId, [deck], folders, links, {}, true);
+  const treeDeck = compileCustomFolderVocabularyDeck('English', foodId, [deck], folders, links, {}, true);
   assert.deepEqual(
     treeDeck.virtualDeck.entries.map((e) => e.word),
-    ['Apple', 'Banana', 'Lemon']
+    ['Apple', 'Banana', 'Carrot', 'Snack']
   );
 });
 
-test('resolveFolderPathsPreview folds plurals and truncates prompt context above 100 folders', () => {
+test('resolveFolderPathsPreview folds plurals, clamps 3rd-level paths, and truncates prompt context above 100 folders', () => {
   const initial = ensureFolderPath('English', 'Food & Drink > Fruits', [])!;
   const resolved = VocabularyCategorizationEngine.resolveFolderPathsPreview(
-    ['Food & Drink > Fruit', 'Misc', 'Food & Drink > Fruits > Berries'],
+    ['Food & Drink > Fruit', 'Misc', 'Food & Drink > Fruits > Berries', 'Food & Drink > Vegetables'],
     'English',
     initial.folders
   );
 
+  // "Food & Drink > Fruits > Berries" clamps onto existing "Food & Drink > Fruits" (deduped)
   assert.equal(resolved.length, 2);
   assert.equal(resolved[0].willCreateNew, false);
   assert.equal(resolved[0].displayPath, 'Food & Drink > Fruits');
   assert.equal(resolved[1].willCreateNew, true);
-  assert.equal(resolved[1].displayPath, 'Food & Drink > Fruits > Berries');
+  assert.equal(resolved[1].displayPath, 'Food & Drink > Vegetables');
 
   let manyFolders: VocabularyFolder[] = [];
   for (let i = 1; i <= 115; i++) {
     manyFolders = ensureFolderPath(
       'English',
-      `Domain${Math.floor(i / 10)} > Topic${Math.floor(i / 4)} > Leaf${i}`,
+      `Domain${Math.floor(i / 10)} > Topic${i}`,
       manyFolders
     )!.folders;
   }
@@ -408,35 +413,35 @@ test('discard exclusion lock skips future batches unless explicit recheck IDs un
   assert.equal(reApplied.updatedExclusions[0].recheckCount, 1);
 });
 
-test('subcategorization auto-prepends parent breadcrumb and unlinks direct parent links', () => {
+test('subcategorization auto-prepends parent breadcrumb, turns 3rd-level segments into tags, and blocks depth-1 nesting', () => {
   const orange = makeEntry('e-orange', 'Orange');
-  const strawberry = makeEntry('e-strawberry', 'Strawberry');
-  const apple = makeEntry('e-apple', 'Apple');
+  const carrot = makeEntry('e-carrot', 'Carrot');
+  const snack = makeEntry('e-snack', 'Snack');
   const deck: VocabularyDeck = {
-    id: 'deck-fruits',
-    title: 'A1 Fruits',
+    id: 'deck-food',
+    title: 'A1 Food',
     language: 'English',
     languageVariant: 'UK',
     translationLanguage: '',
     levelCode: 'A1',
     customLevelLabel: '',
     domain: 'Food',
-    entries: [orange, strawberry, apple],
+    entries: [orange, carrot, snack],
     createdAt: 1_700_000_000_000,
     updatedAt: 1_700_000_000_000,
   };
 
-  const ensured = ensureFolderPath('English', 'Food & Drink > Fruits', [])!;
-  const fruitsFolderId = ensured.targetFolder.id;
+  const ensured = ensureFolderPath('English', 'Food & Drink', [])!;
+  const foodFolderId = ensured.targetFolder.id;
   const links: VocabularyEntryFolderLink[] = [
-    { entryId: orange.id, folderId: fruitsFolderId, isPrimary: true, assignedAt: 1_700_000_000_000 },
-    { entryId: strawberry.id, folderId: fruitsFolderId, isPrimary: true, assignedAt: 1_700_000_000_000 },
-    { entryId: apple.id, folderId: fruitsFolderId, isPrimary: true, assignedAt: 1_700_000_000_000 },
+    { entryId: orange.id, folderId: foodFolderId, isPrimary: true, assignedAt: 1_700_000_000_000 },
+    { entryId: carrot.id, folderId: foodFolderId, isPrimary: true, assignedAt: 1_700_000_000_000 },
+    { entryId: snack.id, folderId: foodFolderId, isPrimary: true, assignedAt: 1_700_000_000_000 },
   ];
 
   const subBatch = VocabularyCategorizationEngine.buildSubcategorizationBatch(
     'English',
-    fruitsFolderId,
+    foodFolderId,
     [deck],
     ensured.folders,
     links,
@@ -450,14 +455,14 @@ test('subcategorization auto-prepends parent breadcrumb and unlinks direct paren
     subBatch.existingChildFolders,
     subBatch.batchEntries
   );
-  assert.ok(subPrompt.includes('Food & Drink > Fruits >'));
+  assert.ok(subPrompt.includes('Food & Drink >'));
 
   const parsed = VocabularyCategorizationEngine.parseCategorizationResponse(
     JSON.stringify({
       items: [
-        { entryId: orange.id, word: 'Orange', status: 'CATEGORIZED', folderPaths: ['Citrus'], categoryLabel: 'Citrus Fruit' },
-        { entryId: strawberry.id, word: 'Strawberry', status: 'CATEGORIZED', folderPaths: ['Food & Drink > Fruits > Berries'], categoryLabel: 'Berry' },
-        { entryId: apple.id, word: 'Apple', status: 'CATEGORIZED', folderPaths: ['Food & Drink > Fruits'], categoryLabel: 'Pome Fruit' },
+        { entryId: orange.id, word: 'Orange', status: 'CATEGORIZED', folderPaths: ['Fruits'], categoryLabel: 'Fruit' },
+        { entryId: carrot.id, word: 'Carrot', status: 'CATEGORIZED', folderPaths: ['Food & Drink > Vegetables > Root Veg'], categoryLabel: 'Vegetable' },
+        { entryId: snack.id, word: 'Snack', status: 'CATEGORIZED', folderPaths: ['Food & Drink'], categoryLabel: 'Snack' },
       ],
     }),
     subBatch.batchEntries,
@@ -466,7 +471,9 @@ test('subcategorization auto-prepends parent breadcrumb and unlinks direct paren
     [],
     subBatch.parentNode
   );
-  assert.equal(parsed.categorizedItems[0].resolvedPaths[0].displayPath, 'Food & Drink > Fruits > Citrus');
+  assert.equal(parsed.categorizedItems[0].resolvedPaths[0].displayPath, 'Food & Drink > Fruits');
+  assert.equal(parsed.categorizedItems[1].resolvedPaths[0].displayPath, 'Food & Drink > Vegetables');
+  assert.ok(parsed.categorizedItems[1].tags.includes('Root Veg'));
 
   const applied = VocabularyCategorizationEngine.applyCategorizationPlan({
     language: 'English',
@@ -476,7 +483,7 @@ test('subcategorization auto-prepends parent breadcrumb and unlinks direct paren
     exclusions: [],
     acceptedAssignments: parsed.categorizedItems,
     acceptedDiscards: [],
-    subcategorizeParentFolderId: fruitsFolderId,
+    subcategorizeParentFolderId: foodFolderId,
     nowMillis: 1_700_005_000_000,
   });
 
@@ -488,11 +495,76 @@ test('subcategorization auto-prepends parent breadcrumb and unlinks direct paren
     applied.updatedLinks,
     {}
   );
-  const fruitsAfter = treeAfter.nodeById.get(fruitsFolderId)!;
-  assert.equal(fruitsAfter.directUniqueWords, 1);
-  assert.equal(fruitsAfter.directEntryIds.has(apple.id), true);
-  assert.equal(fruitsAfter.cumulativeUniqueWords, 3);
-  assert.equal(fruitsAfter.childCount, 2);
+  const foodAfter = treeAfter.nodeById.get(foodFolderId)!;
+  assert.equal(foodAfter.directUniqueWords, 1);
+  assert.equal(foodAfter.directEntryIds.has(snack.id), true);
+  assert.equal(foodAfter.cumulativeUniqueWords, 3);
+  assert.equal(foodAfter.childCount, 2);
+
+  // Depth-1 child folder cannot be sub-categorized further (no child-of-child)
+  const fruitsFolderId = applied.updatedFolders.find((f) => f.name === 'Fruits')!.id;
+  const blockedChildBatch = VocabularyCategorizationEngine.buildSubcategorizationBatch(
+    'English',
+    fruitsFolderId,
+    applied.updatedDecks,
+    applied.updatedFolders,
+    applied.updatedLinks,
+    25
+  );
+  assert.equal(blockedChildBatch, null);
+});
+
+test('migrateSubChildFoldersToTags flattens legacy depth >= 2 folders into depth-1 ancestor and preserves tags', () => {
+  const lemon = { ...makeEntry('e-lemon', 'Lemon', 'Noun', 'A1', 'Citrus'), folderIds: ['f-meyer'] };
+  const deck: VocabularyDeck = {
+    id: 'deck-legacy',
+    title: 'A1 Legacy',
+    language: 'English',
+    languageVariant: 'UK',
+    translationLanguage: '',
+    levelCode: 'A1',
+    customLevelLabel: '',
+    domain: 'General',
+    entries: [lemon],
+    createdAt: 1_700_000_000_000,
+    updatedAt: 1_700_000_000_000,
+  };
+  const legacyFolders: VocabularyFolder[] = [
+    { id: 'f-food', language: 'English', parentId: null, name: 'Food & Drink', canonicalPathKey: 'food & drink', createdAt: 1_700_000_000_000, updatedAt: 1_700_000_000_000 },
+    { id: 'f-fruits', language: 'English', parentId: 'f-food', name: 'Fruits', canonicalPathKey: 'food & drink > fruit', createdAt: 1_700_000_000_000, updatedAt: 1_700_000_000_000 },
+    { id: 'f-citrus', language: 'English', parentId: 'f-fruits', name: 'Citrus', canonicalPathKey: 'food & drink > fruit > citru', createdAt: 1_700_000_000_000, updatedAt: 1_700_000_000_000 },
+    { id: 'f-meyer', language: 'English', parentId: 'f-citrus', name: 'Meyer Lemon', canonicalPathKey: 'food & drink > fruit > citru > meyer lemon', createdAt: 1_700_000_000_000, updatedAt: 1_700_000_000_000 },
+  ];
+  const legacyLinks: VocabularyEntryFolderLink[] = [
+    { entryId: lemon.id, folderId: 'f-meyer', isPrimary: true, folderNote: 'Sour yellow fruit', assignedAt: 1_700_000_000_000 },
+  ];
+
+  const outcome = VocabularyCategorizationEngine.migrateSubChildFoldersToTags({
+    decks: [deck],
+    folders: legacyFolders,
+    links: legacyLinks,
+    nowMillis: 1_700_009_000_000,
+  });
+
+  assert.equal(outcome.consolidatedFoldersCount, 2);
+  assert.deepEqual(
+    outcome.updatedFolders.map((f) => f.id),
+    ['f-food', 'f-fruits']
+  );
+  assert.equal(outcome.updatedLinks.length, 1);
+  assert.equal(outcome.updatedLinks[0].folderId, 'f-fruits');
+  assert.equal(outcome.updatedLinks[0].folderNote, 'Sour yellow fruit');
+  const migratedEntry = outcome.updatedDecks[0].entries[0];
+  assert.deepEqual(migratedEntry.folderIds, ['f-fruits']);
+  assert.deepEqual(extractVocabTags(migratedEntry.glossaryDetails), ['Citrus', 'Meyer Lemon']);
+
+  // Idempotent second run produces zero changes
+  const secondRun = VocabularyCategorizationEngine.migrateSubChildFoldersToTags({
+    decks: outcome.updatedDecks,
+    folders: outcome.updatedFolders,
+    links: outcome.updatedLinks,
+  });
+  assert.equal(secondRun.consolidatedFoldersCount, 0);
 });
 
 test('Web v5 vault JSON and Android ZIP vault preserve vocabFolders, links, and exclusions', async () => {

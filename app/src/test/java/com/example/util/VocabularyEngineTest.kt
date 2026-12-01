@@ -1821,7 +1821,7 @@ class VocabularyEngineTest {
         } + VocabularyEntryFolderLink(entryId = tinyRootEntry.id, folderId = rootTinyResult.first.id, isPrimary = true)
 
         val prompt = VocabularyCategorizationEngine.buildCategorizationPrompt("English", listOf(whisper, murmur), emptyList())
-        assertTrue(prompt.contains("max 2 levels"))
+        assertTrue(prompt.contains("max 2 levels", ignoreCase = true))
         assertTrue(prompt.contains("fewer than 10 words"))
         assertTrue(prompt.contains("\"tags\""))
 

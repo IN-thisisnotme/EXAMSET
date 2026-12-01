@@ -5,7 +5,9 @@ import type {
   VocabularyGlossaryDetails,
 } from '../types/phase4';
 
-export const MAX_VOCAB_FOLDER_DEPTH = 6;
+// [DEPRECATED 2026-12-01] Reason: Dropped 3rd+ level sub-child ("child of child") nesting so Topic Folders stay clean (Parent > Child) and finer nuances act as #tags. Restore if: deep folder nesting > 2 levels is ever re-enabled.
+// export const MAX_VOCAB_FOLDER_DEPTH = 6;
+export const MAX_VOCAB_FOLDER_DEPTH = 2;
 export const AI_RECOMMENDED_MAX_DEPTH = 2;
 export const MIN_SUBFOLDER_WORDS_THRESHOLD = 10;
 const PATH_DELIMITER_REGEX = /\s*(?:>|»|->|\/)\s*/g;
@@ -89,10 +91,7 @@ export function removeVocabTag(
   return withVocabTags(glossary, next);
 }
 
-export function parseFolderPathSegments(
-  rawPath: string,
-  maxDepth: number = MAX_VOCAB_FOLDER_DEPTH
-): string[] {
+export function parseAllFolderPathSegments(rawPath: string): string[] {
   const normalized = String(rawPath || '')
     .trim()
     .replace(PATH_DELIMITER_REGEX, ' > ');
@@ -100,8 +99,14 @@ export function parseFolderPathSegments(
   return normalized
     .split('>')
     .map((s) => s.trim().replace(/\s+/g, ' '))
-    .filter(Boolean)
-    .slice(0, Math.max(1, maxDepth));
+    .filter(Boolean);
+}
+
+export function parseFolderPathSegments(
+  rawPath: string,
+  maxDepth: number = MAX_VOCAB_FOLDER_DEPTH
+): string[] {
+  return parseAllFolderPathSegments(rawPath).slice(0, Math.max(1, maxDepth));
 }
 
 export function normalizeFolderPathDisplay(

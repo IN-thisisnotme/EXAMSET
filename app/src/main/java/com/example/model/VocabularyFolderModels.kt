@@ -274,19 +274,23 @@ data class VocabularyEntryFolderLink(
 }
 
 object VocabularyFolderPathHelper {
-    const val MAX_FOLDER_DEPTH = 6
+    // [DEPRECATED 2026-12-01] Reason: Dropped 3rd+ level sub-child ("child of child") nesting so Topic Folders stay clean (Parent > Child) and finer nuances act as #tags. Restore if: deep folder nesting > 2 levels is ever re-enabled.
+    // const val MAX_FOLDER_DEPTH = 6
+    const val MAX_FOLDER_DEPTH = 2
     const val AI_RECOMMENDED_MAX_DEPTH = 2
     const val MIN_SUBFOLDER_WORDS_THRESHOLD = 10
     private val DELIMITER_REGEX = Regex("\\s*(?:>|»|->|/)\\s*")
 
-    fun parseSegments(rawPath: String, maxDepth: Int = MAX_FOLDER_DEPTH): List<String> {
+    fun parseAllSegments(rawPath: String): List<String> {
         val cleaned = rawPath.trim().replace(DELIMITER_REGEX, " > ")
         if (cleaned.isBlank()) return emptyList()
         return cleaned.split(">")
             .map { it.trim().replace(Regex("\\s+"), " ") }
             .filter { it.isNotBlank() }
-            .take(maxDepth.coerceAtLeast(1))
     }
+
+    fun parseSegments(rawPath: String, maxDepth: Int = MAX_FOLDER_DEPTH): List<String> =
+        parseAllSegments(rawPath).take(maxDepth.coerceAtLeast(1))
 
     fun normalizeDisplayPath(rawPath: String, maxDepth: Int = MAX_FOLDER_DEPTH): String =
         parseSegments(rawPath, maxDepth).joinToString(" > ")

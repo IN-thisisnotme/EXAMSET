@@ -87,7 +87,8 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.foundation.layout.statusBarsPadding
+// [DEPRECATED 2026-12-01] Reason: Raw .statusBarsPadding() replaced with rememberStableSafeDrawingTopDp/BottomDp. Restore if: reverting to raw statusBarsPadding.
+// import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.Menu
@@ -142,7 +143,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -180,6 +185,7 @@ import com.example.ui.components.StudentHistoricalAnalysisDialog
 import com.example.ui.components.SubjectFolderDialog
 import com.example.ui.components.rememberRouteLazyListState
 import com.example.ui.components.rememberRouteScrollState
+import com.example.ui.components.rememberStableSafeDrawingBottomDp
 import com.example.ui.components.rememberStableSafeDrawingTopDp
 import com.example.ui.theme.ExamTheme
 
@@ -367,16 +373,22 @@ fun HomeScreen(
         drawerState = drawerState,
         gesturesEnabled = !isFullScreenTestActive && !showPsychometricDialog && !showInputSheet && knowledgeEditorDraft == null && activeKnowledgeReaderNoteId == null && !isEditMetadataOverlayOpen && !isAddQuestionOverlayOpen && !viewModel.showAppGuide && !viewModel.showStudyPlanner && !viewModel.showBrainLab && !viewModel.showVoicePractice && !viewModel.showHeadwordInboxOverlay && !showCountdownsDialog && !showRootKnowledgeLibrary,
         drawerContent = {
+            val drawerTopInset = rememberStableSafeDrawingTopDp()
+            val drawerBottomInset = rememberStableSafeDrawingBottomDp()
+            // [DEPRECATED 2026-12-01] Reason: .safeDrawingPadding() inside ModalDrawerSheet allowed the drawer Surface to extend up and cover the status bar. Applied top/bottom clearance outside ModalDrawerSheet so the drawer opens cleanly below the status bar. Restore if: full-bleed status-bar-covering drawer is desired.
             ModalDrawerSheet(
                 drawerContainerColor = colors.surface,
                 drawerContentColor = colors.inkBold,
+                drawerShape = RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp),
                 windowInsets = WindowInsets(0, 0, 0, 0),
-                modifier = Modifier.widthIn(max = 310.dp)
+                modifier = Modifier
+                    .padding(top = drawerTopInset, bottom = drawerBottomInset)
+                    .widthIn(max = 310.dp)
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .safeDrawingPadding()
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))
                         .verticalScroll(rememberScrollState())
                         .padding(vertical = 12.dp)
                 ) {
@@ -1707,11 +1719,13 @@ fun HomeScreen(
                 else -> viewModel.closeRootKnowledgeLibrary()
             }
         }
+        val klTopInset = rememberStableSafeDrawingTopDp()
+        val klBottomInset = rememberStableSafeDrawingBottomDp()
+        // [DEPRECATED 2026-12-01] Reason: Raw .statusBarsPadding()/.navigationBarsPadding() drops to 0dp on HyperOS full-screen overlays; use stable decorView inset floor. Restore if: reverting to raw statusBarsPadding.
         Surface(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding(),
+                .padding(top = klTopInset, bottom = klBottomInset),
             color = colors.background
         ) {
             Column(modifier = Modifier.fillMaxSize()) {

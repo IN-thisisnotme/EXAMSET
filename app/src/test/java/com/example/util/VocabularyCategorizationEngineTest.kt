@@ -25,6 +25,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -85,31 +86,32 @@ class VocabularyCategorizationEngineTest {
 
     @Test
     fun compileVocabularyFolderTree_tracksDirectVsCumulativeCountsAndSubfolders() {
+        val snack = entry("e-snack", "Snack", categoryLabel = "General Food")
         val apple = entry("e-apple", "Apple", categoryLabel = "Fruit")
         val banana = entry("e-banana", "Banana", categoryLabel = "Fruit")
-        val lemon = entry("e-lemon", "Lemon", categoryLabel = "Citrus Fruit")
         val carrot = entry("e-carrot", "Carrot", categoryLabel = "Vegetable")
         val deck = VocabularyDeck(
             id = "deck-a1",
             title = "A1 Core",
             language = "English",
             levelCode = VocabularyLevel.BEGINNER.code,
-            entries = listOf(apple, banana, lemon, carrot)
+            entries = listOf(snack, apple, banana, carrot)
         )
 
-        val (_, folders1) = VocabularyEngine.ensureFolderPath("English", "Food & Drink > Fruits", emptyList())!!
-        val (citrusFolder, folders2) = VocabularyEngine.ensureFolderPath("English", "Food & Drink > Fruits > Citrus", folders1)!!
-        val (_, folders3) = VocabularyEngine.ensureFolderPath("English", "Food & Drink > Vegetables", folders2)!!
+        val (foodFolder, folders1) = VocabularyEngine.ensureFolderPath("English", "Food & Drink", emptyList())!!
+        val (fruitsFolder, folders2) = VocabularyEngine.ensureFolderPath("English", "Food & Drink > Fruits", folders1)!!
+        val (vegFolder, folders3) = VocabularyEngine.ensureFolderPath("English", "Food & Drink > Vegetables", folders2)!!
 
-        val foodId = folders3.first { it.name == "Food & Drink" }.id
-        val fruitsId = folders3.first { it.name == "Fruits" }.id
-        val vegId = folders3.first { it.name == "Vegetables" }.id
+        // Attempting 3rd-level path creation clamps at max depth 2 ("Food & Drink > Fruits")
+        val (clampedLeaf, clampedFolders) = VocabularyEngine.ensureFolderPath("English", "Food & Drink > Fruits > Citrus", folders3)!!
+        assertEquals(fruitsFolder.id, clampedLeaf.id)
+        assertEquals(folders3.size, clampedFolders.size)
 
         val links = listOf(
-            VocabularyEntryFolderLink(entryId = apple.id, folderId = fruitsId),
-            VocabularyEntryFolderLink(entryId = banana.id, folderId = fruitsId),
-            VocabularyEntryFolderLink(entryId = lemon.id, folderId = citrusFolder.id),
-            VocabularyEntryFolderLink(entryId = carrot.id, folderId = vegId)
+            VocabularyEntryFolderLink(entryId = snack.id, folderId = foodFolder.id),
+            VocabularyEntryFolderLink(entryId = apple.id, folderId = fruitsFolder.id),
+            VocabularyEntryFolderLink(entryId = banana.id, folderId = fruitsFolder.id),
+            VocabularyEntryFolderLink(entryId = carrot.id, folderId = vegFolder.id)
         )
 
         val srs = mapOf(
@@ -131,69 +133,68 @@ class VocabularyCategorizationEngineTest {
         val tree = VocabularyEngine.compileVocabularyFolderTree(
             language = "English",
             decks = listOf(deck),
-            folders = folders3,
+            folders = clampedFolders,
             links = links,
             srsByDeck = srs,
             nowMillis = 1_700_000_500_000L
         )
 
-        val foodNode = tree.nodeById.getValue(foodId)
-        val fruitsNode = tree.nodeById.getValue(fruitsId)
-        val citrusNode = tree.nodeById.getValue(citrusFolder.id)
+        val foodNode = tree.nodeById.getValue(foodFolder.id)
+        val fruitsNode = tree.nodeById.getValue(fruitsFolder.id)
 
-        assertEquals(0, foodNode.directUniqueWords)
+        assertEquals(1, foodNode.directUniqueWords)
         assertEquals(4, foodNode.cumulativeUniqueWords)
         assertEquals(2, fruitsNode.directUniqueWords)
-        assertEquals(3, fruitsNode.cumulativeUniqueWords)
-        assertEquals(1, citrusNode.directUniqueWords)
-        assertEquals(1, fruitsNode.masteredCount)
-        assertEquals(2, fruitsNode.dueCount)
+        assertEquals(2, fruitsNode.cumulativeUniqueWords)
+        assertEquals(1, foodNode.masteredCount)
+        assertEquals(3, foodNode.dueCount)
         assertEquals(0, tree.unlinkedUniqueWords)
 
         val directCompiled = VocabularyEngine.compileCustomFolderVocabularyDeck(
             language = "English",
-            folderId = fruitsId,
+            folderId = foodFolder.id,
             decks = listOf(deck),
-            folders = folders3,
+            folders = clampedFolders,
             links = links,
             srsByDeck = srs,
             includeSubfolders = false
         )
-        assertEquals(listOf("Apple", "Banana"), directCompiled.virtualDeck.entries.map { it.word })
+        assertEquals(listOf("Snack"), directCompiled.virtualDeck.entries.map { it.word })
 
         val treeCompiled = VocabularyEngine.compileCustomFolderVocabularyDeck(
             language = "English",
-            folderId = fruitsId,
+            folderId = foodFolder.id,
             decks = listOf(deck),
-            folders = folders3,
+            folders = clampedFolders,
             links = links,
             srsByDeck = srs,
             includeSubfolders = true
         )
-        assertEquals(listOf("Apple", "Banana", "Lemon"), treeCompiled.virtualDeck.entries.map { it.word })
+        assertEquals(listOf("Apple", "Banana", "Carrot", "Snack"), treeCompiled.virtualDeck.entries.map { it.word })
     }
 
     @Test
     fun resolveFolderPathsPreview_foldsPluralToExistingFolderAndUsesContextDigestOver100() {
         val (_, initialFolders) = VocabularyEngine.ensureFolderPath("English", "Food & Drink > Fruits", emptyList())!!
         val resolved = VocabularyCategorizationEngine.resolveFolderPathsPreview(
-            rawPaths = listOf("Food & Drink > Fruit", "Misc", "Food & Drink > Fruits > Berries"),
+            rawPaths = listOf("Food & Drink > Fruit", "Misc", "Food & Drink > Fruits > Berries", "Food & Drink > Vegetables"),
             language = "English",
             existingFolders = initialFolders
         )
 
+        // "Food & Drink > Fruits > Berries" clamps cleanly onto existing "Food & Drink > Fruits" (deduped)
         assertEquals(2, resolved.size)
         assertFalse(resolved[0].willCreateNew)
         assertEquals("Food & Drink > Fruits", resolved[0].displayPath)
         assertTrue(resolved[1].willCreateNew)
-        assertEquals("Food & Drink > Fruits > Berries", resolved[1].displayPath)
+        assertEquals("Food & Drink > Vegetables", resolved[1].displayPath)
 
-        // Generate 115 folders to verify priority digest cap (<= 100 listed + summary footer)
+        // Generate 115 2-level folders to verify priority digest cap (<= 100 listed + summary footer)
         var manyFolders = emptyList<VocabularyFolder>()
         for (i in 1..115) {
             val res = VocabularyEngine.ensureFolderPath(
                 "English",
-                "Domain${i / 10} > Topic${i / 4} > Leaf$i",
+                "Domain${i / 10} > Topic$i",
                 manyFolders
             )!!
             manyFolders = res.second
@@ -392,25 +393,25 @@ class VocabularyCategorizationEngineTest {
     @Test
     fun subcategorization_prependsParentBreadcrumbAndMovesDirectLinksToChildFolders() {
         val orange = entry("e-orange", "Orange")
-        val strawberry = entry("e-strawberry", "Strawberry")
-        val apple = entry("e-apple", "Apple")
+        val carrot = entry("e-carrot", "Carrot")
+        val snack = entry("e-snack", "Snack")
         val deck = VocabularyDeck(
-            id = "deck-fruits",
-            title = "A1 Fruits",
+            id = "deck-food",
+            title = "A1 Food",
             language = "English",
             levelCode = VocabularyLevel.BEGINNER.code,
-            entries = listOf(orange, strawberry, apple)
+            entries = listOf(orange, carrot, snack)
         )
-        val (fruitsFolder, folders1) = VocabularyEngine.ensureFolderPath("English", "Food & Drink > Fruits", emptyList())!!
+        val (foodFolder, folders1) = VocabularyEngine.ensureFolderPath("English", "Food & Drink", emptyList())!!
         val initialLinks = listOf(
-            VocabularyEntryFolderLink(entryId = orange.id, folderId = fruitsFolder.id),
-            VocabularyEntryFolderLink(entryId = strawberry.id, folderId = fruitsFolder.id),
-            VocabularyEntryFolderLink(entryId = apple.id, folderId = fruitsFolder.id)
+            VocabularyEntryFolderLink(entryId = orange.id, folderId = foodFolder.id),
+            VocabularyEntryFolderLink(entryId = carrot.id, folderId = foodFolder.id),
+            VocabularyEntryFolderLink(entryId = snack.id, folderId = foodFolder.id)
         )
 
         val subBatch = VocabularyCategorizationEngine.buildSubcategorizationBatch(
             language = "English",
-            parentFolderId = fruitsFolder.id,
+            parentFolderId = foodFolder.id,
             decks = listOf(deck),
             folders = folders1,
             links = initialLinks,
@@ -425,15 +426,15 @@ class VocabularyCategorizationEngineTest {
             existingChildFolders = subBatch.existingChildFolders,
             batchEntries = subBatch.batchEntries
         )
-        assertTrue(prompt.contains("Food & Drink > Fruits >"))
+        assertTrue(prompt.contains("Food & Drink >"))
 
-        // Relative "Citrus" path auto-prepends parent; "Food & Drink > Fruits" stays direct parent link
+        // Relative "Fruits" path auto-prepends parent; 3rd-level "Vegetables > Root Veg" caps at "Food & Drink > Vegetables" and emits #Root Veg
         val aiOutput = """
             {
               "items": [
-                {"entryId":"e-orange","word":"Orange","status":"CATEGORIZED","folderPaths":["Citrus"],"categoryLabel":"Citrus Fruit"},
-                {"entryId":"e-strawberry","word":"Strawberry","status":"CATEGORIZED","folderPaths":["Food & Drink > Fruits > Berries"],"categoryLabel":"Berry"},
-                {"entryId":"e-apple","word":"Apple","status":"CATEGORIZED","folderPaths":["Food & Drink > Fruits"],"categoryLabel":"Pome Fruit"}
+                {"entryId":"e-orange","word":"Orange","status":"CATEGORIZED","folderPaths":["Fruits"],"categoryLabel":"Fruit"},
+                {"entryId":"e-carrot","word":"Carrot","status":"CATEGORIZED","folderPaths":["Food & Drink > Vegetables > Root Veg"],"categoryLabel":"Vegetable"},
+                {"entryId":"e-snack","word":"Snack","status":"CATEGORIZED","folderPaths":["Food & Drink"],"categoryLabel":"Snack"}
               ]
             }
         """.trimIndent()
@@ -446,7 +447,9 @@ class VocabularyCategorizationEngineTest {
             subcategorizeParent = subBatch.parentNode
         )
         assertEquals(3, parsed.categorizedItems.size)
-        assertEquals("Food & Drink > Fruits > Citrus", parsed.categorizedItems[0].resolvedPaths.first().displayPath)
+        assertEquals("Food & Drink > Fruits", parsed.categorizedItems[0].resolvedPaths.first().displayPath)
+        assertEquals("Food & Drink > Vegetables", parsed.categorizedItems[1].resolvedPaths.first().displayPath)
+        assertTrue(parsed.categorizedItems[1].tags.contains("Root Veg"))
 
         val applied = VocabularyCategorizationEngine.applyCategorizationPlan(
             language = "English",
@@ -456,7 +459,7 @@ class VocabularyCategorizationEngineTest {
             exclusions = emptyList(),
             acceptedAssignments = parsed.categorizedItems,
             acceptedDiscards = emptyList(),
-            subcategorizeParentFolderId = fruitsFolder.id,
+            subcategorizeParentFolderId = foodFolder.id,
             nowMillis = 1_700_005_000_000L
         )
 
@@ -468,11 +471,68 @@ class VocabularyCategorizationEngineTest {
             links = applied.updatedLinks,
             srsByDeck = emptyMap()
         )
-        val fruitsAfter = treeAfter.nodeById.getValue(fruitsFolder.id)
-        assertEquals(1, fruitsAfter.directUniqueWords)
-        assertEquals(setOf(apple.id), fruitsAfter.directEntryIds)
-        assertEquals(3, fruitsAfter.cumulativeUniqueWords)
-        assertEquals(2, fruitsAfter.childCount)
+        val foodAfter = treeAfter.nodeById.getValue(foodFolder.id)
+        assertEquals(1, foodAfter.directUniqueWords)
+        assertEquals(setOf(snack.id), foodAfter.directEntryIds)
+        assertEquals(3, foodAfter.cumulativeUniqueWords)
+        assertEquals(2, foodAfter.childCount)
+
+        // Sub-categorizing a depth-1 child folder is blocked (no child-of-child)
+        val fruitsNodeId = applied.updatedFolders.first { it.name == "Fruits" }.id
+        val blockedChildBatch = VocabularyCategorizationEngine.buildSubcategorizationBatch(
+            language = "English",
+            parentFolderId = fruitsNodeId,
+            decks = applied.updatedDecks,
+            folders = applied.updatedFolders,
+            links = applied.updatedLinks,
+            batchSize = 25
+        )
+        assertNull(blockedChildBatch)
+    }
+
+    @Test
+    fun migrateSubChildFoldersToTags_flattensLegacyDepth2PlusFoldersIntoDepth1AncestorAndPreservesTagsAndSrs() {
+        val lemon = entry("e-lemon", "Lemon", categoryLabel = "Citrus")
+        val deck = VocabularyDeck(
+            id = "deck-legacy",
+            title = "A1 Legacy",
+            language = "English",
+            levelCode = VocabularyLevel.BEGINNER.code,
+            entries = listOf(lemon.copy(folderIds = listOf("f-meyer")))
+        )
+        val legacyFolders = listOf(
+            VocabularyFolder(id = "f-food", language = "English", parentId = null, name = "Food & Drink", canonicalPathKey = "food & drink"),
+            VocabularyFolder(id = "f-fruits", language = "English", parentId = "f-food", name = "Fruits", canonicalPathKey = "food & drink > fruit"),
+            VocabularyFolder(id = "f-citrus", language = "English", parentId = "f-fruits", name = "Citrus", canonicalPathKey = "food & drink > fruit > citru"),
+            VocabularyFolder(id = "f-meyer", language = "English", parentId = "f-citrus", name = "Meyer Lemon", canonicalPathKey = "food & drink > fruit > citru > meyer lemon")
+        )
+        val legacyLinks = listOf(
+            VocabularyEntryFolderLink(entryId = lemon.id, folderId = "f-meyer", isPrimary = true, folderNote = "Sour yellow fruit")
+        )
+
+        val outcome = VocabularyCategorizationEngine.migrateSubChildFoldersToTags(
+            decks = listOf(deck),
+            folders = legacyFolders,
+            links = legacyLinks,
+            nowMillis = 1_700_009_000_000L
+        )
+
+        assertEquals(2, outcome.consolidatedFoldersCount)
+        assertEquals(listOf("f-food", "f-fruits"), outcome.updatedFolders.map { it.id })
+        assertEquals(1, outcome.updatedLinks.size)
+        assertEquals("f-fruits", outcome.updatedLinks.first().folderId)
+        assertEquals("Sour yellow fruit", outcome.updatedLinks.first().folderNote)
+        val migratedEntry = outcome.updatedDecks.first().entries.first()
+        assertEquals(listOf("f-fruits"), migratedEntry.folderIds)
+        assertTrue(migratedEntry.glossaryDetails.vocabTags().containsAll(listOf("Citrus", "Meyer Lemon")))
+
+        // Idempotent second run produces zero further changes
+        val secondRun = VocabularyCategorizationEngine.migrateSubChildFoldersToTags(
+            decks = outcome.updatedDecks,
+            folders = outcome.updatedFolders,
+            links = outcome.updatedLinks
+        )
+        assertEquals(0, secondRun.consolidatedFoldersCount)
     }
 
     @Test
