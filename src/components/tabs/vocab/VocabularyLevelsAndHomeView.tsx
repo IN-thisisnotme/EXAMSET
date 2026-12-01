@@ -33,8 +33,8 @@ import {
 } from '../../../utils/vocabularyEngine';
 import { type CompiledVocabularyFolderTree } from '../../../utils/vocabularyFolderTree';
 import {
+  type CategorizationQueueStats,
   type MicroFolderConsolidationPreview,
-  type QueueStats,
 } from '../../../utils/vocabularyCategorizationEngine';
 import { VocabularyCategoryBrowser } from '../../VocabularyCategoryBrowser';
 import { VocabQueueEntry } from '../../VocabularyRecallView';
@@ -48,7 +48,7 @@ export interface VocabularyLevelsViewProps {
   onToggleWotdHistory: () => void;
   onCycleWotd: (language: string) => void;
   activeFolderTree: CompiledVocabularyFolderTree | null;
-  activeQueueStats: QueueStats | null;
+  activeQueueStats: CategorizationQueueStats | null;
   activeConsolidationPreview: MicroFolderConsolidationPreview | null;
   activeTagsWithCounts: Array<{ tag: string; count: number }>;
   pendingDeleteDeckId: string | null;

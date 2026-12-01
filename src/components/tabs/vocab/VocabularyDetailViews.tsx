@@ -9,7 +9,7 @@ import {
 } from '../../../types/phase4';
 import { getLevelDescriptor } from '../../../utils/vocabularyEngine';
 import { MAX_VOCAB_FOLDER_DEPTH } from '../../../utils/vocabularyFolderUtils';
-import { type CompiledVocabularyFolderTree, type CustomFolderDeckCompilation } from '../../../utils/vocabularyFolderTree';
+import { type CompiledCustomFolderDeckResult, type CompiledVocabularyFolderTree } from '../../../utils/vocabularyFolderTree';
 import {
   flattenDecksToQueueItems,
   VocabQueueEntry,
@@ -192,7 +192,7 @@ export interface FolderDetailViewProps extends SharedCardRendererProps, SharedFi
   language: string;
   folderId: string;
   includeSubfolders: boolean;
-  compiledCustomFolder: CustomFolderDeckCompilation;
+  compiledCustomFolder: CompiledCustomFolderDeckResult;
   activeFolderTree: CompiledVocabularyFolderTree | null;
   filteredCustomFolderItems: Array<{ entry: VocabularyEntry; deckId: string; deckTitle: string }>;
   onToggleIncludeSubfolders: () => void;
