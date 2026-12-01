@@ -254,7 +254,7 @@ export const HierarchyBulletRow: React.FC<{
       </div>
     </div>
   );
-};
+});
 
 const KeyTakeawayBox: React.FC<{ text: string }> = ({ text }) => {
   const { colors, isDark, scalePx } = useTheme();
