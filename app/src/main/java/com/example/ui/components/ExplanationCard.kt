@@ -63,6 +63,7 @@ fun ExplanationCard(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val rawAnswer = question.correctAnswer?.trim()
     val canonicalKey = AnswerKeyMatcher.normalizeKey(rawAnswer).ifBlank {
         rawAnswer?.let {
@@ -85,15 +86,18 @@ fun ExplanationCard(
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(tokens.cardRadius),
         colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(0.8.dp, if (isEditing) colors.amber else colors.border),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else 1.dp)
+        border = BorderStroke(tokens.cardBorderWidth, if (isEditing) colors.amber else colors.border),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else tokens.cardElevation)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(
+                    horizontal = tokens.cardPaddingHorizontal,
+                    vertical = tokens.cardPaddingVertical
+                )
         ) {
             // Header Row: Question Number + MSQ Badge + Edit Action
             Row(
@@ -162,15 +166,15 @@ fun ExplanationCard(
                             }
                             isEditing = !isEditing
                         },
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         color = if (isEditing) colors.amberLight else colors.surfaceVariant,
-                        border = BorderStroke(0.8.dp, if (isEditing) colors.amber else colors.border),
+                        border = BorderStroke(tokens.cardBorderWidth, if (isEditing) colors.amber else colors.border),
                         modifier = Modifier
-                            .heightIn(min = 36.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("edit_explanation_btn_${question.num}")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
@@ -239,13 +243,15 @@ fun ExplanationCard(
                 if (isEditing) {
                     Surface(
                         onClick = { showPreviewInEditMode = !showPreviewInEditMode },
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         color = if (showPreviewInEditMode) colors.teal.copy(alpha = 0.15f) else colors.surfaceVariant,
-                        border = BorderStroke(0.6.dp, if (showPreviewInEditMode) colors.teal else colors.border),
-                        modifier = Modifier.testTag("toggle_preview_explanation_${question.num}")
+                        border = BorderStroke(tokens.cardBorderWidth, if (showPreviewInEditMode) colors.teal else colors.border),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("toggle_preview_explanation_${question.num}")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(

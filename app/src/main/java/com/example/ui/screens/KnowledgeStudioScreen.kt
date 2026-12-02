@@ -96,6 +96,7 @@ import com.example.ui.components.rememberStableSafeDrawingBottomDp
 import com.example.ui.components.rememberStableSafeDrawingTopDp
 import com.example.ui.theme.ExamTheme
 import com.example.ui.theme.TabularIndexTextStyle
+import com.example.ui.theme.contrastOn
 import com.example.util.SpacedRepetitionEngine
 import com.example.util.StudyNoteBlock
 import com.example.util.StudyNoteCardSection
@@ -161,6 +162,7 @@ fun KnowledgeStudioReaderScreen(
     scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() }
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val indexRowState = rememberLazyListState()
@@ -754,8 +756,8 @@ fun KnowledgeStudioReaderScreen(
                                                 overflow = TextOverflow.Ellipsis,
                                                 modifier = Modifier.weight(1f, fill = false)
                                             )
-                                            if (totalStudyItems > 0) {
-                                                Surface(shape = RoundedCornerShape(4.dp), color = colors.greenLight) {
+                                            if (totalStudyItems > 0 && !tokens.distractionFreeReading) {
+                                                Surface(shape = RoundedCornerShape(tokens.pillRadius), color = colors.greenLight) {
                                                     Text(
                                                         text = "${mastered.size}/$totalStudyItems mastered",
                                                         fontSize = 10.sp,
@@ -851,8 +853,9 @@ fun KnowledgeStudioReaderScreen(
                                 }
                             }
 
-                            // Compact Bidirectional-Synced Jump Strip + Navigator Launcher (visible in List mode AND Browse Deck mode)
-                            if (studyUnits.isNotEmpty() && (!isDeckMode || !recallMode)) {
+                            // Compact Bidirectional-Synced Jump Strip + Navigator Launcher (visible in List mode AND Browse Deck mode; hidden in distraction-free mode)
+                            if (studyUnits.isNotEmpty() && (!isDeckMode || !recallMode) && !tokens.distractionFreeReading) {
+                                val navContentColor = contrastOn(colors.navyBanner, darkContent = colors.inkBold, lightContent = Color.White)
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -862,10 +865,10 @@ fun KnowledgeStudioReaderScreen(
                                 ) {
                                     Surface(
                                         onClick = { showNavigatorSheet = true },
-                                        shape = RoundedCornerShape(KnowledgeChromeTokens.PillRadius),
+                                        shape = RoundedCornerShape(tokens.pillRadius),
                                         color = colors.navyBanner,
                                         modifier = Modifier
-                                            .heightIn(min = 36.dp)
+                                            .heightIn(min = 48.dp)
                                             .testTag("reader_navigator_button")
                                     ) {
                                         Row(
@@ -876,13 +879,13 @@ fun KnowledgeStudioReaderScreen(
                                             Icon(
                                                 imageVector = Icons.Default.GridView,
                                                 contentDescription = "Open Navigator",
-                                                tint = colors.navyBannerText,
+                                                tint = navContentColor,
                                                 modifier = Modifier.size(13.5.dp)
                                             )
                                             Text(
                                                 text = "Index ($activeUnitPos/${studyUnits.size})",
                                                 style = TabularIndexTextStyle.copy(fontSize = 11.sp),
-                                                color = colors.navyBannerText,
+                                                color = navContentColor,
                                                 maxLines = 1,
                                                 softWrap = false
                                             )
@@ -1076,8 +1079,8 @@ fun KnowledgeStudioReaderScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     // Linked Question Set Banner scrolls cleanly with content instead of pinning at top
-                    if (hasLinkedBanner) {
-                        val linkedId = note.linkedPaperId!!
+                    val linkedId = note.linkedPaperId
+                    if (hasLinkedBanner && linkedId != null) {
                         item(key = "linked_paper_banner") {
                             Surface(
                                 onClick = { onOpenLinkedPaper?.invoke(linkedId) },

@@ -50,6 +50,7 @@ import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -61,6 +62,7 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -87,6 +89,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -127,6 +133,8 @@ import com.example.model.TodoPriority
 import com.example.ui.components.RouteScrollMemoryStore
 import com.example.ui.components.rememberRouteLazyListState
 import com.example.ui.theme.ExamTheme
+import com.example.ui.theme.contrastOn
+import com.example.util.CountdownAlertScheduler
 import com.example.util.PomodoroUiState
 import com.example.util.TrustedTimeManager
 import kotlinx.coroutines.flow.StateFlow
@@ -171,10 +179,31 @@ fun StudyPlannerScreen(
     onOpenLinkedTodoResource: (StudyTodoItem) -> Unit,
     onDismiss: () -> Unit,
     onOpenBrainCalmBreak: () -> Unit = {},
+    hasEnabledCountdownAlerts: Boolean = false,
+    onOpenCountdowns: () -> Unit = {},
     scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() },
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var alertReadiness by remember { mutableStateOf(CountdownAlertScheduler.inspectReadiness(context)) }
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                alertReadiness = CountdownAlertScheduler.inspectReadiness(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val plannerNotifLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) {
+        alertReadiness = CountdownAlertScheduler.inspectReadiness(context)
+    }
+
     var activeFilter by rememberSaveable { mutableStateOf(TodoFilter.ALL) }
     var showAddTodoDialog by remember { mutableStateOf(false) }
 
@@ -267,10 +296,10 @@ fun StudyPlannerScreen(
                         }
                         Button(
                             onClick = { showAddTodoDialog = true },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = colors.teal,
-                                contentColor = Color.White
+                                contentColor = contrastOn(colors.teal)
                             ),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             modifier = Modifier
@@ -305,9 +334,123 @@ fun StudyPlannerScreen(
                     .fillMaxSize()
                     .widthIn(max = 780.dp)
                     .testTag("study_planner_lazy_column"),
-                contentPadding = PaddingValues(14.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                contentPadding = PaddingValues(tokens.spacingMd),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingSm + 2.dp)
             ) {
+                if (hasEnabledCountdownAlerts || !alertReadiness.isReadyForAlerts || !alertReadiness.exactAlarmsAllowed) {
+                    item(key = "countdown_alarm_reliability_banner") {
+                        val isBlocked = !alertReadiness.isReadyForAlerts
+                        val isInexact = !alertReadiness.exactAlarmsAllowed
+                        val accent = when {
+                            isBlocked -> colors.red
+                            isInexact -> colors.amber
+                            else -> colors.green
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(tokens.cardRadius),
+                            color = accent.copy(alpha = 0.10f),
+                            border = BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("planner_alarm_reliability_banner")
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = tokens.cardPaddingHorizontal, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (isBlocked || isInexact) Icons.Default.Warning else Icons.Default.NotificationsActive,
+                                        contentDescription = null,
+                                        tint = accent,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = when {
+                                                isBlocked -> "Countdown Alerts Blocked"
+                                                isInexact -> "Inexact Alarm Fallback Active"
+                                                else -> "Exact Countdown Reminders Active"
+                                            },
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isBlocked || isInexact) accent else colors.badgeSuccessText
+                                        )
+                                        Text(
+                                            text = when {
+                                                isBlocked -> alertReadiness.blockingIssues.firstOrNull()
+                                                    ?: "Enable notifications in System Settings so countdown reminders can appear."
+                                                isInexact -> "Android Doze may delay exam reminders until Exact Alarms permission is granted."
+                                                else -> "Exact-time alarm delivery & notifications are ready."
+                                            },
+                                            fontSize = 11.sp,
+                                            color = colors.ink
+                                        )
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    if (!alertReadiness.postNotificationsGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        Button(
+                                            onClick = { plannerNotifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = colors.red,
+                                                contentColor = contrastOn(colors.red)
+                                            ),
+                                            shape = RoundedCornerShape(tokens.pillRadius),
+                                            modifier = Modifier.heightIn(min = 48.dp)
+                                        ) {
+                                            Text("Allow Notifications", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                        }
+                                    } else if (isBlocked) {
+                                        Button(
+                                            onClick = { CountdownAlertScheduler.openAppNotificationSettings(context) },
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = colors.red,
+                                                contentColor = contrastOn(colors.red)
+                                            ),
+                                            shape = RoundedCornerShape(tokens.pillRadius),
+                                            modifier = Modifier.heightIn(min = 48.dp)
+                                        ) {
+                                            Text("Notification Settings", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                        }
+                                    }
+                                    if (isInexact && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                        Button(
+                                            onClick = { CountdownAlertScheduler.openExactAlarmSettings(context) },
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = colors.amber,
+                                                contentColor = contrastOn(colors.amber)
+                                            ),
+                                            shape = RoundedCornerShape(tokens.pillRadius),
+                                            modifier = Modifier.heightIn(min = 48.dp)
+                                        ) {
+                                            Text("Allow Exact Alarms", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                        }
+                                    }
+                                    OutlinedButton(
+                                        onClick = onOpenCountdowns,
+                                        shape = RoundedCornerShape(tokens.pillRadius),
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
+                                        Text("Countdowns", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = colors.inkBold, maxLines = 1, softWrap = false)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // 1. Leaf-isolated Live Pomodoro Focus Clock Card
                 item(key = "live_focus_clock") {
                     LiveFocusClockCard(

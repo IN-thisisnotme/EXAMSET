@@ -3,15 +3,18 @@ package com.example.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -55,13 +58,19 @@ fun PaperViewTab(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
 
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
     ) {
+        LazyColumn(
+            modifier = Modifier
+                .widthIn(max = 880.dp)
+                .fillMaxSize()
+                .padding(horizontal = tokens.cardPaddingHorizontal),
+            verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
+        ) {
         // Top Space
         item { Spacer(modifier = Modifier.height(6.dp)) }
 
@@ -93,25 +102,27 @@ fun PaperViewTab(
 
                 // Layout pill toggle: Card Boxed vs Clean Borderless
                 Surface(
-                    modifier = Modifier.clickable { onToggleCardBoxed() },
-                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clickable { onToggleCardBoxed() },
+                    shape = RoundedCornerShape(tokens.pillRadius),
                     color = colors.tealLight,
-                    border = BorderStroke(0.6.dp, colors.border)
+                    border = BorderStroke(tokens.cardBorderWidth, colors.border)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
                             imageVector = if (isCardBoxed) Icons.Default.Dashboard else Icons.Default.ListAlt,
                             contentDescription = "Toggle layout style",
                             tint = colors.tealDark,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(15.dp)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
                         Text(
                             text = if (isCardBoxed) "Boxed" else "Clean",
-                            fontSize = 11.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.tealDark
                         )
@@ -168,6 +179,7 @@ fun PaperViewTab(
 
         // Bottom padding
         item { Spacer(modifier = Modifier.height(32.dp)) }
+        }
     }
 }
 

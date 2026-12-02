@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -51,17 +52,18 @@ fun HeaderBanner(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(tokens.cardRadius),
         colors = CardDefaults.cardColors(containerColor = colors.navyBanner),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else 2.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else tokens.cardElevation.coerceAtLeast(1.dp))
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // Set Number & Edit Action Row
@@ -91,27 +93,28 @@ fun HeaderBanner(
                 ) {
                     if (onEditQuestionsClick != null) {
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
+                            onClick = { onEditQuestionsClick() },
+                            shape = RoundedCornerShape(tokens.pillRadius),
                             color = if (isEditingQuestions) colors.amberLight else Color.White.copy(alpha = 0.15f),
                             border = if (isEditingQuestions) BorderStroke(0.8.dp, colors.amber) else null,
                             modifier = Modifier
-                                .clickable { onEditQuestionsClick() }
+                                .heightIn(min = 48.dp)
                                 .testTag("banner_edit_questions_button")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
                                     imageVector = if (isEditingQuestions) Icons.Default.Check else Icons.Default.Edit,
                                     contentDescription = "Edit Questions",
                                     tint = if (isEditingQuestions) colors.amber else colors.navyBannerText,
-                                    modifier = Modifier.size(12.dp)
+                                    modifier = Modifier.size(13.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = if (isEditingQuestions) "Editing Active" else "Edit Set",
-                                    fontSize = 10.5.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = if (isEditingQuestions) colors.amber else colors.navyBannerText
                                 )
@@ -121,26 +124,27 @@ fun HeaderBanner(
 
                     if (onEditClick != null) {
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
+                            onClick = { onEditClick() },
+                            shape = RoundedCornerShape(tokens.pillRadius),
                             color = Color.White.copy(alpha = 0.15f),
                             modifier = Modifier
-                                .clickable { onEditClick() }
+                                .heightIn(min = 48.dp)
                                 .testTag("edit_paper_metadata_button")
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Tune,
                                     contentDescription = "Edit Details",
                                     tint = colors.navyBannerText,
-                                    modifier = Modifier.size(12.dp)
+                                    modifier = Modifier.size(13.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = "Edit Details",
-                                    fontSize = 10.5.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = colors.navyBannerText
                                 )

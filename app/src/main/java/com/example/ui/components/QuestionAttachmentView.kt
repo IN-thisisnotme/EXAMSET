@@ -65,18 +65,17 @@ fun QuestionAttachmentView(
     val colors = ExamTheme.colors
     var showZoomDialog by remember { mutableStateOf(false) }
 
-    val hasDiagram = !question.diagramUrl.isNullOrBlank()
-    val hasFormula = !question.formula.isNullOrBlank()
+    val formulaText = question.formula?.trim()?.takeIf { it.isNotEmpty() }
+    val diagramUrl = question.diagramUrl?.trim()?.takeIf { it.isNotEmpty() }
 
-    if (!hasDiagram && !hasFormula) return
+    if (diagramUrl == null && formulaText == null) return
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         // 1. Chemical or Mathematical Formula Box
-        if (hasFormula) {
-            val formulaText = question.formula!!.trim()
+        if (formulaText != null) {
             val isChemistry = formulaText.contains("→") ||
                     formulaText.contains("⇌") ||
                     formulaText.contains("+") && Regex("""[A-Z][a-z]?\d*""").containsMatchIn(formulaText)
@@ -156,8 +155,7 @@ fun QuestionAttachmentView(
         }
 
         // 2. Diagram / Chart Attachment Card
-        if (hasDiagram) {
-            val diagramUrl = question.diagramUrl!!.trim()
+        if (diagramUrl != null) {
             val label = question.diagramLabel?.trim()
 
             Surface(
@@ -247,8 +245,7 @@ fun QuestionAttachmentView(
     }
 
     // Full Screen Zoom Dialog for Diagram
-    if (showZoomDialog && hasDiagram) {
-        val diagramUrl = question.diagramUrl!!.trim()
+    if (showZoomDialog && diagramUrl != null) {
         val label = question.diagramLabel?.trim()
 
         Dialog(onDismissRequest = { showZoomDialog = false }) {

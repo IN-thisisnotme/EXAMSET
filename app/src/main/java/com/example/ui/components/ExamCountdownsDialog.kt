@@ -29,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -88,6 +89,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.model.ExamCountdownTarget
 import com.example.model.StudyDateUtils
 import com.example.ui.theme.ExamTheme
+import com.example.ui.theme.contrastOn
 import com.example.ui.theme.parseHexColorSafe
 import com.example.util.CountdownAlertScheduler
 import kotlinx.coroutines.delay
@@ -536,6 +538,128 @@ fun ExamCountdownsDialog(
                     }
 
                     Spacer(modifier = Modifier.height(6.dp))
+
+                    // Top-level Alert Reliability & Recovery Banner (visible immediately on dialog open)
+                    val hasBlockingIssue = readiness.blockingIssues.isNotEmpty()
+                    val hasExactOrAdvisoryGap = !readiness.exactAlarmsAllowed || readiness.advisoryWarnings.isNotEmpty()
+                    val bannerAccent = when {
+                        hasBlockingIssue -> colors.red
+                        hasExactOrAdvisoryGap -> colors.amber
+                        else -> colors.green
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = bannerAccent.copy(alpha = if (hasBlockingIssue || hasExactOrAdvisoryGap) 0.12f else 0.09f),
+                        border = BorderStroke(0.9.dp, bannerAccent.copy(alpha = 0.50f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("countdown_alert_readiness_banner")
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                Icon(
+                                    imageVector = when {
+                                        hasBlockingIssue -> Icons.Default.NotificationsOff
+                                        hasExactOrAdvisoryGap -> Icons.Default.Warning
+                                        else -> Icons.Default.CheckCircle
+                                    },
+                                    contentDescription = null,
+                                    tint = bannerAccent,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = when {
+                                        hasBlockingIssue -> "Reminders Blocked — Action Needed"
+                                        !readiness.exactAlarmsAllowed -> "Inexact Timing Fallback — Doze May Delay Alerts"
+                                        hasExactOrAdvisoryGap -> "Exact Alarms Active (Check Advisory)"
+                                        else -> "Exact Reminders & Notifications Active"
+                                    },
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (hasBlockingIssue || hasExactOrAdvisoryGap) bannerAccent else colors.badgeSuccessText,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            if (hasBlockingIssue) {
+                                readiness.blockingIssues.forEach { issue ->
+                                    Text("• $issue", fontSize = 11.sp, color = colors.inkBold)
+                                }
+                            } else if (hasExactOrAdvisoryGap) {
+                                readiness.advisoryWarnings.forEach { warn ->
+                                    Text("• $warn", fontSize = 11.sp, color = colors.ink)
+                                }
+                            }
+                            if (hasBlockingIssue || (!readiness.exactAlarmsAllowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    if (!readiness.postNotificationsGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        Button(
+                                            onClick = {
+                                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                            },
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = colors.red,
+                                                contentColor = contrastOn(colors.red)
+                                            ),
+                                            shape = RoundedCornerShape(8.dp),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .testTag("countdown_allow_notifications_btn")
+                                        ) {
+                                            Text("Allow Notifications", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                        }
+                                    } else if (!readiness.systemNotificationsEnabled || !readiness.channelEnabled) {
+                                        Button(
+                                            onClick = { CountdownAlertScheduler.openAppNotificationSettings(context) },
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = colors.red,
+                                                contentColor = contrastOn(colors.red)
+                                            ),
+                                            shape = RoundedCornerShape(8.dp),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .testTag("countdown_notification_settings_btn")
+                                        ) {
+                                            Text("Notification Settings", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                        }
+                                    }
+                                    if (!readiness.exactAlarmsAllowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                        Button(
+                                            onClick = { CountdownAlertScheduler.openExactAlarmSettings(context) },
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = colors.amber,
+                                                contentColor = contrastOn(colors.amber)
+                                            ),
+                                            shape = RoundedCornerShape(8.dp),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .testTag("countdown_allow_exact_alarms_btn")
+                                        ) {
+                                            Text("Allow Exact Alarms", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
 
                     // Unified scrollable content (prevents clipped lists & nested-scroll crashes)
                     LazyColumn(
@@ -1068,93 +1192,7 @@ fun ExamCountdownsDialog(
                                             )
                                         }
 
-                                        // Transparent Readiness Disclosure Banner (never fails silently)
-                                        if (readiness.blockingIssues.isNotEmpty() || readiness.advisoryWarnings.isNotEmpty()) {
-                                            val hasBlocking = readiness.blockingIssues.isNotEmpty()
-                                            val bannerAccent = if (hasBlocking) colors.red else colors.amber
-                                            Surface(
-                                                shape = RoundedCornerShape(10.dp),
-                                                color = bannerAccent.copy(alpha = 0.10f),
-                                                border = BorderStroke(0.9.dp, bannerAccent.copy(alpha = 0.55f)),
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .testTag("countdown_alert_readiness_banner")
-                                            ) {
-                                                Column(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(10.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                                ) {
-                                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                                        Icon(
-                                                            imageVector = Icons.Default.Warning,
-                                                            contentDescription = null,
-                                                            tint = bannerAccent,
-                                                            modifier = Modifier.size(16.dp)
-                                                        )
-                                                        Spacer(modifier = Modifier.width(6.dp))
-                                                        Text(
-                                                            text = if (hasBlocking) "Alerts Cannot Fire Until Fixed" else "Delivery Notice",
-                                                            fontSize = 12.sp,
-                                                            fontWeight = FontWeight.Bold,
-                                                            color = bannerAccent
-                                                        )
-                                                    }
-                                                    readiness.blockingIssues.forEach { issue ->
-                                                        Text(
-                                                            text = "• $issue",
-                                                            fontSize = 11.sp,
-                                                            color = colors.inkBold
-                                                        )
-                                                    }
-                                                    readiness.advisoryWarnings.forEach { warn ->
-                                                        Text(
-                                                            text = "• $warn",
-                                                            fontSize = 11.sp,
-                                                            color = colors.ink
-                                                        )
-                                                    }
-                                                    Row(
-                                                        modifier = Modifier.fillMaxWidth(),
-                                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                                    ) {
-                                                        if (!readiness.postNotificationsGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                                            OutlinedButton(
-                                                                onClick = {
-                                                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                                                },
-                                                                shape = RoundedCornerShape(8.dp),
-                                                                modifier = Modifier.heightIn(min = 48.dp)
-                                                            ) {
-                                                                Text("Allow Notifications", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.red)
-                                                            }
-                                                        } else if (!readiness.systemNotificationsEnabled || !readiness.channelEnabled) {
-                                                            OutlinedButton(
-                                                                onClick = {
-                                                                    CountdownAlertScheduler.openAppNotificationSettings(context)
-                                                                },
-                                                                shape = RoundedCornerShape(8.dp),
-                                                                modifier = Modifier.heightIn(min = 48.dp)
-                                                            ) {
-                                                                Text("Notification Settings", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.red)
-                                                            }
-                                                        }
-                                                        if (!readiness.exactAlarmsAllowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                                            OutlinedButton(
-                                                                onClick = {
-                                                                    CountdownAlertScheduler.openExactAlarmSettings(context)
-                                                                },
-                                                                shape = RoundedCornerShape(8.dp),
-                                                                modifier = Modifier.heightIn(min = 48.dp)
-                                                            ) {
-                                                                Text("Allow Exact Alarms", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.amber)
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
+                                        // [DEPRECATED 2026-12-02] Reason: Readiness & Exact Alarm recovery banner hoisted above the form/list so it is visible immediately when managing countdowns without expanding the add/edit alert section. Restore if: per-form-only readiness banner is desired.
 
                                         OutlinedButton(
                                             onClick = {
@@ -1508,10 +1546,36 @@ fun ExamCountdownsDialog(
                                                     fontWeight = FontWeight.Medium,
                                                     color = when {
                                                         !target.alertEnabled || isPastTarget -> colors.muted
+                                                        !readiness.isReadyForAlerts -> colors.red
+                                                        !readiness.exactAlarmsAllowed -> colors.amber
                                                         earlyMissed -> colors.amber
                                                         else -> colors.tealDark
                                                     }
                                                 )
+                                                if (target.alertEnabled && !isPastTarget) {
+                                                    val chipColor = when {
+                                                        !readiness.isReadyForAlerts -> colors.red
+                                                        !readiness.exactAlarmsAllowed -> colors.amber
+                                                        else -> colors.green
+                                                    }
+                                                    Surface(
+                                                        shape = RoundedCornerShape(6.dp),
+                                                        color = chipColor.copy(alpha = 0.14f),
+                                                        border = BorderStroke(0.7.dp, chipColor.copy(alpha = 0.45f))
+                                                    ) {
+                                                        Text(
+                                                            text = when {
+                                                                !readiness.isReadyForAlerts -> "Blocked in Settings"
+                                                                !readiness.exactAlarmsAllowed -> "Inexact Fallback"
+                                                                else -> "Exact Timing"
+                                                            },
+                                                            fontSize = 10.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = if (chipColor == colors.green) colors.badgeSuccessText else chipColor,
+                                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                                        )
+                                                    }
+                                                }
                                                 if (target.alertEnabled && target.alertMessage.isNotBlank()) {
                                                     Text(
                                                         text = "Note: ${target.alertMessage}",
@@ -1558,10 +1622,36 @@ fun ExamCountdownsDialog(
                                                         fontWeight = FontWeight.Medium,
                                                         color = when {
                                                             !target.alertEnabled || isPastTarget -> colors.muted
+                                                            !readiness.isReadyForAlerts -> colors.red
+                                                            !readiness.exactAlarmsAllowed -> colors.amber
                                                             earlyMissed -> colors.amber
                                                             else -> colors.tealDark
                                                         }
                                                     )
+                                                    if (target.alertEnabled && !isPastTarget) {
+                                                        val chipColor = when {
+                                                            !readiness.isReadyForAlerts -> colors.red
+                                                            !readiness.exactAlarmsAllowed -> colors.amber
+                                                            else -> colors.green
+                                                        }
+                                                        Surface(
+                                                            shape = RoundedCornerShape(6.dp),
+                                                            color = chipColor.copy(alpha = 0.14f),
+                                                            border = BorderStroke(0.7.dp, chipColor.copy(alpha = 0.45f))
+                                                        ) {
+                                                            Text(
+                                                                text = when {
+                                                                    !readiness.isReadyForAlerts -> "Blocked in Settings"
+                                                                    !readiness.exactAlarmsAllowed -> "Inexact Fallback"
+                                                                    else -> "Exact Timing"
+                                                                },
+                                                                fontSize = 10.sp,
+                                                                fontWeight = FontWeight.Bold,
+                                                                color = if (chipColor == colors.green) colors.badgeSuccessText else chipColor,
+                                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                                            )
+                                                        }
+                                                    }
                                                     if (target.alertEnabled && target.alertMessage.isNotBlank()) {
                                                         Text(
                                                             text = "Note: ${target.alertMessage}",

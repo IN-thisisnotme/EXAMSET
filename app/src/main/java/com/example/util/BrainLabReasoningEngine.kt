@@ -286,7 +286,13 @@ object BrainLabReasoningEngine {
         )
         val c1 = SyllogismStatement(Quantifier.NO, 0, 2)
         val c2 = SyllogismStatement(Quantifier.SOME_NOT, 3, 1)
-        val ver = verifySyllogism(fallbackTerms, p, c1, c2)!!
+        val ver = verifySyllogism(fallbackTerms, p, c1, c2) ?: SyllogismVerification(
+            conclusionIFollows = true,
+            conclusionIIFollows = false,
+            eitherOrValid = false,
+            answer = SyllogismAnswer.ONLY_I,
+            explanation = "Conclusion I: All Alphas are Betas and no Betas are Gammas, so no Alphas are Gammas.\nConclusion II: Some Gammas are Deltas and no Betas are Gammas does not force some Deltas to not be Betas."
+        )
         return SyllogismPuzzle(fallbackTerms, p, c1, c2, ver)
     }
 

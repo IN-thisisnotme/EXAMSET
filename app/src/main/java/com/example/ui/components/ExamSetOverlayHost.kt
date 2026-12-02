@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -86,6 +87,13 @@ class ExamSetOverlayHostState {
         content: @Composable (PaddingValues) -> Unit
     ) {
         val existing = entries[key]
+        // Do not allocate or retain overlay entries for sheets that have never been opened.
+        if (!visible && existing == null) {
+            if (key in order) {
+                order = order - key
+            }
+            return
+        }
         entries[key] = Entry(
             key = key,
             visible = visible,
@@ -100,9 +108,9 @@ class ExamSetOverlayHostState {
                 // Move newly opened sheet to top of overlay stack
                 order = (order - key) + key
             }
-        } else if (key !in order) {
-            order = order + key
         }
+        // [DEPRECATED 2026-12-02] Reason: Unconditional else-branch registered closed sheets into order on initial composition. Restore if: closed sheets need pre-warmed order entries.
+        // else if (key !in order) { order = order + key }
     }
 
     fun remove(key: String) {
@@ -195,35 +203,50 @@ fun ExamSetOverlayHost(
                         ) + fadeOut(animationSpec = tween(fadeMs)),
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        val dragOffsetX = remember(key) { Animatable(0f) }
+                        var isDragging by remember(key) { mutableStateOf(false) }
+                        var dragOffsetPx by remember(key) { mutableFloatStateOf(0f) }
+                        val snapBackOffset = remember(key) { Animatable(0f) }
                         var panelWidthPx by remember(key) { mutableFloatStateOf(0f) }
                         LaunchedEffect(isEntryVisible) {
-                            if (isEntryVisible) dragOffsetX.snapTo(0f)
+                            if (isEntryVisible) {
+                                isDragging = false
+                                dragOffsetPx = 0f
+                                snapBackOffset.snapTo(0f)
+                            }
                         }
+                        val activeOffsetPx = if (isDragging) dragOffsetPx else snapBackOffset.value
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .onSizeChanged { sz -> panelWidthPx = sz.width.toFloat().coerceAtLeast(1f) }
-                                .offset { IntOffset(dragOffsetX.value.roundToInt().coerceAtLeast(0), 0) }
+                                .offset { IntOffset(activeOffsetPx.roundToInt().coerceAtLeast(0), 0) }
                                 .draggable(
                                     orientation = Orientation.Horizontal,
                                     enabled = isEntryVisible,
+                                    onDragStarted = {
+                                        isDragging = true
+                                        dragOffsetPx = snapBackOffset.value.coerceAtLeast(0f)
+                                    },
                                     state = rememberDraggableState { delta ->
-                                        coroutineScope.launch {
-                                            val next = (dragOffsetX.value + delta).coerceAtLeast(0f)
-                                            dragOffsetX.snapTo(next)
-                                        }
+                                        // Synchronous offset tracking without spawning per-delta coroutines
+                                        dragOffsetPx = (dragOffsetPx + delta).coerceAtLeast(0f)
                                     },
                                     onDragStopped = { velocity ->
+                                        val finalOffset = dragOffsetPx
                                         val dismissThreshold = (panelWidthPx * 0.28f).coerceAtLeast(140f)
-                                        if (dragOffsetX.value > dismissThreshold || velocity > 750f) {
+                                        if (finalOffset > dismissThreshold || velocity > 750f) {
+                                            isDragging = false
+                                            dragOffsetPx = 0f
                                             entry.onDismiss()
                                         } else {
                                             coroutineScope.launch {
+                                                snapBackOffset.snapTo(finalOffset)
+                                                isDragging = false
+                                                dragOffsetPx = 0f
                                                 if (fadeMs == 0) {
-                                                    dragOffsetX.snapTo(0f)
+                                                    snapBackOffset.snapTo(0f)
                                                 } else {
-                                                    dragOffsetX.animateTo(
+                                                    snapBackOffset.animateTo(
                                                         0f,
                                                         spring(stiffness = Spring.StiffnessMediumLow)
                                                     )
@@ -333,10 +356,13 @@ fun rememberStableSafeDrawingPadding(): PaddingValues {
     var floorStart by remember(isLandscape) { mutableStateOf(0.dp) }
     var floorEnd by remember(isLandscape) { mutableStateOf(0.dp) }
 
-    if (liveTop > floorTop) floorTop = liveTop
-    if (liveBottom > floorBottom) floorBottom = liveBottom
-    if (liveStart > floorStart) floorStart = liveStart
-    if (liveEnd > floorEnd) floorEnd = liveEnd
+    // [DEPRECATED 2026-12-02] Reason: Mutating MutableState directly inside composition is a Compose anti-pattern; deferred to SideEffect while maxOf() keeps returned PaddingValues up-to-date on frame 1. Restore if: immediate synchronous mutation is ever needed.
+    SideEffect {
+        if (liveTop > floorTop) floorTop = liveTop
+        if (liveBottom > floorBottom) floorBottom = liveBottom
+        if (liveStart > floorStart) floorStart = liveStart
+        if (liveEnd > floorEnd) floorEnd = liveEnd
+    }
 
     return PaddingValues(
         start = maxOf(liveStart, floorStart),
@@ -351,8 +377,10 @@ fun rememberStableSafeDrawingTopDp(isLandscape: Boolean): Dp {
     val padding = rememberStableSafeDrawingPadding()
     val liveTop = padding.calculateTopPadding()
     var orientationTopFloor by remember(isLandscape) { mutableStateOf(0.dp) }
-    if (liveTop > orientationTopFloor) {
-        orientationTopFloor = liveTop
+    SideEffect {
+        if (liveTop > orientationTopFloor) {
+            orientationTopFloor = liveTop
+        }
     }
     return maxOf(liveTop, orientationTopFloor)
 }
@@ -369,8 +397,10 @@ fun rememberStableSafeDrawingBottomDp(isLandscape: Boolean): Dp {
     val padding = rememberStableSafeDrawingPadding()
     val liveBottom = padding.calculateBottomPadding()
     var orientationBottomFloor by remember(isLandscape) { mutableStateOf(0.dp) }
-    if (liveBottom > orientationBottomFloor) {
-        orientationBottomFloor = liveBottom
+    SideEffect {
+        if (liveBottom > orientationBottomFloor) {
+            orientationBottomFloor = liveBottom
+        }
     }
     return maxOf(liveBottom, orientationBottomFloor)
 }

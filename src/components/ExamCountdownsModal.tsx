@@ -72,12 +72,25 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
+    const refreshReadiness = () => setReadiness(inspectWebAlertReadiness());
     setNowMs(Date.now());
-    setReadiness(inspectWebAlertReadiness());
+    refreshReadiness();
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        refreshReadiness();
+      }
+    };
+    window.addEventListener('focus', refreshReadiness);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
     const hasTimed = countdowns.some((cd) => StudyDateUtils.hasExplicitCountdownTime(cd));
-    if (!hasTimed) return;
-    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
-    return () => window.clearInterval(timer);
+    const timer = hasTimed ? window.setInterval(() => setNowMs(Date.now()), 1000) : null;
+    return () => {
+      window.removeEventListener('focus', refreshReadiness);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (timer !== null) window.clearInterval(timer);
+    };
   }, [isOpen, countdowns]);
 
   const localTzLabel = useMemo(() => StudyDateUtils.getLocalTimezoneLabel(nowMs), [nowMs]);
@@ -223,6 +236,69 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
         </div>
 
         <div className="p-5 overflow-y-auto space-y-4">
+          {/* Top-level Web Alert Readiness Banner */}
+          <div
+            className="p-3 rounded-xl border space-y-1.5 text-[0.6875rem]"
+            style={{
+              backgroundColor:
+                readiness.blockingIssues.length > 0
+                  ? colors.redLight
+                  : colors.tealLight,
+              borderColor:
+                readiness.blockingIssues.length > 0 ? colors.red : colors.teal,
+              color: colors.ink,
+            }}
+          >
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div
+                className="flex items-center gap-1.5 font-bold"
+                style={{
+                  color:
+                    readiness.blockingIssues.length > 0 ? colors.red : colors.tealDark,
+                }}
+              >
+                {readiness.blockingIssues.length > 0 ? (
+                  <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />
+                ) : (
+                  <Bell className="w-3.5 h-3.5 flex-shrink-0" />
+                )}
+                <span>
+                  {readiness.blockingIssues.length > 0
+                    ? 'Web Alert Readiness Needs Attention'
+                    : 'Browser Alerts Ready (Tab Open)'}
+                </span>
+              </div>
+              {readiness.notificationsSupported &&
+                readiness.notificationPermission === 'default' && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await requestBrowserNotificationPermission();
+                      setReadiness(inspectWebAlertReadiness());
+                    }}
+                    className="px-2.5 py-1.5 min-h-[36px] rounded-lg font-bold border"
+                    style={{
+                      backgroundColor: colors.surface,
+                      borderColor: colors.teal,
+                      color: colors.tealDark,
+                    }}
+                  >
+                    Allow Browser Alerts
+                  </button>
+                )}
+            </div>
+            {readiness.blockingIssues.map((msg, i) => (
+              <div key={`top-blk-${i}`} className="font-medium" style={{ color: colors.inkBold }}>
+                • {msg}
+              </div>
+            ))}
+            {readiness.advisoryWarnings.map((msg, i) => (
+              <div key={`top-adv-${i}`} style={{ color: colors.inkMuted }}>
+                • {msg}
+              </div>
+            ))}
+          </div>
+
           <form
             onSubmit={handleSave}
             className="p-3.5 rounded-xl space-y-2.5 text-xs"
@@ -491,44 +567,7 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
                     </span>
                   </label>
 
-                  {(readiness.blockingIssues.length > 0 || readiness.advisoryWarnings.length > 0) && (
-                    <div
-                      className="p-2.5 rounded-lg border space-y-1.5 text-[0.6875rem]"
-                      style={{
-                        backgroundColor: readiness.blockingIssues.length > 0 ? colors.redLight : colors.surface,
-                        borderColor: readiness.blockingIssues.length > 0 ? colors.red : colors.amber,
-                        color: colors.ink,
-                      }}
-                    >
-                      <div className="flex items-center gap-1.5 font-bold" style={{ color: readiness.blockingIssues.length > 0 ? colors.red : colors.amber }}>
-                        <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />
-                        <span>Web Alert Readiness</span>
-                      </div>
-                      {readiness.blockingIssues.map((msg, i) => (
-                        <div key={`blk-${i}`} className="font-medium" style={{ color: colors.inkBold }}>
-                          • {msg}
-                        </div>
-                      ))}
-                      {readiness.advisoryWarnings.map((msg, i) => (
-                        <div key={`adv-${i}`} style={{ color: colors.muted }}>
-                          • {msg}
-                        </div>
-                      ))}
-                      {readiness.notificationsSupported && readiness.notificationPermission === 'default' && (
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            await requestBrowserNotificationPermission();
-                            setReadiness(inspectWebAlertReadiness());
-                          }}
-                          className="mt-1 px-2.5 py-1.5 rounded-lg font-bold border"
-                          style={{ backgroundColor: colors.surface, borderColor: colors.teal, color: colors.tealDark }}
-                        >
-                          Allow Browser Alerts
-                        </button>
-                      )}
-                    </div>
-                  )}
+                  {/* [DEPRECATED 2026-12-02] Reason: Web Alert Readiness banner promoted to top of ExamCountdownsModal body so permission/platform status is always visible. Restore if: readiness display should be scoped inside alertEnabled only. */}
 
                   <button
                     type="button"

@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -81,6 +82,7 @@ import com.example.ui.ExamTimerMode
 import com.example.ui.components.RouteScrollMemoryStore
 import com.example.ui.components.rememberRouteLazyListState
 import com.example.ui.theme.ExamTheme
+import com.example.ui.theme.contrastOn
 import com.example.util.AnswerKeyMatcher
 import com.example.util.ExamNumberGenerator
 import kotlinx.coroutines.flow.StateFlow
@@ -121,6 +123,7 @@ internal fun ExamStartOverviewView(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val totalQuestions = paper.questions.size
     val hasUnfinishedSession = answers.isNotEmpty()
     val overviewListState = rememberRouteLazyListState(
@@ -128,17 +131,25 @@ internal fun ExamStartOverviewView(
         routeKey = "student:overview:${paper.id}"
     )
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
+        val isCompactLandscape = maxHeight < 520.dp && maxWidth > maxHeight
+        val isExpandedTablet = maxWidth >= 840.dp
+        val outerHPadding = when {
+            isExpandedTablet -> tokens.spacingLg
+            isCompactLandscape -> tokens.spacingMd
+            else -> tokens.spacingMd
+        }
+
         LazyColumn(
             state = overviewListState,
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 860.dp)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .widthIn(max = if (isExpandedTablet) 960.dp else 860.dp)
+                .padding(horizontal = outerHPadding),
+            verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
         ) {
             item { Spacer(modifier = Modifier.height(4.dp)) }
 
@@ -146,12 +157,12 @@ internal fun ExamStartOverviewView(
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(tokens.cardRadius),
                     colors = CardDefaults.cardColors(containerColor = colors.surface),
-                    border = BorderStroke(1.dp, colors.border),
-                    elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else 1.dp)
+                    border = BorderStroke(tokens.cardBorderWidth.coerceAtLeast(0.8.dp), colors.border),
+                    elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else tokens.cardElevation)
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
+                    Column(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -172,14 +183,20 @@ internal fun ExamStartOverviewView(
 
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 val cttTint = if (colors.isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
-                                TextButton(onClick = onOpenPsychometrics) {
+                                TextButton(
+                                    onClick = onOpenPsychometrics,
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
                                     Icon(Icons.Default.Assessment, contentDescription = null, modifier = Modifier.size(16.dp), tint = cttTint)
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text("Item CTT", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = cttTint)
                                 }
                                 if (attempts.isNotEmpty()) {
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    TextButton(onClick = onOpenHistory) {
+                                    TextButton(
+                                        onClick = onOpenHistory,
+                                        modifier = Modifier.heightIn(min = 48.dp)
+                                    ) {
                                         Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text("History (${attempts.size})", fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -215,11 +232,11 @@ internal fun ExamStartOverviewView(
                         .fillMaxWidth()
                         .clickable { onOpenAnalytics() }
                         .testTag("today_timer_overview_card"),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(tokens.cardRadius),
                     colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant),
-                    border = BorderStroke(1.2.dp, colors.teal.copy(alpha = 0.6f))
+                    border = BorderStroke(tokens.cardBorderWidth.coerceAtLeast(1.dp), colors.teal.copy(alpha = 0.6f))
                 ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
+                    Column(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1085,12 +1102,12 @@ internal fun ExamStartOverviewView(
                                 .heightIn(min = 52.dp)
                                 .testTag("start_test_button"),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = colors.navyBanner,
-                                contentColor = colors.navyBannerText
+                                contentColor = contrastOn(colors.navyBanner, darkContent = colors.inkBold, lightContent = Color.White)
                             ),
-                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp)
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = tokens.cardElevation)
                         ) {
                             Row(
                                 modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -1171,14 +1188,15 @@ internal fun MetricCard(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     Card(
         modifier = modifier,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(tokens.controlRadius),
         colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(1.dp, colors.border)
+        border = BorderStroke(tokens.cardBorderWidth.coerceAtLeast(0.8.dp), colors.border)
     ) {
         Column(
-            modifier = Modifier.padding(8.dp),
+            modifier = Modifier.padding(horizontal = tokens.spacingSm, vertical = tokens.spacingSm),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))

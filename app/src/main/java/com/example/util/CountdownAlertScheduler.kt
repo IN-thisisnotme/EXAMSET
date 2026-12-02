@@ -35,6 +35,20 @@ enum class CountdownAlertStage {
     SNOOZE
 }
 
+enum class CountdownScheduleOutcome {
+    EXACT,
+    INEXACT_FALLBACK,
+    ALERTS_DISABLED,
+    INVALID_OR_PAST,
+    BLOCKED_BY_PERMISSION
+}
+
+data class CountdownScheduleResult(
+    val outcome: CountdownScheduleOutcome,
+    val scheduledCount: Int,
+    val summaryMessage: String
+)
+
 data class CountdownAlertReadiness(
     val postNotificationsGranted: Boolean,
     val systemNotificationsEnabled: Boolean,
@@ -216,34 +230,48 @@ object CountdownAlertScheduler {
         target: ExamCountdownTarget,
         nowMillis: Long = System.currentTimeMillis(),
         firedKeys: Set<String> = ExamSetPreferences(context.applicationContext ?: context).getFiredCountdownAlertKeys()
-    ) {
+    ): CountdownScheduleResult {
         val appCtx = context.applicationContext ?: context
         cancelForCountdown(appCtx, target.id)
-        if (!target.alertEnabled) return
+        if (!target.alertEnabled) {
+            return CountdownScheduleResult(
+                outcome = CountdownScheduleOutcome.ALERTS_DISABLED,
+                scheduledCount = 0,
+                summaryMessage = "Alerts disabled for ${target.title}"
+            )
+        }
 
-        val targetMillis = target.resolvedTargetMillis() ?: return
+        val targetMillis = target.resolvedTargetMillis() ?: return CountdownScheduleResult(
+            outcome = CountdownScheduleOutcome.INVALID_OR_PAST,
+            scheduledCount = 0,
+            summaryMessage = "Invalid target schedule for ${target.title}"
+        )
         val leadMins = target.alertLeadMinutes.coerceIn(
             ExamCountdownTarget.MIN_ALERT_LEAD_MINUTES,
             ExamCountdownTarget.MAX_ALERT_LEAD_MINUTES
         )
         val earlyTriggerMillis = targetMillis - leadMins * 60_000L
+        val readiness = inspectReadiness(appCtx)
+        val outcomes = mutableListOf<CountdownScheduleOutcome>()
 
         if (earlyTriggerMillis > nowMillis) {
             val earlyKey = buildAlertKey(target.id, CountdownAlertStage.EARLY, earlyTriggerMillis)
             if (earlyKey !in firedKeys) {
-                scheduleSingleAlarm(
-                    context = appCtx,
-                    requestCode = requestCodeFor(target.id, CountdownAlertStage.EARLY),
-                    triggerAtMillis = earlyTriggerMillis,
-                    countdownId = target.id,
-                    title = target.title,
-                    customMessage = target.alertMessage,
-                    stage = CountdownAlertStage.EARLY,
-                    leadMinutes = leadMins,
-                    targetUtcMillis = targetMillis,
-                    vibrate = target.vibrateOnAlert,
-                    sound = target.alertSoundEnabled,
-                    alertKey = earlyKey
+                outcomes.add(
+                    scheduleSingleAlarm(
+                        context = appCtx,
+                        requestCode = requestCodeFor(target.id, CountdownAlertStage.EARLY),
+                        triggerAtMillis = earlyTriggerMillis,
+                        countdownId = target.id,
+                        title = target.title,
+                        customMessage = target.alertMessage,
+                        stage = CountdownAlertStage.EARLY,
+                        leadMinutes = leadMins,
+                        targetUtcMillis = targetMillis,
+                        vibrate = target.vibrateOnAlert,
+                        sound = target.alertSoundEnabled,
+                        alertKey = earlyKey
+                    )
                 )
             }
         }
@@ -251,22 +279,55 @@ object CountdownAlertScheduler {
         if (target.alertAtZero && targetMillis > nowMillis) {
             val zeroKey = buildAlertKey(target.id, CountdownAlertStage.ZERO, targetMillis)
             if (zeroKey !in firedKeys) {
-                scheduleSingleAlarm(
-                    context = appCtx,
-                    requestCode = requestCodeFor(target.id, CountdownAlertStage.ZERO),
-                    triggerAtMillis = targetMillis,
-                    countdownId = target.id,
-                    title = target.title,
-                    customMessage = target.alertMessage,
-                    stage = CountdownAlertStage.ZERO,
-                    leadMinutes = leadMins,
-                    targetUtcMillis = targetMillis,
-                    vibrate = target.vibrateOnAlert,
-                    sound = target.alertSoundEnabled,
-                    alertKey = zeroKey
+                outcomes.add(
+                    scheduleSingleAlarm(
+                        context = appCtx,
+                        requestCode = requestCodeFor(target.id, CountdownAlertStage.ZERO),
+                        triggerAtMillis = targetMillis,
+                        countdownId = target.id,
+                        title = target.title,
+                        customMessage = target.alertMessage,
+                        stage = CountdownAlertStage.ZERO,
+                        leadMinutes = leadMins,
+                        targetUtcMillis = targetMillis,
+                        vibrate = target.vibrateOnAlert,
+                        sound = target.alertSoundEnabled,
+                        alertKey = zeroKey
+                    )
                 )
             }
         }
+
+        if (outcomes.isEmpty()) {
+            return CountdownScheduleResult(
+                outcome = CountdownScheduleOutcome.INVALID_OR_PAST,
+                scheduledCount = 0,
+                summaryMessage = "No upcoming alert windows remain for ${target.title}"
+            )
+        }
+
+        val finalOutcome = when {
+            !readiness.isReadyForAlerts -> CountdownScheduleOutcome.BLOCKED_BY_PERMISSION
+            outcomes.any { it == CountdownScheduleOutcome.INEXACT_FALLBACK } -> CountdownScheduleOutcome.INEXACT_FALLBACK
+            else -> CountdownScheduleOutcome.EXACT
+        }
+        val msg = when (finalOutcome) {
+            CountdownScheduleOutcome.EXACT ->
+                "Exact timing active for ${target.title} (${outcomes.size} alert${if (outcomes.size == 1) "" else "s"})"
+            CountdownScheduleOutcome.INEXACT_FALLBACK ->
+                "Inexact fallback scheduled — enable Exact Alarms to prevent Doze delays"
+            CountdownScheduleOutcome.BLOCKED_BY_PERMISSION ->
+                readiness.blockingIssues.firstOrNull() ?: "Notifications are blocked in Android Settings"
+            CountdownScheduleOutcome.ALERTS_DISABLED ->
+                "Alerts disabled"
+            CountdownScheduleOutcome.INVALID_OR_PAST ->
+                "No upcoming alert windows remain"
+        }
+        return CountdownScheduleResult(
+            outcome = finalOutcome,
+            scheduledCount = outcomes.size,
+            summaryMessage = msg
+        )
     }
 
     fun scheduleSnoozeAlert(
@@ -331,8 +392,9 @@ object CountdownAlertScheduler {
         vibrate: Boolean,
         sound: Boolean,
         alertKey: String
-    ) {
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+    ): CountdownScheduleOutcome {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
+            ?: return CountdownScheduleOutcome.BLOCKED_BY_PERMISSION
         val intent = Intent(context, CountdownAlertReceiver::class.java).apply {
             action = ACTION_TRIGGER_COUNTDOWN_ALERT
             putExtra(EXTRA_COUNTDOWN_ID, countdownId)
@@ -361,13 +423,19 @@ object CountdownAlertScheduler {
         if (canExact) {
             try {
                 alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
-                return
+                return CountdownScheduleOutcome.EXACT
             } catch (_: SecurityException) {
                 // Fall back to inexact Doze-safe alarm below
             }
         }
-        runCatching {
+        val inexactScheduled = runCatching {
             alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+            true
+        }.getOrDefault(false)
+        return if (inexactScheduled) {
+            CountdownScheduleOutcome.INEXACT_FALLBACK
+        } else {
+            CountdownScheduleOutcome.BLOCKED_BY_PERMISSION
         }
     }
 

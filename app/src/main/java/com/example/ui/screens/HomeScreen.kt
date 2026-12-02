@@ -1805,6 +1805,11 @@ fun HomeScreen(
                 viewModel.closeStudyPlanner()
                 viewModel.openBrainLab(com.example.model.BrainLabActivity.GUIDED_BREATHING)
             },
+            hasEnabledCountdownAlerts = examCountdowns.any { it.alertEnabled },
+            onOpenCountdowns = {
+                viewModel.closeStudyPlanner()
+                showCountdownsDialog = true
+            },
             scrollMemory = viewModel.routeScrollMemory
         )
     }

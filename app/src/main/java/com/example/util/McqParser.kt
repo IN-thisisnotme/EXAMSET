@@ -664,7 +664,11 @@ object McqParser {
             PHASE_2_EXP_REGEX.containsMatchIn(l) ||
             COMBINED_HEADING_REGEX.containsMatchIn(l)
         } ?: false
-        val expSliceStart = if (isExpHeading) (explanationStart!! + 1) else (explanationStart ?: 0)
+        val expSliceStart = when {
+            explanationStart == null -> 0
+            isExpHeading -> explanationStart + 1
+            else -> explanationStart
+        }
 
         val (answerText, explanationText) = if (answerStart != null && explanationStart != null) {
             if (answerStart == explanationStart) {

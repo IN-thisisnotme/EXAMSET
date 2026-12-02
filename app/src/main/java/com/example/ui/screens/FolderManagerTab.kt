@@ -604,13 +604,14 @@ fun FolderManagerTab(
                 filterSignature = workspaceFilterSig
             )
 
+            val tokens = ExamTheme.tokens
             LazyColumn(
                 state = workspaceListState,
                 modifier = workspaceModifier
                     .fillMaxSize()
-                    .padding(horizontal = if (columnsCount > 1) 20.dp else 16.dp),
-                contentPadding = PaddingValues(top = if (compactHeight) 2.dp else 6.dp, bottom = 108.dp),
-                verticalArrangement = Arrangement.spacedBy(if (compactHeight) 10.dp else 14.dp)
+                    .padding(horizontal = if (columnsCount > 1) tokens.spacingLg else tokens.cardPaddingHorizontal),
+                contentPadding = PaddingValues(top = if (compactHeight) 2.dp else tokens.spacingXs, bottom = 108.dp),
+                verticalArrangement = Arrangement.spacedBy(if (compactHeight) tokens.spacingSm else tokens.spacingMd)
             ) {
                 if (!compactHeight) {
                     item(key = "top_spacer") { Spacer(modifier = Modifier.height(2.dp)) }
@@ -621,14 +622,18 @@ fun FolderManagerTab(
                     if (activeFolderId == "all") {
                         // Root Examination Library Header
                         Card(
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(tokens.cardRadius),
                             colors = CardDefaults.cardColors(containerColor = colors.surface),
-                            border = BorderStroke(0.8.dp, colors.border)
+                            elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else tokens.cardElevation),
+                            border = BorderStroke(tokens.cardBorderWidth, colors.border)
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(if (compactHeight) 12.dp else 14.dp)
+                                    .padding(
+                                        horizontal = tokens.cardPaddingHorizontal,
+                                        vertical = if (compactHeight) tokens.spacingSm else tokens.cardPaddingVertical
+                                    )
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -749,10 +754,10 @@ fun FolderManagerTab(
                                                 isSelectionMode = !isSelectionMode
                                                 if (!isSelectionMode) selectedPaperIds = emptySet()
                                             },
-                                            shape = RoundedCornerShape(8.dp),
+                                            shape = RoundedCornerShape(tokens.controlRadius),
                                             colors = ButtonDefaults.buttonColors(
                                                 containerColor = if (isSelectionMode) colors.teal else colors.surfaceVariant,
-                                                contentColor = if (isSelectionMode) Color.White else colors.inkBold
+                                                contentColor = if (isSelectionMode) com.example.ui.theme.contrastOn(colors.teal) else colors.inkBold
                                             ),
                                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                                             modifier = Modifier
@@ -782,7 +787,7 @@ fun FolderManagerTab(
                                             newFolderName = ""
                                             showNewFolderDialog = true
                                         },
-                                        shape = RoundedCornerShape(8.dp),
+                                        shape = RoundedCornerShape(tokens.controlRadius),
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = colors.primaryButtonBg,
                                             contentColor = colors.primaryButtonText
@@ -814,14 +819,18 @@ fun FolderManagerTab(
                         val folderNotesCount = libraryIndex.folderNotesCounts[activeFolderId] ?: folderNotes.size
 
                         Card(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(tokens.cardRadius),
                             colors = CardDefaults.cardColors(containerColor = colors.surface),
-                            border = BorderStroke(0.8.dp, colors.border)
+                            elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else tokens.cardElevation),
+                            border = BorderStroke(tokens.cardBorderWidth, colors.border)
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(if (compactHeight) 12.dp else 14.dp)
+                                    .padding(
+                                        horizontal = tokens.cardPaddingHorizontal,
+                                        vertical = if (compactHeight) tokens.spacingSm else tokens.cardPaddingVertical
+                                    )
                             ) {
                                 // Row 1: Back Navigation + Folder Name & Emblem Badge
                                 Row(
@@ -1431,9 +1440,10 @@ fun FolderManagerTab(
                     color = newFolderColor,
                     parentId = parentFolderForNew?.id
                 )
-                if (created != null && paperToAssignFolder != null) {
+                val pendingPaper = paperToAssignFolder
+                if (created != null && pendingPaper != null) {
                     val fullPath = viewModel.getFullFolderPath(created.id)
-                    viewModel.assignPaperToFolder(paperToAssignFolder!!, created.id, fullPath)
+                    viewModel.assignPaperToFolder(pendingPaper, created.id, fullPath)
                     paperToAssignFolder = null
                 }
                 newFolderName = ""

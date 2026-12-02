@@ -69,6 +69,7 @@ internal fun FolderSidebarTreePane(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     var treeQuery by rememberSaveable { mutableStateOf("") }
     val allNodes = remember(folders) { flattenFolderHierarchy(folders) }
     val visibleNodes = remember(allNodes, treeQuery) {
@@ -151,7 +152,7 @@ internal fun FolderSidebarTreePane(
                         }
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
@@ -170,7 +171,7 @@ internal fun FolderSidebarTreePane(
                     item(key = "sidebar_all") {
                         val isSelected = activeFolderId == "all"
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(tokens.cardRadius),
                             color = if (isSelected) colors.tealLight else Color.Transparent,
                             border = if (isSelected) BorderStroke(1.dp, colors.teal.copy(alpha = 0.5f)) else null,
                             modifier = Modifier
@@ -222,7 +223,7 @@ internal fun FolderSidebarTreePane(
                     val totalSets = libraryIndex.folderTotalCounts[node.folder.id] ?: 0
                     val indent = (node.depth.coerceAtMost(4) * 14).dp
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(tokens.cardRadius),
                         color = if (isSelected) colors.tealLight else Color.Transparent,
                         border = if (isSelected) BorderStroke(1.dp, colors.teal.copy(alpha = 0.5f)) else null,
                         modifier = Modifier
@@ -272,7 +273,7 @@ internal fun FolderSidebarTreePane(
                             }
                             IconButton(
                                 onClick = { onCreateFolder(node.folder) },
-                                modifier = Modifier.size(40.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Add,
@@ -300,10 +301,11 @@ internal fun SegregationGroupHeader(
     color: Color
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     Surface(
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(tokens.controlRadius),
         color = color.copy(alpha = 0.08f),
-        border = BorderStroke(0.6.dp, color.copy(alpha = 0.3f)),
+        border = BorderStroke(tokens.cardBorderWidth, color.copy(alpha = 0.3f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(

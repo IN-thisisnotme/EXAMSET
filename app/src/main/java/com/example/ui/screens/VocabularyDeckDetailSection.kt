@@ -112,6 +112,7 @@ internal fun VocabularyDeckDetailView(
     routeKey: String = "vocab:deck:${deck.id}"
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val activeSpeaker = ttsSpeaker ?: rememberVocabularyTtsSpeaker()
     val nowMillis = TrustedTimeManager.getTrustedTimeMillis()
     var studyModeTab by rememberSaveable(deck.id, initialStudyModeTab) { mutableIntStateOf(initialStudyModeTab) } // 0 = A-Z List, 1 = SM-2 Active Recall
@@ -251,8 +252,8 @@ internal fun VocabularyDeckDetailView(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
-                        .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(start = tokens.spacingMd, end = tokens.spacingMd, bottom = tokens.spacingSm),
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs)
                 ) {
                     listOf(
                         Triple(0, "A–Z Word List", Icons.Default.SortByAlpha),
@@ -261,9 +262,9 @@ internal fun VocabularyDeckDetailView(
                         val selected = studyModeTab == idx
                         Surface(
                             onClick = { studyModeTab = idx },
-                            shape = RoundedCornerShape(9.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             color = if (selected) colors.tealLight else colors.surfaceVariant.copy(alpha = 0.5f),
-                            border = BorderStroke(if (selected) 1.2.dp else 0.7.dp, if (selected) colors.teal else colors.border),
+                            border = BorderStroke(if (selected) 1.2.dp else tokens.cardBorderWidth.coerceAtLeast(0.7.dp), if (selected) colors.teal else colors.border),
                             modifier = Modifier
                                 .widthIn(min = 164.dp)
                                 .heightIn(min = 48.dp)

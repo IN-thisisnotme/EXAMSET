@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -89,6 +91,7 @@ import com.example.ui.components.StructuredQuestionContent
 import com.example.ui.components.BatchImportDialog
 import com.example.ui.components.rememberRouteLazyListState
 import com.example.ui.theme.ExamTheme
+import com.example.ui.theme.contrastOn
 import com.example.util.CameraCaptureHelper
 import com.example.util.FeatureToggles
 import com.example.util.HandwrittenNotesExtractor
@@ -117,6 +120,7 @@ fun CreatorTab(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val context = LocalContext.current
 
     val currentPaper by viewModel.currentPaper.collectAsStateWithLifecycle()
@@ -169,24 +173,39 @@ fun CreatorTab(
         routeKey = "tab:creator:${paper?.id ?: "none"}"
     )
 
-    LazyColumn(
-        state = creatorListState,
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .imePadding()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .imePadding(),
+        contentAlignment = Alignment.TopCenter
     ) {
-        item { Spacer(modifier = Modifier.height(4.dp)) }
+        val isExpandedTablet = maxWidth >= 840.dp
+        val maxContentWidth = if (isExpandedTablet) 960.dp else 860.dp
+
+    LazyColumn(
+        state = creatorListState,
+        modifier = Modifier
+            .fillMaxSize()
+            .widthIn(max = maxContentWidth)
+            .padding(horizontal = tokens.spacingMd),
+        verticalArrangement = Arrangement.spacedBy(tokens.spacingMd)
+    ) {
+        item { Spacer(modifier = Modifier.height(tokens.spacingXs)) }
 
         // 1. Top Active Set Overview & Quick Action Card
         item {
             Card(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(tokens.cardRadius),
                 colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(0.8.dp, colors.border)
+                border = BorderStroke(tokens.cardBorderWidth, colors.border),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardElevation)
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
+                Column(
+                    modifier = Modifier.padding(
+                        horizontal = tokens.cardPaddingHorizontal,
+                        vertical = tokens.cardPaddingVertical
+                    )
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
@@ -309,77 +328,79 @@ fun CreatorTab(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                             ) {
+                                val scanBg = Color(0xFFBE185D)
+                                val scanFg = contrastOn(scanBg)
                                 Button(
                                     onClick = onScanOmr,
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = RoundedCornerShape(tokens.controlRadius),
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color(0xFFBE185D),
-                                        contentColor = Color.White
+                                        containerColor = scanBg,
+                                        contentColor = scanFg
                                     ),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                     modifier = Modifier
-                                        .heightIn(min = 38.dp)
+                                        .heightIn(min = 48.dp)
                                         .testTag("scan_omr_quick_button")
                                 ) {
-                                    Icon(Icons.Default.DocumentScanner, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color.White)
+                                    Icon(Icons.Default.DocumentScanner, contentDescription = null, modifier = Modifier.size(16.dp), tint = scanFg)
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Scan OMR", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, softWrap = false)
+                                    Text("Scan OMR", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = scanFg, maxLines = 1, softWrap = false)
                                 }
 
                                 val masterBtnBg = if (FeatureToggles.ENABLE_CAMERA_NOTES_SCANNER) colors.navyBanner else colors.primaryButtonBg
-                                val masterBtnFg = if (FeatureToggles.ENABLE_CAMERA_NOTES_SCANNER) colors.navyBannerText else colors.primaryButtonText
+                                val masterBtnFg = contrastOn(masterBtnBg)
                                 Button(
                                     onClick = onNavigateToMaster,
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = RoundedCornerShape(tokens.controlRadius),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = masterBtnBg,
                                         contentColor = masterBtnFg
                                     ),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
-                                    modifier = Modifier.heightIn(min = 40.dp)
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
-                                    Icon(Icons.AutoMirrored.Filled.Assignment, contentDescription = null, modifier = Modifier.size(15.dp), tint = masterBtnFg)
+                                    Icon(Icons.AutoMirrored.Filled.Assignment, contentDescription = null, modifier = Modifier.size(16.dp), tint = masterBtnFg)
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text("Master View", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false, color = masterBtnFg)
                                 }
 
                                 OutlinedButton(
                                     onClick = onNavigateToTests,
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = RoundedCornerShape(tokens.controlRadius),
                                     colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.inkBold),
                                     border = BorderStroke(1.dp, colors.border),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
-                                    modifier = Modifier.heightIn(min = 38.dp)
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
-                                    Icon(Icons.Default.School, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.teal)
+                                    Icon(Icons.Default.School, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.teal)
                                     Spacer(modifier = Modifier.width(5.dp))
                                     Text("Practice Test", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                                 }
 
                                 OutlinedButton(
                                     onClick = onNavigateToPrint,
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = RoundedCornerShape(tokens.controlRadius),
                                     colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.inkBold),
                                     border = BorderStroke(1.dp, colors.border),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
-                                    modifier = Modifier.heightIn(min = 38.dp)
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
-                                    Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.ink)
+                                    Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.ink)
                                     Spacer(modifier = Modifier.width(5.dp))
                                     Text("Print & OMR", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                                 }
 
                                 OutlinedButton(
                                     onClick = onEditMetadata,
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = RoundedCornerShape(tokens.controlRadius),
                                     colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.inkBold),
                                     border = BorderStroke(1.dp, colors.border),
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
-                                    modifier = Modifier.heightIn(min = 38.dp)
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                    modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
-                                    Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(14.dp), tint = colors.inkMuted)
+                                    Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.inkMuted)
                                     Spacer(modifier = Modifier.width(5.dp))
                                     Text("Edit Info", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                                 }
@@ -394,11 +415,17 @@ fun CreatorTab(
         if (FeatureToggles.ENABLE_CAMERA_NOTES_SCANNER) {
             item {
                 Card(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(tokens.cardRadius),
                     colors = CardDefaults.cardColors(containerColor = colors.surface),
-                    border = BorderStroke(1.dp, colors.teal.copy(alpha = 0.4f))
+                    border = BorderStroke(1.dp, colors.teal.copy(alpha = 0.4f)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardElevation)
                 ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
+                    Column(
+                        modifier = Modifier.padding(
+                            horizontal = tokens.cardPaddingHorizontal,
+                            vertical = tokens.cardPaddingVertical
+                        )
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
@@ -478,15 +505,15 @@ fun CreatorTab(
                                     Toast.makeText(context, "Unable to access camera storage.", Toast.LENGTH_SHORT).show()
                                 }
                             },
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = colors.primaryButtonBg,
-                                contentColor = colors.primaryButtonText
+                                contentColor = contrastOn(colors.primaryButtonBg)
                             ),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 40.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("capture_notes_scan_button")
                         ) {
                             if (isOcrScanning) {
@@ -799,17 +826,23 @@ fun CreatorTab(
         // 4. Safe Backup & Batch Hub (Import & Export with Zero Overwrite Risk)
         item {
             Card(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(tokens.cardRadius),
                 colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(0.8.dp, colors.border)
+                border = BorderStroke(tokens.cardBorderWidth, colors.border),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardElevation)
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(
+                    modifier = Modifier.padding(
+                        horizontal = tokens.cardPaddingHorizontal,
+                        vertical = tokens.cardPaddingVertical
+                    )
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             color = colors.teal.copy(alpha = 0.12f),
                             modifier = Modifier.size(36.dp)
                         ) {
@@ -844,25 +877,26 @@ fun CreatorTab(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        val importBtnFg = contrastOn(colors.primaryButtonBg)
                         // 1. Batch Import Files
                         Button(
                             onClick = {
                                 batchFilePicker.launch(arrayOf("application/json", "text/plain", "*/*"))
                             },
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = colors.primaryButtonBg,
-                                contentColor = colors.primaryButtonText
+                                contentColor = importBtnFg
                             ),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                            modifier = Modifier.heightIn(min = 36.dp)
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
-                            Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.primaryButtonText)
+                            Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(16.dp), tint = importBtnFg)
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Import Files", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, color = colors.primaryButtonText)
+                            Text("Import Files", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, color = importBtnFg)
                         }
 
                         // 2. Export Current Paper
@@ -878,11 +912,11 @@ fun CreatorTab(
                                     Toast.makeText(context, "No active paper to export.", Toast.LENGTH_SHORT).show()
                                 }
                             },
-                            shape = RoundedCornerShape(8.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                            modifier = Modifier.heightIn(min = 36.dp)
+                            shape = RoundedCornerShape(tokens.controlRadius),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(14.dp), tint = colors.ink)
+                            Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.ink)
                             Spacer(modifier = Modifier.width(5.dp))
                             Text("Export Paper", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.ink, maxLines = 1)
                         }
@@ -896,11 +930,11 @@ fun CreatorTab(
                                     Toast.makeText(context, "No saved papers to export.", Toast.LENGTH_SHORT).show()
                                 }
                             },
-                            shape = RoundedCornerShape(8.dp),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                            modifier = Modifier.heightIn(min = 40.dp)
+                            shape = RoundedCornerShape(tokens.controlRadius),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
-                            Icon(Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(14.dp), tint = colors.green)
+                            Icon(Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.green)
                             Spacer(modifier = Modifier.width(5.dp))
                             Text("Export All (${savedPapers.size})", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.green, maxLines = 1)
                         }
@@ -1187,6 +1221,7 @@ fun CreatorTab(
 
         item { Spacer(modifier = Modifier.height(24.dp)) }
     }
+    }
 
     if (showBatchImportDialog) {
         BatchImportDialog(
@@ -1211,8 +1246,8 @@ fun CreatorTab(
         )
     }
 
-    if (FeatureToggles.ENABLE_CAMERA_NOTES_SCANNER && showScanResultDialog && scanResult != null) {
-        val result = scanResult!!
+    val result = scanResult
+    if (FeatureToggles.ENABLE_CAMERA_NOTES_SCANNER && showScanResultDialog && result != null) {
         val parsedQuestions = result.parseResult?.paper?.questions ?: emptyList()
         AlertDialog(
             onDismissRequest = { showScanResultDialog = false },

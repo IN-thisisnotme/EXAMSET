@@ -631,8 +631,7 @@ fun CorsiSpanDrillView(
                                 Box(contentAlignment = Alignment.Center) {
                                     val label = when {
                                         tapOrder >= 0 -> "${tapOrder + 1}"
-                                        puzzle?.alphanumericLabels?.isNotEmpty() == true -> puzzle!!.alphanumericLabels.getOrElse(idx) { "" }
-                                        else -> ""
+                                        else -> puzzle?.alphanumericLabels?.getOrElse(idx) { "" }.orEmpty()
                                     }
                                     if (label.isNotEmpty()) {
                                         Text(
@@ -741,8 +740,8 @@ fun StroopRuleSwitchView(
             }
         }
 
-        if (isRunning && currentTrial != null) {
-            val t = currentTrial!!
+        val t = currentTrial
+        if (isRunning && t != null) {
             LinearProgressIndicator(
                 progress = { (trialIndex + 1).toFloat() / totalTrials },
                 color = colors.teal,

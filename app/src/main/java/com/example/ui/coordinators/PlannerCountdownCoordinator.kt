@@ -22,6 +22,7 @@ import com.example.model.TodoPriority
 import com.example.model.VocabularyDeck
 import com.example.ui.LibraryIndexState
 import com.example.util.CountdownAlertScheduler
+import com.example.util.CountdownScheduleOutcome
 import com.example.util.FocusPomodoroController
 import com.example.util.InAppCountdownAlert
 import com.example.util.PomodoroUiState
@@ -451,13 +452,17 @@ class PlannerCountdownCoordinator(
         _examCountdowns.value = list
         appPreferences.saveExamCountdowns(list)
         appPreferences.clearFiredCountdownAlertsForId(savedTarget.id)
-        CountdownAlertScheduler.scheduleForCountdown(application, savedTarget, now)
+        val scheduleResult = CountdownAlertScheduler.scheduleForCountdown(application, savedTarget, now)
         _countdownNowMillis.value = TrustedTimeManager.getTrustedTimeMillis()
         onStatusMessage(
-            if (savedTarget.alertEnabled) {
-                "Saved countdown: $cleanTitle (alerts ${savedTarget.formattedLeadSummary()} before)"
-            } else {
-                "Saved exam countdown: $cleanTitle"
+            when {
+                !savedTarget.alertEnabled -> "Saved exam countdown: $cleanTitle"
+                scheduleResult.outcome == CountdownScheduleOutcome.BLOCKED_BY_PERMISSION ->
+                    "Saved '$cleanTitle' — allow Notifications in Settings so alerts can fire"
+                scheduleResult.outcome == CountdownScheduleOutcome.INEXACT_FALLBACK ->
+                    "Saved '$cleanTitle' (inexact timing — allow Exact Alarms to avoid Doze delays)"
+                else ->
+                    "Saved countdown: $cleanTitle (exact alert ${savedTarget.formattedLeadSummary()} before)"
             }
         )
         return true

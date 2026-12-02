@@ -584,7 +584,7 @@ object BatchExamImporter {
         val validCount = items.count { it.status == BatchItemStatus.VALID }
         val warningCount = items.count { it.status == BatchItemStatus.WARNING }
         val invalidCount = items.count { it.status == BatchItemStatus.INVALID }
-        val totalQuestions = items.filter { it.paper != null }.sumOf { it.paper!!.questions.size }
+        val totalQuestions = items.sumOf { it.paper?.questions?.size ?: 0 }
 
         return BatchValidationSummary(
             totalFiles = totalFiles,

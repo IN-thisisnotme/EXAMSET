@@ -31,20 +31,24 @@ fun QuestionCard(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
 
     if (isCardBoxed) {
         Card(
             modifier = modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(tokens.cardRadius),
             colors = CardDefaults.cardColors(containerColor = colors.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else 1.dp),
-            border = BorderStroke(0.8.dp, colors.border)
+            elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else tokens.cardElevation),
+            border = BorderStroke(tokens.cardBorderWidth, colors.border)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(
+                        horizontal = tokens.cardPaddingHorizontal,
+                        vertical = tokens.cardPaddingVertical
+                    ),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingMd)
             ) {
                 StructuredQuestionContent(
                     question = question,

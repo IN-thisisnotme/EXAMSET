@@ -122,6 +122,8 @@ const ExamSetWorkspace: React.FC = () => {
     fontScaleMode,
     setFontScaleMode,
     colors,
+    tokens,
+    appearance,
   } = useTheme();
   const [activeTab, setActiveTab] = useState<ActiveTab>('creator');
   const [tabHistory, setTabHistory] = useState<ActiveTab[]>([]);
@@ -1239,7 +1241,15 @@ const ExamSetWorkspace: React.FC = () => {
         onToggleMobileMenu={() => setMobileMenuOpen((o) => !o)}
       />
 
-      <div className="flex-1 max-w-[1600px] w-full mx-auto flex gap-4 lg:gap-5 px-2.5 sm:px-5 lg:px-6 pt-3 sm:pt-5 pb-24 md:pb-6">
+      <div
+        className={`flex-1 max-w-[1600px] w-full mx-auto flex gap-4 lg:gap-5 px-2.5 sm:px-5 lg:px-6 pt-3 sm:pt-5 ${
+          appearance.navigationLayout === 'BOTTOM_BAR'
+            ? 'pb-24'
+            : appearance.navigationLayout === 'NAVIGATION_RAIL'
+            ? 'pb-6'
+            : 'pb-24 md:pb-6'
+        }`}
+      >
         <DesktopNavigationRail
           activeTab={activeTab}
           navItems={navItems}
@@ -1249,8 +1259,17 @@ const ExamSetWorkspace: React.FC = () => {
 
         <main className="flex-1 min-w-0">
           <section
-            className="rounded-2xl border p-3.5 sm:p-5 lg:p-6 min-h-[calc(100dvh-10rem)] transition-colors"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border, boxShadow: colors.cardShadow }}
+            className="min-h-[calc(100dvh-10rem)] transition-colors"
+            style={{
+              backgroundColor:
+                tokens.cardStyle === 'TONAL' ? colors.surfaceVariant : colors.surface,
+              borderColor: colors.border,
+              borderStyle: 'solid',
+              borderWidth: `${tokens.cardBorderWidthPx}px`,
+              borderRadius: `${tokens.cardRadiusPx}px`,
+              padding: `${tokens.cardPaddingYPx}px ${tokens.cardPaddingXPx}px`,
+              boxShadow: tokens.cardElevationLevel > 0 ? colors.cardShadow : 'none',
+            }}
           >
             <Suspense
               fallback={
@@ -1542,12 +1561,14 @@ const ExamSetWorkspace: React.FC = () => {
         onToggleMobileMenu={() => setMobileMenuOpen((o) => !o)}
       />
 
-      <footer
-        className="hidden md:block border-t py-3 px-4 text-center text-xs"
-        style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.muted }}
-      >
-        ExamSet Suite • A4 OMR • SM-2 &amp; Dictation • Vocabulary Hub • Study Planner &amp; Focus • Brain Lab • Cloud &amp; Disk Backup Vault
-      </footer>
+      {!tokens.distractionFreeReading && appearance.navigationLayout !== 'BOTTOM_BAR' && (
+        <footer
+          className="hidden md:block border-t py-3 px-4 text-center text-xs"
+          style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.muted }}
+        >
+          ExamSet Suite • A4 OMR • SM-2 &amp; Dictation • Vocabulary Hub • Study Planner &amp; Focus • Brain Lab • Cloud &amp; Disk Backup Vault
+        </footer>
+      )}
 
       <AppModalsHost
         papers={papers}

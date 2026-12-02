@@ -12,6 +12,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -64,6 +66,7 @@ import com.example.ui.MainViewModel
 import com.example.ui.components.RouteScrollMemoryStore
 import com.example.ui.components.rememberRouteLazyListState
 import com.example.ui.theme.ExamTheme
+import com.example.ui.theme.contrastOn
 import kotlinx.coroutines.launch
 
 @Composable
@@ -75,6 +78,7 @@ fun ShareSystemTab(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val currentPaper by viewModel.currentPaper.collectAsStateWithLifecycle()
@@ -181,15 +185,22 @@ fun ShareSystemTab(
         routeKey = "tab:share"
     )
 
+    BoxWithConstraints(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        val maxContentWidth = if (maxWidth >= 840.dp) 960.dp else 860.dp
+
     LazyColumn(
         state = shareListState,
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp),
-        contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .widthIn(max = maxContentWidth)
+            .padding(horizontal = tokens.spacingMd),
+        contentPadding = PaddingValues(top = tokens.spacingXs, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(tokens.spacingMd)
     ) {
-        item { Spacer(modifier = Modifier.height(4.dp)) }
+        item { Spacer(modifier = Modifier.height(tokens.spacingXs)) }
 
         item(key = "backup_vault_center") {
             BackupVaultCenterSection(viewModel = viewModel)
@@ -198,20 +209,21 @@ fun ShareSystemTab(
         // Top Action Header
         item {
             Card(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(tokens.cardRadius),
                 colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(0.8.dp, colors.border)
+                border = BorderStroke(tokens.cardBorderWidth, colors.border),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardElevation)
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
+                        .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             color = Color(0xFF7C3AED).copy(alpha = 0.12f),
                             modifier = Modifier.size(36.dp)
                         ) {
@@ -246,11 +258,17 @@ fun ShareSystemTab(
         // SECTION: EXPORT ALL SAVED QUESTION SETS (BULK BACKUP / SHARE)
         item {
             Card(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(tokens.cardRadius),
                 colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(0.8.dp, colors.border)
+                border = BorderStroke(tokens.cardBorderWidth, colors.border),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardElevation)
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
+                Column(
+                    modifier = Modifier.padding(
+                        horizontal = tokens.cardPaddingHorizontal,
+                        vertical = tokens.cardPaddingVertical
+                    )
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -329,11 +347,11 @@ fun ShareSystemTab(
                                     onClick = {
                                         exportAllTxtLauncher.launch("examset_all_${savedPapers.size}_papers.txt")
                                     },
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = RoundedCornerShape(tokens.controlRadius),
                                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = colors.navyBanner,
-                                        contentColor = colors.navyBannerText
+                                        contentColor = contrastOn(colors.navyBanner)
                                     ),
                                     modifier = Modifier.heightIn(min = 48.dp)
                                 ) {
@@ -387,11 +405,17 @@ fun ShareSystemTab(
         // SECTION: ACTIVE QUESTION PAPER SHARING
         item {
             Card(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(tokens.cardRadius),
                 colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(0.8.dp, colors.border)
+                border = BorderStroke(tokens.cardBorderWidth, colors.border),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardElevation)
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
+                Column(
+                    modifier = Modifier.padding(
+                        horizontal = tokens.cardPaddingHorizontal,
+                        vertical = tokens.cardPaddingVertical
+                    )
+                ) {
                     Text(
                         text = "ACTIVE QUESTION PAPER",
                         fontSize = 11.sp,
@@ -402,8 +426,8 @@ fun ShareSystemTab(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    if (currentPaper != null) {
-                        val paper = currentPaper!!
+                    val paper = currentPaper
+                    if (paper != null) {
                         Text(
                             text = paper.metadata.title,
                             fontSize = 15.sp,
@@ -602,11 +626,17 @@ fun ShareSystemTab(
         // SECTION: CONCURRENT IMPORT QUESTION SETS
         item {
             Card(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(tokens.cardRadius),
                 colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(0.8.dp, colors.border)
+                border = BorderStroke(tokens.cardBorderWidth, colors.border),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardElevation)
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
+                Column(
+                    modifier = Modifier.padding(
+                        horizontal = tokens.cardPaddingHorizontal,
+                        vertical = tokens.cardPaddingVertical
+                    )
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -704,11 +734,17 @@ fun ShareSystemTab(
         // SECTION: OMR EVALUATION & CANDIDATE MANIFEST (CSV)
         item {
             Card(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(tokens.cardRadius),
                 colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(0.8.dp, colors.border)
+                border = BorderStroke(tokens.cardBorderWidth, colors.border),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardElevation)
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
+                Column(
+                    modifier = Modifier.padding(
+                        horizontal = tokens.cardPaddingHorizontal,
+                        vertical = tokens.cardPaddingVertical
+                    )
+                ) {
                     Text(
                         text = "OMR EVALUATION MANIFEST (CSV)",
                         fontSize = 11.sp,
@@ -815,11 +851,17 @@ fun ShareSystemTab(
         // SECTION: PSYCHOMETRIC & CLASSICAL TEST THEORY (CTT) ANALYSIS
         item {
             Card(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(tokens.cardRadius),
                 colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(0.8.dp, colors.border)
+                border = BorderStroke(tokens.cardBorderWidth, colors.border),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardElevation)
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
+                Column(
+                    modifier = Modifier.padding(
+                        horizontal = tokens.cardPaddingHorizontal,
+                        vertical = tokens.cardPaddingVertical
+                    )
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -951,6 +993,7 @@ fun ShareSystemTab(
         }
 
         item { Spacer(modifier = Modifier.height(24.dp)) }
+    }
     }
 }
 

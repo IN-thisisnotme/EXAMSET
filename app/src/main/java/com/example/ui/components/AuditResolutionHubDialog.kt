@@ -491,8 +491,7 @@ fun AuditResolutionHubDialog(
     }
 
     // Safety Deletion Dialog
-    if (questionToDelete != null) {
-        val q = questionToDelete!!
+    questionToDelete?.let { q ->
         AlertDialog(
             onDismissRequest = { questionToDelete = null },
             icon = {
@@ -1375,8 +1374,7 @@ fun AuditResolutionHubDialog(
         }
 
         // Inline Explanation Editor Dialog
-        if (editingReportForExplanation != null) {
-            val rep = editingReportForExplanation!!
+        editingReportForExplanation?.let { rep ->
             AlertDialog(
                 onDismissRequest = { editingReportForExplanation = null },
                 title = {
@@ -1437,8 +1435,7 @@ fun AuditResolutionHubDialog(
         }
 
         // Manual Replacement Editor Dialog
-        if (editingReportForReplacement != null) {
-            val rep = editingReportForReplacement!!
+        editingReportForReplacement?.let { rep ->
             val orig = rep.originalQuestion ?: paper.questions.find { it.num == rep.qNum }
             var stem by remember(rep) { mutableStateOf(rep.replacementQuestion?.question ?: orig?.question ?: "") }
             var optA by remember(rep) { mutableStateOf(rep.replacementQuestion?.options?.a ?: orig?.options?.a ?: "") }

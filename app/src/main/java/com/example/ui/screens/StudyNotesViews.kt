@@ -110,6 +110,7 @@ fun StudyNotesSectionItems(
     onCompileCourseActiveRecall: (() -> Unit)? = null
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val context = LocalContext.current
     val filtered = remember(notes, searchQuery) {
         if (searchQuery.isBlank()) notes
@@ -125,11 +126,11 @@ fun StudyNotesSectionItems(
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs),
             verticalAlignment = Alignment.CenterVertically
         ) {
             OutlinedTextField(
@@ -138,7 +139,7 @@ fun StudyNotesSectionItems(
                 placeholder = { Text("Filter knowledge sets...", fontSize = 12.sp) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search knowledge sets", modifier = Modifier.size(16.dp)) },
                 singleLine = true,
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(tokens.controlRadius),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = colors.teal,
                     unfocusedBorderColor = colors.border,
@@ -149,8 +150,11 @@ fun StudyNotesSectionItems(
             )
             Button(
                 onClick = onAddClick,
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
+                shape = RoundedCornerShape(tokens.controlRadius),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.teal,
+                    contentColor = com.example.ui.theme.contrastOn(colors.teal, darkContent = colors.inkBold, lightContent = Color.White)
+                ),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
@@ -165,7 +169,7 @@ fun StudyNotesSectionItems(
         if (onCompileCourseActiveRecall != null) {
             androidx.compose.material3.FilledTonalButton(
                 onClick = onCompileCourseActiveRecall,
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(tokens.controlRadius),
                 colors = ButtonDefaults.filledTonalButtonColors(
                     containerColor = colors.teal.copy(alpha = 0.14f),
                     contentColor = if (colors.isDark) colors.teal else colors.tealDark
@@ -173,7 +177,7 @@ fun StudyNotesSectionItems(
                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 46.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("compile_course_active_recall_button")
             ) {
                 Icon(
@@ -270,6 +274,7 @@ fun StudyNoteCard(
     onDelete: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     var showDeleteConfirm by remember { mutableStateOf(false) }
     val formatRule = remember(note.formatRuleJson, note.collectionType) { note.parsedFormatRule() }
     val studyUnits = remember(note.rawContent, formatRule) {
@@ -289,15 +294,16 @@ fun StudyNoteCard(
     }
 
     Card(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(tokens.cardRadius),
         colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(0.8.dp, colors.border),
+        border = BorderStroke(tokens.cardBorderWidth.coerceAtLeast(0.8.dp), colors.border),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else tokens.cardElevation),
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onOpen() }
             .testTag("study_note_card_${note.id}")
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,

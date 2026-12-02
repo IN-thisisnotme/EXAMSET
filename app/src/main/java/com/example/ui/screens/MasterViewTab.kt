@@ -161,6 +161,7 @@ fun MasterViewTab(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val coroutineScope = rememberCoroutineScope()
     val currentPaper by viewModel.currentPaper.collectAsStateWithLifecycle()
     val currentPaperEntityId by viewModel.currentPaperEntityId.collectAsStateWithLifecycle()
@@ -454,12 +455,12 @@ fun MasterViewTab(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 880.dp)
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = tokens.cardPaddingHorizontal),
             contentPadding = PaddingValues(
-                top = 4.dp,
+                top = tokens.spacingXs,
                 bottom = 140.dp
             ),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(tokens.spacingMd)
         ) {
             item(key = "master_top_spacer") { Spacer(modifier = Modifier.height(4.dp)) }
 
@@ -477,11 +478,17 @@ fun MasterViewTab(
             // Action Toolbar & Stats Row
             item(key = "master_toolbar") {
                 Card(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(tokens.cardRadius),
                     colors = CardDefaults.cardColors(containerColor = colors.surface),
-                    border = BorderStroke(0.8.dp, colors.border)
+                    elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else tokens.cardElevation),
+                    border = BorderStroke(tokens.cardBorderWidth, colors.border)
                 ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
+                    Column(
+                        modifier = Modifier.padding(
+                            horizontal = tokens.cardPaddingHorizontal,
+                            vertical = tokens.cardPaddingVertical
+                        )
+                    ) {
                         // Title & Status (Horizontally scrollable single line)
                         Row(
                             modifier = Modifier
@@ -822,12 +829,18 @@ fun MasterViewTab(
         // Inline Quick Question Palette Row
         item(key = "master_inline_palette") {
             Card(
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(tokens.cardRadius),
                 colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(0.8.dp, colors.border),
+                elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else tokens.cardElevation),
+                border = BorderStroke(tokens.cardBorderWidth, colors.border),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                Column(
+                    modifier = Modifier.padding(
+                        horizontal = tokens.cardPaddingHorizontal,
+                        vertical = tokens.cardPaddingVertical
+                    )
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1452,6 +1465,7 @@ private fun MasterQuestionCard(
     onDelete: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     var isEditing by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
@@ -1493,12 +1507,18 @@ private fun MasterQuestionCard(
     }
 
     Card(
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(tokens.cardRadius),
         colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(0.8.dp, colors.border),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else tokens.cardElevation),
+        border = BorderStroke(tokens.cardBorderWidth, colors.border),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(
+            modifier = Modifier.padding(
+                horizontal = tokens.cardPaddingHorizontal,
+                vertical = tokens.cardPaddingVertical
+            )
+        ) {
             // Header Row: Q#, MSQ Badge (if MSQ), Missing Options, Controls
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1592,27 +1612,27 @@ private fun MasterQuestionCard(
                 if (!isEditProtected) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        horizontalArrangement = Arrangement.spacedBy(0.dp)
                     ) {
-                        IconButton(onClick = onMoveUp, enabled = canMoveUp, modifier = Modifier.size(34.dp)) {
-                            Icon(Icons.Default.ArrowUpward, contentDescription = "Move Up", modifier = Modifier.size(16.dp), tint = colors.ink)
+                        IconButton(onClick = onMoveUp, enabled = canMoveUp, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Default.ArrowUpward, contentDescription = "Move Up", modifier = Modifier.size(18.dp), tint = colors.ink)
                         }
-                        IconButton(onClick = onMoveDown, enabled = canMoveDown, modifier = Modifier.size(34.dp)) {
-                            Icon(Icons.Default.ArrowDownward, contentDescription = "Move Down", modifier = Modifier.size(16.dp), tint = colors.ink)
+                        IconButton(onClick = onMoveDown, enabled = canMoveDown, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Default.ArrowDownward, contentDescription = "Move Down", modifier = Modifier.size(18.dp), tint = colors.ink)
                         }
-                        IconButton(onClick = onDuplicate, modifier = Modifier.size(34.dp)) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = "Duplicate", modifier = Modifier.size(16.dp), tint = colors.ink)
+                        IconButton(onClick = onDuplicate, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Default.ContentCopy, contentDescription = "Duplicate", modifier = Modifier.size(18.dp), tint = colors.ink)
                         }
-                        IconButton(onClick = { isEditing = !isEditing }, modifier = Modifier.size(34.dp)) {
+                        IconButton(onClick = { isEditing = !isEditing }, modifier = Modifier.size(48.dp)) {
                             Icon(
                                 Icons.Default.Edit,
                                 contentDescription = "Edit Question",
                                 tint = if (isEditing) colors.teal else colors.muted,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
-                        IconButton(onClick = { showDeleteConfirm = true }, modifier = Modifier.size(34.dp)) {
-                            Icon(Icons.Default.Delete, contentDescription = "Delete", tint = colors.red, modifier = Modifier.size(16.dp))
+                        IconButton(onClick = { showDeleteConfirm = true }, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Default.Delete, contentDescription = "Delete", tint = colors.red, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -1736,33 +1756,40 @@ private fun MasterQuestionCard(
                                     onUpdateQuestion(question.copy(questionType = "MSQ"))
                                 }
                             },
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             color = if (isMsqNow) colors.amberLight else colors.surface,
                             border = BorderStroke(0.9.dp, if (isMsqNow) colors.amber else colors.border),
-                            modifier = Modifier.testTag("master_msq_toggle_${question.num}")
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("master_msq_toggle_${question.num}")
                         ) {
-                            Text(
-                                text = if (isMsqNow) "MSQ On" else "+ MSQ",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isMsqNow) colors.amber else colors.muted,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
-                            )
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                            ) {
+                                Text(
+                                    text = if (isMsqNow) "MSQ On" else "+ MSQ",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isMsqNow) colors.amber else colors.muted,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         keysToOffer.forEach { opt ->
                             val isSelected = if (isMsqNow) {
                                 AnswerKeyMatcher.containsOption(question.correctAnswer, opt)
                             } else {
                                 question.correctAnswer.equals(opt, ignoreCase = true)
                             }
-                            Surface(
+                            Box(
+                                contentAlignment = Alignment.Center,
                                 modifier = Modifier
-                                    .size(34.dp)
+                                    .size(48.dp)
                                     .clickable {
                                         if (isMsqNow) {
                                             val toggled = AnswerKeyMatcher.toggleSelection(question.correctAnswer, opt)
@@ -1771,21 +1798,25 @@ private fun MasterQuestionCard(
                                             onSelectAnswer(opt)
                                         }
                                     }
-                                    .testTag("master_key_opt_${opt}_q${question.num}"),
-                                shape = if (isMsqNow) RoundedCornerShape(6.dp) else CircleShape,
-                                color = if (isSelected) Color(0xFF059669) else colors.surface,
-                                border = BorderStroke(
-                                    1.2.dp,
-                                    if (isSelected) Color(0xFF047857) else colors.border
-                                )
+                                    .testTag("master_key_opt_${opt}_q${question.num}")
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = opt,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isSelected) Color.White else colors.inkBold
+                                Surface(
+                                    modifier = Modifier.size(34.dp),
+                                    shape = if (isMsqNow) RoundedCornerShape(tokens.controlRadius) else CircleShape,
+                                    color = if (isSelected) Color(0xFF059669) else colors.surface,
+                                    border = BorderStroke(
+                                        1.2.dp,
+                                        if (isSelected) Color(0xFF047857) else colors.border
                                     )
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = opt,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isSelected) Color.White else colors.inkBold
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1913,9 +1944,9 @@ private fun MasterQuestionCard(
                     ) {
                         Button(
                             onClick = { isEditing = false },
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                            modifier = Modifier.heightIn(min = 40.dp)
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(14.dp))
                             Spacer(modifier = Modifier.width(5.dp))
@@ -1935,6 +1966,7 @@ fun AddQuestionDialog(
 ) {
     val context = LocalContext.current
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val currentPaper by viewModel.currentPaper.collectAsStateWithLifecycle()
     val totalExistingQuestions = currentPaper?.questions?.size ?: 0
 
@@ -2328,7 +2360,7 @@ fun AddQuestionDialog(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .horizontalScroll(rememberScrollState()),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(2.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             val keysToOffer = if (optE.isNotBlank()) listOf("A", "B", "C", "D", "E") else listOf("A", "B", "C", "D")
@@ -2338,9 +2370,10 @@ fun AddQuestionDialog(
                                                 } else {
                                                     selectedAnswer == opt
                                                 }
-                                                Surface(
+                                                Box(
+                                                    contentAlignment = Alignment.Center,
                                                     modifier = Modifier
-                                                        .size(36.dp)
+                                                        .size(48.dp)
                                                         .clickable {
                                                             if (isAddMsq) {
                                                                 val next = AnswerKeyMatcher.toggleSelection(selectedAnswer, opt)
@@ -2348,18 +2381,22 @@ fun AddQuestionDialog(
                                                             } else {
                                                                 selectedAnswer = opt
                                                             }
-                                                        },
-                                                    shape = if (isAddMsq) RoundedCornerShape(6.dp) else CircleShape,
-                                                    color = if (isSel) Color(0xFF059669) else colors.surfaceVariant,
-                                                    border = BorderStroke(1.dp, if (isSel) Color(0xFF047857) else colors.border)
+                                                        }
                                                 ) {
-                                                    Box(contentAlignment = Alignment.Center) {
-                                                        Text(
-                                                            text = opt,
-                                                            fontSize = 12.5.sp,
-                                                            fontWeight = FontWeight.Bold,
-                                                            color = if (isSel) Color.White else colors.inkBold
-                                                        )
+                                                    Surface(
+                                                        modifier = Modifier.size(36.dp),
+                                                        shape = if (isAddMsq) RoundedCornerShape(tokens.controlRadius) else CircleShape,
+                                                        color = if (isSel) Color(0xFF059669) else colors.surfaceVariant,
+                                                        border = BorderStroke(1.dp, if (isSel) Color(0xFF047857) else colors.border)
+                                                    ) {
+                                                        Box(contentAlignment = Alignment.Center) {
+                                                            Text(
+                                                                text = opt,
+                                                                fontSize = 12.5.sp,
+                                                                fontWeight = FontWeight.Bold,
+                                                                color = if (isSel) Color.White else colors.inkBold
+                                                            )
+                                                        }
                                                     }
                                                 }
                                             }
@@ -2706,19 +2743,27 @@ private fun FilterChip(
     accentColor: Color? = null
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
+    val activeBg = accentColor ?: colors.teal
     Surface(
-        modifier = Modifier.clickable { onClick() },
-        shape = RoundedCornerShape(16.dp),
-        color = if (isSelected) (accentColor ?: colors.teal) else colors.surfaceVariant,
-        border = BorderStroke(0.6.dp, if (isSelected) (accentColor ?: colors.tealDark) else colors.border)
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .clickable { onClick() },
+        shape = RoundedCornerShape(tokens.pillRadius),
+        color = if (isSelected) activeBg else colors.surfaceVariant,
+        border = BorderStroke(tokens.cardBorderWidth, if (isSelected) (accentColor ?: colors.tealDark) else colors.border)
     ) {
-        Text(
-            text = label,
-            fontSize = 11.sp,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-            color = if (isSelected) Color.White else (accentColor ?: colors.inkBold),
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-        )
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+        ) {
+            Text(
+                text = label,
+                fontSize = 11.5.sp,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                color = if (isSelected) com.example.ui.theme.contrastOn(activeBg) else (accentColor ?: colors.inkBold)
+            )
+        }
     }
 }
 
@@ -2729,6 +2774,7 @@ fun BulkMergeAnswersDialog(
     onDismiss: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val context = LocalContext.current
     var pastedText by remember { mutableStateOf("") }
 
@@ -2759,7 +2805,7 @@ fun BulkMergeAnswersDialog(
                 .heightIn(max = 750.dp)
                 .imePadding()
                 .testTag("bulk_merge_answers_dialog"),
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(tokens.dialogRadius),
             color = colors.surface,
             border = BorderStroke(1.dp, colors.border)
         ) {
@@ -2807,7 +2853,7 @@ fun BulkMergeAnswersDialog(
 
                     IconButton(
                         onClick = onDismiss,
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(Icons.Default.Close, contentDescription = "Close", tint = colors.inkMuted)
                     }
@@ -2865,11 +2911,11 @@ fun BulkMergeAnswersDialog(
                                 pastedText = clip.getItemAt(0).text?.toString().orEmpty()
                             }
                         },
-                        shape = RoundedCornerShape(6.dp),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        modifier = Modifier.heightIn(min = 34.dp)
+                        shape = RoundedCornerShape(tokens.controlRadius),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
-                        Icon(Icons.Default.ContentPaste, contentDescription = null, modifier = Modifier.size(13.dp))
+                        Icon(Icons.Default.ContentPaste, contentDescription = null, modifier = Modifier.size(14.dp))
                         Spacer(modifier = Modifier.width(4.dp))
                         Text("Paste from Clipboard", fontSize = 11.5.sp)
                     }
@@ -2877,11 +2923,11 @@ fun BulkMergeAnswersDialog(
                     if (pastedText.isNotBlank()) {
                         OutlinedButton(
                             onClick = { pastedText = "" },
-                            shape = RoundedCornerShape(6.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            modifier = Modifier.heightIn(min = 34.dp)
+                            shape = RoundedCornerShape(tokens.controlRadius),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
-                            Icon(Icons.Default.Clear, contentDescription = null, modifier = Modifier.size(13.dp))
+                            Icon(Icons.Default.Clear, contentDescription = null, modifier = Modifier.size(14.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             Text("Clear", fontSize = 11.5.sp)
                         }

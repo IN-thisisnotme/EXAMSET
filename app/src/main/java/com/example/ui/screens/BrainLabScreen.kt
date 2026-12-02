@@ -82,6 +82,7 @@ import com.example.ui.MainViewModel
 import com.example.ui.components.RouteScrollMemoryStore
 import com.example.ui.components.rememberRouteLazyListState
 import com.example.ui.theme.ExamTheme
+import com.example.ui.theme.contrastOn
 import com.example.util.BrainLabQuantScanEngine
 import kotlinx.coroutines.delay
 
@@ -237,8 +238,14 @@ fun BrainLabScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
+                    .padding(innerPadding),
+                contentAlignment = Alignment.TopCenter
             ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 860.dp)
+                ) {
                 val active = activeActivity
                 if (active == null) {
                     BrainLabHubContent(
@@ -423,6 +430,7 @@ fun BrainLabScreen(
                         )
                     }
                 }
+                }
             }
         }
     }
@@ -441,6 +449,7 @@ private fun BrainLabHubContent(
     scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() }
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val activities = remember(selectedPillar) {
         BrainLabActivity.entries.filter { it.pillar == selectedPillar }
     }
@@ -452,18 +461,25 @@ private fun BrainLabHubContent(
     LazyColumn(
         state = hubListState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(tokens.spacingMd),
+        verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
     ) {
         // Quick 3–5 Min Break & Personal Bests Banner
         item(key = "header_card") {
             Card(
                 colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(1.dp, colors.border),
-                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(tokens.cardBorderWidth, colors.border),
+                shape = RoundedCornerShape(tokens.cardRadius),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardElevation),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    modifier = Modifier.padding(
+                        horizontal = tokens.cardPaddingHorizontal,
+                        vertical = tokens.cardPaddingVertical
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -482,13 +498,15 @@ private fun BrainLabHubContent(
                                 color = colors.muted
                             )
                         }
+                        val budgetBg = if (breakBudgetActive) colors.navyBanner else colors.teal
+                        val budgetFg = contrastOn(budgetBg)
                         Button(
                             onClick = onToggleBreakBudget,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = if (breakBudgetActive) colors.navyBanner else colors.teal,
-                                contentColor = Color.White
+                                containerColor = budgetBg,
+                                contentColor = budgetFg
                             ),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             modifier = Modifier.heightIn(min = 48.dp).testTag("brain_lab_budget_btn")
                         ) {
                             Icon(Icons.Default.Timer, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -580,14 +598,21 @@ private fun BrainLabHubContent(
         items(activities, key = { it.name }) { activity ->
             Card(
                 colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(1.dp, colors.border),
-                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(tokens.cardBorderWidth, colors.border),
+                shape = RoundedCornerShape(tokens.cardRadius),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardElevation),
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onLaunchActivity(activity) }
                     .testTag("brain_activity_${activity.name}")
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.padding(
+                        horizontal = tokens.cardPaddingHorizontal,
+                        vertical = tokens.cardPaddingVertical
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -600,7 +625,7 @@ private fun BrainLabHubContent(
                             color = colors.inkBold,
                             modifier = Modifier.weight(1f)
                         )
-                        Surface(shape = RoundedCornerShape(8.dp), color = colors.surfaceVariant) {
+                        Surface(shape = RoundedCornerShape(tokens.pillRadius), color = colors.surfaceVariant) {
                             Text(
                                 text = "${activity.defaultBudgetMinutes} min",
                                 fontSize = 11.sp,
@@ -616,7 +641,7 @@ private fun BrainLabHubContent(
                         color = colors.ink
                     )
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         color = colors.surfaceVariant,
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -633,8 +658,11 @@ private fun BrainLabHubContent(
                     ) {
                         Button(
                             onClick = { onLaunchActivity(activity) },
-                            colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
-                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.teal,
+                                contentColor = contrastOn(colors.teal)
+                            ),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Text("Launch", fontWeight = FontWeight.Bold)

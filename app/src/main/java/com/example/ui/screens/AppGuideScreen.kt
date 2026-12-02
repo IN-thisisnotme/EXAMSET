@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -87,6 +88,7 @@ import androidx.compose.ui.unit.sp
 import com.example.ui.components.RouteScrollMemoryStore
 import com.example.ui.components.rememberRouteLazyListState
 import com.example.ui.theme.ExamTheme
+import com.example.ui.theme.contrastOn
 
 enum class AppGuideCategory(val label: String) {
     ALL("All"),
@@ -293,6 +295,7 @@ fun AppGuideScreen(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedCategory by rememberSaveable { mutableStateOf(AppGuideCategory.ALL) }
     var expandedCardIds by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -396,13 +399,16 @@ fun AppGuideScreen(
                         },
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { searchQuery = "" }) {
+                                IconButton(
+                                    onClick = { searchQuery = "" },
+                                    modifier = Modifier.size(48.dp)
+                                ) {
                                     Icon(Icons.Default.Clear, contentDescription = "Clear search", tint = colors.muted)
                                 }
                             }
                         },
                         singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = colors.teal,
                             unfocusedBorderColor = colors.border,
@@ -411,7 +417,7 @@ fun AppGuideScreen(
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                            .padding(horizontal = tokens.spacingMd, vertical = 6.dp)
                             .testTag("app_guide_search_input")
                     )
 
@@ -450,13 +456,14 @@ fun AppGuideScreen(
             }
         }
     ) { innerPadding ->
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .navigationBarsPadding(),
             contentAlignment = Alignment.TopCenter
         ) {
+            val maxContentWidth = if (maxWidth >= 840.dp) 860.dp else 760.dp
             if (filteredEntries.isEmpty()) {
                 Column(
                     modifier = Modifier
@@ -489,7 +496,8 @@ fun AppGuideScreen(
                             selectedCategory = AppGuideCategory.ALL
                         },
                         border = BorderStroke(1.dp, colors.teal),
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(tokens.controlRadius),
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Text("Reset Filters", color = colors.teal, fontWeight = FontWeight.Bold)
                     }
@@ -505,9 +513,9 @@ fun AppGuideScreen(
                     state = guideListState,
                     modifier = Modifier
                         .fillMaxSize()
-                        .widthIn(max = 760.dp),
-                    contentPadding = PaddingValues(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .widthIn(max = maxContentWidth),
+                    contentPadding = PaddingValues(tokens.spacingMd),
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                 ) {
                     items(filteredEntries, key = { it.id }) { entry ->
                         val isExpanded = entry.id in expandedCardIds
@@ -515,11 +523,17 @@ fun AppGuideScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("guide_card_${entry.id}"),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(tokens.cardRadius),
                             colors = CardDefaults.cardColors(containerColor = colors.surface),
-                            border = BorderStroke(1.dp, colors.border)
+                            border = BorderStroke(tokens.cardBorderWidth, colors.border),
+                            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardElevation)
                         ) {
-                            Column(modifier = Modifier.padding(14.dp)) {
+                            Column(
+                                modifier = Modifier.padding(
+                                    horizontal = tokens.cardPaddingHorizontal,
+                                    vertical = tokens.cardPaddingVertical
+                                )
+                            ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically
@@ -561,7 +575,7 @@ fun AppGuideScreen(
                                                 expandedCardIds + entry.id
                                             }
                                         },
-                                        modifier = Modifier.size(44.dp)
+                                        modifier = Modifier.size(48.dp)
                                     ) {
                                         Icon(
                                             imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
@@ -623,19 +637,20 @@ fun AppGuideScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.End
                                 ) {
+                                    val ctaFg = contrastOn(colors.teal)
                                     Button(
                                         onClick = {
                                             onDismiss()
                                             onNavigateDestination(entry.destination)
                                         },
-                                        shape = RoundedCornerShape(10.dp),
+                                        shape = RoundedCornerShape(tokens.controlRadius),
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = colors.teal,
-                                            contentColor = Color.White
+                                            contentColor = ctaFg
                                         ),
-                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                         modifier = Modifier
-                                            .heightIn(min = 44.dp)
+                                            .heightIn(min = 48.dp)
                                             .testTag("guide_open_${entry.id}")
                                     ) {
                                         Text(
@@ -704,7 +719,7 @@ fun DismissibleFormatTipBanner(
                 IconButton(
                     onClick = { onDismissTip(tipId) },
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(48.dp)
                         .testTag("dismiss_format_tip_$tipId")
                 ) {
                     Icon(
@@ -729,8 +744,8 @@ fun DismissibleFormatTipBanner(
                 ) {
                     TextButton(
                         onClick = onOpenGuide,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                        modifier = Modifier.heightIn(min = 34.dp)
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.heightIn(min = 48.dp)
                     ) {
                         Text(
                             text = "Open App Guide",

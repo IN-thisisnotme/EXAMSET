@@ -1140,11 +1140,12 @@ fun InputBottomSheet(
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Spacer(modifier = Modifier.width(5.dp))
+                                        val previewQuestionCount = parsedPreview?.questions?.size ?: 0
                                         Text(
                                             text = if (isSetDuplicate) {
                                                 "Duplicate Set"
-                                            } else if (parsedPreview != null && parsedPreview!!.questions.isNotEmpty()) {
-                                                "Generate (${parsedPreview!!.questions.size})"
+                                            } else if (previewQuestionCount > 0) {
+                                                "Generate ($previewQuestionCount)"
                                             } else {
                                                 "Generate & Save"
                                             },

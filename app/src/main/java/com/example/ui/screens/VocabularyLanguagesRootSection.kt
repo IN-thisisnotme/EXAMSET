@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -74,6 +75,7 @@ import com.example.ui.components.RouteScrollMemoryStore
 import com.example.ui.components.rememberRouteLazyListState
 import com.example.ui.theme.ExamColorPalette
 import com.example.ui.theme.ExamTheme
+import com.example.ui.theme.contrastOn
 import com.example.util.TrustedTimeManager
 import com.example.util.VocabularyEngine
 import com.example.util.VocabularyTtsSpeaker
@@ -102,6 +104,7 @@ internal fun VocabularyLanguagesRootView(
     scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() }
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val context = LocalContext.current
     val nowMillis = TrustedTimeManager.getTrustedTimeMillis()
 
@@ -228,8 +231,8 @@ internal fun VocabularyLanguagesRootView(
                 }
                 Button(
                     onClick = onOpenImport,
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
+                    shape = RoundedCornerShape(tokens.controlRadius),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = contrastOn(colors.teal)),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier
                         .padding(end = 6.dp)
@@ -249,14 +252,21 @@ internal fun VocabularyLanguagesRootView(
             filterSignature = q
         )
 
-        LazyColumn(
-            state = rootListState,
+        Box(
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .fillMaxWidth(),
+            contentAlignment = Alignment.TopCenter
         ) {
+            LazyColumn(
+                state = rootListState,
+                modifier = Modifier
+                    .widthIn(max = 860.dp)
+                    .fillMaxSize()
+                    .padding(horizontal = tokens.cardPaddingHorizontal),
+                contentPadding = PaddingValues(vertical = tokens.spacingSm),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
+            ) {
             if (decks.isNotEmpty()) {
                 item(key = "vocab_hub_search") {
                     OutlinedTextField(
@@ -292,9 +302,10 @@ internal fun VocabularyLanguagesRootView(
             if (q.isBlank()) {
                 item(key = "vocab_headword_inbox_banner") {
                     Card(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(tokens.cardRadius),
                         colors = CardDefaults.cardColors(containerColor = colors.surface),
-                        border = BorderStroke(0.9.dp, colors.teal.copy(alpha = 0.45f)),
+                        elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else tokens.cardElevation),
+                        border = BorderStroke(tokens.cardBorderWidth, colors.teal.copy(alpha = 0.45f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("vocab_headword_inbox_banner")
@@ -407,8 +418,8 @@ internal fun VocabularyLanguagesRootView(
                             Spacer(modifier = Modifier.height(4.dp))
                             Button(
                                 onClick = onOpenImport,
-                                shape = RoundedCornerShape(10.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
+                                shape = RoundedCornerShape(tokens.controlRadius),
+                                colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = contrastOn(colors.teal)),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 48.dp)
@@ -419,7 +430,7 @@ internal fun VocabularyLanguagesRootView(
                             }
                             OutlinedButton(
                                 onClick = onOpenAiPromptBuilder,
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 border = BorderStroke(1.dp, colors.teal.copy(alpha = 0.5f)),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -558,9 +569,10 @@ internal fun VocabularyLanguagesRootView(
                 if (totalDue > 0) {
                     item(key = "vocab_all_due_banner") {
                         Card(
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(tokens.cardRadius),
                             colors = CardDefaults.cardColors(containerColor = colors.amberLight.copy(alpha = 0.55f)),
-                            border = BorderStroke(1.dp, colors.amber.copy(alpha = 0.55f)),
+                            elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else tokens.cardElevation),
+                            border = BorderStroke(tokens.cardBorderWidth, colors.amber.copy(alpha = 0.55f)),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("vocab_all_due_banner")
@@ -568,7 +580,7 @@ internal fun VocabularyLanguagesRootView(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -590,10 +602,10 @@ internal fun VocabularyLanguagesRootView(
                                 }
                                 Button(
                                     onClick = onOpenAllDueReview,
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(tokens.controlRadius),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = colors.amber,
-                                        contentColor = Color.White
+                                        contentColor = contrastOn(colors.amber)
                                     ),
                                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                                     modifier = Modifier
@@ -626,6 +638,7 @@ internal fun VocabularyLanguagesRootView(
                     )
                 }
             }
+            }
         }
     }
 }
@@ -636,22 +649,27 @@ internal fun LanguageFolderCard(
     colors: ExamColorPalette,
     onOpen: () -> Unit
 ) {
+    val tokens = ExamTheme.tokens
     val masteryFraction = if (summary.uniqueWords > 0) {
         (summary.masteredCount.toFloat() / summary.uniqueWords.toFloat()).coerceIn(0f, 1f)
     } else 0f
 
     Card(
-        shape = RoundedCornerShape(15.dp),
+        shape = RoundedCornerShape(tokens.cardRadius),
         colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(0.9.dp, colors.border),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else tokens.cardElevation),
+        border = BorderStroke(tokens.cardBorderWidth, colors.border),
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onOpen() }
             .testTag("vocab_lang_folder_${summary.language.lowercase(Locale.ROOT)}")
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(
+                horizontal = tokens.cardPaddingHorizontal,
+                vertical = tokens.cardPaddingVertical
+            ),
+            verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),

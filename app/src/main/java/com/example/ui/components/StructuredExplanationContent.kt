@@ -242,17 +242,16 @@ object ExplanationBreakdownParser {
         val currentBuffer = StringBuilder()
 
         fun flushCurrent() {
-            if (currentLetter != null) {
-                val fullText = cleanOptionContent(currentBuffer.toString())
-                optionItems.add(
-                    OptionExplanationItem(
-                        letter = currentLetter!!,
-                        isCorrect = currentIsCorrect,
-                        content = fullText
-                    )
+            val activeLetter = currentLetter ?: return
+            val fullText = cleanOptionContent(currentBuffer.toString())
+            optionItems.add(
+                OptionExplanationItem(
+                    letter = activeLetter,
+                    isCorrect = currentIsCorrect,
+                    content = fullText
                 )
-                currentBuffer.clear()
-            }
+            )
+            currentBuffer.clear()
         }
 
         for (line in targetLines) {

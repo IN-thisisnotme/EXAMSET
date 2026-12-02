@@ -109,6 +109,7 @@ fun BackupVaultCenterSection(
     viewModel: MainViewModel
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val context = LocalContext.current
 
     val savedPapers by viewModel.savedPapers.collectAsStateWithLifecycle()
@@ -302,13 +303,14 @@ fun BackupVaultCenterSection(
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(tokens.spacingMd)
     ) {
         // 1. Streaming Backup Vault Hero Card
         Card(
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(tokens.cardRadius),
             colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(1.dp, colors.teal.copy(alpha = 0.45f)),
+            border = BorderStroke(tokens.cardBorderWidth, colors.teal.copy(alpha = 0.45f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardElevation),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -550,11 +552,18 @@ fun BackupVaultCenterSection(
 
         // 2. Online Cloud Sync (Zero-Setup Cloud File Sync + Direct OAuth2 Google Drive & OneDrive)
         Card(
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(tokens.cardRadius),
             colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(0.8.dp, colors.border)
+            border = BorderStroke(tokens.cardBorderWidth, colors.border),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardElevation)
         ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.padding(
+                    horizontal = tokens.cardPaddingHorizontal,
+                    vertical = tokens.cardPaddingVertical
+                ),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -673,11 +682,18 @@ fun BackupVaultCenterSection(
 
         // 3. Auto-Backup Cadence & Local Vault Snapshots
         Card(
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(tokens.cardRadius),
             colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(0.8.dp, colors.border)
+            border = BorderStroke(tokens.cardBorderWidth, colors.border),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardElevation)
         ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.padding(
+                    horizontal = tokens.cardPaddingHorizontal,
+                    vertical = tokens.cardPaddingVertical
+                ),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
+            ) {
                 Text(
                     text = "AUTO-BACKUP SCHEDULE & LOCAL ROLLING SNAPSHOTS",
                     fontSize = 11.sp,
@@ -734,11 +750,18 @@ fun BackupVaultCenterSection(
 
         // 4. Standalone AI Prompt Presets & Drafts Pack (.json)
         Card(
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(tokens.cardRadius),
             colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(0.8.dp, colors.border)
+            border = BorderStroke(tokens.cardBorderWidth, colors.border),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardElevation)
         ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.padding(
+                    horizontal = tokens.cardPaddingHorizontal,
+                    vertical = tokens.cardPaddingVertical
+                ),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.Tune, contentDescription = null, tint = colors.amber, modifier = Modifier.size(18.dp))
                     Column(modifier = Modifier.weight(1f)) {
@@ -1093,7 +1116,7 @@ private fun RemoteBackupRow(
                     color = colors.inkMuted
                 )
             }
-            OutlinedButton(onClick = onRestore, modifier = Modifier.heightIn(min = 38.dp)) {
+            OutlinedButton(onClick = onRestore, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text("Restore", fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
         }

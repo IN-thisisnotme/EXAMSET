@@ -50,6 +50,7 @@ import com.example.model.FlashcardSrsStatus
 import com.example.model.VocabularyEntry
 import com.example.model.VocabularyLanguageVariants
 import com.example.ui.theme.ExamColorPalette
+import com.example.ui.theme.ExamTheme
 import com.example.util.VocabularyTtsSpeaker
 import java.util.Locale
 
@@ -73,6 +74,7 @@ internal fun VocabularyWordExpandableCard(
     onRemoveTag: ((tag: String) -> Unit)? = null,
     onDelete: () -> Unit
 ) {
+    val tokens = ExamTheme.tokens
     val entryTags = remember(entry.glossaryDetails) { entry.glossaryDetails.vocabTags() }
     val (statusBg, statusFg) = when (srsStatus) {
         FlashcardSrsStatus.NEW -> colors.tealLight to colors.tealDark
@@ -83,15 +85,16 @@ internal fun VocabularyWordExpandableCard(
     }
 
     Card(
-        shape = RoundedCornerShape(13.dp),
+        shape = RoundedCornerShape(tokens.cardRadius),
         colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(if (isExpanded) 1.dp else 0.7.dp, if (isExpanded) colors.teal.copy(alpha = 0.5f) else colors.border),
+        border = BorderStroke(if (isExpanded) 1.dp else tokens.cardBorderWidth.coerceAtLeast(0.7.dp), if (isExpanded) colors.teal.copy(alpha = 0.5f) else colors.border),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else tokens.cardElevation),
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onToggleExpand() }
             .testTag("vocab_word_card_${entry.normalizedWordKey()}")
     ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical), verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,

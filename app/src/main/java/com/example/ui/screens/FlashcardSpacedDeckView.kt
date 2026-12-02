@@ -85,6 +85,7 @@ import com.example.ui.theme.ExamColorPalette
 import com.example.ui.theme.ExamTheme
 import com.example.ui.theme.PlusJakartaFontFamily
 import com.example.ui.theme.TabularIndexTextStyle
+import com.example.ui.theme.contrastOn
 import com.example.util.SpacedRepetitionEngine
 import com.example.util.StudyNoteBlock
 import com.example.util.TrustedTimeManager
@@ -161,6 +162,7 @@ fun FlashcardSpacedDeckView(
         val isActiveMastered = activeDeckBlock.blockIndex in mastered
 
         BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+            val tokens = ExamTheme.tokens
             val isCompactLandscape = maxHeight < 500.dp
 
             Column(modifier = Modifier.fillMaxSize()) {
@@ -173,7 +175,7 @@ fun FlashcardSpacedDeckView(
                             .fillMaxWidth()
                             .testTag("browse_deck_top_banner")
                     ) {
-                        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                        Column(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.spacingXs)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -187,25 +189,27 @@ fun FlashcardSpacedDeckView(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    Text(
-                                        text = "Swipe cards or tap index above • Active Recall runs SM-2",
-                                        fontSize = 10.5.sp,
-                                        color = colors.inkMuted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    if (!tokens.distractionFreeReading) {
+                                        Text(
+                                            text = "Swipe cards or tap index above • Active Recall runs SM-2",
+                                            fontSize = 10.5.sp,
+                                            color = colors.inkMuted,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Button(
                                     onClick = onStartActiveRecall,
-                                    shape = RoundedCornerShape(9.dp),
+                                    shape = RoundedCornerShape(tokens.controlRadius),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = colors.teal,
-                                        contentColor = Color.White
+                                        contentColor = contrastOn(colors.teal, darkContent = colors.inkBold, lightContent = Color.White)
                                     ),
-                                    contentPadding = PaddingValues(horizontal = 11.dp, vertical = 6.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                     modifier = Modifier
-                                        .heightIn(min = 38.dp)
+                                        .heightIn(min = 48.dp)
                                         .testTag("deck_start_active_recall_button")
                                 ) {
                                     Icon(Icons.Default.Style, contentDescription = null, modifier = Modifier.size(14.dp))
@@ -254,10 +258,10 @@ fun FlashcardSpacedDeckView(
                             .fillMaxSize()
                             .verticalScroll(rememberScrollState())
                             .padding(
-                                horizontal = 14.dp,
-                                vertical = if (isCompactLandscape) 6.dp else 10.dp
+                                horizontal = tokens.spacingMd,
+                                vertical = if (isCompactLandscape) 6.dp else tokens.spacingSm
                             ),
-                        verticalArrangement = Arrangement.spacedBy(if (isCompactLandscape) 6.dp else 10.dp)
+                        verticalArrangement = Arrangement.spacedBy(if (isCompactLandscape) 6.dp else tokens.spacingSm)
                     ) {
                         LinkedPaperDeckBanner(
                             linkedPaperId = note.linkedPaperId,

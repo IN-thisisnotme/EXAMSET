@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   Bell,
   BellOff,
   CalendarClock,
@@ -52,6 +53,13 @@ import {
   StudyDateUtils,
 } from '../../utils/studyPlannerEngine';
 import { playSubtleChime } from '../../utils/brainLabEngines';
+import {
+  clampLeadMinutes,
+  computeEarlyAlertTriggerMillis,
+  formatLeadDuration,
+  inspectWebAlertReadiness,
+  requestBrowserNotificationPermission,
+} from '../../utils/countdownAlertEngine';
 
 interface StudyPlannerTabProps {
   papers: QuestionPaper[];
@@ -112,6 +120,20 @@ export const StudyPlannerTab: React.FC<StudyPlannerTabProps> = ({
   const [linkedTodoId, setLinkedTodoId] = useState<string | null>(null);
   const [completedPomodorosSession, setCompletedPomodorosSession] = useState<number>(0);
   const [countdownNowMs, setCountdownNowMs] = useState<number>(() => Date.now());
+  const [alertReadiness, setAlertReadiness] = useState(() => inspectWebAlertReadiness());
+
+  useEffect(() => {
+    const refreshReadiness = () => setAlertReadiness(inspectWebAlertReadiness());
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') refreshReadiness();
+    };
+    window.addEventListener('focus', refreshReadiness);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('focus', refreshReadiness);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
 
   useEffect(() => {
     if (!countdowns.some((cd) => StudyDateUtils.hasExplicitCountdownTime(cd))) return;
@@ -796,7 +818,7 @@ export const StudyPlannerTab: React.FC<StudyPlannerTabProps> = ({
               <button
                 type="button"
                 onClick={onOpenCountdownsModal}
-                className="text-xs font-bold px-2.5 py-1 rounded-lg border"
+                className="text-xs font-bold px-2.5 py-1.5 min-h-[36px] rounded-lg border"
                 style={{
                   backgroundColor: colors.tealLight,
                   borderColor: colors.border,
@@ -806,6 +828,45 @@ export const StudyPlannerTab: React.FC<StudyPlannerTabProps> = ({
                 Manage
               </button>
             </div>
+            {countdowns.some((cd) => cd.alertEnabled) &&
+              alertReadiness.blockingIssues.length > 0 && (
+                <div
+                  className="p-2.5 rounded-xl border text-[0.6875rem] space-y-1.5"
+                  style={{
+                    backgroundColor: colors.redLight,
+                    borderColor: colors.red,
+                    color: colors.ink,
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-1.5 font-bold" style={{ color: colors.red }}>
+                      <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />
+                      <span>Alert Readiness</span>
+                    </div>
+                    {alertReadiness.notificationsSupported &&
+                      alertReadiness.notificationPermission === 'default' && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await requestBrowserNotificationPermission();
+                            setAlertReadiness(inspectWebAlertReadiness());
+                          }}
+                          className="px-2 py-1 rounded-lg font-bold border"
+                          style={{
+                            backgroundColor: colors.surface,
+                            borderColor: colors.teal,
+                            color: colors.tealDark,
+                          }}
+                        >
+                          Allow Browser Alerts
+                        </button>
+                      )}
+                  </div>
+                  <div style={{ color: colors.inkBold }}>
+                    {alertReadiness.blockingIssues[0]}
+                  </div>
+                </div>
+              )}
             {countdowns.length === 0 ? (
               <p className="text-xs" style={{ color: colors.muted }}>
                 No upcoming exam milestones set. Click Manage to pin an exam countdown.
@@ -817,6 +878,18 @@ export const StudyPlannerTab: React.FC<StudyPlannerTabProps> = ({
                   const remMs = StudyDateUtils.computeCountdownRemainingMillis(cd, countdownNowMs);
                   const isPast = remMs !== null && remMs < 0;
                   const isUrgent = !isPast && days !== null && days <= 14;
+                  const earlyMs = computeEarlyAlertTriggerMillis(cd);
+                  const leadLabel = formatLeadDuration(clampLeadMinutes(cd.alertLeadMinutes));
+                  const earlyMissed = Boolean(
+                    cd.alertEnabled && earlyMs !== null && earlyMs <= countdownNowMs && !isPast
+                  );
+                  const alertStatusLabel = !cd.alertEnabled
+                    ? 'Alerts off'
+                    : isPast
+                    ? 'Passed'
+                    : earlyMissed
+                    ? '0m alert active'
+                    : `${leadLabel} early alert`;
                   return (
                     <div
                       key={cd.id}
@@ -830,6 +903,23 @@ export const StudyPlannerTab: React.FC<StudyPlannerTabProps> = ({
                         <div className="text-[0.625rem] truncate" style={{ color: colors.muted }}>
                           {StudyDateUtils.formatCountdownSchedule(cd)}
                           {cd.examType ? ` • ${cd.examType}` : ''}
+                        </div>
+                        <div
+                          className="text-[0.625rem] font-semibold flex items-center gap-1 mt-0.5"
+                          style={{
+                            color: !cd.alertEnabled || isPast
+                              ? colors.muted
+                              : earlyMissed
+                              ? colors.amber
+                              : colors.tealDark,
+                          }}
+                        >
+                          {cd.alertEnabled && !isPast ? (
+                            <Bell className="w-3 h-3 flex-shrink-0" />
+                          ) : (
+                            <BellOff className="w-3 h-3 flex-shrink-0" />
+                          )}
+                          <span className="truncate">{alertStatusLabel}</span>
                         </div>
                       </div>
                       <span

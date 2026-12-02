@@ -155,15 +155,14 @@ fun ExamPaletteSideSheet(
                 testTag = "exam_palette_side_sheet_container",
                 onDismiss = onDismiss,
                 content = { safePadding ->
-                    if (isOpen) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .testTag("exam_palette_side_sheet_container"),
-                            contentAlignment = Alignment.CenterEnd
-                        ) {
-                            panelContent(safePadding)
-                        }
+                    // [DEPRECATED 2026-12-02] Reason: Guarding inner content with if (isOpen) cleared sheet visuals mid-exit before AnimatedVisibility slideOut completed. Restore if: instant disappearance without exit slide is desired.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("exam_palette_side_sheet_container"),
+                        contentAlignment = Alignment.CenterEnd
+                    ) {
+                        panelContent(safePadding)
                     }
                 }
             )

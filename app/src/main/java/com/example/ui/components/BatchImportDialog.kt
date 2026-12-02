@@ -146,8 +146,9 @@ fun BatchImportDialog(
     val warningCount = items.count { it.status == BatchItemStatus.WARNING }
     val invalidCount = items.count { it.status == BatchItemStatus.INVALID }
     val selectedCount = items.count { it.isSelected && it.status != BatchItemStatus.INVALID }
-    val totalQuestionsSelected = items.filter { it.isSelected && it.paper != null && it.status != BatchItemStatus.INVALID }
-        .sumOf { it.paper!!.questions.size }
+    val totalQuestionsSelected = items
+        .filter { it.isSelected && it.status != BatchItemStatus.INVALID }
+        .sumOf { it.paper?.questions?.size ?: 0 }
 
     val filteredItems = items.filter { item ->
         when (activeFilter) {

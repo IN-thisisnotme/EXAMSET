@@ -456,7 +456,7 @@ fun NotebookDictationScreen(
                                 )
                             }
 
-                            if (!currentPassage?.promptQuestion.isNullOrBlank()) {
+                            currentPassage?.promptQuestion?.takeIf { it.isNotBlank() }?.let { promptText ->
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
                                     color = colors.surfaceVariant.copy(alpha = 0.55f),
@@ -471,7 +471,7 @@ fun NotebookDictationScreen(
                                         )
                                         Spacer(modifier = Modifier.height(2.dp))
                                         Text(
-                                            text = currentPassage!!.promptQuestion,
+                                            text = promptText,
                                             style = MaterialTheme.typography.bodyLarge,
                                             fontWeight = FontWeight.SemiBold,
                                             color = colors.inkBold

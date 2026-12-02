@@ -674,8 +674,7 @@ fun SavedPapersDialog(
     }
 
     // Confirmation Dialog before deleting paper
-    if (paperToDelete != null) {
-        val target = paperToDelete!!
+    paperToDelete?.let { target ->
         AlertDialog(
             onDismissRequest = { paperToDelete = null },
             icon = {

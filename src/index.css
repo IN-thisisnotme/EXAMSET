@@ -86,8 +86,16 @@
 @layer base {
   html,
   body {
-    font-family: 'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto,
-      sans-serif;
+    font-family: var(
+      --es-font-sans,
+      'Inter',
+      'Plus Jakarta Sans',
+      system-ui,
+      -apple-system,
+      'Segoe UI',
+      Roboto,
+      sans-serif
+    );
     min-height: 100%;
   }
 
@@ -98,6 +106,22 @@
     font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
       monospace;
   }
+}
+
+.es-surface-card {
+  border-radius: var(--es-radius-card, 12px);
+  padding: var(--es-card-pad-y, 14px) var(--es-card-pad-x, 16px);
+  border-width: var(--es-card-border-w, 1px);
+  border-style: solid;
+  border-color: var(--es-border);
+  box-shadow: var(--es-card-shadow, none);
+  transition-duration: var(--es-motion-ms, 130ms);
+}
+
+[data-distraction-free="true"] .es-reading-prose,
+[data-distraction-free="true"] article p,
+[data-distraction-free="true"] article li {
+  line-height: var(--es-line-height-study, 1.72);
 }
 
 @media print {

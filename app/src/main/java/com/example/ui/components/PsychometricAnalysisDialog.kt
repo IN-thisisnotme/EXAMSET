@@ -870,11 +870,12 @@ fun PsychometricAnalysisDialog(
             enter = fadeIn(),
             exit = fadeOut()
         ) {
-            if (selectedCandidateForReportCard != null && effectivePaper != null) {
-                val candidate = selectedCandidateForReportCard!!
+            val candidate = selectedCandidateForReportCard
+            val paperRef = effectivePaper
+            if (candidate != null && paperRef != null) {
                 val reportCardText = viewModel.exportSingleStudentReportCard(
                     candidate = candidate,
-                    paperOverride = effectivePaper,
+                    paperOverride = paperRef,
                     forceSimulation = useSimulationMode,
                     allowSimulationFallback = false
                 )

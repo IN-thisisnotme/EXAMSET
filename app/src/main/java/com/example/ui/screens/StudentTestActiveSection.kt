@@ -95,6 +95,7 @@ import com.example.ui.components.ReaderJumpChip
 import com.example.ui.components.RouteScrollMemoryStore
 import com.example.ui.components.rememberRouteLazyListState
 import com.example.ui.theme.ExamTheme
+import com.example.ui.theme.contrastOn
 import com.example.util.AnswerKeyMatcher
 import com.example.util.ExamNumberGenerator
 import com.example.util.QuestionFormatter
@@ -136,6 +137,7 @@ internal fun ActiveExamView(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val haptic = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -438,7 +440,10 @@ internal fun ActiveExamView(
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val isWideLandscape = maxWidth >= 560.dp && maxWidth > maxHeight
+        val isExpandedTablet = maxWidth >= 840.dp
+        val isDistractionFree = tokens.distractionFreeReading
         val submitBtnBg = if (colors.isDark) Color(0xFF059669) else Color(0xFF0F172A)
+        val submitBtnContent = contrastOn(submitBtnBg, darkContent = colors.inkBold, lightContent = Color.White)
         val selectedOptionBg = if (colors.isDark) Color(0xFF172554) else Color(0xFFEFF6FF)
         val selectedOptionBorder = if (colors.isDark) Color(0xFF60A5FA) else Color(0xFF2563EB)
         val selectedOptionText = if (colors.isDark) Color(0xFFDBEAFE) else Color(0xFF1E3A8A)
@@ -599,11 +604,12 @@ internal fun ActiveExamView(
             }
 
             if (interfaceMode == ExamInterfaceMode.TCS_CBT) {
-                Surface(
-                    color = colors.surface,
-                    border = BorderStroke(0.6.dp, colors.border),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                if (!isDistractionFree && !isExpandedTablet) {
+                    Surface(
+                        color = colors.surface,
+                        border = BorderStroke(0.6.dp, colors.border),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
                     LazyRow(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -641,6 +647,7 @@ internal fun ActiveExamView(
                             )
                         }
                     }
+                }
                 }
 
                 val posStr = if (positiveMarks % 1.0 == 0.0) String.format(java.util.Locale.US, "+%.0f", positiveMarks) else String.format(java.util.Locale.US, "+%.2f", positiveMarks)
@@ -694,28 +701,30 @@ internal fun ActiveExamView(
                             }
                         }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Surface(shape = RoundedCornerShape(4.dp), color = colors.badgeSuccessBg) {
-                                Text(
-                                    text = "$posStr Mark",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = colors.badgeSuccessText,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                            Surface(shape = RoundedCornerShape(4.dp), color = colors.badgeDangerBg) {
-                                Text(
-                                    text = "$negStr Penalty",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = colors.badgeDangerText,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
+                        if (!isDistractionFree) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Surface(shape = RoundedCornerShape(tokens.pillRadius), color = colors.badgeSuccessBg) {
+                                    Text(
+                                        text = "$posStr Mark",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colors.badgeSuccessText,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                                Surface(shape = RoundedCornerShape(tokens.pillRadius), color = colors.badgeDangerBg) {
+                                    Text(
+                                        text = "$negStr Penalty",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colors.badgeDangerText,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -724,12 +733,12 @@ internal fun ActiveExamView(
                 val questionStemCard: @Composable () -> Unit = {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(tokens.cardRadius),
                         colors = CardDefaults.cardColors(containerColor = colors.surface),
-                        border = BorderStroke(1.2.dp, colors.border),
-                        elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else 1.dp)
+                        border = BorderStroke(tokens.cardBorderWidth.coerceAtLeast(1.dp), colors.border),
+                        elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else tokens.cardElevation)
                     ) {
-                        Column(modifier = Modifier.padding(if (isWideLandscape) 12.dp else 16.dp)) {
+                        Column(modifier = Modifier.padding(if (isWideLandscape) tokens.spacingSm else tokens.cardPaddingHorizontal)) {
                             val arParts = QuestionFormatter.parseAssertionReason(currentQuestion.question)
                             if (arParts != null) {
                                 if (!arParts.leadIn.isNullOrBlank()) {
@@ -871,7 +880,107 @@ internal fun ActiveExamView(
                     }
                 }
 
-                if (isWideLandscape) {
+                if (isExpandedTablet) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .padding(horizontal = tokens.spacingMd, vertical = tokens.spacingSm),
+                        horizontalArrangement = Arrangement.spacedBy(tokens.spacingMd)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
+                        ) {
+                            questionMetaHeader()
+                            questionStemCard()
+                            optionsListColumn()
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
+
+                        if (!isDistractionFree) {
+                            Surface(
+                                shape = RoundedCornerShape(tokens.cardRadius),
+                                color = colors.surface,
+                                border = BorderStroke(tokens.cardBorderWidth.coerceAtLeast(0.8.dp), colors.border),
+                                modifier = Modifier
+                                    .width(236.dp)
+                                    .fillMaxHeight()
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(tokens.spacingSm),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "Question Palette",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colors.inkBold
+                                    )
+                                    Text(
+                                        text = "$answeredCount answered • ${markedOnlyCount + ansMarkedCount} review",
+                                        fontSize = 11.sp,
+                                        color = colors.muted
+                                    )
+                                    LazyColumn(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        val chunked = activeQuestions.mapIndexed { idx, q -> idx to q }.chunked(4)
+                                        items(chunked.size) { rowIdx ->
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                chunked[rowIdx].forEach { (idx, q) ->
+                                                    val isCurrent = idx == currentIndex
+                                                    val isAnswered = answers[q.num]?.isNotBlank() == true
+                                                    val isMarked = markedForReview.contains(q.num)
+                                                    val isVisited = visitedQuestions.contains(q.num)
+                                                    val (bg, textCol) = when {
+                                                        isMarked -> Pair(Color(0xFF7C3AED), Color.White)
+                                                        isAnswered -> Pair(Color(0xFF22C55E), Color.White)
+                                                        isVisited -> Pair(Color(0xFFEF4444), Color.White)
+                                                        else -> Pair(unvisitedBg, unvisitedText)
+                                                    }
+                                                    Surface(
+                                                        onClick = {
+                                                            currentIndex = idx
+                                                            if (!visitedQuestions.contains(q.num)) visitedQuestions.add(q.num)
+                                                        },
+                                                        shape = RoundedCornerShape(tokens.pillRadius),
+                                                        color = bg,
+                                                        border = BorderStroke(if (isCurrent) 2.dp else 0.8.dp, if (isCurrent) currentStripBorder else Color.Transparent),
+                                                        modifier = Modifier
+                                                            .weight(1f)
+                                                            .heightIn(min = 48.dp)
+                                                    ) {
+                                                        Box(contentAlignment = Alignment.Center) {
+                                                            Text(
+                                                                text = "${q.num}",
+                                                                fontSize = 12.sp,
+                                                                fontWeight = FontWeight.Bold,
+                                                                color = textCol
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                                repeat(4 - chunked[rowIdx].size) {
+                                                    Spacer(modifier = Modifier.weight(1f))
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if (isWideLandscape) {
                     Row(
                         modifier = Modifier
                             .weight(1f)
@@ -904,8 +1013,8 @@ internal fun ActiveExamView(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                            .padding(horizontal = tokens.spacingMd),
+                        verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                     ) {
                         item { Spacer(modifier = Modifier.height(6.dp)) }
                         item { questionMetaHeader() }
@@ -937,7 +1046,8 @@ internal fun ActiveExamView(
                 val onSaveNext: () -> Unit = {
                     coroutineScope.launch {
                         isSavingNext = true
-                        delay(400)
+                        val saveLatencyMs = tokens.motionDurationMs(260).toLong().coerceAtLeast(80L)
+                        delay(saveLatencyMs)
                         onSelectAnswer(currentQuestion.num, pendingOption)
                         markedForReview.remove(currentQuestion.num)
                         isSavingNext = false
@@ -980,7 +1090,7 @@ internal fun ActiveExamView(
                             OutlinedButton(
                                 onClick = onPrevious,
                                 enabled = currentIndex > 0,
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     contentColor = colors.inkBold,
                                     disabledContentColor = colors.muted.copy(alpha = 0.5f)
@@ -989,7 +1099,7 @@ internal fun ActiveExamView(
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                                 modifier = Modifier
                                     .weight(0.85f)
-                                    .heightIn(min = 40.dp)
+                                    .heightIn(min = 48.dp)
                             ) {
                                 Text("← Prev", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             }
@@ -997,12 +1107,12 @@ internal fun ActiveExamView(
                             OutlinedButton(
                                 onClick = onMarkReviewNext,
                                 border = BorderStroke(1.2.dp, reviewPurple),
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = reviewPurple),
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                                 modifier = Modifier
                                     .weight(1.05f)
-                                    .heightIn(min = 40.dp)
+                                    .heightIn(min = 48.dp)
                             ) {
                                 Text("Review & Next", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
@@ -1010,12 +1120,12 @@ internal fun ActiveExamView(
                             OutlinedButton(
                                 onClick = onClearResponse,
                                 border = BorderStroke(1.dp, clearOrange),
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = clearOrange),
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                                 modifier = Modifier
                                     .weight(0.7f)
-                                    .heightIn(min = 40.dp)
+                                    .heightIn(min = 48.dp)
                             ) {
                                 Text("Clear", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             }
@@ -1023,7 +1133,7 @@ internal fun ActiveExamView(
                             Button(
                                 onClick = onSaveNext,
                                 enabled = !isSavingNext,
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = Color(0xFF2563EB),
                                     contentColor = Color.White
@@ -1031,7 +1141,7 @@ internal fun ActiveExamView(
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                                 modifier = Modifier
                                     .weight(1.15f)
-                                    .heightIn(min = 40.dp)
+                                    .heightIn(min = 48.dp)
                             ) {
                                 if (isSavingNext) {
                                     CircularProgressIndicator(color = Color.White, modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
@@ -1050,15 +1160,15 @@ internal fun ActiveExamView(
 
                             Button(
                                 onClick = { showSubmitConfirmDialog = true },
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = submitBtnBg,
-                                    contentColor = Color.White
+                                    contentColor = submitBtnContent
                                 ),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 40.dp)
+                                    .heightIn(min = 48.dp)
                             ) {
                                 Text(
                                     "Submit ($answeredCount/$totalQuestions)",
@@ -1202,6 +1312,7 @@ internal fun ActiveExamView(
                     }
                 }
             } else {
+                if (!isDistractionFree) {
                 Surface(
                     color = colors.surface,
                     border = BorderStroke(0.6.dp, colors.border),
@@ -1241,6 +1352,7 @@ internal fun ActiveExamView(
                         }
                     }
                 }
+                }
 
                 Box(
                     modifier = Modifier
@@ -1265,12 +1377,12 @@ internal fun ActiveExamView(
 
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(tokens.cardRadius),
                                 colors = CardDefaults.cardColors(containerColor = colors.surface),
-                                border = BorderStroke(1.2.dp, if (isMarked) reviewPurple else colors.border),
-                                elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else 1.dp)
+                                border = BorderStroke(if (isMarked) 1.5.dp else tokens.cardBorderWidth.coerceAtLeast(1.dp), if (isMarked) reviewPurple else colors.border),
+                                elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else tokens.cardElevation)
                             ) {
-                                Column(modifier = Modifier.padding(14.dp)) {
+                                Column(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1362,11 +1474,11 @@ internal fun ActiveExamView(
                                                 if (markedForReview.contains(q.num)) markedForReview.remove(q.num)
                                                 else markedForReview.add(q.num)
                                             },
-                                            modifier = Modifier.size(34.dp)
+                                            modifier = Modifier.size(48.dp)
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Bookmark,
-                                                contentDescription = "Bookmark",
+                                                contentDescription = if (isMarked) "Remove Bookmark" else "Bookmark Question",
                                                 tint = if (isMarked) reviewPurple else colors.muted.copy(alpha = 0.5f),
                                                 modifier = Modifier.size(18.dp)
                                             )
@@ -1518,24 +1630,24 @@ internal fun ActiveExamView(
                                     interfaceMode = ExamInterfaceMode.TCS_CBT
                                     currentIndex = scrollListState.firstVisibleItemIndex.coerceIn(0, totalQuestions - 1)
                                 },
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.inkBold),
                                 border = BorderStroke(1.dp, colors.border),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                                modifier = Modifier.heightIn(min = 40.dp)
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
                                 Text("TCS CBT", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
 
                             Button(
                                 onClick = { showSubmitConfirmDialog = true },
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = submitBtnBg,
-                                    contentColor = Color.White
+                                    contentColor = submitBtnContent
                                 ),
                                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                                modifier = Modifier.heightIn(min = 40.dp)
+                                modifier = Modifier.heightIn(min = 48.dp)
                             ) {
                                 Text("Submit Test", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }

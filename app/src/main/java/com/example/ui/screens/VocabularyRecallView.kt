@@ -85,6 +85,7 @@ fun VocabularyRecallView(
     ttsSpeaker: VocabularyTtsSpeaker? = null
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val haptic = LocalHapticFeedback.current
     val activeSpeaker = ttsSpeaker ?: rememberVocabularyTtsSpeaker()
     val nowMillis = TrustedTimeManager.getTrustedTimeMillis()
@@ -121,22 +122,28 @@ fun VocabularyRecallView(
         }
     }
 
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
+    ) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
+            .widthIn(max = 860.dp)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(horizontal = tokens.spacingMd, vertical = tokens.spacingSm),
+        verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
     ) {
         // 1. SM-2 Deck Telemetry Bar
         Card(
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(tokens.cardRadius),
             colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(0.8.dp, colors.border)
+            border = BorderStroke(tokens.cardBorderWidth.coerceAtLeast(0.8.dp), colors.border),
+            elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else tokens.cardElevation)
         ) {
             Column(
-                modifier = Modifier.padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
             ) {
                 Row(
                     modifier = Modifier
@@ -168,11 +175,11 @@ fun VocabularyRecallView(
                             }
                             isRevealed = false
                         },
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         color = colors.tealLight,
                         border = BorderStroke(0.9.dp, colors.teal.copy(alpha = 0.5f)),
                         modifier = Modifier
-                            .heightIn(min = 44.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("vocab_recall_direction_toggle")
                     ) {
                         Row(
@@ -806,6 +813,7 @@ fun VocabularyRecallView(
         }
 
         Spacer(modifier = Modifier.height(24.dp))
+    }
     }
 
     if (showResetConfirm) {

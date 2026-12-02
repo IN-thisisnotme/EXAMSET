@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -60,6 +62,7 @@ internal fun HomeRootKnowledgeLibraryOverlay(
     isChildOverlayBlocking: Boolean
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     BackHandler(enabled = !isChildOverlayBlocking) {
         when {
             selectedKnowledgeSubject != null -> viewModel.selectKnowledgeSubject(null)
@@ -146,12 +149,23 @@ internal fun HomeRootKnowledgeLibraryOverlay(
                 HorizontalDivider(color = colors.border, thickness = 0.8.dp)
 
                 val linkedTitlesMap = remember(savedPapers) { savedPapers.associate { it.id to it.title } }
-                LazyColumn(
-                    state = rootKnowledgeListState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.TopCenter
                 ) {
+                    LazyColumn(
+                        state = rootKnowledgeListState,
+                        modifier = Modifier
+                            .widthIn(max = 860.dp)
+                            .fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            horizontal = tokens.cardPaddingHorizontal,
+                            vertical = tokens.spacingSm
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
+                    ) {
                     item(key = "root_knowledge_course_browser") {
                         KnowledgeCourseBrowser(
                             notes = studyNotes,
@@ -208,6 +222,7 @@ internal fun HomeRootKnowledgeLibraryOverlay(
                     }
                     item(key = "root_knowledge_bottom_spacer") {
                         Spacer(modifier = Modifier.height(28.dp))
+                    }
                     }
                 }
             }

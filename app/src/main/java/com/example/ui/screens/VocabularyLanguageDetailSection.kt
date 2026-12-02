@@ -117,6 +117,7 @@ internal fun VocabularyLanguageFolderView(
     scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() }
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val nowMillis = TrustedTimeManager.getTrustedTimeMillis()
     val isEnglish = VocabularyLanguageVariants.isEnglish(language)
 
@@ -229,7 +230,7 @@ internal fun VocabularyLanguageFolderView(
                 }
                 Button(
                     onClick = onOpenImport,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.primaryButtonBg,
                         contentColor = colors.primaryButtonText
@@ -252,28 +253,35 @@ internal fun VocabularyLanguageFolderView(
             routeKey = "vocab:lang:$language"
         )
 
-        LazyColumn(
-            state = folderListState,
+        Box(
             modifier = Modifier
                 .weight(1f)
-                .padding(horizontal = 16.dp),
-            contentPadding = PaddingValues(vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .fillMaxWidth(),
+            contentAlignment = Alignment.TopCenter
         ) {
+            LazyColumn(
+                state = folderListState,
+                modifier = Modifier
+                    .widthIn(max = 860.dp)
+                    .fillMaxSize()
+                    .padding(horizontal = tokens.cardPaddingHorizontal),
+                contentPadding = PaddingValues(vertical = tokens.spacingSm),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
+            ) {
             // English-only UK/US/Neutral variant bar (never shown on non-English language folders)
             if (isEnglish) {
                 item(key = "vocab_english_variant_bar") {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(tokens.cardRadius),
                         color = colors.surface,
-                        border = BorderStroke(0.8.dp, colors.border),
+                        border = BorderStroke(tokens.cardBorderWidth, colors.border),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.spacingSm),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -289,16 +297,16 @@ internal fun VocabularyLanguageFolderView(
                                 val active = preferredEnglishVariant.equals(variant, ignoreCase = true)
                                 Surface(
                                     onClick = { onChangeEnglishVariant(variant) },
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = RoundedCornerShape(tokens.controlRadius),
                                     color = if (active) colors.primaryButtonBg else colors.surfaceVariant.copy(alpha = 0.6f),
-                                    border = BorderStroke(0.8.dp, if (active) colors.primaryButtonBg else colors.border),
+                                    border = BorderStroke(tokens.cardBorderWidth, if (active) colors.primaryButtonBg else colors.border),
                                     modifier = Modifier
-                                        .heightIn(min = 40.dp)
+                                        .heightIn(min = 48.dp)
                                         .testTag("vocab_lang_variant_${variant.lowercase(Locale.ROOT)}")
                                 ) {
                                     Box(
                                         contentAlignment = Alignment.Center,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                                     ) {
                                         Text(
                                             text = variant,
@@ -490,6 +498,7 @@ internal fun VocabularyLanguageFolderView(
                     }
                 }
             }
+            }
         }
     }
 }
@@ -504,23 +513,28 @@ internal fun LevelFolderCard(
     onResetSrs: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null
 ) {
+    val tokens = ExamTheme.tokens
     var menuExpanded by remember { mutableStateOf(false) }
     val masteryFraction = if (summary.uniqueWords > 0) {
         (summary.masteredCount.toFloat() / summary.uniqueWords.toFloat()).coerceIn(0f, 1f)
     } else 0f
 
     Card(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(tokens.cardRadius),
         colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(0.9.dp, colors.border),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else tokens.cardElevation),
+        border = BorderStroke(tokens.cardBorderWidth, colors.border),
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onOpen() }
             .testTag("vocab_level_folder_${summary.language.lowercase(Locale.ROOT)}_${summary.levelCode.lowercase(Locale.ROOT)}")
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(
+                horizontal = tokens.cardPaddingHorizontal,
+                vertical = tokens.cardPaddingVertical
+            ),
+            verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -639,22 +653,27 @@ internal fun MixedVocabularyFolderCard(
     colors: ExamColorPalette,
     onOpen: () -> Unit
 ) {
+    val tokens = ExamTheme.tokens
     val masteryFraction = if (uniqueWords > 0) {
         (masteredCount.toFloat() / uniqueWords.toFloat()).coerceIn(0f, 1f)
     } else 0f
 
     Card(
-        shape = RoundedCornerShape(15.dp),
+        shape = RoundedCornerShape(tokens.cardRadius),
         colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(1.2.dp, colors.teal.copy(alpha = 0.55f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else tokens.cardElevation),
+        border = BorderStroke(tokens.cardBorderWidth.coerceAtLeast(1.dp), colors.teal.copy(alpha = 0.55f)),
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onOpen() }
             .testTag("vocab_mixed_folder_${language.lowercase(Locale.ROOT)}")
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp)
+            modifier = Modifier.padding(
+                horizontal = tokens.cardPaddingHorizontal,
+                vertical = tokens.cardPaddingVertical
+            ),
+            verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),

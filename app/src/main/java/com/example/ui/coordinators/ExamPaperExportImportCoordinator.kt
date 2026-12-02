@@ -389,7 +389,7 @@ class ExamPaperExportImportCoordinator(
             var failed = 0
             valid.forEach { item ->
                 try {
-                    val p = item.paper!!
+                    val p = item.paper ?: return@forEach
                     val rawText = McqParser.reconstructToRaw(p)
                     val existing = paperDao.findPaperByMetadata(p.metadata.title, p.metadata.subject, p.metadata.setNumber)
                         ?: if (p.metadata.bookletNumber.isNotBlank()) paperDao.findPaperByBookletNumber(p.metadata.bookletNumber) else null
@@ -460,17 +460,19 @@ class ExamPaperExportImportCoordinator(
             val validItems = items.filter { it.isSelected && it.paper != null && it.status != BatchItemStatus.INVALID }
 
             val effectiveTarget = targetFolder?.trim()
-            val isExplicitTarget = !effectiveTarget.isNullOrBlank() &&
-                !effectiveTarget.equals("all", ignoreCase = true) &&
-                !effectiveTarget.equals("Default / From Metadata", ignoreCase = true) &&
-                !effectiveTarget.equals("Keep Original", ignoreCase = true) &&
-                !effectiveTarget.equals("Keep Original Metadata", ignoreCase = true)
-            val resolvedTargetFolder = if (isExplicitTarget) {
+            val nonBlankTarget = effectiveTarget?.takeIf {
+                it.isNotBlank() &&
+                    !it.equals("all", ignoreCase = true) &&
+                    !it.equals("Default / From Metadata", ignoreCase = true) &&
+                    !it.equals("Keep Original", ignoreCase = true) &&
+                    !it.equals("Keep Original Metadata", ignoreCase = true)
+            }
+            val resolvedTargetFolder = if (nonBlankTarget != null) {
                 val allFolders = folderCoordinator.folders.value
-                val existingByPath = resolveFolderBySubjectPath(effectiveTarget!!, allFolders)
-                    ?: allFolders.find { it.name.equals(effectiveTarget, ignoreCase = true) }
+                val existingByPath = resolveFolderBySubjectPath(nonBlankTarget, allFolders)
+                    ?: allFolders.find { it.name.equals(nonBlankTarget, ignoreCase = true) }
                 existingByPath ?: withContext(Dispatchers.Main) {
-                    folderCoordinator.resolveOrCreateFolderPath(effectiveTarget)
+                    folderCoordinator.resolveOrCreateFolderPath(nonBlankTarget)
                 }
             } else {
                 null
@@ -478,9 +480,9 @@ class ExamPaperExportImportCoordinator(
 
             validItems.forEach { item ->
                 try {
-                    val p = item.paper!!
-                    val finalSubject = if (isExplicitTarget) {
-                        effectiveTarget!!
+                    val p = item.paper ?: return@forEach
+                    val finalSubject = if (nonBlankTarget != null) {
+                        nonBlankTarget
                     } else if (!item.customSubject.isNullOrBlank()) {
                         item.customSubject.trim()
                     } else {

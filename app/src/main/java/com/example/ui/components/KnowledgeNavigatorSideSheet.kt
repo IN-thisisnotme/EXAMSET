@@ -147,15 +147,14 @@ fun KnowledgeNavigatorSideSheet(
                 testTag = "knowledge_navigator_side_sheet",
                 onDismiss = onDismiss,
                 content = { safePadding ->
-                    if (isOpen) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .testTag("knowledge_navigator_side_sheet"),
-                            contentAlignment = Alignment.CenterEnd
-                        ) {
-                            panelContent(safePadding)
-                        }
+                    // [DEPRECATED 2026-12-02] Reason: Inner if (isOpen) blanked the panel during slide-out exit animation. Restore if: instant disappearance is desired.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("knowledge_navigator_side_sheet"),
+                        contentAlignment = Alignment.CenterEnd
+                    ) {
+                        panelContent(safePadding)
                     }
                 }
             )

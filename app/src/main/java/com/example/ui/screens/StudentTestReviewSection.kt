@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -101,6 +102,7 @@ import com.example.ui.components.StudentPracticeCard
 import com.example.ui.components.rememberRouteLazyGridState
 import com.example.ui.components.rememberRouteLazyListState
 import com.example.ui.theme.ExamTheme
+import com.example.ui.theme.contrastOn
 import com.example.util.AnswerKeyMatcher
 import com.example.util.ExamNumberGenerator
 import kotlinx.coroutines.flow.StateFlow
@@ -138,6 +140,7 @@ internal fun ExamResultAndReviewView(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val coroutineScope = rememberCoroutineScope()
     var activeTab by rememberSaveable(paper.id) { mutableStateOf(ResultHubTab.SCORECARD) }
     var filter by rememberSaveable(paper.id) { mutableStateOf(ReviewFilter.ALL) }
@@ -303,10 +306,16 @@ internal fun ExamResultAndReviewView(
         )
     }
 
-    Column(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .background(colors.background),
+            .background(colors.background)
+    ) {
+        val isExpandedTablet = maxWidth >= 840.dp
+        val maxContentWidth = if (isExpandedTablet) 960.dp else 860.dp
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Surface(
@@ -317,7 +326,7 @@ internal fun ExamResultAndReviewView(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 860.dp)
+                    .widthIn(max = maxContentWidth)
                     .align(Alignment.CenterHorizontally)
             ) {
                 Row(
@@ -373,12 +382,12 @@ internal fun ExamResultAndReviewView(
 
                     OutlinedButton(
                         onClick = onExitToOverview,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         border = BorderStroke(1.dp, colors.border),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.inkBold),
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         modifier = Modifier
-                            .heightIn(min = 36.dp)
+                            .heightIn(min = 48.dp)
                             .testTag("result_exit_overview_button")
                     ) {
                         Icon(
@@ -468,26 +477,26 @@ internal fun ExamResultAndReviewView(
                         state = scorecardListState,
                         modifier = Modifier
                             .fillMaxSize()
-                            .widthIn(max = 860.dp)
-                            .padding(horizontal = 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                            .widthIn(max = maxContentWidth)
+                            .padding(horizontal = tokens.spacingMd),
+                        verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                     ) {
                         item { Spacer(modifier = Modifier.height(4.dp)) }
 
                         item {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(tokens.cardRadius),
                                 colors = CardDefaults.cardColors(containerColor = colors.surface),
                                 border = BorderStroke(
-                                    1.2.dp,
+                                    tokens.cardBorderWidth.coerceAtLeast(1.dp),
                                     if (percentage >= 50) colors.green.copy(alpha = 0.45f)
                                     else colors.red.copy(alpha = 0.45f)
                                 ),
-                                elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else 2.dp)
+                                elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else tokens.cardElevation)
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(14.dp),
+                                    modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     val (statusText, statusBg, statusColor) = when {
@@ -1511,6 +1520,7 @@ internal fun ExamResultAndReviewView(
                 }
             }
         }
+    }
     }
 }
 

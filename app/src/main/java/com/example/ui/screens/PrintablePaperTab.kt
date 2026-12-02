@@ -98,6 +98,7 @@ fun PrintablePaperTab(
 ) {
     val context = LocalContext.current
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
 
     // Preview Mode: 0 = Question Paper, 1 = A4 OMR Sheet, 2 = Master Booklet, 3 = Live Print HTML
     var previewMode by rememberSaveable(paper.metadata.id) {
@@ -370,23 +371,23 @@ fun PrintablePaperTab(
                 .widthIn(max = 880.dp)
                 .fillMaxSize()
                 .then(if (isShortLandscape) Modifier.verticalScroll(shortLandscapeScroll) else Modifier)
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = tokens.cardPaddingHorizontal)
         ) {
         // Quick Action Bar
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 8.dp),
-            shape = RoundedCornerShape(10.dp),
+                .padding(vertical = tokens.spacingSm),
+            shape = RoundedCornerShape(tokens.cardRadius),
             color = colors.surface,
-            border = BorderStroke(1.dp, colors.border),
-            shadowElevation = if (colors.isDark) 0.dp else 2.dp
+            border = BorderStroke(tokens.cardBorderWidth, colors.border),
+            shadowElevation = if (colors.isDark) 0.dp else tokens.cardElevation
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
             ) {
                 // Title and Subtitle Row with full width
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -419,7 +420,7 @@ fun PrintablePaperTab(
                     // Settings / Customize button
                     OutlinedButton(
                         onClick = onOpenConfig,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                         colors = ButtonDefaults.outlinedButtonColors(
                             contentColor = colors.inkBold
@@ -450,7 +451,7 @@ fun PrintablePaperTab(
                         onClick = {
                             showConfirmSavePdfDialog = true
                         },
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                         colors = ButtonDefaults.outlinedButtonColors(
                             contentColor = colors.inkBold
@@ -482,7 +483,7 @@ fun PrintablePaperTab(
                         onClick = {
                             showConfirmSaveHtmlDialog = true
                         },
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                         colors = ButtonDefaults.outlinedButtonColors(
                             contentColor = colors.inkBold
@@ -519,7 +520,7 @@ fun PrintablePaperTab(
                             containerColor = colors.primaryButtonBg,
                             contentColor = colors.primaryButtonText
                         ),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .testTag("quick_print_button")
@@ -574,10 +575,10 @@ fun PrintablePaperTab(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 8.dp),
-            shape = RoundedCornerShape(8.dp),
+                .padding(bottom = tokens.spacingSm),
+            shape = RoundedCornerShape(tokens.controlRadius),
             color = colors.surface,
-            border = BorderStroke(1.dp, colors.border)
+            border = BorderStroke(tokens.cardBorderWidth, colors.border)
         ) {
             Row(
                 modifier = Modifier
@@ -602,7 +603,7 @@ fun PrintablePaperTab(
                             .heightIn(min = 48.dp)
                             .clickable { previewMode = mode }
                             .testTag("preview_tab_$mode"),
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         color = if (isSelected) {
                             if (colors.isDark) colors.tealDark.copy(alpha = 0.35f) else colors.tealLight
                         } else Color.Transparent,

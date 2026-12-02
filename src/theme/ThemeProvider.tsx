@@ -1,9 +1,22 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
+  ALL_COLOR_SCHEME_PRESETS,
+  type AnimationIntensity,
+  type AppFontChoice,
   type AppFontScaleMode,
+  type AppearanceProfile,
+  type AppearanceSettings,
+  type CardSurfaceStyle,
   type ColorSchemePreset,
+  type ContentDensity,
+  type CornerRadiusPreset,
+  type DesignTokens,
   type ExamColorPalette,
+  FONT_CHOICE_OPTIONS,
   FONT_SCALE_OPTIONS,
+  type NavigationLayoutPreference,
+  resolveAppearanceDefaults,
+  resolveDesignTokens,
   resolvePalette,
   type ThemeMode,
 } from './colors';
@@ -20,6 +33,18 @@ interface ThemeContextValue {
   effectiveRootPx: number;
   isDark: boolean;
   colors: ExamColorPalette;
+  appearance: AppearanceSettings;
+  tokens: DesignTokens;
+  applyProfile: (profile: AppearanceProfile) => void;
+  updateAppearance: (updater: Partial<AppearanceSettings>) => void;
+  resetAppearance: () => void;
+  setFontChoice: (font: AppFontChoice) => void;
+  setContentDensity: (density: ContentDensity) => void;
+  setCardStyle: (cardStyle: CardSurfaceStyle) => void;
+  setCornerRadius: (cornerRadius: CornerRadiusPreset) => void;
+  setNavigationLayout: (navLayout: NavigationLayoutPreference) => void;
+  setAnimationIntensity: (intensity: AnimationIntensity) => void;
+  setDistractionFreeReading: (enabled: boolean) => void;
   /**
    * Scales consistently via root-relative rem units so Tailwind typography classes
    * and custom component font sizes stay in sync across browser, OS, and app scale modes
@@ -33,6 +58,7 @@ interface ThemeContextValue {
 const THEME_MODE_KEY = 'examset_theme_mode_v2';
 const COLOR_PRESET_KEY = 'examset_color_preset_v2';
 const FONT_SCALE_KEY = 'examset_font_scale_v2';
+const APPEARANCE_KEY = 'examset_appearance_v1';
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
@@ -54,6 +80,71 @@ function measureBrowserDefaultFontPx(): number {
   return 16;
 }
 
+function loadSavedAppearance(): AppearanceSettings {
+  const fallback = resolveAppearanceDefaults('MINIMAL');
+  try {
+    const raw = localStorage.getItem(APPEARANCE_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<AppearanceSettings> | null;
+    if (!parsed || typeof parsed !== 'object') return fallback;
+    const profile: AppearanceProfile =
+      parsed.profile === 'MINIMAL' ||
+      parsed.profile === 'PROFESSIONAL' ||
+      parsed.profile === 'ADVANCED' ||
+      parsed.profile === 'COMFORTABLE'
+        ? parsed.profile
+        : 'MINIMAL';
+    const base = resolveAppearanceDefaults(profile);
+    return {
+      profile,
+      fontChoice:
+        parsed.fontChoice === 'INTER' ||
+        parsed.fontChoice === 'PLUS_JAKARTA' ||
+        parsed.fontChoice === 'SERIF' ||
+        parsed.fontChoice === 'MONO' ||
+        parsed.fontChoice === 'SYSTEM'
+          ? parsed.fontChoice
+          : base.fontChoice,
+      density:
+        parsed.density === 'COMPACT' ||
+        parsed.density === 'BALANCED' ||
+        parsed.density === 'COMFORTABLE'
+          ? parsed.density
+          : base.density,
+      cardStyle:
+        parsed.cardStyle === 'OUTLINED' ||
+        parsed.cardStyle === 'ELEVATED' ||
+        parsed.cardStyle === 'TONAL'
+          ? parsed.cardStyle
+          : base.cardStyle,
+      cornerRadius:
+        parsed.cornerRadius === 'SHARP' ||
+        parsed.cornerRadius === 'BALANCED' ||
+        parsed.cornerRadius === 'ROUNDED'
+          ? parsed.cornerRadius
+          : base.cornerRadius,
+      navigationLayout:
+        parsed.navigationLayout === 'AUTO' ||
+        parsed.navigationLayout === 'BOTTOM_BAR' ||
+        parsed.navigationLayout === 'NAVIGATION_RAIL'
+          ? parsed.navigationLayout
+          : base.navigationLayout,
+      animationIntensity:
+        parsed.animationIntensity === 'STANDARD' ||
+        parsed.animationIntensity === 'SUBTLE' ||
+        parsed.animationIntensity === 'REDUCED'
+          ? parsed.animationIntensity
+          : base.animationIntensity,
+      distractionFreeReading:
+        typeof parsed.distractionFreeReading === 'boolean'
+          ? parsed.distractionFreeReading
+          : base.distractionFreeReading,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [themeMode, setThemeModeState] = useState<ThemeMode>(() => {
     try {
@@ -68,19 +159,13 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [preset, setPresetState] = useState<ColorSchemePreset>(() => {
     try {
       const saved = localStorage.getItem(COLOR_PRESET_KEY) as ColorSchemePreset | null;
-      if (
-        saved === 'NORDIC_SLATE' ||
-        saved === 'WARM_PAPER' ||
-        saved === 'FOREST_SAGE' ||
-        saved === 'ROYAL_INDIGO' ||
-        saved === 'OLED_OBSIDIAN'
-      ) {
+      if (saved && ALL_COLOR_SCHEME_PRESETS.includes(saved)) {
         return saved;
       }
     } catch {
       // ignore
     }
-    return 'NORDIC_SLATE';
+    return 'MINIMAL';
   });
 
   const [fontScaleMode, setFontScaleModeState] = useState<AppFontScaleMode>(() => {
@@ -92,6 +177,8 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     }
     return 'STANDARD_FIXED';
   });
+
+  const [appearance, setAppearanceState] = useState<AppearanceSettings>(() => loadSavedAppearance());
 
   const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() => {
     if (typeof window !== 'undefined' && window.matchMedia) {
@@ -126,35 +213,109 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
   }, []);
 
-  const setThemeMode = (mode: ThemeMode) => {
+  const setThemeMode = useCallback((mode: ThemeMode) => {
     setThemeModeState(mode);
     try {
       localStorage.setItem(THEME_MODE_KEY, mode);
     } catch {
       // ignore
     }
-  };
+  }, []);
 
-  const setPreset = (p: ColorSchemePreset) => {
+  const setPreset = useCallback((p: ColorSchemePreset) => {
     setPresetState(p);
     try {
       localStorage.setItem(COLOR_PRESET_KEY, p);
     } catch {
       // ignore
     }
-  };
+  }, []);
 
-  const setFontScaleMode = (mode: AppFontScaleMode) => {
+  const setFontScaleMode = useCallback((mode: AppFontScaleMode) => {
     setFontScaleModeState(mode);
     try {
       localStorage.setItem(FONT_SCALE_KEY, mode);
     } catch {
       // ignore
     }
-  };
+  }, []);
+
+  const persistAppearance = useCallback((next: AppearanceSettings) => {
+    setAppearanceState(next);
+    try {
+      localStorage.setItem(APPEARANCE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const applyProfile = useCallback(
+    (profile: AppearanceProfile) => {
+      persistAppearance(resolveAppearanceDefaults(profile));
+    },
+    [persistAppearance]
+  );
+
+  const updateAppearance = useCallback(
+    (updater: Partial<AppearanceSettings>) => {
+      setAppearanceState((prev) => {
+        const next = { ...prev, ...updater };
+        try {
+          localStorage.setItem(APPEARANCE_KEY, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+    },
+    []
+  );
+
+  const resetAppearance = useCallback(() => {
+    setPreset('MINIMAL');
+    setThemeMode('SYSTEM');
+    setFontScaleMode('STANDARD_FIXED');
+    persistAppearance(resolveAppearanceDefaults('MINIMAL'));
+  }, [persistAppearance, setFontScaleMode, setPreset, setThemeMode]);
+
+  const setFontChoice = useCallback(
+    (fontChoice: AppFontChoice) => updateAppearance({ fontChoice }),
+    [updateAppearance]
+  );
+  const setContentDensity = useCallback(
+    (density: ContentDensity) => updateAppearance({ density }),
+    [updateAppearance]
+  );
+  const setCardStyle = useCallback(
+    (cardStyle: CardSurfaceStyle) => updateAppearance({ cardStyle }),
+    [updateAppearance]
+  );
+  const setCornerRadius = useCallback(
+    (cornerRadius: CornerRadiusPreset) => updateAppearance({ cornerRadius }),
+    [updateAppearance]
+  );
+  const setNavigationLayout = useCallback(
+    (navigationLayout: NavigationLayoutPreference) => updateAppearance({ navigationLayout }),
+    [updateAppearance]
+  );
+  const setAnimationIntensity = useCallback(
+    (animationIntensity: AnimationIntensity) => updateAppearance({ animationIntensity }),
+    [updateAppearance]
+  );
+  const setDistractionFreeReading = useCallback(
+    (distractionFreeReading: boolean) => updateAppearance({ distractionFreeReading }),
+    [updateAppearance]
+  );
 
   const isDark = themeMode === 'DARK' || (themeMode === 'SYSTEM' && systemPrefersDark);
   const colors = useMemo(() => resolvePalette(preset, isDark), [preset, isDark]);
+  const tokens = useMemo(() => resolveDesignTokens(appearance), [appearance]);
+  const fontChoiceMeta = useMemo(
+    () =>
+      FONT_CHOICE_OPTIONS.find((f) => f.id === appearance.fontChoice) ?? FONT_CHOICE_OPTIONS[0],
+    [appearance.fontChoice]
+  );
+
   const fontScale = useMemo(() => {
     if (fontScaleMode === 'FOLLOW_SYSTEM') {
       const clamped = Math.min(1.5, Math.max(0.8, browserBaselinePx / 16));
@@ -182,11 +343,32 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     root.style.setProperty('--es-teal', colors.teal);
     root.style.setProperty('--es-banner', colors.navyBanner);
     root.style.setProperty('--es-font-scale', String(fontScale));
+
+    // Stage 2E Design Tokens
+    root.style.setProperty('--es-font-sans', fontChoiceMeta.cssFontFamily);
+    root.style.setProperty('--es-radius-card', `${tokens.cardRadiusPx}px`);
+    root.style.setProperty('--es-radius-ctrl', `${tokens.controlRadiusPx}px`);
+    root.style.setProperty('--es-radius-pill', `${tokens.pillRadiusPx}px`);
+    root.style.setProperty('--es-radius-dialog', `${tokens.dialogRadiusPx}px`);
+    root.style.setProperty('--es-space-xs', `${tokens.spacingXsPx}px`);
+    root.style.setProperty('--es-space-sm', `${tokens.spacingSmPx}px`);
+    root.style.setProperty('--es-space-md', `${tokens.spacingMdPx}px`);
+    root.style.setProperty('--es-space-lg', `${tokens.spacingLgPx}px`);
+    root.style.setProperty('--es-card-pad-x', `${tokens.cardPaddingXPx}px`);
+    root.style.setProperty('--es-card-pad-y', `${tokens.cardPaddingYPx}px`);
+    root.style.setProperty('--es-card-border-w', `${tokens.cardBorderWidthPx}px`);
+    root.style.setProperty(
+      '--es-card-shadow',
+      tokens.cardElevationLevel > 0 ? colors.cardShadow : 'none'
+    );
+    root.style.setProperty('--es-motion-ms', `${tokens.motionMs(200)}ms`);
+    root.style.setProperty(
+      '--es-line-height-study',
+      tokens.distractionFreeReading ? '1.72' : '1.52'
+    );
     root.style.colorScheme = isDark ? 'dark' : 'light';
 
-    // Coordinate root rem font sizing cleanly across System, Browser, and Fixed App presets
     if (fontScaleMode === 'FOLLOW_SYSTEM') {
-      // Keep user's browser/OS root preference intact, safely clamped via px if extreme
       const safeRatio = Math.min(1.5, Math.max(0.8, browserBaselinePx / 16));
       if (Math.abs(safeRatio - browserBaselinePx / 16) > 0.01) {
         root.style.fontSize = `${(16 * safeRatio).toFixed(2)}px`;
@@ -197,9 +379,11 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       root.style.fontSize = `${(16 * fontScale).toFixed(2)}px`;
     }
     root.setAttribute('data-font-scale', fontScaleMode);
+    root.setAttribute('data-appearance-profile', tokens.profile);
+    root.setAttribute('data-density', tokens.density);
+    root.setAttribute('data-distraction-free', tokens.distractionFreeReading ? 'true' : 'false');
+    root.setAttribute('data-motion', tokens.animationIntensity);
 
-    // Maintain a single scoped <style> block for cross-browser typography consistency,
-    // max-2-line wrapping, smooth horizontal title scroll strips, and non-collapsing form fields.
     if (typeof document.head !== 'undefined') {
       let styleEl = document.getElementById('examset-global-theme-css') as HTMLStyleElement | null;
       if (!styleEl) {
@@ -216,6 +400,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         body {
           background-color: var(--es-bg);
           color: var(--es-ink);
+          font-family: var(--es-font-sans, 'Inter', system-ui, sans-serif);
           -webkit-font-smoothing: antialiased;
           -moz-osx-font-smoothing: grayscale;
         }
@@ -261,9 +446,18 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         .es-scroll-row > * {
           flex-shrink: 0;
         }
+        ${
+          tokens.animationIntensity === 'REDUCED'
+            ? `
+        *, *::before, *::after {
+          transition-duration: 0.01ms !important;
+          animation-duration: 0.01ms !important;
+        }`
+            : ''
+        }
       `;
     }
-  }, [colors, isDark, fontScale, fontScaleMode, browserBaselinePx]);
+  }, [colors, isDark, fontScale, fontScaleMode, browserBaselinePx, tokens, fontChoiceMeta]);
 
   const value = useMemo<ThemeContextValue>(
     () => ({
@@ -278,10 +472,46 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       effectiveRootPx,
       isDark,
       colors,
+      appearance,
+      tokens,
+      applyProfile,
+      updateAppearance,
+      resetAppearance,
+      setFontChoice,
+      setContentDensity,
+      setCardStyle,
+      setCornerRadius,
+      setNavigationLayout,
+      setAnimationIntensity,
+      setDistractionFreeReading,
       scalePx: (basePx: number) => `${(basePx / 16).toFixed(4)}rem`,
       rawScaledPx: (basePx: number) => Math.round(basePx * fontScale * 100) / 100,
     }),
-    [themeMode, preset, fontScaleMode, fontScale, browserBaselinePx, effectiveRootPx, isDark, colors]
+    [
+      themeMode,
+      setThemeMode,
+      preset,
+      setPreset,
+      fontScaleMode,
+      setFontScaleMode,
+      fontScale,
+      browserBaselinePx,
+      effectiveRootPx,
+      isDark,
+      colors,
+      appearance,
+      tokens,
+      applyProfile,
+      updateAppearance,
+      resetAppearance,
+      setFontChoice,
+      setContentDensity,
+      setCardStyle,
+      setCornerRadius,
+      setNavigationLayout,
+      setAnimationIntensity,
+      setDistractionFreeReading,
+    ]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
@@ -290,11 +520,13 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 export function useTheme(): ThemeContextValue {
   const ctx = useContext(ThemeContext);
   if (!ctx) {
-    const colors = resolvePalette('NORDIC_SLATE', false);
+    const colors = resolvePalette('MINIMAL', false);
+    const appearance = resolveAppearanceDefaults('MINIMAL');
+    const tokens = resolveDesignTokens(appearance);
     return {
       themeMode: 'LIGHT',
       setThemeMode: () => {},
-      preset: 'NORDIC_SLATE',
+      preset: 'MINIMAL',
       setPreset: () => {},
       fontScaleMode: 'STANDARD_FIXED',
       setFontScaleMode: () => {},
@@ -303,6 +535,18 @@ export function useTheme(): ThemeContextValue {
       effectiveRootPx: 16,
       isDark: false,
       colors,
+      appearance,
+      tokens,
+      applyProfile: () => {},
+      updateAppearance: () => {},
+      resetAppearance: () => {},
+      setFontChoice: () => {},
+      setContentDensity: () => {},
+      setCardStyle: () => {},
+      setCornerRadius: () => {},
+      setNavigationLayout: () => {},
+      setAnimationIntensity: () => {},
+      setDistractionFreeReading: () => {},
       scalePx: (px) => `${(px / 16).toFixed(4)}rem`,
       rawScaledPx: (px) => px,
     };

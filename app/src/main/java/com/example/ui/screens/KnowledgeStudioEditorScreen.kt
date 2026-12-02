@@ -1058,10 +1058,10 @@ fun KnowledgeStudioEditorScreen(
                                 )
 
                                 if (!isPreviewMode) {
-                                    if (previousContentBeforeTransform != null) {
+                                    previousContentBeforeTransform?.let { previousRaw ->
                                         OutlinedButton(
                                             onClick = {
-                                                rawContent = previousContentBeforeTransform!!
+                                                rawContent = previousRaw
                                                 previousContentBeforeTransform = null
                                             },
                                             shape = RoundedCornerShape(8.dp),

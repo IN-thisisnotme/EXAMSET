@@ -72,6 +72,7 @@ import com.example.model.FlashcardSrsState
 import com.example.model.FolderItem
 import com.example.model.KnowledgeCollectionType
 import com.example.ui.theme.ExamTheme
+import com.example.ui.theme.contrastOn
 import com.example.util.SpacedRepetitionEngine
 import com.example.util.StudyNoteBlock
 import com.example.util.StudyNoteParser
@@ -210,6 +211,7 @@ fun KnowledgeCourseBrowser(
     isParentOverlayBlocking: Boolean = false
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val context = LocalContext.current
 
     var showCreateCourseDialog by remember { mutableStateOf(false) }
@@ -463,8 +465,8 @@ fun KnowledgeCourseBrowser(
                                 newCourseInput = ""
                                 showCreateCourseDialog = true
                             },
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, colors.teal.copy(alpha = 0.55f)),
+                            shape = RoundedCornerShape(tokens.controlRadius),
+                            border = BorderStroke(tokens.cardBorderWidth.coerceAtLeast(0.8.dp), colors.teal.copy(alpha = 0.55f)),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .widthIn(min = 132.dp)
@@ -477,8 +479,11 @@ fun KnowledgeCourseBrowser(
                         }
                         Button(
                             onClick = { onAddKnowledgeSet("", "") },
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
+                            shape = RoundedCornerShape(tokens.controlRadius),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.teal,
+                                contentColor = contrastOn(colors.teal, darkContent = colors.inkBold, lightContent = Color.White)
+                            ),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .widthIn(min = 132.dp)
@@ -496,8 +501,8 @@ fun KnowledgeCourseBrowser(
                                 newSubjectInput = ""
                                 showAddSubjectDialogForCourse = activeCourseBucket.courseName
                             },
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, colors.teal.copy(alpha = 0.55f)),
+                            shape = RoundedCornerShape(tokens.controlRadius),
+                            border = BorderStroke(tokens.cardBorderWidth.coerceAtLeast(0.8.dp), colors.teal.copy(alpha = 0.55f)),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .widthIn(min = 132.dp)
@@ -510,8 +515,11 @@ fun KnowledgeCourseBrowser(
                         }
                         Button(
                             onClick = { onAddKnowledgeSet(activeCourseBucket.courseName, "") },
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
+                            shape = RoundedCornerShape(tokens.controlRadius),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.teal,
+                                contentColor = contrastOn(colors.teal, darkContent = colors.inkBold, lightContent = Color.White)
+                            ),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .widthIn(min = 132.dp)

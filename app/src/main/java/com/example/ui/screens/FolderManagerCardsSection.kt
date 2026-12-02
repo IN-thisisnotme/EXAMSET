@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.PaperEntity
 import com.example.ui.theme.ExamTheme
+import com.example.ui.theme.contrastOn
 import com.example.util.ExamNumberGenerator
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -76,6 +77,7 @@ internal fun PaperCardItem(
     onDelete: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     var showDeleteConfirm by remember { mutableStateOf(false) }
     val dateStr = remember(paper.updatedAt) {
         val sdf = SimpleDateFormat("MMM d, yyyy", Locale.getDefault())
@@ -83,12 +85,13 @@ internal fun PaperCardItem(
     }
 
     Card(
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(tokens.cardRadius),
         colors = CardDefaults.cardColors(
             containerColor = if (isSelected) colors.teal.copy(alpha = 0.06f) else colors.surface
         ),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else tokens.cardElevation),
         border = BorderStroke(
-            if (isSelected) 1.8.dp else if (isActive) 1.5.dp else 0.8.dp,
+            if (isSelected) 1.8.dp else if (isActive) 1.5.dp else tokens.cardBorderWidth,
             if (isSelected) colors.teal else if (isActive) Color(0xFF2563EB) else colors.border
         ),
         modifier = Modifier
@@ -97,7 +100,12 @@ internal fun PaperCardItem(
                 if (isSelectionMode) Modifier.clickable { onToggleSelect() } else Modifier
             )
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(
+            modifier = Modifier.padding(
+                horizontal = tokens.cardPaddingHorizontal,
+                vertical = tokens.cardPaddingVertical
+            )
+        ) {
             // Category & Badges Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -197,27 +205,27 @@ internal fun PaperCardItem(
                     if (!isSelectionMode) {
                         IconButton(
                             onClick = onExport,
-                            modifier = Modifier.size(28.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
                                 Icons.Default.Share,
                                 contentDescription = "Share Paper",
                                 tint = colors.teal,
-                                modifier = Modifier.size(15.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                         }
 
                         IconButton(
                             onClick = { showDeleteConfirm = true },
                             modifier = Modifier
-                                .size(28.dp)
+                                .size(48.dp)
                                 .testTag("delete_paper_card_button")
                         ) {
                             Icon(
                                 Icons.Default.Delete,
                                 contentDescription = "Delete Paper",
                                 tint = Color(0xFFEF4444).copy(alpha = 0.85f),
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(17.dp)
                             )
                         }
                     }
@@ -318,15 +326,15 @@ internal fun PaperCardItem(
                 ) {
                     Button(
                         onClick = onOpenMaster,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colors.primaryButtonBg,
                             contentColor = colors.primaryButtonText
                         ),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 38.dp)
+                            .heightIn(min = 48.dp)
                     ) {
                         Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.primaryButtonText)
                         Spacer(modifier = Modifier.width(5.dp))
@@ -342,13 +350,13 @@ internal fun PaperCardItem(
 
                     OutlinedButton(
                         onClick = onTakeTest,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF059669)),
                         border = BorderStroke(1.dp, Color(0xFF059669)),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 38.dp)
+                            .heightIn(min = 48.dp)
                     ) {
                         Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color(0xFF059669))
                         Spacer(modifier = Modifier.width(5.dp))
@@ -418,10 +426,11 @@ internal fun FolderMetricCard(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     Surface(
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(tokens.controlRadius),
         color = colors.surfaceVariant.copy(alpha = 0.45f),
-        border = BorderStroke(0.6.dp, colors.border),
+        border = BorderStroke(tokens.cardBorderWidth, colors.border),
         modifier = modifier
     ) {
         Column(
@@ -522,16 +531,18 @@ internal fun TestSeriesHorizontalCard(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     var showMenu by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
     Card(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(tokens.cardRadius),
         colors = CardDefaults.cardColors(
             containerColor = if (isActive) colors.tealLight.copy(alpha = 0.45f) else colors.surface
         ),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else tokens.cardElevation),
         border = BorderStroke(
-            width = if (isActive) 1.5.dp else 0.8.dp,
+            width = if (isActive) 1.5.dp else tokens.cardBorderWidth,
             color = if (isActive) colors.teal else colors.border
         ),
         modifier = modifier
@@ -540,7 +551,12 @@ internal fun TestSeriesHorizontalCard(
                 if (isSelectionMode) onToggleSelect() else onOpenMaster()
             }
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(
+            modifier = Modifier.padding(
+                horizontal = tokens.cardPaddingHorizontal,
+                vertical = tokens.cardPaddingVertical
+            )
+        ) {
             // Top Row: Category Badge + Active Pill + Menu / Checkbox
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -605,13 +621,13 @@ internal fun TestSeriesHorizontalCard(
                     Box {
                         IconButton(
                             onClick = { showMenu = true },
-                            modifier = Modifier.size(26.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.MoreVert,
                                 contentDescription = "Options",
                                 tint = colors.inkMuted,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                         DropdownMenu(
@@ -782,19 +798,23 @@ internal fun TestSeriesHorizontalCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val takeTestFg = contrastOn(category.primaryColor)
                 Button(
                     onClick = onTakeTest,
-                    colors = ButtonDefaults.buttonColors(containerColor = category.primaryColor),
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = category.primaryColor,
+                        contentColor = takeTestFg
+                    ),
+                    shape = RoundedCornerShape(tokens.controlRadius),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .height(36.dp)
+                        .heightIn(min = 48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.PlayArrow,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = takeTestFg,
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
@@ -802,16 +822,16 @@ internal fun TestSeriesHorizontalCard(
                         text = "Take Test",
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = takeTestFg
                     )
                 }
 
                 OutlinedButton(
                     onClick = onOpenMaster,
-                    border = BorderStroke(0.8.dp, colors.border),
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 7.dp),
-                    modifier = Modifier.height(36.dp)
+                    border = BorderStroke(tokens.cardBorderWidth, colors.border),
+                    shape = RoundedCornerShape(tokens.controlRadius),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Edit,
