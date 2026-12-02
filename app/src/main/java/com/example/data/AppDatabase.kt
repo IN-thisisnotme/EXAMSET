@@ -506,7 +506,9 @@ val MIGRATION_12_13 = object : Migration(12, 13) {
         VocabSrsEntity::class
     ],
     version = 13,
-    exportSchema = false
+    // [DEPRECATED 2026-12-02] Reason: Room schema export disabled previously, hiding schema diffs. Restore if: schema JSON export is intentionally disabled.
+    // exportSchema = false
+    exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun paperDao(): PaperDao

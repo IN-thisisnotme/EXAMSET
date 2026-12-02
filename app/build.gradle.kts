@@ -22,8 +22,23 @@ android {
     applicationId = "com.aistudio.examset.bofvhj"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0"
+    val configuredVersionCode = providers.gradleProperty("EXAMSET_VERSION_CODE")
+      .orElse(providers.environmentVariable("EXAMSET_VERSION_CODE"))
+      .map { raw ->
+        raw.trim().toIntOrNull()?.takeIf { it > 0 }
+          ?: throw org.gradle.api.GradleException("EXAMSET_VERSION_CODE must be a positive integer (got '$raw')")
+      }
+      .getOrElse(1)
+    val configuredVersionName = providers.gradleProperty("EXAMSET_VERSION_NAME")
+      .orElse(providers.environmentVariable("EXAMSET_VERSION_NAME"))
+      .map { it.trim() }
+      .filter { it.isNotEmpty() }
+      .getOrElse("1.0")
+    // [DEPRECATED 2026-12-02] Reason: Hardcoded versionCode/versionName prevented CI/release bump overrides. Restore if: fixed 1/1.0 values are strictly required.
+    // versionCode = 1
+    // versionName = "1.0"
+    versionCode = configuredVersionCode
+    versionName = configuredVersionName
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -78,6 +93,10 @@ secrets {
   defaultPropertiesFileName = ".env.example"
   ignoreList.add("FIREBASE_APPCHECK_DEBUG_TOKEN")
   ignoreList.add("GEMINI_API_KEY")
+}
+
+ksp {
+  arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 // [DEPRECATED 2026-11-26] Reason: Google Services plugin removed alongside google-services.json. Restore if: Firebase is re-enabled.
@@ -229,6 +248,47 @@ if (providers.gradleProperty("exportExamSetApk").map { it.equals("true", ignoreC
   tasks.matching { it.name == "assembleRelease" }.configureEach {
     finalizedBy(copyReleaseApkToFolder)
   }
+}
+
+val validateReleaseSigningConfig = tasks.register("validateReleaseSigningConfig") {
+  group = "verification"
+  description = "Verifies release keystore file and signing credentials before packaging a release APK/AAB."
+  val appProjectDirPath = layout.projectDirectory.asFile.absolutePath
+  val defaultKeystorePath = rootProject.layout.projectDirectory.file("my-upload-key.jks").asFile.absolutePath
+  val keystorePathProvider = providers.environmentVariable("KEYSTORE_PATH")
+  val storePasswordProvider = providers.environmentVariable("STORE_PASSWORD")
+  val keyPasswordProvider = providers.environmentVariable("KEY_PASSWORD")
+
+  doLast {
+    val keystorePath = keystorePathProvider.orNull?.trim().orEmpty().ifEmpty { defaultKeystorePath }
+    val rawKeystoreFile = File(keystorePath)
+    val resolvedKeystoreFile = if (rawKeystoreFile.isAbsolute) {
+      rawKeystoreFile
+    } else {
+      File(appProjectDirPath, keystorePath)
+    }
+    val storePass = storePasswordProvider.orNull?.trim().orEmpty()
+    val keyPass = keyPasswordProvider.orNull?.trim().orEmpty()
+    val errors = mutableListOf<String>()
+    if (!resolvedKeystoreFile.isFile || !resolvedKeystoreFile.canRead()) {
+      errors += "Release keystore not found or unreadable at '${resolvedKeystoreFile.absolutePath}'. Set KEYSTORE_PATH or place my-upload-key.jks at the repository root."
+    }
+    if (storePass.isEmpty()) {
+      errors += "STORE_PASSWORD environment variable is missing or blank."
+    }
+    if (keyPass.isEmpty()) {
+      errors += "KEY_PASSWORD environment variable is missing or blank."
+    }
+    if (errors.isNotEmpty()) {
+      throw org.gradle.api.GradleException(
+        "Release signing configuration incomplete:\n - " + errors.joinToString("\n - ")
+      )
+    }
+  }
+}
+
+tasks.matching { it.name in setOf("packageRelease", "assembleRelease", "bundleRelease") }.configureEach {
+  dependsOn(validateReleaseSigningConfig)
 }
 
 // [DEPRECATED 2026-11-24] Reason: Unconditional finalizedBy hooks on packageDebug/assembleDebug/packageRelease/assembleRelease mutate apk/ExamSet.apk inside the workspace root on every default AI Studio build, interfering with incremental outputs and emulator preview sync. Restore if: Automatic apk/ExamSet.apk overwrite on every build is explicitly required outside AI Studio (or pass -PexportExamSetApk=true).
