@@ -96,7 +96,7 @@ export const DashboardWorkspacePanel: React.FC<DashboardWorkspacePanelProps> = (
     [papers]
   );
 
-  const todayStr = StudyDateUtils.toDateStr();
+  const todayStr = StudyDateUtils.todayDateStr();
   const todayStats = dailyAnalytics[todayStr];
   const todaySeconds = todayStats?.studyTimeSeconds || 0;
   const dailyGoalSeconds = Math.max(5, pomodoroConfig.dailyFocusGoalMinutes || 60) * 60;
@@ -141,7 +141,7 @@ export const DashboardWorkspacePanel: React.FC<DashboardWorkspacePanelProps> = (
                   borderColor: colors.navyBanner,
                   color: colors.navyBannerText,
                 }
-              : resolveCardSurfaceCss(colors, tokens, { highlighted: true, includePadding: true })
+              : resolveCardSurfaceCss(colors, tokens, { selected: true, includePadding: true })
           }
         >
           <div className="min-w-0 flex-1 space-y-1">
