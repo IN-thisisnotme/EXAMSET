@@ -844,9 +844,68 @@ fun InputBottomSheet(
         )
     }
 
-    BackHandler {
+    val tokens = ExamTheme.tokens
+    var showDiscardDraftConfirm by remember { mutableStateOf(false) }
+    val requestCloseSheet = {
         keyboardController?.hide()
-        onDismiss()
+        if (textInput.isNotBlank()) {
+            showDiscardDraftConfirm = true
+        } else {
+            onDismiss()
+        }
+    }
+
+    BackHandler {
+        requestCloseSheet()
+    }
+
+    if (showDiscardDraftConfirm) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showDiscardDraftConfirm = false },
+            containerColor = colors.surface,
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(tokens.dialogRadius),
+            title = {
+                Text(
+                    text = "Discard Unsaved Draft?",
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.inkBold
+                )
+            },
+            text = {
+                Text(
+                    text = "You have unsubmitted MCQ text in the editor. Closing now will discard your current draft.",
+                    fontSize = 13.5.sp,
+                    color = colors.ink
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDiscardDraftConfirm = false
+                        onDismiss()
+                    },
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(tokens.controlRadius),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.red,
+                        contentColor = com.example.ui.theme.contrastOn(colors.red)
+                    ),
+                    modifier = Modifier.heightIn(min = tokens.minTouchTarget)
+                ) {
+                    Text("Discard Draft", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                OutlinedButton(
+                    onClick = { showDiscardDraftConfirm = false },
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(tokens.controlRadius),
+                    border = BorderStroke(1.dp, colors.border),
+                    modifier = Modifier.heightIn(min = tokens.minTouchTarget)
+                ) {
+                    Text("Keep Editing", fontWeight = FontWeight.SemiBold, color = colors.inkBold)
+                }
+            }
+        )
     }
 
     // Activity-hosted full-screen Material 3 Sheet (NO Dialog window) so status, nav & IME insets never clip
@@ -893,10 +952,7 @@ fun InputBottomSheet(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             IconButton(
-                                onClick = {
-                                    keyboardController?.hide()
-                                    onDismiss()
-                                },
+                                onClick = requestCloseSheet,
                                 modifier = Modifier
                                     .size(48.dp)
                                     .testTag("close_sheet_button")

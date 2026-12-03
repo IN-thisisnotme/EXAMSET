@@ -2,9 +2,56 @@ package com.example.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.compose.runtime.Immutable
 import com.example.model.FolderItem
 import org.json.JSONArray
 import org.json.JSONObject
+
+@Immutable
+data class DashboardPreferences(
+    val showContinueWorking: Boolean = true,
+    val showStudyOverview: Boolean = true,
+    val showQuickActions: Boolean = true,
+    val showRecentSets: Boolean = true,
+    val showRecentActivity: Boolean = true
+) {
+    val visibleCount: Int
+        get() = listOf(
+            showContinueWorking,
+            showStudyOverview,
+            showQuickActions,
+            showRecentSets,
+            showRecentActivity
+        ).count { it }
+
+    companion object {
+        fun serialize(prefs: DashboardPreferences): String = buildString {
+            append("continue=").append(prefs.showContinueWorking).append(';')
+            append("overview=").append(prefs.showStudyOverview).append(';')
+            append("quick=").append(prefs.showQuickActions).append(';')
+            append("recentSets=").append(prefs.showRecentSets).append(';')
+            append("activity=").append(prefs.showRecentActivity)
+        }
+
+        fun deserialize(raw: String?): DashboardPreferences {
+            if (raw.isNullOrBlank()) return DashboardPreferences()
+            val map = raw.split(';')
+                .mapNotNull { part ->
+                    val idx = part.indexOf('=')
+                    if (idx <= 0) null
+                    else part.substring(0, idx).trim() to part.substring(idx + 1).trim()
+                }
+                .toMap()
+            return DashboardPreferences(
+                showContinueWorking = map["continue"]?.toBooleanStrictOrNull() ?: true,
+                showStudyOverview = map["overview"]?.toBooleanStrictOrNull() ?: true,
+                showQuickActions = map["quick"]?.toBooleanStrictOrNull() ?: true,
+                showRecentSets = map["recentSets"]?.toBooleanStrictOrNull() ?: true,
+                showRecentActivity = map["activity"]?.toBooleanStrictOrNull() ?: true
+            )
+        }
+    }
+}
 
 class ExamSetPreferences(context: Context) {
     private val prefs: SharedPreferences = context.getSharedPreferences("examset_app_prefs", Context.MODE_PRIVATE)
@@ -904,7 +951,24 @@ class ExamSetPreferences(context: Context) {
         prefs.edit().putString(KEY_KNOWLEDGE_COURSES_MAP, obj.toString()).apply()
     }
 
+    fun getDashboardPreferences(): DashboardPreferences {
+        return DashboardPreferences.deserialize(prefs.getString(KEY_DASHBOARD_PREFERENCES, null))
+    }
+
+    fun saveDashboardPreferences(dashboardPrefs: DashboardPreferences) {
+        prefs.edit()
+            .putString(KEY_DASHBOARD_PREFERENCES, DashboardPreferences.serialize(dashboardPrefs))
+            .apply()
+    }
+
+    fun resetDashboardPreferences(): DashboardPreferences {
+        val defaults = DashboardPreferences()
+        prefs.edit().remove(KEY_DASHBOARD_PREFERENCES).apply()
+        return defaults
+    }
+
     companion object {
+        private const val KEY_DASHBOARD_PREFERENCES = "key_dashboard_preferences_v1"
         private const val KEY_LAST_ACTIVE_PAPER_ID = "key_last_active_paper_id"
         private const val KEY_DRAFT_RAW_TEXT = "key_draft_raw_text"
         private const val KEY_ACTIVE_TAB_INDEX = "key_active_tab_index"

@@ -87,9 +87,9 @@ fun ExplanationCard(
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(tokens.cardRadius),
-        colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(tokens.cardBorderWidth, if (isEditing) colors.amber else colors.border),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else tokens.cardElevation)
+        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+        border = tokens.cardBorderStroke(colors, highlighted = isEditing, highlightColor = colors.amber),
+        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
     ) {
         Column(
             modifier = Modifier

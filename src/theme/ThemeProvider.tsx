@@ -35,9 +35,18 @@ interface ThemeContextValue {
   colors: ExamColorPalette;
   appearance: AppearanceSettings;
   tokens: DesignTokens;
-  applyProfile: (profile: AppearanceProfile) => void;
+  customizedProfiles: AppearanceProfile[];
+  getSavedSettingsForProfile: (profile: AppearanceProfile) => AppearanceSettings;
+  applyProfile: (profile: AppearanceProfile, resetToDefaults?: boolean) => void;
   updateAppearance: (updater: Partial<AppearanceSettings>) => void;
   resetAppearance: () => void;
+  resetProfileToDefaults: (profile: AppearanceProfile) => void;
+  applyStudioSelection: (selection: {
+    themeMode: ThemeMode;
+    preset: ColorSchemePreset;
+    appearance: AppearanceSettings;
+    fontScaleMode: AppFontScaleMode;
+  }) => void;
   setFontChoice: (font: AppFontChoice) => void;
   setContentDensity: (density: ContentDensity) => void;
   setCardStyle: (cardStyle: CardSurfaceStyle) => void;
@@ -59,6 +68,100 @@ const THEME_MODE_KEY = 'examset_theme_mode_v2';
 const COLOR_PRESET_KEY = 'examset_color_preset_v2';
 const FONT_SCALE_KEY = 'examset_font_scale_v2';
 const APPEARANCE_KEY = 'examset_appearance_v1';
+const PROFILE_OVERRIDES_KEY = 'examset_profile_overrides_v1';
+
+export function isAppearanceCustomized(settings: AppearanceSettings): boolean {
+  const base = resolveAppearanceDefaults(settings.profile);
+  return (
+    settings.fontChoice !== base.fontChoice ||
+    settings.density !== base.density ||
+    settings.cardStyle !== base.cardStyle ||
+    settings.cornerRadius !== base.cornerRadius ||
+    settings.navigationLayout !== base.navigationLayout ||
+    settings.animationIntensity !== base.animationIntensity ||
+    settings.distractionFreeReading !== base.distractionFreeReading
+  );
+}
+
+function sanitizeAppearance(
+  raw: Partial<AppearanceSettings> | null | undefined,
+  forcedProfile?: AppearanceProfile
+): AppearanceSettings {
+  const profile: AppearanceProfile =
+    forcedProfile ??
+    (raw?.profile === 'MINIMAL' ||
+    raw?.profile === 'PROFESSIONAL' ||
+    raw?.profile === 'ADVANCED' ||
+    raw?.profile === 'COMFORTABLE'
+      ? raw.profile
+      : 'MINIMAL');
+  const base = resolveAppearanceDefaults(profile);
+  return {
+    profile,
+    fontChoice:
+      raw?.fontChoice === 'INTER' ||
+      raw?.fontChoice === 'PLUS_JAKARTA' ||
+      raw?.fontChoice === 'SERIF' ||
+      raw?.fontChoice === 'MONO' ||
+      raw?.fontChoice === 'SYSTEM'
+        ? raw.fontChoice
+        : base.fontChoice,
+    density:
+      raw?.density === 'COMPACT' ||
+      raw?.density === 'BALANCED' ||
+      raw?.density === 'COMFORTABLE'
+        ? raw.density
+        : base.density,
+    cardStyle:
+      raw?.cardStyle === 'OUTLINED' ||
+      raw?.cardStyle === 'ELEVATED' ||
+      raw?.cardStyle === 'TONAL'
+        ? raw.cardStyle
+        : base.cardStyle,
+    cornerRadius:
+      raw?.cornerRadius === 'SHARP' ||
+      raw?.cornerRadius === 'BALANCED' ||
+      raw?.cornerRadius === 'ROUNDED'
+        ? raw.cornerRadius
+        : base.cornerRadius,
+    navigationLayout:
+      raw?.navigationLayout === 'AUTO' ||
+      raw?.navigationLayout === 'BOTTOM_BAR' ||
+      raw?.navigationLayout === 'NAVIGATION_RAIL'
+        ? raw.navigationLayout
+        : base.navigationLayout,
+    animationIntensity:
+      raw?.animationIntensity === 'STANDARD' ||
+      raw?.animationIntensity === 'SUBTLE' ||
+      raw?.animationIntensity === 'REDUCED'
+        ? raw.animationIntensity
+        : base.animationIntensity,
+    distractionFreeReading:
+      typeof raw?.distractionFreeReading === 'boolean'
+        ? raw.distractionFreeReading
+        : base.distractionFreeReading,
+  };
+}
+
+function loadProfileOverrides(): Partial<Record<AppearanceProfile, AppearanceSettings>> {
+  try {
+    const raw = localStorage.getItem(PROFILE_OVERRIDES_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Partial<Record<AppearanceProfile, Partial<AppearanceSettings>>>;
+    const out: Partial<Record<AppearanceProfile, AppearanceSettings>> = {};
+    (['MINIMAL', 'PROFESSIONAL', 'ADVANCED', 'COMFORTABLE'] as AppearanceProfile[]).forEach((p) => {
+      if (parsed?.[p]) {
+        const sanitized = sanitizeAppearance(parsed[p], p);
+        if (isAppearanceCustomized(sanitized)) {
+          out[p] = sanitized;
+        }
+      }
+    });
+    return out;
+  } catch {
+    return {};
+  }
+}
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
@@ -178,6 +281,10 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     return 'STANDARD_FIXED';
   });
 
+  const [profileOverrides, setProfileOverrides] = useState<
+    Partial<Record<AppearanceProfile, AppearanceSettings>>
+  >(() => loadProfileOverrides());
+
   const [appearance, setAppearanceState] = useState<AppearanceSettings>(() => loadSavedAppearance());
 
   const [systemPrefersDark, setSystemPrefersDark] = useState<boolean>(() => {
@@ -242,29 +349,88 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const persistAppearance = useCallback((next: AppearanceSettings) => {
     setAppearanceState(next);
-    try {
-      localStorage.setItem(APPEARANCE_KEY, JSON.stringify(next));
-    } catch {
-      // ignore
-    }
+    setProfileOverrides((prev) => {
+      const updated = { ...prev };
+      if (isAppearanceCustomized(next)) {
+        updated[next.profile] = next;
+      } else {
+        delete updated[next.profile];
+      }
+      try {
+        localStorage.setItem(APPEARANCE_KEY, JSON.stringify(next));
+        localStorage.setItem(PROFILE_OVERRIDES_KEY, JSON.stringify(updated));
+      } catch {
+        // ignore
+      }
+      return updated;
+    });
   }, []);
 
+  const getSavedSettingsForProfile = useCallback(
+    (profile: AppearanceProfile): AppearanceSettings =>
+      profileOverrides[profile] ?? resolveAppearanceDefaults(profile),
+    [profileOverrides]
+  );
+
+  const customizedProfiles = useMemo<AppearanceProfile[]>(
+    () =>
+      (['MINIMAL', 'PROFESSIONAL', 'ADVANCED', 'COMFORTABLE'] as AppearanceProfile[]).filter(
+        (p) => Boolean(profileOverrides[p])
+      ),
+    [profileOverrides]
+  );
+
   const applyProfile = useCallback(
-    (profile: AppearanceProfile) => {
-      persistAppearance(resolveAppearanceDefaults(profile));
+    (profile: AppearanceProfile, resetToDefaults = false) => {
+      // [DEPRECATED 2026-12-03] Reason: Unconditionally calling resolveAppearanceDefaults(profile) discarded per-profile customisations. Restore if: profile switching must always discard overrides.
+      // persistAppearance(resolveAppearanceDefaults(profile));
+      const target = resetToDefaults
+        ? resolveAppearanceDefaults(profile)
+        : profileOverrides[profile] ?? resolveAppearanceDefaults(profile);
+      persistAppearance(target);
     },
-    [persistAppearance]
+    [persistAppearance, profileOverrides]
+  );
+
+  const resetProfileToDefaults = useCallback(
+    (profile: AppearanceProfile) => {
+      const defaults = resolveAppearanceDefaults(profile);
+      setProfileOverrides((prev) => {
+        const updated = { ...prev };
+        delete updated[profile];
+        try {
+          localStorage.setItem(PROFILE_OVERRIDES_KEY, JSON.stringify(updated));
+        } catch {
+          // ignore
+        }
+        return updated;
+      });
+      if (appearance.profile === profile) {
+        persistAppearance(defaults);
+      }
+    },
+    [appearance.profile, persistAppearance]
   );
 
   const updateAppearance = useCallback(
     (updater: Partial<AppearanceSettings>) => {
       setAppearanceState((prev) => {
         const next = { ...prev, ...updater };
-        try {
-          localStorage.setItem(APPEARANCE_KEY, JSON.stringify(next));
-        } catch {
-          // ignore
-        }
+        setProfileOverrides((prevOverrides) => {
+          const updated = { ...prevOverrides };
+          if (isAppearanceCustomized(next)) {
+            updated[next.profile] = next;
+          } else {
+            delete updated[next.profile];
+          }
+          try {
+            localStorage.setItem(APPEARANCE_KEY, JSON.stringify(next));
+            localStorage.setItem(PROFILE_OVERRIDES_KEY, JSON.stringify(updated));
+          } catch {
+            // ignore
+          }
+          return updated;
+        });
         return next;
       });
     },
@@ -277,6 +443,21 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setFontScaleMode('STANDARD_FIXED');
     persistAppearance(resolveAppearanceDefaults('MINIMAL'));
   }, [persistAppearance, setFontScaleMode, setPreset, setThemeMode]);
+
+  const applyStudioSelection = useCallback(
+    (selection: {
+      themeMode: ThemeMode;
+      preset: ColorSchemePreset;
+      appearance: AppearanceSettings;
+      fontScaleMode: AppFontScaleMode;
+    }) => {
+      setThemeMode(selection.themeMode);
+      setPreset(selection.preset);
+      setFontScaleMode(selection.fontScaleMode);
+      persistAppearance(selection.appearance);
+    },
+    [persistAppearance, setFontScaleMode, setPreset, setThemeMode]
+  );
 
   const setFontChoice = useCallback(
     (fontChoice: AppFontChoice) => updateAppearance({ fontChoice }),
@@ -474,9 +655,13 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       colors,
       appearance,
       tokens,
+      customizedProfiles,
+      getSavedSettingsForProfile,
       applyProfile,
       updateAppearance,
       resetAppearance,
+      resetProfileToDefaults,
+      applyStudioSelection,
       setFontChoice,
       setContentDensity,
       setCardStyle,
@@ -501,9 +686,13 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       colors,
       appearance,
       tokens,
+      customizedProfiles,
+      getSavedSettingsForProfile,
       applyProfile,
       updateAppearance,
       resetAppearance,
+      resetProfileToDefaults,
+      applyStudioSelection,
       setFontChoice,
       setContentDensity,
       setCardStyle,
@@ -537,9 +726,13 @@ export function useTheme(): ThemeContextValue {
       colors,
       appearance,
       tokens,
+      customizedProfiles: [],
+      getSavedSettingsForProfile: (p) => resolveAppearanceDefaults(p),
       applyProfile: () => {},
       updateAppearance: () => {},
       resetAppearance: () => {},
+      resetProfileToDefaults: () => {},
+      applyStudioSelection: () => {},
       setFontChoice: () => {},
       setContentDensity: () => {},
       setCardStyle: () => {},

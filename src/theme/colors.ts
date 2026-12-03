@@ -295,6 +295,44 @@ export function resolveDesignTokens(settings: AppearanceSettings): DesignTokens 
   };
 }
 
+export function resolveCardSurfaceCss(
+  colors: ExamColorPalette,
+  tokens: DesignTokens,
+  options?: { selected?: boolean; highlightColor?: string; includePadding?: boolean }
+): {
+  backgroundColor: string;
+  borderColor: string;
+  borderWidth: string;
+  borderStyle: 'solid';
+  borderRadius: string;
+  boxShadow: string;
+  padding?: string;
+} {
+  const isSelected = Boolean(options?.selected);
+  const highlight = options?.highlightColor || colors.teal;
+  const backgroundColor = isSelected
+    ? colors.tealLight
+    : tokens.cardStyle === 'TONAL'
+    ? colors.surfaceVariant
+    : tokens.cardStyle === 'ELEVATED'
+    ? colors.surfaceElevated
+    : colors.surface;
+  const borderWidthPx = isSelected ? Math.max(1.5, tokens.cardBorderWidthPx) : tokens.cardBorderWidthPx;
+  const borderColor = isSelected ? highlight : borderWidthPx > 0 ? colors.border : 'transparent';
+  const boxShadow = tokens.cardElevationLevel > 0 ? colors.cardShadow : 'none';
+  return {
+    backgroundColor,
+    borderColor,
+    borderWidth: `${borderWidthPx}px`,
+    borderStyle: 'solid',
+    borderRadius: `${tokens.cardRadiusPx}px`,
+    boxShadow,
+    ...(options?.includePadding
+      ? { padding: `${tokens.cardPaddingYPx}px ${tokens.cardPaddingXPx}px` }
+      : {}),
+  };
+}
+
 export type AppFontScaleMode =
   | 'COMPACT'
   | 'STANDARD_FIXED'

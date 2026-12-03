@@ -117,11 +117,20 @@ export const InputModal: React.FC<InputModalProps> = ({
     onClose();
   };
 
+  const requestSafeClose = () => {
+    if (rawText.trim().length > 0) {
+      if (!window.confirm('Discard your unsaved question draft?')) {
+        return;
+      }
+    }
+    onClose();
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
       style={{ backgroundColor: 'rgba(15, 23, 42, 0.6)' }}
-      onClick={onClose}
+      onClick={requestSafeClose}
     >
       <div
         className="w-full max-w-4xl max-h-[92vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden"
@@ -152,7 +161,7 @@ export const InputModal: React.FC<InputModalProps> = ({
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg" style={{ color: colors.muted }} aria-label="Close">
+          <button onClick={requestSafeClose} className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg" style={{ color: colors.muted }} aria-label="Close">
             <X className="w-4 h-4" />
           </button>
         </div>

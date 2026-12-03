@@ -86,6 +86,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.AttemptEntity
+import com.example.data.DailyStudyAnalyticsEntity
+import com.example.data.DashboardPreferences
 import com.example.data.PaperEntity
 import com.example.data.effectiveCategory
 import com.example.model.FolderItem
@@ -96,6 +99,7 @@ import com.example.ui.theme.parseHexColorSafe
 import com.example.util.ExamNumberGenerator
 import com.example.util.FolderPathHelper
 import com.example.util.PaperLanguageDetector
+import kotlinx.coroutines.flow.StateFlow
 import java.util.Locale
 
 enum class QuickFeatureAction(val label: String) {
@@ -192,20 +196,21 @@ fun RootExamSeriesHorizontalCard(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val folderColor = parseHexColorSafe(folder.color)
     val progress = if (totalSets > 0) (completedSets.toFloat() / totalSets.toFloat()).coerceIn(0f, 1f) else 0f
 
     Card(
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(0.9.dp, colors.border),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        shape = RoundedCornerShape(tokens.cardRadius),
+        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+        border = tokens.cardBorderStroke(colors),
+        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
         modifier = modifier
             .width(248.dp)
             .clickable { onClick() }
             .testTag("horizontal_series_card_${folder.id}")
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -301,6 +306,7 @@ fun QuickFeatureStripRow(
     onActionClick: (QuickFeatureAction) -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val itemsSpec: List<Triple<QuickFeatureAction, ImageVector, Pair<Color, Int?>>> = listOf(
         Triple(QuickFeatureAction.STUDY_NOTES, Icons.AutoMirrored.Filled.MenuBook, colors.teal to notesCount),
         Triple(QuickFeatureAction.VOCABULARY, Icons.Default.Translate, colors.tealDark to vocabWordCount),
@@ -312,7 +318,7 @@ fun QuickFeatureStripRow(
     )
 
     LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm),
         contentPadding = PaddingValues(vertical = 2.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -320,9 +326,9 @@ fun QuickFeatureStripRow(
             val (tint, count) = style
             Surface(
                 onClick = { onActionClick(action) },
-                shape = RoundedCornerShape(12.dp),
-                color = colors.surface,
-                border = BorderStroke(0.8.dp, colors.border),
+                shape = RoundedCornerShape(tokens.cardRadius),
+                color = tokens.cardContainerColor(colors),
+                border = tokens.cardBorderStroke(colors),
                 modifier = Modifier
                     .widthIn(min = 92.dp, max = 148.dp)
                     .heightIn(min = 82.dp)
@@ -383,20 +389,21 @@ fun RootExamFolderCard(
     onDelete: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     var showMenu by remember { mutableStateOf(false) }
     val progress = if (totalAvailableSets > 0) completedSets.toFloat() / totalAvailableSets.toFloat() else 0f
     val folderColor = parseHexColorSafe(folder.color)
 
     Card(
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(1.dp, colors.border),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        shape = RoundedCornerShape(tokens.cardRadius),
+        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+        border = tokens.cardBorderStroke(colors),
+        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() }
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)) {
             // Row 1: Emblem Badge + Folder Title + Action Menu
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -633,11 +640,12 @@ fun SubfolderCompactRow(
     onClick: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val subColor = parseHexColorSafe(subfolder.color)
     Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = colors.surface,
-        border = BorderStroke(0.8.dp, colors.border.copy(alpha = 0.7f)),
+        shape = RoundedCornerShape(tokens.controlRadius),
+        color = tokens.cardContainerColor(colors),
+        border = tokens.cardBorderStroke(colors),
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
@@ -745,12 +753,10 @@ fun PaperExamCard(
     Card(
         shape = RoundedCornerShape(tokens.cardRadius),
         colors = CardDefaults.cardColors(
-            containerColor = if (isSelected) colors.teal.copy(alpha = 0.06f) else colors.surface
+            containerColor = if (isSelected) colors.teal.copy(alpha = 0.06f) else tokens.cardContainerColor(colors)
         ),
-        border = BorderStroke(
-            if (isSelected) 1.8.dp else if (isActive) 1.5.dp else tokens.cardBorderWidth.coerceAtLeast(0.8.dp),
-            if (isSelected) colors.teal else if (isActive) colors.teal else colors.border
-        ),
+        border = tokens.cardBorderStroke(colors, highlighted = isSelected || isActive, highlightColor = colors.teal),
+        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
         modifier = Modifier
             .fillMaxWidth()
             .then(
@@ -1260,6 +1266,15 @@ fun LazyListScope.renderRootExaminationLibrary(
     libraryIndex: LibraryIndexState,
     totalNotesCount: Int,
     totalVocabWordsCount: Int = 0,
+    dashboardPreferences: DashboardPreferences = DashboardPreferences(),
+    recentPapers: List<PaperEntity> = emptyList(),
+    recentSubmittedAttempts: List<AttemptEntity> = emptyList(),
+    submittedAttemptsCount: Int = 0,
+    todayAnalytics: DailyStudyAnalyticsEntity? = null,
+    todayTestSecondsFlow: StateFlow<Long>? = null,
+    dailyGoalMinutes: Int = 30,
+    onOpenStudyAnalytics: () -> Unit = {},
+    onOpenCustomizeDashboard: () -> Unit = {},
     showAllFoldersExpanded: Boolean,
     onToggleShowAllFolders: () -> Unit,
     onQuickFeatureClick: (QuickFeatureAction) -> Unit,
@@ -1284,14 +1299,33 @@ fun LazyListScope.renderRootExaminationLibrary(
     onSelectAll: () -> Unit,
     columnsCount: Int = 1
 ) {
-    // 1. Compact Suggested Next Test Spotlight Card (zero ads/promos)
-    if (searchQuery.isBlank() && libraryIndex.suggestedNextPaper != null) {
+    // 1. Continue Working Spotlight Card
+    if (searchQuery.isBlank() && dashboardPreferences.showContinueWorking && libraryIndex.suggestedNextPaper != null) {
         val suggested = libraryIndex.suggestedNextPaper
         item(key = "root_suggested_next") {
-            SuggestedNextTestCard(
+            ContinueWorkingWorkspaceCard(
                 paper = suggested,
                 isInProgress = suggested.id in libraryIndex.inProgressPaperIds,
-                onStartOrResume = { onTakeTest(suggested) }
+                onStartOrResume = { onTakeTest(suggested) },
+                onOpenMaster = { onOpenMaster(suggested) }
+            )
+        }
+    }
+
+    // 2. Compact Study Overview Card (live todayTestSeconds collected strictly inside leaf)
+    if (searchQuery.isBlank() && dashboardPreferences.showStudyOverview && todayTestSecondsFlow != null) {
+        item(key = "root_study_overview") {
+            StudyOverviewWorkspaceCard(
+                savedPapersCount = savedPapers.size,
+                totalNotesCount = totalNotesCount,
+                totalVocabWordsCount = totalVocabWordsCount,
+                libraryIndex = libraryIndex,
+                submittedAttemptsCount = submittedAttemptsCount,
+                todayAnalytics = todayAnalytics,
+                todayTestSecondsFlow = todayTestSecondsFlow,
+                dailyGoalMinutes = dailyGoalMinutes,
+                onOpenStudyAnalytics = onOpenStudyAnalytics,
+                onOpenCustomizeDashboard = onOpenCustomizeDashboard
             )
         }
     }
@@ -1299,6 +1333,7 @@ fun LazyListScope.renderRootExaminationLibrary(
     // Search Bar for Exams and Sets
     item(key = "root_search_bar") {
         val colors = ExamTheme.colors
+        val tokens = ExamTheme.tokens
         OutlinedTextField(
             value = searchQuery,
             onValueChange = onSearchQueryChange,
@@ -1324,7 +1359,7 @@ fun LazyListScope.renderRootExaminationLibrary(
                 }
             },
             singleLine = true,
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(tokens.controlRadius),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = colors.navyBanner,
                 unfocusedBorderColor = colors.border,
@@ -1334,11 +1369,12 @@ fun LazyListScope.renderRootExaminationLibrary(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
+                .testTag("dashboard_search_bar")
         )
     }
 
     // Quick Feature Access Strip
-    if (searchQuery.isBlank()) {
+    if (searchQuery.isBlank() && dashboardPreferences.showQuickActions) {
         item(key = "root_quick_features") {
             QuickFeatureStripRow(
                 notesCount = totalNotesCount,
@@ -1623,21 +1659,48 @@ fun LazyListScope.renderRootExaminationLibrary(
         }
     }
 
+    // Recent Question Sets Carousel
+    if (searchQuery.isBlank() && dashboardPreferences.showRecentSets && recentPapers.isNotEmpty()) {
+        item(key = "root_recent_sets") {
+            RecentSetsWorkspaceRow(
+                recentPapers = recentPapers,
+                libraryIndex = libraryIndex,
+                currentPaperEntityId = currentPaperEntityId,
+                onOpenMaster = onOpenMaster,
+                onTakeTest = onTakeTest
+            )
+        }
+    }
+
+    // Recent Activity Feed
+    if (searchQuery.isBlank() && dashboardPreferences.showRecentActivity && recentSubmittedAttempts.isNotEmpty()) {
+        item(key = "root_recent_activity") {
+            val papersById = remember(savedPapers) { savedPapers.associateBy { it.id } }
+            RecentActivityWorkspaceCard(
+                recentAttempts = recentSubmittedAttempts,
+                papersById = papersById,
+                onReviewPaper = onTakeTest
+            )
+        }
+    }
+
     if (matchingRootFolders.isEmpty() && listedPapers.isEmpty()) {
         item(key = "root_empty_state") {
             val colors = ExamTheme.colors
+            val tokens = ExamTheme.tokens
             Card(
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(0.8.dp, colors.border),
+                shape = RoundedCornerShape(tokens.cardRadius),
+                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                border = tokens.cardBorderStroke(colors),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 16.dp)
+                    .padding(vertical = tokens.spacingMd)
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(24.dp),
+                        .padding(tokens.spacingLg),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
@@ -1965,18 +2028,20 @@ fun LazyListScope.renderFolderDetailContents(
     if (!hideEmptyState && visibleSubfolders.isEmpty() && sortedFilteredPapers.isEmpty()) {
         item(key = "detail_empty_state") {
             val colors = ExamTheme.colors
+            val tokens = ExamTheme.tokens
             Card(
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(0.8.dp, colors.border),
+                shape = RoundedCornerShape(tokens.cardRadius),
+                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                border = tokens.cardBorderStroke(colors),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 12.dp)
+                    .padding(vertical = tokens.spacingSm)
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(24.dp),
+                        .padding(tokens.spacingLg),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
@@ -2051,15 +2116,22 @@ fun buildRootLibraryItemKeys(
     libraryIndex: LibraryIndexState,
     showAllFoldersExpanded: Boolean,
     folderSortOrder: FolderSortOrder,
-    columnsCount: Int
+    columnsCount: Int,
+    dashboardPreferences: DashboardPreferences = DashboardPreferences(),
+    hasTodayOverview: Boolean = true,
+    hasRecentSets: Boolean = false,
+    hasRecentActivity: Boolean = false
 ): List<String> = buildList {
     if (!compactHeight) add("top_spacer")
     add("folder_header")
-    if (searchQuery.isBlank() && libraryIndex.suggestedNextPaper != null) {
+    if (searchQuery.isBlank() && dashboardPreferences.showContinueWorking && libraryIndex.suggestedNextPaper != null) {
         add("root_suggested_next")
     }
+    if (searchQuery.isBlank() && dashboardPreferences.showStudyOverview && hasTodayOverview) {
+        add("root_study_overview")
+    }
     add("root_search_bar")
-    if (searchQuery.isBlank()) add("root_quick_features")
+    if (searchQuery.isBlank() && dashboardPreferences.showQuickActions) add("root_quick_features")
     if (isSelectionMode) add("root_batch_toolbar")
 
     val matchingRootFolders = rootFolders.filter { rf ->
@@ -2102,6 +2174,12 @@ fun buildRootLibraryItemKeys(
         } else {
             listedPapers.forEach { add("unassigned_${it.id}") }
         }
+    }
+    if (searchQuery.isBlank() && dashboardPreferences.showRecentSets && hasRecentSets) {
+        add("root_recent_sets")
+    }
+    if (searchQuery.isBlank() && dashboardPreferences.showRecentActivity && hasRecentActivity) {
+        add("root_recent_activity")
     }
     if (matchingRootFolders.isEmpty() && listedPapers.isEmpty()) {
         add("root_empty_state")

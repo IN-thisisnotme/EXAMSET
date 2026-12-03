@@ -467,10 +467,10 @@ private fun BrainLabHubContent(
         // Quick 3–5 Min Break & Personal Bests Banner
         item(key = "header_card") {
             Card(
-                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(tokens.cardBorderWidth, colors.border),
+                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                border = tokens.cardBorderStroke(colors),
                 shape = RoundedCornerShape(tokens.cardRadius),
-                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardElevation),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -574,12 +574,12 @@ private fun BrainLabHubContent(
 
         item(key = "pillar_banner") {
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(tokens.cardRadius),
                 color = colors.tealLight.copy(alpha = 0.6f),
                 border = BorderStroke(1.dp, colors.teal.copy(alpha = 0.3f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(12.dp)) {
+                Column(modifier = Modifier.padding(tokens.spacingSm)) {
                     Text(
                         text = "${selectedPillar.badge}  •  ${selectedPillar.title}",
                         fontSize = 12.sp,
@@ -597,10 +597,10 @@ private fun BrainLabHubContent(
 
         items(activities, key = { it.name }) { activity ->
             Card(
-                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(tokens.cardBorderWidth, colors.border),
+                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                border = tokens.cardBorderStroke(colors),
                 shape = RoundedCornerShape(tokens.cardRadius),
-                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardElevation),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onLaunchActivity(activity) }

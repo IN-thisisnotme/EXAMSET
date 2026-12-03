@@ -9,6 +9,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -52,11 +53,15 @@ class MainActivity : ComponentActivity() {
                 else -> fontScaleMode.scaleFactor
             }
 
-            CompositionLocalProvider(
-                LocalDensity provides Density(
+            val stableDensity = remember(currentDensity.density, effectiveFontScale) {
+                Density(
                     density = currentDensity.density,
                     fontScale = effectiveFontScale
                 )
+            }
+
+            CompositionLocalProvider(
+                LocalDensity provides stableDensity
             ) {
                 ExamSetTheme(
                     darkTheme = isDark,

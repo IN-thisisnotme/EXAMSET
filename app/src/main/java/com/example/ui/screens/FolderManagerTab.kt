@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.DashboardCustomize
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.DriveFileMove
@@ -245,6 +246,22 @@ fun FolderManagerTab(
     val knowledgeCoursesMap by viewModel.knowledgeCoursesMap.collectAsStateWithLifecycle()
     val activeKnowledgeReaderNoteId by viewModel.activeKnowledgeReaderNoteId.collectAsStateWithLifecycle()
     val knowledgeEditorDraft by viewModel.knowledgeEditorDraft.collectAsStateWithLifecycle()
+    val dashboardPreferences by viewModel.dashboardPreferences.collectAsStateWithLifecycle()
+    val allAttempts by viewModel.allAttempts.collectAsStateWithLifecycle()
+    val todayStudyAnalytics by viewModel.todayStudyAnalytics.collectAsStateWithLifecycle()
+    val dailyGoalMinutes by viewModel.dailyGoalMinutes.collectAsStateWithLifecycle()
+
+    var showCustomizeDashboardDialog by remember { mutableStateOf(false) }
+
+    val recentDashboardPapers = remember(savedPapers) {
+        savedPapers.sortedByDescending { it.updatedAt }.take(6)
+    }
+    val submittedAttemptsSorted = remember(allAttempts) {
+        allAttempts.filter { it.isSubmitted }.sortedByDescending { it.submittedAt ?: it.createdAt }
+    }
+    val recentSubmittedAttempts = remember(submittedAttemptsSorted) {
+        submittedAttemptsSorted.take(3)
+    }
 
     // Preserved active folder location state
     val savedActiveFolderId by viewModel.lastActiveFolderId.collectAsStateWithLifecycle()
@@ -570,7 +587,10 @@ fun FolderManagerTab(
                 sortedFilteredPapers,
                 suggestedFolderPaper,
                 selectedFolderTab,
-                columnsCount
+                columnsCount,
+                dashboardPreferences,
+                recentDashboardPapers,
+                recentSubmittedAttempts
             ) {
                 if (activeFolderId == "all") {
                     buildRootLibraryItemKeys(
@@ -582,7 +602,11 @@ fun FolderManagerTab(
                         libraryIndex = libraryIndex,
                         showAllFoldersExpanded = showAllFoldersExpanded,
                         folderSortOrder = folderSortOrder,
-                        columnsCount = columnsCount
+                        columnsCount = columnsCount,
+                        dashboardPreferences = dashboardPreferences,
+                        hasTodayOverview = true,
+                        hasRecentSets = recentDashboardPapers.isNotEmpty(),
+                        hasRecentActivity = recentSubmittedAttempts.isNotEmpty()
                     )
                 } else {
                     buildFolderDetailItemKeys(
@@ -623,9 +647,9 @@ fun FolderManagerTab(
                         // Root Examination Library Header
                         Card(
                             shape = RoundedCornerShape(tokens.cardRadius),
-                            colors = CardDefaults.cardColors(containerColor = colors.surface),
-                            elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else tokens.cardElevation),
-                            border = BorderStroke(tokens.cardBorderWidth, colors.border)
+                            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
+                            border = tokens.cardBorderStroke(colors)
                         ) {
                             Column(
                                 modifier = Modifier
@@ -682,6 +706,17 @@ fun FolderManagerTab(
                                     }
 
                                     Row(verticalAlignment = Alignment.CenterVertically) {
+                                        IconButton(
+                                            onClick = { showCustomizeDashboardDialog = true },
+                                            modifier = Modifier.size(tokens.minTouchTarget)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.DashboardCustomize,
+                                                contentDescription = "Customize Dashboard",
+                                                tint = colors.inkMuted,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
                                         if (!isExpandedTwoPane) {
                                             IconButton(
                                                 onClick = { showQuickJumpDialog = true },
@@ -820,9 +855,9 @@ fun FolderManagerTab(
 
                         Card(
                             shape = RoundedCornerShape(tokens.cardRadius),
-                            colors = CardDefaults.cardColors(containerColor = colors.surface),
-                            elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else tokens.cardElevation),
-                            border = BorderStroke(tokens.cardBorderWidth, colors.border)
+                            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
+                            border = tokens.cardBorderStroke(colors)
                         ) {
                             Column(
                                 modifier = Modifier
@@ -1192,6 +1227,15 @@ fun FolderManagerTab(
                         libraryIndex = libraryIndex,
                         totalNotesCount = studyNotes.size,
                         totalVocabWordsCount = vocabularyDecks.sumOf { it.entries.size },
+                        dashboardPreferences = dashboardPreferences,
+                        recentPapers = recentDashboardPapers,
+                        recentSubmittedAttempts = recentSubmittedAttempts,
+                        submittedAttemptsCount = submittedAttemptsSorted.size,
+                        todayAnalytics = todayStudyAnalytics,
+                        todayTestSecondsFlow = viewModel.todayTestSeconds,
+                        dailyGoalMinutes = dailyGoalMinutes,
+                        onOpenStudyAnalytics = { viewModel.openStudyPlanner() },
+                        onOpenCustomizeDashboard = { showCustomizeDashboardDialog = true },
                         showAllFoldersExpanded = showAllFoldersExpanded,
                         onToggleShowAllFolders = { showAllFoldersExpanded = !showAllFoldersExpanded },
                         onQuickFeatureClick = { action ->
@@ -1607,6 +1651,15 @@ fun FolderManagerTab(
             },
             onDelete = { paper -> viewModel.deleteSavedPaper(paper) },
             onDismiss = { activeQuickFeatureFilter = null }
+        )
+    }
+
+    if (showCustomizeDashboardDialog) {
+        DashboardCustomizeDialog(
+            currentPrefs = dashboardPreferences,
+            onSave = { updated -> viewModel.updateDashboardPreferences(updated) },
+            onReset = { viewModel.resetDashboardPreferences() },
+            onDismiss = { showCustomizeDashboardDialog = false }
         )
     }
 }

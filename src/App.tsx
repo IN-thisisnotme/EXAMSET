@@ -51,7 +51,12 @@ import {
   type VaultSnapshotRecord,
 } from './types/phase5';
 import { ThemeProvider, useTheme } from './theme/ThemeProvider';
-import { DEFAULT_ROOT_FOLDER, ExamStore, normalizePaperMetadata } from './data/examStore';
+import {
+  DEFAULT_ROOT_FOLDER,
+  type DashboardPreferences,
+  ExamStore,
+  normalizePaperMetadata,
+} from './data/examStore';
 // [DEPRECATED 2026-11-28] Reason: Web starts with a clean empty workspace matching Android without auto-seeding starter notes or vocab decks. Restore if: Starter seed packs are ever explicitly re-enabled.
 // import { STARTER_STUDY_NOTES, STARTER_VOCAB_DECKS } from './data/phase4Seeds';
 import { applyVaultRestoreToState, buildVaultArchive, type WorkspaceBackupState } from './utils/vaultArchiveEngine';
@@ -258,6 +263,9 @@ const ExamSetWorkspace: React.FC = () => {
   );
   const [brainLabStats, setBrainLabStats] = useState<BrainLabStats>(() =>
     ExamStore.loadBrainLabStats()
+  );
+  const [dashboardPrefs, setDashboardPrefs] = useState<DashboardPreferences>(() =>
+    ExamStore.loadDashboardPreferences()
   );
   const [vaultSnapshots, setVaultSnapshots] = useState<VaultSnapshotRecord[]>(() =>
     ExamStore.loadVaultSnapshots()
@@ -1238,6 +1246,7 @@ const ExamSetWorkspace: React.FC = () => {
         onOpenAppGuide={() => setShowAppGuideModal(true)}
         onOpenThemeModal={() => setShowThemeModal(true)}
         onOpenFontModal={() => setShowFontModal(true)}
+        onOpenCountdowns={() => setShowCountdownsModal(true)}
         onToggleMobileMenu={() => setMobileMenuOpen((o) => !o)}
       />
 
@@ -1255,6 +1264,7 @@ const ExamSetWorkspace: React.FC = () => {
           navItems={navItems}
           railExpanded={railExpanded}
           onNavigateTab={navigateTab}
+          onOpenCountdowns={() => setShowCountdownsModal(true)}
         />
 
         <main className="flex-1 min-w-0">
@@ -1368,6 +1378,20 @@ const ExamSetWorkspace: React.FC = () => {
                   onDeletePapers={handleDeletePapers}
                   onTogglePaperCompleted={handleTogglePaperCompleted}
                   studyNotes={studyNotes}
+                  attempts={attempts}
+                  dailyAnalytics={dailyAnalytics}
+                  pomodoroConfig={pomodoroConfig}
+                  totalVocabWords={totalVocabWords}
+                  dashboardPrefs={dashboardPrefs}
+                  onSaveDashboardPrefs={(nextPrefs) => {
+                    setDashboardPrefs(nextPrefs);
+                    ExamStore.saveDashboardPreferences(nextPrefs);
+                  }}
+                  onResetDashboardPrefs={() => {
+                    const reset = ExamStore.resetDashboardPreferences();
+                    setDashboardPrefs(reset);
+                  }}
+                  onNavigateTab={navigateTab}
                   onOpenKnowledgeNote={(noteId) => {
                     markRouteForward(`knowledge:NOTE:${noteId}:READER`);
                     setRequestedStudyNoteId(noteId);

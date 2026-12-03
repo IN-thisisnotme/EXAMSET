@@ -89,6 +89,7 @@ internal fun EmptyStateView(
     scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() }
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val savedPapersCount = savedPapers.size
     val emptyStateScroll = rememberRouteScrollState(memory = scrollMemory, routeKey = "home_empty_state")
 
@@ -96,7 +97,7 @@ internal fun EmptyStateView(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(emptyStateScroll)
-            .padding(vertical = 20.dp),
+            .padding(vertical = tokens.spacingLg),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = if (savedPapersCount > 0) Arrangement.Top else Arrangement.Center
     ) {
@@ -148,7 +149,7 @@ internal fun EmptyStateView(
 
         // Primary Action Row: Add / Paste & Add File
         Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Button(
@@ -157,8 +158,10 @@ internal fun EmptyStateView(
                     containerColor = colors.navyBanner,
                     contentColor = colors.navyBannerText
                 ),
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.testTag("empty_state_add_button")
+                shape = RoundedCornerShape(tokens.controlRadius),
+                modifier = Modifier
+                    .heightIn(min = tokens.minTouchTarget)
+                    .testTag("empty_state_add_button")
             ) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
@@ -169,8 +172,10 @@ internal fun EmptyStateView(
                 onClick = onPickFile,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.inkBold),
                 border = BorderStroke(1.dp, colors.border),
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.testTag("empty_state_file_button")
+                shape = RoundedCornerShape(tokens.controlRadius),
+                modifier = Modifier
+                    .heightIn(min = tokens.minTouchTarget)
+                    .testTag("empty_state_file_button")
             ) {
                 Icon(Icons.Default.FileUpload, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.teal)
                 Spacer(modifier = Modifier.width(6.dp))
@@ -185,8 +190,10 @@ internal fun EmptyStateView(
                 onClick = onOpenSavedPapers,
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.tealDark),
                 border = BorderStroke(1.dp, colors.teal.copy(alpha = 0.4f)),
-                shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.testTag("empty_state_saved_papers_button")
+                shape = RoundedCornerShape(tokens.controlRadius),
+                modifier = Modifier
+                    .heightIn(min = tokens.minTouchTarget)
+                    .testTag("empty_state_saved_papers_button")
             ) {
                 Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.teal)
                 Spacer(modifier = Modifier.width(6.dp))
@@ -200,36 +207,36 @@ internal fun EmptyStateView(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = tokens.spacingMd)
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = { onLoadSample(0) }) {
+            TextButton(onClick = { onLoadSample(0) }, modifier = Modifier.heightIn(min = tokens.minTouchTarget)) {
                 Icon(Icons.Default.Science, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.teal)
                 Spacer(modifier = Modifier.width(4.dp))
                 Text("Science (EN)", color = colors.teal, fontSize = 12.sp)
             }
 
-            TextButton(onClick = { onLoadSample(1) }) {
+            TextButton(onClick = { onLoadSample(1) }, modifier = Modifier.heightIn(min = tokens.minTouchTarget)) {
                 Icon(Icons.Default.Translate, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.teal)
                 Spacer(modifier = Modifier.width(4.dp))
                 Text("Hindi (HI)", color = colors.teal, fontSize = 12.sp)
             }
 
-            TextButton(onClick = { onLoadSample(2) }) {
+            TextButton(onClick = { onLoadSample(2) }, modifier = Modifier.heightIn(min = tokens.minTouchTarget)) {
                 Icon(Icons.Default.Translate, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.teal)
                 Spacer(modifier = Modifier.width(4.dp))
                 Text("Korean (KO)", color = colors.teal, fontSize = 12.sp)
             }
 
-            TextButton(onClick = { onLoadSample(3) }) {
+            TextButton(onClick = { onLoadSample(3) }, modifier = Modifier.heightIn(min = tokens.minTouchTarget)) {
                 Icon(Icons.Default.Science, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.teal)
                 Spacer(modifier = Modifier.width(4.dp))
                 Text("Genetics (EN)", color = colors.teal, fontSize = 12.sp)
             }
 
-            TextButton(onClick = { onLoadSample(4) }) {
+            TextButton(onClick = { onLoadSample(4) }, modifier = Modifier.heightIn(min = tokens.minTouchTarget)) {
                 Icon(Icons.AutoMirrored.Filled.Assignment, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.teal)
                 Spacer(modifier = Modifier.width(4.dp))
                 Text("Multi-Pattern (EN)", color = colors.teal, fontSize = 12.sp)
@@ -260,6 +267,7 @@ fun SubjectDashboard(
     onOpenSubject: (String) -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     var searchQuery by remember { mutableStateOf("") }
     var selectedSort by remember { mutableStateOf(DashboardSortOption.RECENT) }
 
@@ -432,7 +440,10 @@ fun SubjectDashboard(
                         color = colors.muted
                     )
                     Spacer(modifier = Modifier.height(6.dp))
-                    TextButton(onClick = { searchQuery = "" }) {
+                    TextButton(
+                        onClick = { searchQuery = "" },
+                        modifier = Modifier.heightIn(min = tokens.minTouchTarget)
+                    ) {
                         Text("Clear Search", color = colors.teal, fontSize = 12.sp)
                     }
                 }
@@ -440,20 +451,24 @@ fun SubjectDashboard(
         } else {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm)
             ) {
                 items(filteredStats, key = { it.name }) { stat ->
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant),
-                        border = BorderStroke(1.dp, colors.border),
-                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                        border = tokens.cardBorderStroke(colors),
+                        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
+                        shape = RoundedCornerShape(tokens.cardRadius),
                         modifier = Modifier
                             .width(170.dp)
                             .clickable { onOpenSubject(stat.name) }
                             .testTag("subject_folder_${stat.name}")
                     ) {
                         Column(
-                            modifier = Modifier.padding(14.dp)
+                            modifier = Modifier.padding(
+                                horizontal = tokens.cardPaddingHorizontal,
+                                vertical = tokens.cardPaddingVertical
+                            )
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -544,16 +559,18 @@ fun NoPaperPlaceholder(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     Box(
         modifier = modifier
             .fillMaxSize()
-            .padding(24.dp),
+            .padding(tokens.spacingLg),
         contentAlignment = Alignment.Center
     ) {
         Card(
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(0.8.dp, colors.border),
+            shape = RoundedCornerShape(tokens.cardRadius),
+            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+            border = tokens.cardBorderStroke(colors),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 560.dp)
@@ -733,16 +750,18 @@ internal fun TopBarStudyTimerChip(
 @Composable
 internal fun PaperLoadingPlaceholder(title: String) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp),
+            .padding(tokens.spacingLg),
         contentAlignment = Alignment.Center
     ) {
         Card(
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(0.8.dp, colors.border),
+            shape = RoundedCornerShape(tokens.cardRadius),
+            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+            border = tokens.cardBorderStroke(colors),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(

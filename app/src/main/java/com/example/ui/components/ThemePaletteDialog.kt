@@ -7,13 +7,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,8 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,6 +42,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -51,6 +50,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -70,6 +71,7 @@ import com.example.data.AnimationIntensity
 import com.example.data.AppFontChoice
 import com.example.data.AppFontScaleMode
 import com.example.data.AppearanceProfile
+import com.example.data.AppearanceSettings
 import com.example.data.CardSurfaceStyle
 import com.example.data.ColorSchemePreset
 import com.example.data.ContentDensity
@@ -92,12 +94,38 @@ fun ThemePaletteDialog(
     val colors = ExamTheme.colors
     val tokens = ExamTheme.tokens
     val context = LocalContext.current
+    val isSystemDark = isSystemInDarkTheme()
+
     val currentThemeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val activePreset by viewModel.colorSchemePreset.collectAsStateWithLifecycle()
     val appearance by viewModel.appearanceSettings.collectAsStateWithLifecycle()
     val fontScaleMode by viewModel.fontScaleMode.collectAsStateWithLifecycle()
+
+    // Stage all studio edits locally so browsing themes, fonts, and profiles never flickers the underlying screen.
+    var draftThemeMode by remember { mutableStateOf(currentThemeMode) }
+    var draftPreset by remember { mutableStateOf(activePreset) }
+    var draftAppearance by remember { mutableStateOf(appearance) }
+    var draftFontScaleMode by remember { mutableStateOf(fontScaleMode) }
+    val draftProfileSnapshots = remember {
+        mutableStateMapOf<AppearanceProfile, AppearanceSettings>().apply {
+            AppearanceProfile.entries.forEach { prof ->
+                put(
+                    prof,
+                    if (prof == appearance.profile) appearance else viewModel.savedSettingsForProfile(prof)
+                )
+            }
+        }
+    }
+
     var selectedCategory by remember { mutableStateOf(ThemeCategory.ALL) }
-    var activeSectionTab by remember { mutableIntStateOf(0) } // 0 = Profiles & Theme, 1 = Style & Layout
+    var activeSectionTab by remember { mutableIntStateOf(0) }
+    var previewExpanded by remember { mutableStateOf(true) }
+
+    val draftIsDark = when (draftThemeMode) {
+        ThemeMode.SYSTEM -> isSystemDark
+        ThemeMode.DARK -> true
+        ThemeMode.LIGHT -> false
+    }
 
     val filteredPresets = remember(selectedCategory) {
         if (selectedCategory == ThemeCategory.ALL) {
@@ -106,6 +134,27 @@ fun ThemePaletteDialog(
             ColorSchemePreset.entries.filter { it.category == selectedCategory }
         }
     }
+
+    fun updateDraftAppearance(transform: (AppearanceSettings) -> AppearanceSettings) {
+        val updated = transform(draftAppearance)
+        draftAppearance = updated
+        draftProfileSnapshots[updated.profile] = updated
+    }
+
+    fun switchDraftProfile(profile: AppearanceProfile) {
+        draftProfileSnapshots[draftAppearance.profile] = draftAppearance
+        val loaded = draftProfileSnapshots[profile] ?: AppearanceSettings.defaultsFor(profile)
+        draftAppearance = loaded
+    }
+
+    fun resetActiveDraftProfile() {
+        val defaults = AppearanceSettings.defaultsFor(draftAppearance.profile)
+        draftAppearance = defaults
+        draftProfileSnapshots[defaults.profile] = defaults
+    }
+
+    val themeBodyScrollState = rememberScrollState()
+    val styleBodyScrollState = rememberScrollState()
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -121,7 +170,7 @@ fun ThemePaletteDialog(
             val maxDialogHeight = (maxHeight * 0.92f).coerceAtLeast(280.dp)
             Card(
                 modifier = Modifier
-                    .widthIn(max = if (isTablet) 620.dp else 560.dp)
+                    .widthIn(max = if (isTablet) 640.dp else 560.dp)
                     .fillMaxWidth()
                     .heightIn(max = maxDialogHeight)
                     .testTag("theme_palette_dialog"),
@@ -132,7 +181,7 @@ fun ThemePaletteDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 18.dp)
+                        .padding(horizontal = 18.dp, vertical = 16.dp)
                 ) {
                     // Header
                     Row(
@@ -141,7 +190,7 @@ fun ThemePaletteDialog(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(44.dp)
+                                .size(42.dp)
                                 .clip(CircleShape)
                                 .background(colors.tealLight)
                                 .border(1.dp, colors.borderLight, CircleShape),
@@ -149,9 +198,9 @@ fun ThemePaletteDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Palette,
-                                contentDescription = "Appearance and Theme",
+                                contentDescription = "Appearance and Studio",
                                 tint = colors.tealDark,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                         Spacer(modifier = Modifier.width(12.dp))
@@ -160,16 +209,20 @@ fun ThemePaletteDialog(
                                 text = "Appearance & Studio",
                                 fontSize = 18.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = colors.inkBold
+                                color = colors.inkBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "${appearance.profile.title} • ${activePreset.title} • ${if (colors.isDark) "Dark" else "Light"}",
+                                text = "${draftAppearance.profile.title}${if (draftAppearance.isCustomized) " (Custom)" else ""} • ${draftPreset.title} • ${if (draftIsDark) "Dark" else "Light"}",
                                 fontSize = 12.sp,
-                                color = colors.inkMuted
+                                color = colors.inkMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                         TextButton(
-                            onClick = { viewModel.resetAppearanceToProfile(AppearanceProfile.MINIMAL) },
+                            onClick = { resetActiveDraftProfile() },
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
                                 .testTag("appearance_reset_default_button")
@@ -190,9 +243,9 @@ fun ThemePaletteDialog(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                    // Clean 2-tab switcher keeps options structured & uncluttered
+                    // 2-tab switcher
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -227,319 +280,315 @@ fun ThemePaletteDialog(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                    if (activeSectionTab == 0) {
-                        // 1. Four Selectable Appearance Profiles
-                        SectionHeadingLabel("APPEARANCE PROFILE", colors)
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            AppearanceProfile.entries.forEach { profile ->
-                                val isSelected = appearance.profile == profile
-                                Surface(
-                                    onClick = { viewModel.selectAppearanceProfile(profile) },
-                                    shape = RoundedCornerShape(tokens.controlRadius),
-                                    color = if (isSelected) colors.teal else colors.surfaceVariant.copy(alpha = 0.65f),
-                                    border = BorderStroke(
-                                        width = if (isSelected) 1.2.dp else 0.8.dp,
-                                        color = if (isSelected) colors.teal else colors.border
-                                    ),
-                                    modifier = Modifier
-                                        .heightIn(min = 48.dp)
-                                        .testTag("appearance_profile_${profile.name.lowercase()}")
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                        verticalArrangement = Arrangement.Center
-                                    ) {
-                                        Text(
-                                            text = profile.title,
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isSelected) contrastOn(colors.teal) else colors.inkBold,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                        if (profile == AppearanceProfile.MINIMAL) {
-                                            Text(
-                                                text = "Default",
-                                                fontSize = 10.sp,
-                                                color = if (isSelected) contrastOn(colors.teal).copy(alpha = 0.85f) else colors.inkMuted,
-                                                maxLines = 1,
-                                                softWrap = false
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                    // Single unified scrollable workspace fixes short landscape & high font scale clipping in both tabs
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .verticalScroll(if (activeSectionTab == 0) themeBodyScrollState else styleBodyScrollState),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        AppearanceStudioPreview(
+                            draftPreset = draftPreset,
+                            draftIsDark = draftIsDark,
+                            draftAppearance = draftAppearance,
+                            draftFontScaleMode = draftFontScaleMode,
+                            expanded = previewExpanded,
+                            onToggleExpanded = { previewExpanded = !previewExpanded }
+                        )
 
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        // 2. Mode Selector (System, Light, Dark)
-                        SectionHeadingLabel("THEME MODE", colors)
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(tokens.controlRadius))
-                                .background(colors.surfaceVariant)
-                                .padding(4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            val modes = listOf(
-                                Triple(ThemeMode.SYSTEM, "System", Icons.Default.BrightnessAuto),
-                                Triple(ThemeMode.LIGHT, "Light", Icons.Default.LightMode),
-                                Triple(ThemeMode.DARK, "Dark", Icons.Default.DarkMode)
-                            )
-
-                            modes.forEach { (mode, label, icon) ->
-                                val isSelected = currentThemeMode == mode
-                                val btnBg by animateColorAsState(
-                                    targetValue = if (isSelected) colors.surface else Color.Transparent,
-                                    animationSpec = tween(tokens.motionDurationMs(200)),
-                                    label = "mode_bg"
-                                )
-                                val btnText = if (isSelected) colors.inkBold else colors.inkMuted
-                                val btnIcon = if (isSelected) colors.teal else colors.inkMuted
-
-                                Surface(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 48.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable { viewModel.setThemeMode(mode) }
-                                        .testTag("theme_mode_${mode.name.lowercase()}"),
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = btnBg,
-                                    border = if (isSelected) BorderStroke(1.dp, colors.border) else null
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 6.dp, vertical = 10.dp),
-                                        horizontalArrangement = Arrangement.Center,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = icon,
-                                            contentDescription = label,
-                                            tint = btnIcon,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(5.dp))
-                                        Text(
-                                            text = label,
-                                            fontSize = 12.sp,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = btnText,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-                        HorizontalDivider(color = colors.border.copy(alpha = 0.6f))
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        // 3. Category Filter Bar
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            SectionHeadingLabel("COLOR THEMES (${filteredPresets.size})", colors)
-                            Text(
-                                text = "Applies instantly",
-                                fontSize = 10.5.sp,
-                                color = colors.inkMuted
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(6.dp))
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            ThemeCategory.entries.forEach { cat ->
-                                val isCatSelected = selectedCategory == cat
-                                val selectedFg = contrastOn(colors.teal)
-                                FilterChip(
-                                    selected = isCatSelected,
-                                    onClick = { selectedCategory = cat },
-                                    label = {
-                                        Text(
-                                            text = cat.label,
-                                            fontSize = 12.sp,
-                                            fontWeight = if (isCatSelected) FontWeight.Bold else FontWeight.Medium,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = colors.teal,
-                                        selectedLabelColor = selectedFg,
-                                        containerColor = colors.surfaceVariant,
-                                        labelColor = colors.ink
-                                    ),
-                                    border = FilterChipDefaults.filterChipBorder(
-                                        enabled = true,
-                                        selected = isCatSelected,
-                                        borderColor = colors.border,
-                                        selectedBorderColor = colors.teal
-                                    ),
-                                    modifier = Modifier.testTag("theme_category_${cat.name.lowercase()}")
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        // 4. Color Schemes List
-                        LazyColumn(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f, fill = false)
-                                .heightIn(min = 110.dp, max = 360.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            contentPadding = PaddingValues(vertical = 2.dp)
-                        ) {
-                            items(filteredPresets, key = { it.name }) { preset ->
-                                val isSelected = activePreset == preset
-                                val previewPalette = resolveExamColorPalette(preset, colors.isDark, context)
-
-                                Card(
+                        if (activeSectionTab == 0) {
+                            // 1. Four Selectable Appearance Profiles (preserving custom overrides per profile)
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                SectionHeadingLabel("INTERFACE PROFILE", colors)
+                                Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .clickable { viewModel.setColorSchemePreset(preset) }
-                                        .testTag("color_preset_${preset.name.lowercase()}"),
-                                    shape = RoundedCornerShape(14.dp),
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = if (isSelected) {
-                                            colors.tealLight.copy(alpha = if (colors.isDark) 0.55f else 0.7f)
-                                        } else {
-                                            colors.surfaceVariant.copy(alpha = 0.45f)
-                                        }
-                                    ),
-                                    border = BorderStroke(
-                                        width = if (isSelected) 1.8.dp else 1.dp,
-                                        color = if (isSelected) colors.teal else colors.border
-                                    )
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .border(1.dp, colors.border, RoundedCornerShape(8.dp)),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Box(modifier = Modifier.size(width = 12.dp, height = 28.dp).background(previewPalette.background))
-                                            Box(modifier = Modifier.size(width = 12.dp, height = 28.dp).background(previewPalette.surface))
-                                            Box(modifier = Modifier.size(width = 12.dp, height = 28.dp).background(previewPalette.teal))
-                                            Box(modifier = Modifier.size(width = 12.dp, height = 28.dp).background(previewPalette.navyBanner))
+                                    AppearanceProfile.entries.forEach { profile ->
+                                        val isSelected = draftAppearance.profile == profile
+                                        val snapshot = draftProfileSnapshots[profile] ?: AppearanceSettings.defaultsFor(profile)
+                                        val badgeLabel = when {
+                                            snapshot.isCustomized -> "Custom"
+                                            profile == AppearanceProfile.MINIMAL -> "Default"
+                                            else -> "Preset"
                                         }
-
-                                        Spacer(modifier = Modifier.width(12.dp))
-
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .horizontalScroll(rememberScrollState()),
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                verticalAlignment = Alignment.CenterVertically
+                                        Surface(
+                                            onClick = { switchDraftProfile(profile) },
+                                            shape = RoundedCornerShape(tokens.controlRadius),
+                                            color = if (isSelected) colors.teal else colors.surfaceVariant.copy(alpha = 0.65f),
+                                            border = BorderStroke(
+                                                width = if (isSelected) 1.2.dp else 0.8.dp,
+                                                color = if (isSelected) colors.teal else colors.border
+                                            ),
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .testTag("appearance_profile_${profile.name.lowercase()}")
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                                verticalArrangement = Arrangement.Center
                                             ) {
                                                 Text(
-                                                    text = preset.title,
-                                                    fontSize = 14.sp,
-                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                                    color = if (isSelected) colors.inkBold else colors.ink,
+                                                    text = profile.title,
+                                                    fontSize = 12.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (isSelected) contrastOn(colors.teal) else colors.inkBold,
                                                     maxLines = 1,
                                                     softWrap = false
                                                 )
-                                                if (preset.styleTag.isNotBlank()) {
-                                                    Surface(
-                                                        shape = RoundedCornerShape(6.dp),
-                                                        color = if (preset == ColorSchemePreset.MINIMAL || preset == ColorSchemePreset.EYE_COMFORT) {
-                                                            colors.tealLight
-                                                        } else {
-                                                            colors.surface
-                                                        },
-                                                        border = BorderStroke(0.6.dp, colors.border)
+                                                Text(
+                                                    text = badgeLabel,
+                                                    fontSize = 10.sp,
+                                                    color = if (isSelected) contrastOn(colors.teal).copy(alpha = 0.88f) else colors.inkMuted,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // 2. Mode Selector (System, Light, Dark)
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                SectionHeadingLabel("THEME MODE", colors)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(tokens.controlRadius))
+                                        .background(colors.surfaceVariant)
+                                        .padding(4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    val modes = listOf(
+                                        Triple(ThemeMode.SYSTEM, "System", Icons.Default.BrightnessAuto),
+                                        Triple(ThemeMode.LIGHT, "Light", Icons.Default.LightMode),
+                                        Triple(ThemeMode.DARK, "Dark", Icons.Default.DarkMode)
+                                    )
+                                    modes.forEach { (mode, label, icon) ->
+                                        val isSelected = draftThemeMode == mode
+                                        val btnBg by animateColorAsState(
+                                            targetValue = if (isSelected) colors.surface else Color.Transparent,
+                                            animationSpec = tween(tokens.motionDurationMs(180)),
+                                            label = "mode_bg"
+                                        )
+                                        Surface(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .heightIn(min = 48.dp)
+                                                .clip(RoundedCornerShape((tokens.controlRadius - 2.dp).coerceAtLeast(6.dp)))
+                                                .clickable { draftThemeMode = mode }
+                                                .testTag("theme_mode_${mode.name.lowercase()}"),
+                                            shape = RoundedCornerShape((tokens.controlRadius - 2.dp).coerceAtLeast(6.dp)),
+                                            color = btnBg,
+                                            border = if (isSelected) BorderStroke(1.dp, colors.border) else null
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 6.dp, vertical = 10.dp),
+                                                horizontalArrangement = Arrangement.Center,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(
+                                                    imageVector = icon,
+                                                    contentDescription = label,
+                                                    tint = if (isSelected) colors.teal else colors.inkMuted,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(5.dp))
+                                                Text(
+                                                    text = label,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                    color = if (isSelected) colors.inkBold else colors.inkMuted,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            HorizontalDivider(color = colors.border.copy(alpha = 0.6f))
+
+                            // 3. Color Themes Category Filter & Presets
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    SectionHeadingLabel("COLOR PALETTES (${filteredPresets.size})", colors)
+                                    Text(
+                                        text = "Previewed live above",
+                                        fontSize = 10.5.sp,
+                                        color = colors.inkMuted
+                                    )
+                                }
+
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    ThemeCategory.entries.forEach { cat ->
+                                        val isCatSelected = selectedCategory == cat
+                                        FilterChip(
+                                            selected = isCatSelected,
+                                            onClick = { selectedCategory = cat },
+                                            label = {
+                                                Text(
+                                                    text = cat.label,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = if (isCatSelected) FontWeight.Bold else FontWeight.Medium,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            },
+                                            colors = FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = colors.teal,
+                                                selectedLabelColor = contrastOn(colors.teal),
+                                                containerColor = colors.surfaceVariant,
+                                                labelColor = colors.ink
+                                            ),
+                                            border = FilterChipDefaults.filterChipBorder(
+                                                enabled = true,
+                                                selected = isCatSelected,
+                                                borderColor = colors.border,
+                                                selectedBorderColor = colors.teal
+                                            ),
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .testTag("theme_category_${cat.name.lowercase()}")
+                                        )
+                                    }
+                                }
+
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    filteredPresets.forEach { preset ->
+                                        val isSelected = draftPreset == preset
+                                        val previewPalette = remember(preset, draftIsDark, context) {
+                                            resolveExamColorPalette(preset, draftIsDark, context)
+                                        }
+
+                                        Card(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(tokens.cardRadius))
+                                                .clickable { draftPreset = preset }
+                                                .testTag("color_preset_${preset.name.lowercase()}"),
+                                            shape = RoundedCornerShape(tokens.cardRadius),
+                                            colors = CardDefaults.cardColors(
+                                                containerColor = if (isSelected) {
+                                                    colors.tealLight.copy(alpha = if (colors.isDark) 0.55f else 0.7f)
+                                                } else {
+                                                    colors.surfaceVariant.copy(alpha = 0.45f)
+                                                }
+                                            ),
+                                            border = BorderStroke(
+                                                width = if (isSelected) 1.8.dp else 1.dp,
+                                                color = if (isSelected) colors.teal else colors.border
+                                            )
+                                        ) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(tokens.pillRadius))
+                                                        .border(1.dp, colors.border, RoundedCornerShape(tokens.pillRadius)),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Box(modifier = Modifier.size(width = 11.dp, height = 26.dp).background(previewPalette.background))
+                                                    Box(modifier = Modifier.size(width = 11.dp, height = 26.dp).background(previewPalette.surface))
+                                                    Box(modifier = Modifier.size(width = 11.dp, height = 26.dp).background(previewPalette.teal))
+                                                    Box(modifier = Modifier.size(width = 11.dp, height = 26.dp).background(previewPalette.navyBanner))
+                                                }
+
+                                                Spacer(modifier = Modifier.width(12.dp))
+
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Row(
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                        verticalAlignment = Alignment.CenterVertically
                                                     ) {
                                                         Text(
-                                                            text = preset.styleTag,
-                                                            fontSize = 10.sp,
-                                                            fontWeight = FontWeight.SemiBold,
-                                                            color = if (preset == ColorSchemePreset.MINIMAL || preset == ColorSchemePreset.EYE_COMFORT) {
-                                                                colors.tealDark
-                                                            } else {
-                                                                colors.inkMuted
-                                                            },
-                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                            text = preset.title,
+                                                            fontSize = 14.sp,
+                                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                                            color = if (isSelected) colors.inkBold else colors.ink,
                                                             maxLines = 1,
-                                                            softWrap = false
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        if (preset.styleTag.isNotBlank()) {
+                                                            Surface(
+                                                                shape = RoundedCornerShape(tokens.pillRadius),
+                                                                color = if (preset == ColorSchemePreset.MINIMAL || preset == ColorSchemePreset.EYE_COMFORT) {
+                                                                    colors.tealLight
+                                                                } else {
+                                                                    colors.surface
+                                                                },
+                                                                border = BorderStroke(0.6.dp, colors.border)
+                                                            ) {
+                                                                Text(
+                                                                    text = preset.styleTag,
+                                                                    fontSize = 10.sp,
+                                                                    fontWeight = FontWeight.SemiBold,
+                                                                    color = if (preset == ColorSchemePreset.MINIMAL || preset == ColorSchemePreset.EYE_COMFORT) {
+                                                                        colors.tealDark
+                                                                    } else {
+                                                                        colors.inkMuted
+                                                                    },
+                                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                                    maxLines = 1
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                    Spacer(modifier = Modifier.height(2.dp))
+                                                    Text(
+                                                        text = preset.subtitle,
+                                                        fontSize = 11.5.sp,
+                                                        color = colors.inkMuted,
+                                                        lineHeight = 15.sp
+                                                    )
+                                                }
+
+                                                if (isSelected) {
+                                                    Spacer(modifier = Modifier.width(8.dp))
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(26.dp)
+                                                            .clip(CircleShape)
+                                                            .background(colors.teal),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Default.Check,
+                                                            contentDescription = "Selected theme",
+                                                            tint = contrastOn(colors.teal),
+                                                            modifier = Modifier.size(16.dp)
                                                         )
                                                     }
                                                 }
                                             }
-                                            Spacer(modifier = Modifier.height(2.dp))
-                                            Text(
-                                                text = preset.subtitle,
-                                                fontSize = 11.5.sp,
-                                                color = colors.inkMuted,
-                                                lineHeight = 15.sp
-                                            )
-                                        }
-
-                                        if (isSelected) {
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(26.dp)
-                                                    .clip(CircleShape)
-                                                    .background(colors.teal),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Check,
-                                                    contentDescription = "Selected theme",
-                                                    tint = contrastOn(colors.teal),
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                            }
                                         }
                                     }
                                 }
                             }
-                        }
-                    } else {
-                        // Style & Layout Customization Tab
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f, fill = false)
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            // Font Family
+                        } else {
+                            // Style & Layout Tab: Typography, Font Scale, Density, Card Surface, Corner Radius, Navigation, Motion, Accessibility
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 SectionHeadingLabel("TYPEFACE (DEFAULT: INTER)", colors)
                                 FlowRow(
@@ -550,19 +599,18 @@ fun ThemePaletteDialog(
                                     AppFontChoice.entries.forEach { fontChoice ->
                                         OptionPillChip(
                                             label = fontChoice.title,
-                                            selected = appearance.fontChoice == fontChoice,
+                                            selected = draftAppearance.fontChoice == fontChoice,
                                             colors = colors,
                                             radius = tokens.pillRadius,
-                                            onClick = { viewModel.setAppFontChoice(fontChoice) },
+                                            onClick = { updateDraftAppearance { it.copy(fontChoice = fontChoice) } },
                                             modifier = Modifier.testTag("appearance_font_${fontChoice.name.lowercase()}")
                                         )
                                     }
                                 }
                             }
 
-                            // Text Scaling
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                SectionHeadingLabel("TEXT SCALE", colors)
+                                SectionHeadingLabel("TEXT SCALING & ACCESSIBILITY", colors)
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -573,17 +621,16 @@ fun ThemePaletteDialog(
                                         val shortLabel = scaleMode.title.substringBefore(" (")
                                         OptionPillChip(
                                             label = shortLabel,
-                                            selected = fontScaleMode == scaleMode,
+                                            selected = draftFontScaleMode == scaleMode,
                                             colors = colors,
                                             radius = tokens.pillRadius,
-                                            onClick = { viewModel.setFontScaleMode(scaleMode) },
+                                            onClick = { draftFontScaleMode = scaleMode },
                                             modifier = Modifier.testTag("appearance_scale_${scaleMode.name.lowercase()}")
                                         )
                                     }
                                 }
                             }
 
-                            // Content Density
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 SectionHeadingLabel("CONTENT DENSITY", colors)
                                 Row(
@@ -593,10 +640,10 @@ fun ThemePaletteDialog(
                                     ContentDensity.entries.forEach { d ->
                                         OptionPillChip(
                                             label = d.title,
-                                            selected = appearance.density == d,
+                                            selected = draftAppearance.density == d,
                                             colors = colors,
                                             radius = tokens.pillRadius,
-                                            onClick = { viewModel.setContentDensity(d) },
+                                            onClick = { updateDraftAppearance { it.copy(density = d) } },
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .testTag("appearance_density_${d.name.lowercase()}")
@@ -605,7 +652,6 @@ fun ThemePaletteDialog(
                                 }
                             }
 
-                            // Card Style
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 SectionHeadingLabel("CARD SURFACE STYLE", colors)
                                 Row(
@@ -617,17 +663,16 @@ fun ThemePaletteDialog(
                                     CardSurfaceStyle.entries.forEach { cs ->
                                         OptionPillChip(
                                             label = cs.title,
-                                            selected = appearance.cardStyle == cs,
+                                            selected = draftAppearance.cardStyle == cs,
                                             colors = colors,
                                             radius = tokens.pillRadius,
-                                            onClick = { viewModel.setCardSurfaceStyle(cs) },
+                                            onClick = { updateDraftAppearance { it.copy(cardStyle = cs) } },
                                             modifier = Modifier.testTag("appearance_card_${cs.name.lowercase()}")
                                         )
                                     }
                                 }
                             }
 
-                            // Corner Radius
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 SectionHeadingLabel("CORNER RADIUS", colors)
                                 Row(
@@ -639,17 +684,16 @@ fun ThemePaletteDialog(
                                     CornerRadiusPreset.entries.forEach { cr ->
                                         OptionPillChip(
                                             label = cr.title,
-                                            selected = appearance.cornerRadius == cr,
+                                            selected = draftAppearance.cornerRadius == cr,
                                             colors = colors,
                                             radius = tokens.pillRadius,
-                                            onClick = { viewModel.setCornerRadiusPreset(cr) },
+                                            onClick = { updateDraftAppearance { it.copy(cornerRadius = cr) } },
                                             modifier = Modifier.testTag("appearance_radius_${cr.name.lowercase()}")
                                         )
                                     }
                                 }
                             }
 
-                            // Navigation Layout
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 SectionHeadingLabel("NAVIGATION LAYOUT", colors)
                                 Row(
@@ -661,17 +705,16 @@ fun ThemePaletteDialog(
                                     NavigationLayoutPreference.entries.forEach { navPref ->
                                         OptionPillChip(
                                             label = navPref.title,
-                                            selected = appearance.navigationLayout == navPref,
+                                            selected = draftAppearance.navigationLayout == navPref,
                                             colors = colors,
                                             radius = tokens.pillRadius,
-                                            onClick = { viewModel.setNavigationLayoutPreference(navPref) },
+                                            onClick = { updateDraftAppearance { it.copy(navigationLayout = navPref) } },
                                             modifier = Modifier.testTag("appearance_nav_${navPref.name.lowercase()}")
                                         )
                                     }
                                 }
                             }
 
-                            // Animation Intensity
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 SectionHeadingLabel("ANIMATION INTENSITY", colors)
                                 Row(
@@ -683,17 +726,16 @@ fun ThemePaletteDialog(
                                     AnimationIntensity.entries.forEach { anim ->
                                         OptionPillChip(
                                             label = anim.title,
-                                            selected = appearance.animationIntensity == anim,
+                                            selected = draftAppearance.animationIntensity == anim,
                                             colors = colors,
                                             radius = tokens.pillRadius,
-                                            onClick = { viewModel.setAnimationIntensity(anim) },
+                                            onClick = { updateDraftAppearance { it.copy(animationIntensity = anim) } },
                                             modifier = Modifier.testTag("appearance_motion_${anim.name.lowercase()}")
                                         )
                                     }
                                 }
                             }
 
-                            // Distraction-Free Reading Toggle
                             Surface(
                                 shape = RoundedCornerShape(tokens.controlRadius),
                                 color = colors.surfaceVariant.copy(alpha = 0.55f),
@@ -701,7 +743,7 @@ fun ThemePaletteDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
-                                        viewModel.setDistractionFreeReading(!appearance.distractionFreeReading)
+                                        updateDraftAppearance { it.copy(distractionFreeReading = !it.distractionFreeReading) }
                                     }
                                     .testTag("appearance_distraction_free_toggle")
                             ) {
@@ -727,30 +769,62 @@ fun ThemePaletteDialog(
                                     }
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Switch(
-                                        checked = appearance.distractionFreeReading,
-                                        onCheckedChange = { viewModel.setDistractionFreeReading(it) }
+                                        checked = draftAppearance.distractionFreeReading,
+                                        onCheckedChange = { checked ->
+                                            updateDraftAppearance { it.copy(distractionFreeReading = checked) }
+                                        }
                                     )
                                 }
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                    // Done Button
-                    Button(
-                        onClick = onDismiss,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("theme_dialog_done"),
-                        shape = RoundedCornerShape(tokens.controlRadius),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.primaryButtonBg,
-                            contentColor = colors.primaryButtonText
-                        )
+                    // Predictable Cancel / Apply footer
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("Done", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        OutlinedButton(
+                            onClick = onDismiss,
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("appearance_cancel_button"),
+                            shape = RoundedCornerShape(tokens.controlRadius),
+                            border = BorderStroke(1.dp, colors.border)
+                        ) {
+                            Text(
+                                text = "Cancel",
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.sp,
+                                color = colors.inkBold
+                            )
+                        }
+
+                        Button(
+                            onClick = {
+                                viewModel.applyAppearanceStudioSelection(
+                                    themeMode = draftThemeMode,
+                                    colorSchemePreset = draftPreset,
+                                    appearanceSettings = draftAppearance,
+                                    fontScaleMode = draftFontScaleMode
+                                )
+                                onDismiss()
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("theme_dialog_done"),
+                            shape = RoundedCornerShape(tokens.controlRadius),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.primaryButtonBg,
+                                contentColor = colors.primaryButtonText
+                            )
+                        ) {
+                            Text("Apply", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        }
                     }
                 }
             }

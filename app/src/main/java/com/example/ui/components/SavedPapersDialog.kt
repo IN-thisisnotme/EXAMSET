@@ -88,6 +88,7 @@ fun SavedPapersDialog(
     onDismiss: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val dateFormat = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault())
@@ -199,13 +200,13 @@ fun SavedPapersDialog(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = tokens.spacingMd, vertical = tokens.spacingSm),
             contentAlignment = Alignment.Center
         ) {
             val maxDialogHeight = (maxHeight * 0.92f).coerceAtLeast(300.dp)
             val listMaxHeight = (maxHeight * 0.50f).coerceAtLeast(160.dp)
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(tokens.dialogRadius),
                 color = colors.surface,
                 border = BorderStroke(1.dp, colors.border),
                 tonalElevation = 8.dp,
@@ -218,7 +219,7 @@ fun SavedPapersDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp)
+                        .padding(tokens.spacingMd)
                 ) {
                     // Header
                     Row(

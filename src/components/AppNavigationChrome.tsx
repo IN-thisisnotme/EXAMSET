@@ -1,17 +1,22 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   BookMarked,
   BookOpen,
+  CalendarClock,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Eye,
   Folder,
+  Globe,
   HelpCircle,
   Menu,
   MoreHorizontal,
   Palette,
+  Search,
   Type,
   X,
 } from 'lucide-react';
@@ -49,6 +54,7 @@ interface AppTopHeaderProps {
   onOpenAppGuide: () => void;
   onOpenThemeModal: () => void;
   onOpenFontModal: () => void;
+  onOpenCountdowns: () => void;
   onToggleMobileMenu: () => void;
 }
 
@@ -65,10 +71,31 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
   onOpenAppGuide,
   onOpenThemeModal,
   onOpenFontModal,
+  onOpenCountdowns,
   onToggleMobileMenu,
 }) => {
   const { colors, isDark, tokens, appearance } = useTheme();
   const navPref = appearance.navigationLayout;
+  const [menuQuery, setMenuQuery] = useState<string>('');
+  const [openGroups, setOpenGroups] = useState<Record<NavGroup, boolean>>({
+    exam: true,
+    study: true,
+    focus: true,
+  });
+
+  const normalizedMenuQuery = menuQuery.trim().toLowerCase();
+  const filteredNavItems = useMemo(() => {
+    if (!normalizedMenuQuery) return navItems;
+    return navItems.filter(
+      (item) =>
+        item.label.toLowerCase().includes(normalizedMenuQuery) ||
+        item.shortLabel.toLowerCase().includes(normalizedMenuQuery)
+    );
+  }, [navItems, normalizedMenuQuery]);
+
+  const toggleGroup = (grp: NavGroup) => {
+    setOpenGroups((prev) => ({ ...prev, [grp]: !prev[grp] }));
+  };
 
   return (
     <header
@@ -87,7 +114,7 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
               <button
                 type="button"
                 onClick={onBackStep}
-                className="min-h-[40px] px-2.5 py-1.5 flex items-center gap-1 rounded-xl border text-xs font-bold transition flex-shrink-0"
+                className="min-h-[44px] px-2.5 py-1.5 flex items-center gap-1 rounded-xl border text-xs font-bold transition flex-shrink-0"
                 style={{
                   backgroundColor: colors.tealLight,
                   borderColor: colors.teal,
@@ -105,7 +132,7 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
               <button
                 type="button"
                 onClick={onToggleRailExpanded}
-                className={`${navPref === 'NAVIGATION_RAIL' ? 'flex' : 'hidden lg:flex'} min-w-[40px] min-h-[40px] items-center justify-center rounded-xl border transition flex-shrink-0`}
+                className={`${navPref === 'NAVIGATION_RAIL' ? 'flex' : 'hidden lg:flex'} min-w-[44px] min-h-[44px] items-center justify-center rounded-xl border transition flex-shrink-0`}
                 style={{
                   backgroundColor: colors.surfaceVariant,
                   borderColor: colors.border,
@@ -176,16 +203,33 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
             </div>
           </div>
 
-          {/* Theme / Typography / App Guide Controls + Mobile Toggle */}
+          {/* Theme / Typography / Countdowns / App Guide Controls + Mobile Toggle */}
           <div className="flex items-center gap-1.5 flex-shrink-0">
             <button
               type="button"
+              onClick={onOpenCountdowns}
+              className="hidden sm:flex min-h-[44px] items-center gap-1.5 px-2.5 py-1.5 border text-xs font-bold transition"
+              style={{
+                backgroundColor: colors.surfaceVariant,
+                borderColor: colors.border,
+                color: colors.inkBold,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
+              title="Exam Countdowns & Targets"
+            >
+              <CalendarClock className="w-4 h-4 flex-shrink-0" style={{ color: colors.amber }} />
+              <span className="hidden lg:inline">Countdowns</span>
+            </button>
+
+            <button
+              type="button"
               onClick={onOpenAppGuide}
-              className="min-h-[40px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-bold transition"
+              className="min-h-[44px] flex items-center gap-1.5 px-2.5 py-1.5 border text-xs font-bold transition"
               style={{
                 backgroundColor: colors.tealLight,
                 borderColor: colors.border,
                 color: colors.tealDark,
+                borderRadius: `${tokens.controlRadiusPx}px`,
               }}
               title="App Guide & Feature Finder"
             >
@@ -196,13 +240,14 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
             <button
               type="button"
               onClick={onOpenThemeModal}
-              className="min-h-[40px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-bold transition"
+              className="min-h-[44px] flex items-center gap-1.5 px-2.5 py-1.5 border text-xs font-bold transition"
               style={{
                 backgroundColor: colors.surfaceVariant,
                 borderColor: colors.border,
                 color: colors.inkBold,
+                borderRadius: `${tokens.controlRadiusPx}px`,
               }}
-              title="Color Scheme & Light/Dark Mode"
+              title="Appearance Studio & Themes"
             >
               <Palette className="w-4 h-4 flex-shrink-0" style={{ color: colors.teal }} />
               <span className="hidden md:inline">{isDark ? 'Dark' : 'Light'}</span>
@@ -211,11 +256,12 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
             <button
               type="button"
               onClick={onOpenFontModal}
-              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border transition"
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center border transition"
               style={{
                 backgroundColor: colors.surfaceVariant,
                 borderColor: colors.border,
                 color: colors.inkBold,
+                borderRadius: `${tokens.controlRadiusPx}px`,
               }}
               title="Typography & System Scaling"
               aria-label="Typography & System Scaling"
@@ -227,11 +273,12 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
               <button
                 type="button"
                 onClick={onToggleMobileMenu}
-                className={`${navPref === 'BOTTOM_BAR' ? 'flex' : 'lg:hidden flex'} min-w-[40px] min-h-[40px] items-center justify-center rounded-lg border`}
+                className={`${navPref === 'BOTTOM_BAR' ? 'flex' : 'lg:hidden flex'} min-w-[44px] min-h-[44px] items-center justify-center border`}
                 style={{
                   backgroundColor: colors.surfaceVariant,
                   borderColor: colors.border,
                   color: colors.inkBold,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
                 }}
                 aria-label="Toggle Full Navigation"
               >
@@ -261,7 +308,7 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigateTab(item.id)}
-                    className="min-h-[38px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition flex-shrink-0"
+                    className="min-h-[44px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition flex-shrink-0"
                     style={
                       isActive
                         ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }
@@ -293,55 +340,170 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
         )}
       </div>
 
-      {/* Mobile / Compact Full Workspace Drawer Menu */}
+      {/* Mobile / Compact Full Workspace Drawer Menu with Filter, Pinned Shortcuts & Collapsible Groups */}
       {mobileMenuOpen && navPref !== 'NAVIGATION_RAIL' && (
         <div
-          className={`${navPref === 'BOTTOM_BAR' ? 'block' : 'lg:hidden'} border-t px-3 py-3 space-y-2 shadow-xl max-h-[70dvh] overflow-y-auto`}
+          className={`${navPref === 'BOTTOM_BAR' ? 'block' : 'lg:hidden'} border-t px-3 py-3 space-y-2.5 shadow-xl max-h-[75dvh] overflow-y-auto`}
           style={{ backgroundColor: colors.surface, borderColor: colors.border }}
         >
-          {(['exam', 'study', 'focus'] as const).map((grp) => (
-            <div key={grp} className="space-y-1">
-              <div
-                className="px-2 pt-1 text-[0.625rem] font-black uppercase tracking-wider"
+          {/* Destination Search */}
+          <div className="relative">
+            <Search className="w-4 h-4 absolute left-3 top-3" style={{ color: colors.muted }} />
+            <input
+              type="text"
+              value={menuQuery}
+              onChange={(e) => setMenuQuery(e.target.value)}
+              placeholder="Filter workspaces & tools..."
+              className="w-full min-h-[44px] pl-9 pr-9 py-2 text-xs font-medium focus:outline-none"
+              style={{
+                backgroundColor: colors.surfaceVariant,
+                border: `1px solid ${colors.border}`,
+                color: colors.inkBold,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
+            />
+            {menuQuery && (
+              <button
+                type="button"
+                onClick={() => setMenuQuery('')}
+                className="absolute right-2 top-2 min-w-[28px] min-h-[28px] flex items-center justify-center rounded-md"
                 style={{ color: colors.muted }}
+                aria-label="Clear filter"
               >
-                {NAV_GROUP_LABELS[grp]}
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                {navItems
-                  .filter((item) => item.group === grp)
-                  .map((item) => {
-                    const isActive = activeTab === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => onNavigateTab(item.id)}
-                        className="w-full min-h-[44px] flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition"
-                        style={
-                          isActive
-                            ? {
-                                backgroundColor: colors.primaryButtonBg,
-                                color: colors.primaryButtonText,
-                              }
-                            : { color: colors.ink, backgroundColor: colors.surfaceVariant }
-                        }
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          {item.icon}
-                          <span className="truncate">{item.label}</span>
-                        </div>
-                        {item.badge && (
-                          <span className="text-[0.6875rem] px-2 py-0.5 rounded-full bg-black/15 flex-shrink-0">
-                            {item.badge}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-              </div>
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* Pinned Shortcuts */}
+          {!normalizedMenuQuery && (
+            <div className="grid grid-cols-3 gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  onToggleMobileMenu();
+                  onOpenCountdowns();
+                }}
+                className="min-h-[44px] flex items-center justify-center gap-1.5 px-2 py-2 text-xs font-bold border"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.border,
+                  color: colors.inkBold,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
+              >
+                <CalendarClock className="w-3.5 h-3.5" style={{ color: colors.amber }} />
+                <span>Countdowns</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigateTab('knowledge_studio')}
+                className="min-h-[44px] flex items-center justify-center gap-1.5 px-2 py-2 text-xs font-bold border"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.border,
+                  color: colors.inkBold,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
+              >
+                <BookMarked className="w-3.5 h-3.5" style={{ color: colors.teal }} />
+                <span>Knowledge</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigateTab('vocabulary_hub')}
+                className="min-h-[44px] flex items-center justify-center gap-1.5 px-2 py-2 text-xs font-bold border"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.border,
+                  color: colors.inkBold,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
+              >
+                <Globe className="w-3.5 h-3.5" style={{ color: colors.tealDark }} />
+                <span>Vocab</span>
+              </button>
             </div>
-          ))}
+          )}
+
+          {(['exam', 'study', 'focus'] as const).map((grp) => {
+            const itemsInGroup = filteredNavItems.filter((item) => item.group === grp);
+            if (itemsInGroup.length === 0) return null;
+            const isGroupExpanded = Boolean(normalizedMenuQuery) || openGroups[grp];
+            return (
+              <div key={grp} className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(grp)}
+                  className="w-full min-h-[40px] flex items-center justify-between px-2 py-1 text-[0.65rem] font-black uppercase tracking-wider rounded-lg"
+                  style={{ color: colors.muted }}
+                >
+                  <span>{NAV_GROUP_LABELS[grp]}</span>
+                  {isGroupExpanded ? (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
+                </button>
+                {isGroupExpanded && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                    {itemsInGroup.map((item) => {
+                      const isActive = activeTab === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => onNavigateTab(item.id)}
+                          className="w-full min-h-[44px] flex items-center justify-between px-3 py-2 text-xs font-bold transition"
+                          style={
+                            isActive
+                              ? {
+                                  backgroundColor: colors.primaryButtonBg,
+                                  color: colors.primaryButtonText,
+                                  borderRadius: `${tokens.controlRadiusPx}px`,
+                                }
+                              : {
+                                  color: colors.ink,
+                                  backgroundColor: colors.surfaceVariant,
+                                  borderRadius: `${tokens.controlRadiusPx}px`,
+                                }
+                          }
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            {item.icon}
+                            <span className="truncate">{item.label}</span>
+                          </div>
+                          {item.badge && (
+                            <span className="text-[0.6875rem] px-2 py-0.5 rounded-full bg-black/15 flex-shrink-0">
+                              {item.badge}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+
+          {filteredNavItems.length === 0 && (
+            <div className="py-4 text-center text-xs space-y-2" style={{ color: colors.muted }}>
+              <div>No workspaces match "{menuQuery}".</div>
+              <button
+                type="button"
+                onClick={() => setMenuQuery('')}
+                className="min-h-[44px] px-3 py-1.5 rounded-lg font-bold border"
+                style={{
+                  borderColor: colors.border,
+                  color: colors.teal,
+                  backgroundColor: colors.surfaceVariant,
+                }}
+              >
+                Clear Filter
+              </button>
+            </div>
+          )}
         </div>
       )}
     </header>
@@ -353,6 +515,7 @@ interface DesktopNavigationRailProps {
   navItems: NavItemConfig[];
   railExpanded: boolean;
   onNavigateTab: (tab: ActiveTab) => void;
+  onOpenCountdowns?: () => void;
 }
 
 export const DesktopNavigationRail: React.FC<DesktopNavigationRailProps> = ({
@@ -360,11 +523,26 @@ export const DesktopNavigationRail: React.FC<DesktopNavigationRailProps> = ({
   navItems,
   railExpanded,
   onNavigateTab,
+  onOpenCountdowns,
 }) => {
   const { colors, tokens, appearance } = useTheme();
   const navPref = appearance.navigationLayout;
+  const [railQuery, setRailQuery] = useState<string>('');
+  const [openGroups, setOpenGroups] = useState<Record<NavGroup, boolean>>({
+    exam: true,
+    study: true,
+    focus: true,
+  });
 
   if (navPref === 'BOTTOM_BAR') return null;
+
+  const q = railExpanded ? railQuery.trim().toLowerCase() : '';
+  const visibleItems = q
+    ? navItems.filter(
+        (item) =>
+          item.label.toLowerCase().includes(q) || item.shortLabel.toLowerCase().includes(q)
+      )
+    : navItems;
 
   return (
     <aside
@@ -381,65 +559,125 @@ export const DesktopNavigationRail: React.FC<DesktopNavigationRailProps> = ({
         boxShadow: tokens.cardElevationLevel > 0 ? colors.cardShadow : 'none',
       }}
     >
-      <div className="space-y-3">
-        {(['exam', 'study', 'focus'] as const).map((grp) => (
-          <div key={grp} className="space-y-1">
-            {railExpanded && (
-              <div
-                className="px-2.5 pt-1 text-[0.625rem] font-black uppercase tracking-wider"
-                style={{ color: colors.muted }}
+      <div className="space-y-2.5">
+        {railExpanded && (
+          <div className="space-y-1.5">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 absolute left-2.5 top-3" style={{ color: colors.muted }} />
+              <input
+                type="text"
+                value={railQuery}
+                onChange={(e) => setRailQuery(e.target.value)}
+                placeholder="Quick filter..."
+                className="w-full min-h-[38px] pl-8 pr-7 py-1.5 text-xs focus:outline-none"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  border: `1px solid ${colors.border}`,
+                  color: colors.inkBold,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
+              />
+              {railQuery && (
+                <button
+                  type="button"
+                  onClick={() => setRailQuery('')}
+                  className="absolute right-1.5 top-1.5 p-1 rounded"
+                  style={{ color: colors.muted }}
+                  aria-label="Clear filter"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+            {onOpenCountdowns && !q && (
+              <button
+                type="button"
+                onClick={onOpenCountdowns}
+                className="w-full min-h-[38px] flex items-center gap-2 px-3 py-1.5 text-xs font-bold border transition"
+                style={{
+                  backgroundColor: colors.tealLight,
+                  borderColor: colors.border,
+                  color: colors.tealDark,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
-                {NAV_GROUP_LABELS[grp]}
-              </div>
+                <CalendarClock className="w-3.5 h-3.5 flex-shrink-0" style={{ color: colors.teal }} />
+                <span className="truncate">Exam Countdowns</span>
+              </button>
             )}
-            {navItems
-              .filter((item) => item.group === grp)
-              .map((item) => {
-                const isActive = activeTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => onNavigateTab(item.id)}
-                    title={item.label}
-                    className={`w-full min-h-[42px] flex items-center rounded-xl text-xs font-bold transition ${
-                      railExpanded
-                        ? 'justify-between px-3 py-2 gap-2'
-                        : 'justify-center px-2 py-2 relative'
-                    }`}
-                    style={
-                      isActive
-                        ? {
-                            backgroundColor: colors.primaryButtonBg,
-                            color: colors.primaryButtonText,
-                          }
-                        : { color: colors.inkMuted, backgroundColor: 'transparent' }
-                    }
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      {item.icon}
-                      {railExpanded && <span className="truncate">{item.label}</span>}
-                    </div>
-                    {railExpanded && item.badge && (
-                      <span
-                        className="text-[0.625rem] px-1.5 py-0.5 rounded-full font-bold flex-shrink-0"
-                        style={
-                          isActive
-                            ? {
-                                backgroundColor: 'rgba(255,255,255,0.22)',
-                                color: colors.primaryButtonText,
-                              }
-                            : { backgroundColor: colors.surfaceVariant, color: colors.ink }
-                        }
-                      >
-                        {item.badge}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
           </div>
-        ))}
+        )}
+
+        {(['exam', 'study', 'focus'] as const).map((grp) => {
+          const groupItems = visibleItems.filter((item) => item.group === grp);
+          if (groupItems.length === 0) return null;
+          const isOpen = !railExpanded || Boolean(q) || openGroups[grp];
+          return (
+            <div key={grp} className="space-y-1">
+              {railExpanded && (
+                <button
+                  type="button"
+                  onClick={() => setOpenGroups((prev) => ({ ...prev, [grp]: !prev[grp] }))}
+                  className="w-full flex items-center justify-between px-2.5 py-1 text-[0.625rem] font-black uppercase tracking-wider"
+                  style={{ color: colors.muted }}
+                >
+                  <span>{NAV_GROUP_LABELS[grp]}</span>
+                  {isOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                </button>
+              )}
+              {isOpen &&
+                groupItems.map((item) => {
+                  const isActive = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onNavigateTab(item.id)}
+                      title={item.label}
+                      className={`w-full min-h-[44px] flex items-center text-xs font-bold transition ${
+                        railExpanded
+                          ? 'justify-between px-3 py-2 gap-2'
+                          : 'justify-center px-2 py-2 relative'
+                      }`}
+                      style={
+                        isActive
+                          ? {
+                              backgroundColor: colors.primaryButtonBg,
+                              color: colors.primaryButtonText,
+                              borderRadius: `${tokens.controlRadiusPx}px`,
+                            }
+                          : {
+                              color: colors.inkMuted,
+                              backgroundColor: 'transparent',
+                              borderRadius: `${tokens.controlRadiusPx}px`,
+                            }
+                      }
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {item.icon}
+                        {railExpanded && <span className="truncate">{item.label}</span>}
+                      </div>
+                      {railExpanded && item.badge && (
+                        <span
+                          className="text-[0.625rem] px-1.5 py-0.5 rounded-full font-bold flex-shrink-0"
+                          style={
+                            isActive
+                              ? {
+                                  backgroundColor: 'rgba(255,255,255,0.22)',
+                                  color: colors.primaryButtonText,
+                                }
+                              : { backgroundColor: colors.surfaceVariant, color: colors.ink }
+                          }
+                        >
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+            </div>
+          );
+        })}
       </div>
     </aside>
   );

@@ -37,9 +37,9 @@ fun QuestionCard(
         Card(
             modifier = modifier.fillMaxWidth(),
             shape = RoundedCornerShape(tokens.cardRadius),
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else tokens.cardElevation),
-            border = BorderStroke(tokens.cardBorderWidth, colors.border)
+            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
+            border = tokens.cardBorderStroke(colors)
         ) {
             Column(
                 modifier = Modifier

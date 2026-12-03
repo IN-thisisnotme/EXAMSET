@@ -14,6 +14,7 @@ import com.example.data.AttemptEntity
 import com.example.data.BackupSnapshotEntity
 import com.example.data.CloudAuthStore
 import com.example.data.DailyStudyAnalyticsEntity
+import com.example.data.DashboardPreferences
 import com.example.data.ExamSetPreferences
 import com.example.data.PaperEntity
 import com.example.data.StudyNoteEntity
@@ -227,6 +228,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // Centralized Appearance & Personalization settings (profiles, typography, density, layout, motion, reading)
     private val _appearanceSettings = MutableStateFlow(themePreferences.getAppearanceSettings())
     val appearanceSettings: StateFlow<AppearanceSettings> = _appearanceSettings.asStateFlow()
+
+    private val _customizedProfiles = MutableStateFlow(themePreferences.getCustomizedProfiles())
+    val customizedProfiles: StateFlow<Set<AppearanceProfile>> = _customizedProfiles.asStateFlow()
+
+    private val _dashboardPreferences = MutableStateFlow(appPreferences.getDashboardPreferences())
+    val dashboardPreferences: StateFlow<DashboardPreferences> = _dashboardPreferences.asStateFlow()
 
     // Question card layout style: true for rounded cards, false for borderless exam paper
     private val _isCardBoxed = MutableStateFlow(true)
@@ -2865,13 +2872,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val next = transform(_appearanceSettings.value)
         _appearanceSettings.value = next
         themePreferences.setAppearanceSettings(next)
+        _customizedProfiles.value = themePreferences.getCustomizedProfiles()
     }
 
-    fun selectAppearanceProfile(profile: AppearanceProfile) {
-        val next = AppearanceSettings.defaultsFor(profile)
+    fun selectAppearanceProfile(
+        profile: AppearanceProfile,
+        resetToDefaults: Boolean = false
+    ) {
+        // [DEPRECATED 2026-12-03] Reason: Unconditionally overwriting AppearanceSettings with defaultsFor(profile) wiped user customisations on profile switches. Restore saved per-profile customisations unless resetToDefaults=true. Restore if: profile switch must always discard custom overrides.
+        // val next = AppearanceSettings.defaultsFor(profile)
+        val next = if (resetToDefaults) {
+            themePreferences.resetProfileToDefaults(profile)
+        } else {
+            themePreferences.getSavedSettingsForProfile(profile)
+        }
         _appearanceSettings.value = next
         themePreferences.setAppearanceSettings(next)
+        _customizedProfiles.value = themePreferences.getCustomizedProfiles()
     }
+
+    fun savedSettingsForProfile(profile: AppearanceProfile): AppearanceSettings =
+        themePreferences.getSavedSettingsForProfile(profile)
 
     fun setAppFontChoice(choice: AppFontChoice) = updateAppearanceSettings { it.copy(fontChoice = choice) }
     fun setContentDensity(density: ContentDensity) = updateAppearanceSettings { it.copy(density = density) }
@@ -2880,7 +2901,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setNavigationLayoutPreference(pref: NavigationLayoutPreference) = updateAppearanceSettings { it.copy(navigationLayout = pref) }
     fun setAnimationIntensity(intensity: AnimationIntensity) = updateAppearanceSettings { it.copy(animationIntensity = intensity) }
     fun setDistractionFreeReading(enabled: Boolean) = updateAppearanceSettings { it.copy(distractionFreeReading = enabled) }
-    fun resetAppearanceToProfile(profile: AppearanceProfile = _appearanceSettings.value.profile) = selectAppearanceProfile(profile)
+
+    fun resetAppearanceToProfile(profile: AppearanceProfile = _appearanceSettings.value.profile) {
+        selectAppearanceProfile(profile = profile, resetToDefaults = true)
+    }
+
+    fun applyAppearanceStudioSelection(
+        themeMode: ThemeMode,
+        colorSchemePreset: ColorSchemePreset,
+        appearanceSettings: AppearanceSettings,
+        fontScaleMode: AppFontScaleMode
+    ) {
+        _themeMode.value = themeMode
+        themePreferences.setThemeMode(themeMode)
+        _colorSchemePreset.value = colorSchemePreset
+        themePreferences.setColorSchemePreset(colorSchemePreset)
+        _appearanceSettings.value = appearanceSettings
+        themePreferences.setAppearanceSettings(appearanceSettings)
+        _customizedProfiles.value = themePreferences.getCustomizedProfiles()
+        setFontScaleMode(fontScaleMode)
+    }
+
+    fun updateDashboardPreferences(prefs: DashboardPreferences) {
+        _dashboardPreferences.value = prefs
+        appPreferences.saveDashboardPreferences(prefs)
+    }
+
+    fun resetDashboardPreferences() {
+        _dashboardPreferences.value = appPreferences.resetDashboardPreferences()
+    }
 
     fun toggleCardBoxed() {
         _isCardBoxed.value = !_isCardBoxed.value

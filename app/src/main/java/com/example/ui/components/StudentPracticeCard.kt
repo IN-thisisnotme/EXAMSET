@@ -88,6 +88,7 @@ fun StudentPracticeCard(
     msqScoringPolicy: MsqScoringPolicy = MsqScoringPolicy.ALL_OR_NOTHING
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val haptic = LocalHapticFeedback.current
     val q = rememberProcessedQuestion(question)
     val isMsq = remember(q) { AnswerKeyMatcher.isMultiSelect(q) }
@@ -98,15 +99,15 @@ fun StudentPracticeCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("practice_card_${q.num}"),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(0.8.dp, colors.border),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else 1.5.dp)
+        shape = RoundedCornerShape(tokens.cardRadius),
+        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+        border = tokens.cardBorderStroke(colors),
+        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)
         ) {
             // Header: Question number, MSQ highlight (only when MSQ), & result status badge in horizontally scrollable Row
             val arParts = QuestionFormatter.parseAssertionReason(q.question)
@@ -115,7 +116,7 @@ fun StudentPracticeCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -130,7 +131,7 @@ fun StudentPracticeCard(
 
                 if (isMsq) {
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(tokens.pillRadius),
                         color = colors.amberLight,
                         border = BorderStroke(1.dp, colors.amber.copy(alpha = 0.7f)),
                         modifier = Modifier.testTag("msq_question_badge_${q.num}")
@@ -164,11 +165,11 @@ fun StudentPracticeCard(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onSelectAnswer("")
                         },
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(tokens.pillRadius),
                         color = colors.surfaceVariant,
                         border = BorderStroke(0.9.dp, colors.border),
                         modifier = Modifier
-                            .heightIn(min = 36.dp)
+                            .heightIn(min = tokens.minTouchTarget)
                             .testTag("msq_clear_button_${q.num}")
                     ) {
                         Row(
@@ -435,7 +436,7 @@ fun StudentPracticeCard(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = tokens.minTouchTarget)
                             .clickable(enabled = !showResult) {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 if (isMsq) {
@@ -445,7 +446,7 @@ fun StudentPracticeCard(
                                 }
                             }
                             .testTag("practice_option_${item.originalKey}_q${q.num}"),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         color = bgColor,
                         border = BorderStroke(if (isSelected || (showResult && isCorrect)) 1.2.dp else 0.8.dp, borderColor)
                     ) {

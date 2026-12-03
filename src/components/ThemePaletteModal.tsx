@@ -1,6 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Eye,
   Monitor,
   Moon,
   Palette,
@@ -11,7 +15,11 @@ import {
 import {
   ANIMATION_INTENSITY_OPTIONS,
   APPEARANCE_PROFILES,
+  type AppFontScaleMode,
+  type AppearanceProfile,
+  type AppearanceSettings,
   CARD_STYLE_OPTIONS,
+  type ColorSchemePreset,
   contrastOnHex,
   CORNER_RADIUS_OPTIONS,
   DENSITY_OPTIONS,
@@ -19,12 +27,14 @@ import {
   FONT_SCALE_OPTIONS,
   NAV_LAYOUT_OPTIONS,
   PRESET_METADATA,
+  resolveAppearanceDefaults,
+  resolveDesignTokens,
   resolvePalette,
   THEME_CATEGORY_OPTIONS,
   type ThemeCategory,
   type ThemeMode,
 } from '../theme/colors';
-import { useTheme } from '../theme/ThemeProvider';
+import { isAppearanceCustomized, useTheme } from '../theme/ThemeProvider';
 
 interface ThemePaletteModalProps {
   isOpen: boolean;
@@ -34,28 +44,85 @@ interface ThemePaletteModalProps {
 export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, onClose }) => {
   const {
     themeMode,
-    setThemeMode,
     preset,
-    setPreset,
     fontScaleMode,
-    setFontScaleMode,
+    browserBaselinePx,
     colors,
-    isDark,
     appearance,
     tokens,
-    applyProfile,
-    resetAppearance,
-    setFontChoice,
-    setContentDensity,
-    setCardStyle,
-    setCornerRadius,
-    setNavigationLayout,
-    setAnimationIntensity,
-    setDistractionFreeReading,
+    getSavedSettingsForProfile,
+    applyStudioSelection,
   } = useTheme();
+
+  const [draftThemeMode, setDraftThemeMode] = useState<ThemeMode>(themeMode);
+  const [draftPreset, setDraftPreset] = useState<ColorSchemePreset>(preset);
+  const [draftFontScaleMode, setDraftFontScaleMode] = useState<AppFontScaleMode>(fontScaleMode);
+  const [draftAppearance, setDraftAppearance] = useState<AppearanceSettings>(appearance);
+  const [draftSnapshots, setDraftSnapshots] = useState<
+    Record<AppearanceProfile, AppearanceSettings>
+  >(() => ({
+    MINIMAL: appearance.profile === 'MINIMAL' ? appearance : getSavedSettingsForProfile('MINIMAL'),
+    PROFESSIONAL:
+      appearance.profile === 'PROFESSIONAL' ? appearance : getSavedSettingsForProfile('PROFESSIONAL'),
+    ADVANCED: appearance.profile === 'ADVANCED' ? appearance : getSavedSettingsForProfile('ADVANCED'),
+    COMFORTABLE:
+      appearance.profile === 'COMFORTABLE' ? appearance : getSavedSettingsForProfile('COMFORTABLE'),
+  }));
 
   const [activeTab, setActiveTab] = useState<'THEMES' | 'STYLE'>('THEMES');
   const [selectedCategory, setSelectedCategory] = useState<ThemeCategory>('ALL');
+  const [previewExpanded, setPreviewExpanded] = useState<boolean>(true);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setDraftThemeMode(themeMode);
+    setDraftPreset(preset);
+    setDraftFontScaleMode(fontScaleMode);
+    setDraftAppearance(appearance);
+    setDraftSnapshots({
+      MINIMAL: appearance.profile === 'MINIMAL' ? appearance : getSavedSettingsForProfile('MINIMAL'),
+      PROFESSIONAL:
+        appearance.profile === 'PROFESSIONAL'
+          ? appearance
+          : getSavedSettingsForProfile('PROFESSIONAL'),
+      ADVANCED:
+        appearance.profile === 'ADVANCED' ? appearance : getSavedSettingsForProfile('ADVANCED'),
+      COMFORTABLE:
+        appearance.profile === 'COMFORTABLE'
+          ? appearance
+          : getSavedSettingsForProfile('COMFORTABLE'),
+    });
+  }, [isOpen, themeMode, preset, fontScaleMode, appearance, getSavedSettingsForProfile]);
+
+  const systemDark = useMemo(() => {
+    if (typeof window !== 'undefined' && window.matchMedia) {
+      return window.matchMedia('(prefers-color-scheme: dark)').matches;
+    }
+    return false;
+  }, []);
+
+  const draftIsDark =
+    draftThemeMode === 'DARK' || (draftThemeMode === 'SYSTEM' && systemDark);
+  const previewPalette = useMemo(
+    () => resolvePalette(draftPreset, draftIsDark),
+    [draftPreset, draftIsDark]
+  );
+  const previewTokens = useMemo(
+    () => resolveDesignTokens(draftAppearance),
+    [draftAppearance]
+  );
+  const previewFontMeta = useMemo(
+    () =>
+      FONT_CHOICE_OPTIONS.find((f) => f.id === draftAppearance.fontChoice) ??
+      FONT_CHOICE_OPTIONS[0],
+    [draftAppearance.fontChoice]
+  );
+  const previewScaleRatio = useMemo(() => {
+    if (draftFontScaleMode === 'FOLLOW_SYSTEM') {
+      return Math.min(1.5, Math.max(0.8, browserBaselinePx / 16));
+    }
+    return FONT_SCALE_OPTIONS.find((o) => o.mode === draftFontScaleMode)?.multiplier ?? 1.0;
+  }, [draftFontScaleMode, browserBaselinePx]);
 
   const filteredPresets = useMemo(() => {
     if (selectedCategory === 'ALL') return PRESET_METADATA;
@@ -63,16 +130,49 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
   }, [selectedCategory]);
 
   const activeProfileMeta = useMemo(
-    () => APPEARANCE_PROFILES.find((p) => p.id === appearance.profile) ?? APPEARANCE_PROFILES[0],
-    [appearance.profile]
+    () => APPEARANCE_PROFILES.find((p) => p.id === draftAppearance.profile) ?? APPEARANCE_PROFILES[0],
+    [draftAppearance.profile]
   );
 
   const activePresetMeta = useMemo(
-    () => PRESET_METADATA.find((p) => p.id === preset) ?? PRESET_METADATA[0],
-    [preset]
+    () => PRESET_METADATA.find((p) => p.id === draftPreset) ?? PRESET_METADATA[0],
+    [draftPreset]
   );
 
   if (!isOpen) return null;
+
+  const updateDraftAppearance = (patch: Partial<AppearanceSettings>) => {
+    setDraftAppearance((prev) => {
+      const next = { ...prev, ...patch };
+      setDraftSnapshots((snaps) => ({ ...snaps, [next.profile]: next }));
+      return next;
+    });
+  };
+
+  const switchDraftProfile = (profile: AppearanceProfile) => {
+    setDraftSnapshots((snaps) => {
+      const updated = { ...snaps, [draftAppearance.profile]: draftAppearance };
+      const target = updated[profile] ?? resolveAppearanceDefaults(profile);
+      setDraftAppearance(target);
+      return updated;
+    });
+  };
+
+  const resetCurrentDraftProfile = () => {
+    const defaults = resolveAppearanceDefaults(draftAppearance.profile);
+    setDraftAppearance(defaults);
+    setDraftSnapshots((snaps) => ({ ...snaps, [defaults.profile]: defaults }));
+  };
+
+  const handleApply = () => {
+    applyStudioSelection({
+      themeMode: draftThemeMode,
+      preset: draftPreset,
+      appearance: draftAppearance,
+      fontScaleMode: draftFontScaleMode,
+    });
+    onClose();
+  };
 
   const modes: { id: ThemeMode; label: string; icon: React.ReactNode }[] = [
     { id: 'SYSTEM', label: 'System', icon: <Monitor className="w-4 h-4" /> },
@@ -81,6 +181,9 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
   ];
 
   const accentFg = contrastOnHex(colors.teal);
+  const previewPrimaryFg = contrastOnHex(previewPalette.primaryButtonBg);
+  const previewNavLabel =
+    NAV_LAYOUT_OPTIONS.find((n) => n.id === draftAppearance.navigationLayout)?.title ?? 'Adaptive';
 
   return (
     <div
@@ -89,7 +192,7 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl max-h-[90dvh] flex flex-col shadow-2xl overflow-hidden"
+        className="w-full max-w-xl max-h-[92dvh] flex flex-col shadow-2xl overflow-hidden"
         style={{
           backgroundColor: colors.surface,
           border: `1px solid ${colors.border}`,
@@ -119,7 +222,9 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                 Appearance &amp; Studio
               </h3>
               <p className="text-[0.6875rem] truncate" style={{ color: colors.muted }}>
-                {activeProfileMeta.title} • {activePresetMeta.name} • {isDark ? 'Dark' : 'Light'}
+                {activeProfileMeta.title}
+                {isAppearanceCustomized(draftAppearance) ? ' (Custom)' : ''} • {activePresetMeta.name} •{' '}
+                {draftIsDark ? 'Dark' : 'Light'}
               </p>
             </div>
           </div>
@@ -127,10 +232,10 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
           <div className="flex items-center gap-1 flex-shrink-0">
             <button
               type="button"
-              onClick={resetAppearance}
+              onClick={resetCurrentDraftProfile}
               className="min-h-[44px] px-2.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition"
               style={{ color: colors.tealDark }}
-              title="Reset to Minimal Default"
+              title="Restore active profile defaults"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Reset</span>
@@ -184,18 +289,163 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
           </div>
         </div>
 
-        {/* Scrollable Body */}
+        {/* Unified Scrollable Workspace Body (no nested vertical clip traps) */}
         <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1">
+          {/* Live Studio Preview */}
+          <div
+            className="overflow-hidden border"
+            style={{
+              backgroundColor: colors.surfaceVariant,
+              borderColor: colors.border,
+              borderRadius: `${tokens.cardRadiusPx}px`,
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setPreviewExpanded((prev) => !prev)}
+              className="w-full min-h-[44px] px-3 py-2 flex items-center justify-between gap-2 text-left"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <Eye className="w-4 h-4 flex-shrink-0" style={{ color: colors.tealDark }} />
+                <span className="text-xs font-bold truncate" style={{ color: colors.inkBold }}>
+                  Live Studio Preview
+                </span>
+                <span
+                  className="text-[0.625rem] font-medium px-1.5 py-0.5 border truncate"
+                  style={{
+                    backgroundColor: colors.surface,
+                    color: colors.inkMuted,
+                    borderColor: colors.border,
+                    borderRadius: `${tokens.pillRadiusPx}px`,
+                  }}
+                >
+                  {activeProfileMeta.title} • {previewTokens.density}
+                </span>
+              </div>
+              {previewExpanded ? (
+                <ChevronUp className="w-4 h-4 flex-shrink-0" style={{ color: colors.muted }} />
+              ) : (
+                <ChevronDown className="w-4 h-4 flex-shrink-0" style={{ color: colors.muted }} />
+              )}
+            </button>
+
+            {previewExpanded && (
+              <div
+                className="mx-2.5 mb-2.5 p-2.5 space-y-2"
+                style={{
+                  backgroundColor: previewPalette.bg,
+                  borderRadius: `${previewTokens.cardRadiusPx}px`,
+                  fontFamily: previewFontMeta.cssFontFamily,
+                  fontSize: `${Math.round(14 * previewScaleRatio * 10) / 10}px`,
+                  lineHeight: previewTokens.distractionFreeReading ? 1.7 : 1.5,
+                }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className="text-[0.6875em] font-bold px-2 py-0.5"
+                    style={{
+                      backgroundColor: previewPalette.navyBanner,
+                      color: previewPalette.navyBannerText,
+                      borderRadius: `${previewTokens.pillRadiusPx}px`,
+                    }}
+                  >
+                    ExamSet Studio
+                  </span>
+                  <span
+                    className="text-[0.6875em] font-semibold px-2 py-0.5 border"
+                    style={{
+                      backgroundColor: previewPalette.tealLight,
+                      color: previewPalette.tealDark,
+                      borderColor: previewPalette.border,
+                      borderRadius: `${previewTokens.pillRadiusPx}px`,
+                    }}
+                  >
+                    {previewNavLabel}
+                  </span>
+                </div>
+
+                <div
+                  style={{
+                    backgroundColor:
+                      draftAppearance.cardStyle === 'TONAL'
+                        ? previewPalette.surfaceVariant
+                        : previewPalette.surface,
+                    border:
+                      previewTokens.cardBorderWidthPx > 0
+                        ? `${previewTokens.cardBorderWidthPx}px solid ${previewPalette.border}`
+                        : 'none',
+                    boxShadow:
+                      previewTokens.cardElevationLevel > 0 ? previewPalette.cardShadow : 'none',
+                    borderRadius: `${previewTokens.cardRadiusPx}px`,
+                    padding: `${Math.max(8, previewTokens.cardPaddingYPx - 2)}px ${Math.max(
+                      10,
+                      previewTokens.cardPaddingXPx - 2
+                    )}px`,
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <span
+                      className="text-[0.75em] font-bold"
+                      style={{ color: previewPalette.tealDark }}
+                    >
+                      Q1 • Constitutional Polity
+                    </span>
+                    <span
+                      className="text-[0.65em] font-semibold px-1.5 py-0.5"
+                      style={{
+                        backgroundColor: previewPalette.badgeSuccessBg,
+                        color: previewPalette.badgeSuccessText,
+                        borderRadius: `${previewTokens.pillRadiusPx}px`,
+                      }}
+                    >
+                      Active
+                    </span>
+                  </div>
+                  <div
+                    className="text-[0.92em] font-semibold mb-2"
+                    style={{ color: previewPalette.inkBold }}
+                  >
+                    Which Article provides for the Finance Commission?
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div
+                      className="flex-1 flex items-center gap-1.5 px-2.5 py-1.5 border text-[0.78em] font-semibold truncate"
+                      style={{
+                        backgroundColor: previewPalette.tealLight,
+                        borderColor: previewPalette.teal,
+                        color: previewPalette.inkBold,
+                        borderRadius: `${previewTokens.controlRadiusPx}px`,
+                      }}
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0" style={{ color: previewPalette.tealDark }} />
+                      <span className="truncate">B. Article 280</span>
+                    </div>
+                    <span
+                      className="px-3 py-1.5 text-[0.78em] font-bold flex-shrink-0"
+                      style={{
+                        backgroundColor: previewPalette.primaryButtonBg,
+                        color: previewPrimaryFg,
+                        borderRadius: `${previewTokens.controlRadiusPx}px`,
+                      }}
+                    >
+                      Resume
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
           {activeTab === 'THEMES' ? (
             <>
-              {/* 1. Appearance Profiles */}
+              {/* 1. Interface Profiles */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span
                     className="text-[0.6875rem] font-bold uppercase tracking-wider"
                     style={{ color: colors.muted }}
                   >
-                    Appearance Profile
+                    Interface Profile
                   </span>
                   <span className="text-[0.6875rem] truncate" style={{ color: colors.inkMuted }}>
                     {activeProfileMeta.subtitle}
@@ -203,12 +453,18 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                 </div>
                 <div className="es-scroll-row gap-2 pb-1">
                   {APPEARANCE_PROFILES.map((prof) => {
-                    const selected = appearance.profile === prof.id;
+                    const selected = draftAppearance.profile === prof.id;
+                    const snap = draftSnapshots[prof.id] ?? resolveAppearanceDefaults(prof.id);
+                    const badge = isAppearanceCustomized(snap)
+                      ? 'Custom'
+                      : prof.id === 'MINIMAL'
+                      ? 'Default'
+                      : 'Preset';
                     return (
                       <button
                         key={prof.id}
                         type="button"
-                        onClick={() => applyProfile(prof.id)}
+                        onClick={() => switchDraftProfile(prof.id)}
                         className="min-h-[48px] px-3.5 py-2 text-left transition flex flex-col justify-center"
                         style={{
                           backgroundColor: selected ? colors.teal : colors.surfaceVariant,
@@ -218,14 +474,12 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                         }}
                       >
                         <span className="text-xs font-bold whitespace-nowrap">{prof.title}</span>
-                        {prof.id === 'MINIMAL' && (
-                          <span
-                            className="text-[0.625rem] whitespace-nowrap"
-                            style={{ color: selected ? accentFg : colors.inkMuted, opacity: 0.85 }}
-                          >
-                            Default
-                          </span>
-                        )}
+                        <span
+                          className="text-[0.625rem] whitespace-nowrap"
+                          style={{ color: selected ? accentFg : colors.inkMuted, opacity: 0.88 }}
+                        >
+                          {badge}
+                        </span>
                       </button>
                     );
                   })}
@@ -238,7 +492,7 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                   className="block text-[0.6875rem] font-bold uppercase tracking-wider"
                   style={{ color: colors.muted }}
                 >
-                  Theme Mode ({isDark ? 'Dark Active' : 'Light Active'})
+                  Theme Mode ({draftIsDark ? 'Dark' : 'Light'})
                 </span>
                 <div
                   className="grid grid-cols-3 gap-1.5 p-1"
@@ -248,12 +502,12 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                   }}
                 >
                   {modes.map((m) => {
-                    const active = themeMode === m.id;
+                    const active = draftThemeMode === m.id;
                     return (
                       <button
                         key={m.id}
                         type="button"
-                        onClick={() => setThemeMode(m.id)}
+                        onClick={() => setDraftThemeMode(m.id)}
                         className="flex items-center justify-center gap-1.5 py-2 px-3 min-h-[44px] text-xs transition"
                         style={{
                           backgroundColor: active ? colors.surface : 'transparent',
@@ -271,17 +525,17 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                 </div>
               </div>
 
-              {/* 3. Category Filter + 13 Color Themes */}
+              {/* 3. Category Filter + Color Palettes */}
               <div className="space-y-2.5 pt-2" style={{ borderTop: `1px solid ${colors.borderLight}` }}>
                 <div className="flex items-center justify-between">
                   <span
                     className="text-[0.6875rem] font-bold uppercase tracking-wider"
                     style={{ color: colors.muted }}
                   >
-                    Color Themes ({filteredPresets.length})
+                    Color Palettes ({filteredPresets.length})
                   </span>
                   <span className="text-[0.6875rem]" style={{ color: colors.muted }}>
-                    Applies instantly
+                    Previewed live above
                   </span>
                 </div>
 
@@ -293,7 +547,7 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                         key={cat.id}
                         type="button"
                         onClick={() => setSelectedCategory(cat.id)}
-                        className="min-h-[40px] px-3 py-1.5 text-xs whitespace-nowrap transition"
+                        className="min-h-[44px] px-3 py-1.5 text-xs whitespace-nowrap transition"
                         style={{
                           backgroundColor: selected ? colors.teal : colors.surfaceVariant,
                           color: selected ? accentFg : colors.ink,
@@ -308,16 +562,16 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                   })}
                 </div>
 
-                <div className="space-y-2 max-h-[300px] overflow-y-auto pr-0.5">
+                <div className="space-y-2">
                   {filteredPresets.map((item) => {
-                    const selected = preset === item.id;
-                    const preview = resolvePalette(item.id, isDark);
+                    const selected = draftPreset === item.id;
+                    const preview = resolvePalette(item.id, draftIsDark);
                     const barColors = [preview.bg, preview.surface, preview.teal, preview.navyBanner];
                     return (
                       <button
                         key={item.id}
                         type="button"
-                        onClick={() => setPreset(item.id)}
+                        onClick={() => setDraftPreset(item.id)}
                         className="w-full flex items-center justify-between gap-3 p-3 min-h-[56px] text-left transition"
                         style={{
                           backgroundColor: selected ? colors.tealLight : colors.surfaceVariant,
@@ -401,12 +655,12 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                 </span>
                 <div className="flex flex-wrap gap-2">
                   {FONT_CHOICE_OPTIONS.map((opt) => {
-                    const selected = appearance.fontChoice === opt.id;
+                    const selected = draftAppearance.fontChoice === opt.id;
                     return (
                       <button
                         key={opt.id}
                         type="button"
-                        onClick={() => setFontChoice(opt.id)}
+                        onClick={() => updateDraftAppearance({ fontChoice: opt.id })}
                         title={opt.subtitle}
                         className="min-h-[44px] px-3 py-2 text-xs transition"
                         style={{
@@ -431,17 +685,17 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                   className="block text-[0.6875rem] font-bold uppercase tracking-wider"
                   style={{ color: colors.muted }}
                 >
-                  Text Scale
+                  Text Scaling &amp; Accessibility
                 </span>
                 <div className="es-scroll-row gap-2 pb-1">
                   {FONT_SCALE_OPTIONS.map((opt) => {
-                    const selected = fontScaleMode === opt.mode;
+                    const selected = draftFontScaleMode === opt.mode;
                     const shortLabel = opt.label.split(' (')[0];
                     return (
                       <button
                         key={opt.mode}
                         type="button"
-                        onClick={() => setFontScaleMode(opt.mode)}
+                        onClick={() => setDraftFontScaleMode(opt.mode)}
                         title={opt.description}
                         className="min-h-[44px] px-3 py-2 text-xs whitespace-nowrap transition"
                         style={{
@@ -469,12 +723,12 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                 </span>
                 <div className="grid grid-cols-3 gap-2">
                   {DENSITY_OPTIONS.map((opt) => {
-                    const selected = appearance.density === opt.id;
+                    const selected = draftAppearance.density === opt.id;
                     return (
                       <button
                         key={opt.id}
                         type="button"
-                        onClick={() => setContentDensity(opt.id)}
+                        onClick={() => updateDraftAppearance({ density: opt.id })}
                         className="min-h-[44px] px-3 py-2 text-xs transition"
                         style={{
                           backgroundColor: selected ? colors.teal : colors.surfaceVariant,
@@ -501,12 +755,12 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                 </span>
                 <div className="es-scroll-row gap-2 pb-1">
                   {CARD_STYLE_OPTIONS.map((opt) => {
-                    const selected = appearance.cardStyle === opt.id;
+                    const selected = draftAppearance.cardStyle === opt.id;
                     return (
                       <button
                         key={opt.id}
                         type="button"
-                        onClick={() => setCardStyle(opt.id)}
+                        onClick={() => updateDraftAppearance({ cardStyle: opt.id })}
                         className="min-h-[44px] px-3 py-2 text-xs whitespace-nowrap transition"
                         style={{
                           backgroundColor: selected ? colors.teal : colors.surfaceVariant,
@@ -533,12 +787,12 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                 </span>
                 <div className="es-scroll-row gap-2 pb-1">
                   {CORNER_RADIUS_OPTIONS.map((opt) => {
-                    const selected = appearance.cornerRadius === opt.id;
+                    const selected = draftAppearance.cornerRadius === opt.id;
                     return (
                       <button
                         key={opt.id}
                         type="button"
-                        onClick={() => setCornerRadius(opt.id)}
+                        onClick={() => updateDraftAppearance({ cornerRadius: opt.id })}
                         className="min-h-[44px] px-3 py-2 text-xs whitespace-nowrap transition"
                         style={{
                           backgroundColor: selected ? colors.teal : colors.surfaceVariant,
@@ -565,12 +819,12 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                 </span>
                 <div className="es-scroll-row gap-2 pb-1">
                   {NAV_LAYOUT_OPTIONS.map((opt) => {
-                    const selected = appearance.navigationLayout === opt.id;
+                    const selected = draftAppearance.navigationLayout === opt.id;
                     return (
                       <button
                         key={opt.id}
                         type="button"
-                        onClick={() => setNavigationLayout(opt.id)}
+                        onClick={() => updateDraftAppearance({ navigationLayout: opt.id })}
                         title={opt.subtitle}
                         className="min-h-[44px] px-3 py-2 text-xs whitespace-nowrap transition"
                         style={{
@@ -598,12 +852,12 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                 </span>
                 <div className="es-scroll-row gap-2 pb-1">
                   {ANIMATION_INTENSITY_OPTIONS.map((opt) => {
-                    const selected = appearance.animationIntensity === opt.id;
+                    const selected = draftAppearance.animationIntensity === opt.id;
                     return (
                       <button
                         key={opt.id}
                         type="button"
-                        onClick={() => setAnimationIntensity(opt.id)}
+                        onClick={() => updateDraftAppearance({ animationIntensity: opt.id })}
                         className="min-h-[44px] px-3 py-2 text-xs whitespace-nowrap transition"
                         style={{
                           backgroundColor: selected ? colors.teal : colors.surfaceVariant,
@@ -624,12 +878,16 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
               <button
                 type="button"
                 role="switch"
-                aria-checked={appearance.distractionFreeReading}
-                onClick={() => setDistractionFreeReading(!appearance.distractionFreeReading)}
+                aria-checked={draftAppearance.distractionFreeReading}
+                onClick={() =>
+                  updateDraftAppearance({
+                    distractionFreeReading: !draftAppearance.distractionFreeReading,
+                  })
+                }
                 className="w-full flex items-center justify-between gap-3 px-3.5 py-3 text-left transition"
                 style={{
                   backgroundColor: colors.surfaceVariant,
-                  border: `1px solid ${appearance.distractionFreeReading ? colors.teal : colors.border}`,
+                  border: `1px solid ${draftAppearance.distractionFreeReading ? colors.teal : colors.border}`,
                   borderRadius: `${tokens.controlRadiusPx}px`,
                 }}
               >
@@ -644,35 +902,48 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                 <span
                   className="px-2.5 py-1 text-[0.6875rem] font-bold flex-shrink-0"
                   style={{
-                    backgroundColor: appearance.distractionFreeReading ? colors.teal : colors.surface,
-                    color: appearance.distractionFreeReading ? accentFg : colors.muted,
-                    border: `1px solid ${appearance.distractionFreeReading ? colors.teal : colors.border}`,
+                    backgroundColor: draftAppearance.distractionFreeReading ? colors.teal : colors.surface,
+                    color: draftAppearance.distractionFreeReading ? accentFg : colors.muted,
+                    border: `1px solid ${draftAppearance.distractionFreeReading ? colors.teal : colors.border}`,
                     borderRadius: `${tokens.pillRadiusPx}px`,
                   }}
                 >
-                  {appearance.distractionFreeReading ? 'On' : 'Off'}
+                  {draftAppearance.distractionFreeReading ? 'On' : 'Off'}
                 </span>
               </button>
             </div>
           )}
         </div>
 
-        {/* Footer */}
+        {/* Footer: Cancel + Apply */}
         <div
-          className="px-4 sm:px-5 py-3 flex justify-end flex-shrink-0"
+          className="px-4 sm:px-5 py-3 flex items-center justify-end gap-2.5 flex-shrink-0"
           style={{ borderTop: `1px solid ${colors.border}`, backgroundColor: colors.surfaceVariant }}
         >
           <button
             type="button"
             onClick={onClose}
-            className="w-full sm:w-auto px-6 py-2.5 min-h-[48px] text-xs font-bold"
+            className="flex-1 sm:flex-none px-5 py-2.5 min-h-[48px] text-xs font-semibold border"
+            style={{
+              backgroundColor: colors.surface,
+              color: colors.inkBold,
+              borderColor: colors.border,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleApply}
+            className="flex-1 sm:flex-none px-6 py-2.5 min-h-[48px] text-xs font-bold"
             style={{
               backgroundColor: colors.primaryButtonBg,
               color: colors.primaryButtonText,
               borderRadius: `${tokens.controlRadiusPx}px`,
             }}
           >
-            Done
+            Apply
           </button>
         </div>
       </div>

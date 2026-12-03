@@ -351,7 +351,10 @@ fun HomeScreen(
                 onOpenStudyPlanner = { viewModel.openStudyPlanner() },
                 onOpenBrainLab = { viewModel.openBrainLab() },
                 onOpenVoicePractice = { viewModel.openVoicePractice() },
-                onOpenAppGuide = { viewModel.openAppGuide() }
+                onOpenAppGuide = { viewModel.openAppGuide() },
+                onOpenCountdowns = { showCountdownsDialog = true },
+                onOpenRootKnowledge = { viewModel.openRootKnowledgeLibrary() },
+                onOpenVocabulary = { viewModel.openVocabularyHub() }
             )
         }
     ) {
@@ -588,6 +591,16 @@ fun HomeScreen(
                                             },
                                             leadingIcon = {
                                                 Icon(Icons.Default.Palette, contentDescription = null, tint = colors.teal, modifier = Modifier.size(18.dp))
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Exam Countdowns", fontSize = 13.sp) },
+                                            onClick = {
+                                                showTopBarOverflowMenu = false
+                                                showCountdownsDialog = true
+                                            },
+                                            leadingIcon = {
+                                                Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = colors.amber, modifier = Modifier.size(18.dp))
                                             }
                                         )
                                         val activePaper = currentPaper

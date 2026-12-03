@@ -118,6 +118,16 @@
   transition-duration: var(--es-motion-ms, 130ms);
 }
 
+.es-control {
+  border-radius: var(--es-radius-ctrl, 10px);
+  min-height: 44px;
+  transition-duration: var(--es-motion-ms, 130ms);
+}
+
+.es-pill {
+  border-radius: var(--es-radius-pill, 8px);
+}
+
 [data-distraction-free="true"] .es-reading-prose,
 [data-distraction-free="true"] article p,
 [data-distraction-free="true"] article li {

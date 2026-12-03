@@ -544,18 +544,20 @@ fun StudyPlannerScreen(
                 // 4. To-Do Items or Empty Card
                 if (filteredTodos.isEmpty()) {
                     item(key = "todo_empty") {
+                        val tokens = ExamTheme.tokens
                         Card(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = CardDefaults.cardColors(containerColor = colors.surface),
-                            border = BorderStroke(1.dp, colors.border)
+                            shape = RoundedCornerShape(tokens.cardRadius),
+                            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                            border = tokens.cardBorderStroke(colors),
+                            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(20.dp),
+                                    .padding(tokens.spacingLg),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.TaskAlt,
@@ -577,7 +579,8 @@ fun StudyPlannerScreen(
                                 OutlinedButton(
                                     onClick = { showAddTodoDialog = true },
                                     border = BorderStroke(1.dp, colors.teal),
-                                    shape = RoundedCornerShape(10.dp)
+                                    shape = RoundedCornerShape(tokens.controlRadius),
+                                    modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                                 ) {
                                     Icon(Icons.Default.Add, contentDescription = null, tint = colors.teal, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
@@ -626,6 +629,7 @@ private fun LiveFocusClockCard(
 ) {
     val state by pomodoroStateFlow.collectAsStateWithLifecycle()
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val context = LocalContext.current
 
     var showDndExplainerDialog by remember { mutableStateOf(false) }
@@ -783,16 +787,17 @@ private fun LiveFocusClockCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("live_focus_clock_card"),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(1.2.dp, if (state.isDndCurrentlyActive) colors.teal else colors.border)
+        shape = RoundedCornerShape(tokens.cardRadius),
+        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+        border = tokens.cardBorderStroke(colors, highlighted = state.isDndCurrentlyActive, highlightColor = colors.teal),
+        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(tokens.spacingMd)
         ) {
             // Emergency / Instant DND Disable Banner whenever DND is active
             if (state.isDndCurrentlyActive) {

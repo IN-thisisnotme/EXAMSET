@@ -294,6 +294,9 @@ data class AppearanceSettings(
             )
         }
     }
+
+    val isCustomized: Boolean
+        get() = this != defaultsFor(profile)
 }
 
 class ThemePreferences(context: Context) {
@@ -317,9 +320,37 @@ class ThemePreferences(context: Context) {
         prefs.edit().putString(KEY_COLOR_SCHEME_PRESET, preset.name).apply()
     }
 
+    fun getSavedSettingsForProfile(profile: AppearanceProfile): AppearanceSettings {
+        val base = AppearanceSettings.defaultsFor(profile)
+        val packed = prefs.getString(profileOverrideKey(profile), null)?.trim().orEmpty()
+        if (packed.isEmpty()) return base
+        val parts = packed.split("|")
+        if (parts.size < 7) return base
+        return AppearanceSettings(
+            profile = profile,
+            fontChoice = AppFontChoice.fromString(parts[0]),
+            density = ContentDensity.fromString(parts[1]),
+            cardStyle = CardSurfaceStyle.fromString(parts[2]),
+            cornerRadius = CornerRadiusPreset.fromString(parts[3]),
+            navigationLayout = NavigationLayoutPreference.fromString(parts[4]),
+            animationIntensity = AnimationIntensity.fromString(parts[5]),
+            distractionFreeReading = parts[6].toBooleanStrictOrNull() ?: base.distractionFreeReading
+        )
+    }
+
+    fun isProfileCustomized(profile: AppearanceProfile): Boolean =
+        getSavedSettingsForProfile(profile).isCustomized
+
+    fun getCustomizedProfiles(): Set<AppearanceProfile> =
+        AppearanceProfile.entries.filterTo(linkedSetOf()) { isProfileCustomized(it) }
+
     fun getAppearanceSettings(): AppearanceSettings {
         val profile = AppearanceProfile.fromString(prefs.getString(KEY_PROFILE, AppearanceProfile.MINIMAL.name))
         val base = AppearanceSettings.defaultsFor(profile)
+        val hasActiveKeys = prefs.contains(KEY_FONT_CHOICE) || prefs.contains(KEY_DENSITY)
+        if (!hasActiveKeys) {
+            return getSavedSettingsForProfile(profile)
+        }
         return AppearanceSettings(
             profile = profile,
             fontChoice = AppFontChoice.fromString(prefs.getString(KEY_FONT_CHOICE, base.fontChoice.name)),
@@ -333,7 +364,7 @@ class ThemePreferences(context: Context) {
     }
 
     fun setAppearanceSettings(settings: AppearanceSettings) {
-        prefs.edit()
+        val editor = prefs.edit()
             .putString(KEY_PROFILE, settings.profile.name)
             .putString(KEY_FONT_CHOICE, settings.fontChoice.name)
             .putString(KEY_DENSITY, settings.density.name)
@@ -342,8 +373,48 @@ class ThemePreferences(context: Context) {
             .putString(KEY_NAV_LAYOUT, settings.navigationLayout.name)
             .putString(KEY_ANIMATION_INTENSITY, settings.animationIntensity.name)
             .putBoolean(KEY_DISTRACTION_FREE, settings.distractionFreeReading)
-            .apply()
+
+        val overrideKey = profileOverrideKey(settings.profile)
+        if (settings.isCustomized) {
+            editor.putString(
+                overrideKey,
+                listOf(
+                    settings.fontChoice.name,
+                    settings.density.name,
+                    settings.cardStyle.name,
+                    settings.cornerRadius.name,
+                    settings.navigationLayout.name,
+                    settings.animationIntensity.name,
+                    settings.distractionFreeReading.toString()
+                ).joinToString("|")
+            )
+        } else {
+            editor.remove(overrideKey)
+        }
+        editor.apply()
     }
+
+    fun resetProfileToDefaults(profile: AppearanceProfile): AppearanceSettings {
+        val defaults = AppearanceSettings.defaultsFor(profile)
+        val editor = prefs.edit().remove(profileOverrideKey(profile))
+        val activeProfile = AppearanceProfile.fromString(prefs.getString(KEY_PROFILE, AppearanceProfile.MINIMAL.name))
+        if (activeProfile == profile) {
+            editor
+                .putString(KEY_PROFILE, defaults.profile.name)
+                .putString(KEY_FONT_CHOICE, defaults.fontChoice.name)
+                .putString(KEY_DENSITY, defaults.density.name)
+                .putString(KEY_CARD_STYLE, defaults.cardStyle.name)
+                .putString(KEY_CORNER_RADIUS, defaults.cornerRadius.name)
+                .putString(KEY_NAV_LAYOUT, defaults.navigationLayout.name)
+                .putString(KEY_ANIMATION_INTENSITY, defaults.animationIntensity.name)
+                .putBoolean(KEY_DISTRACTION_FREE, defaults.distractionFreeReading)
+        }
+        editor.apply()
+        return defaults
+    }
+
+    private fun profileOverrideKey(profile: AppearanceProfile): String =
+        "$KEY_PROFILE_OVERRIDE_PREFIX${profile.name}"
 
     companion object {
         private const val KEY_THEME_MODE = "key_theme_mode"
@@ -356,5 +427,6 @@ class ThemePreferences(context: Context) {
         private const val KEY_NAV_LAYOUT = "key_navigation_layout"
         private const val KEY_ANIMATION_INTENSITY = "key_animation_intensity"
         private const val KEY_DISTRACTION_FREE = "key_distraction_free_reading"
+        private const val KEY_PROFILE_OVERRIDE_PREFIX = "key_profile_override_"
     }
 }

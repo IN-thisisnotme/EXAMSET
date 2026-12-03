@@ -81,6 +81,23 @@ const KEYS = {
   AUTO_BACKUP_SCHEDULE: 'examset_auto_backup_schedule_v1',
   LAST_AUTO_BACKUP_AT: 'examset_last_auto_backup_at_v1',
   LEGACY_SAMPLES_CLEANED: 'examset_legacy_samples_cleaned_v1',
+  DASHBOARD_PREFS: 'examset_dashboard_prefs_v1',
+};
+
+export interface DashboardPreferences {
+  showContinueWorking: boolean;
+  showStudyOverview: boolean;
+  showQuickActions: boolean;
+  showRecentSets: boolean;
+  showRecentActivity: boolean;
+}
+
+export const DEFAULT_DASHBOARD_PREFERENCES: DashboardPreferences = {
+  showContinueWorking: true,
+  showStudyOverview: true,
+  showQuickActions: true,
+  showRecentSets: true,
+  showRecentActivity: true,
 };
 
 const LEGACY_SAMPLE_FOLDER_IDS = new Set(['f-science', 'f-upsc', 'f-ssc']);
@@ -1343,5 +1360,19 @@ export const ExamStore = {
 
   saveLastAutoBackupAt(ts: number): void {
     safeWriteJson(KEYS.LAST_AUTO_BACKUP_AT, ts);
+  },
+
+  loadDashboardPreferences(): DashboardPreferences {
+    const raw = safeReadJson<Partial<DashboardPreferences> | null>(KEYS.DASHBOARD_PREFS, null);
+    return raw ? { ...DEFAULT_DASHBOARD_PREFERENCES, ...raw } : DEFAULT_DASHBOARD_PREFERENCES;
+  },
+
+  saveDashboardPreferences(prefs: DashboardPreferences): void {
+    safeWriteJson(KEYS.DASHBOARD_PREFS, prefs);
+  },
+
+  resetDashboardPreferences(): DashboardPreferences {
+    safeWriteJson(KEYS.DASHBOARD_PREFS, DEFAULT_DASHBOARD_PREFERENCES);
+    return DEFAULT_DASHBOARD_PREFERENCES;
   },
 };

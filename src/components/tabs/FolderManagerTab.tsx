@@ -23,9 +23,15 @@ import {
   FolderItem,
   PaperCategory,
   QuestionPaper,
+  AttemptRecord,
 } from '../../types/exam';
 import { StudyNoteRecord } from '../../types/phase4';
+import { DailyStudyAnalytics, PomodoroConfig } from '../../types/phase5';
+import { ActiveTab } from '../../types/navigation';
+import { DEFAULT_DASHBOARD_PREFERENCES, DashboardPreferences } from '../../data/examStore';
+import { DashboardWorkspacePanel } from './DashboardWorkspacePanel';
 import { useTheme } from '../../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../../theme/colors';
 import { ExamNumberGenerator } from '../../utils/examNumberGenerator';
 import { PaperLanguageDetector } from '../../utils/paperLanguageDetector';
 import { StudyDateUtils } from '../../utils/studyPlannerEngine';
@@ -54,6 +60,14 @@ interface FolderManagerTabProps {
   onDeletePapers: (paperIds: string[]) => void;
   onTogglePaperCompleted: (paperId: string) => void;
   studyNotes?: StudyNoteRecord[];
+  attempts?: AttemptRecord[];
+  dailyAnalytics?: Record<string, DailyStudyAnalytics>;
+  pomodoroConfig?: PomodoroConfig;
+  totalVocabWords?: number;
+  dashboardPrefs?: DashboardPreferences;
+  onSaveDashboardPrefs?: (prefs: DashboardPreferences) => void;
+  onResetDashboardPrefs?: () => void;
+  onNavigateTab?: (tab: ActiveTab) => void;
   onOpenKnowledgeNote?: (noteId: string) => void;
   registerBackHandler?: (handler: (() => boolean) | null) => void;
 }
@@ -78,10 +92,26 @@ export const FolderManagerTab: React.FC<FolderManagerTabProps> = ({
   onDeletePapers,
   onTogglePaperCompleted,
   studyNotes = [],
+  attempts = [],
+  dailyAnalytics = {},
+  pomodoroConfig = {
+    preset: 'CLASSIC_25_5',
+    customFocusMinutes: 30,
+    customBreakMinutes: 5,
+    quietModeEnabled: false,
+    chimeEnabled: true,
+    browserNotifyEnabled: false,
+    dailyFocusGoalMinutes: 120,
+  },
+  totalVocabWords = 0,
+  dashboardPrefs = DEFAULT_DASHBOARD_PREFERENCES,
+  onSaveDashboardPrefs = () => {},
+  onResetDashboardPrefs = () => {},
+  onNavigateTab = () => {},
   onOpenKnowledgeNote,
   registerBackHandler,
 }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const [activeFolderId, setActiveFolderId] = useState<string>('default');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [stageFilter, setStageFilter] = useState<'ALL' | 'PENDING' | 'COMPLETED'>('ALL');
@@ -283,15 +313,18 @@ export const FolderManagerTab: React.FC<FolderManagerTabProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Pinned Countdowns Strip */}
+      {/* Pinned Countdowns Strip (single-level horizontal scroll inside flex container) */}
       <div
-        className="p-3.5 rounded-xl es-scroll-row min-w-0 max-w-full justify-between gap-3"
-        style={{ backgroundColor: colors.blueLight, border: `1px solid ${colors.border}` }}
+        className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3"
+        style={{
+          ...resolveCardSurfaceCss(colors, tokens, { includePadding: true }),
+          backgroundColor: colors.blueLight,
+        }}
       >
         <div className="es-scroll-row min-w-0 flex-1 gap-2">
-          <CalendarClock className="w-4 h-4" style={{ color: colors.teal }} />
+          <CalendarClock className="w-4 h-4 flex-shrink-0" style={{ color: colors.teal }} />
           {pinnedCountdowns.length === 0 ? (
-            <span className="text-xs font-medium" style={{ color: colors.muted }}>
+            <span className="text-xs font-medium whitespace-nowrap" style={{ color: colors.muted }}>
               No pinned exam target countdowns yet.
             </span>
           ) : (
@@ -303,7 +336,7 @@ export const FolderManagerTab: React.FC<FolderManagerTabProps> = ({
               return (
                 <span
                   key={cd.id}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold flex-shrink-0"
                   style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}`, color: colors.inkBold }}
                 >
                   <span>{cd.title}</span>
@@ -318,17 +351,42 @@ export const FolderManagerTab: React.FC<FolderManagerTabProps> = ({
         <button
           type="button"
           onClick={onOpenCountdownsModal}
-          className="px-3 py-1.5 rounded-lg text-xs font-bold border"
-          style={{ borderColor: colors.border, backgroundColor: colors.surface, color: colors.teal }}
+          className="min-h-[44px] px-3 py-1.5 text-xs font-bold border flex-shrink-0"
+          style={{
+            borderColor: colors.border,
+            backgroundColor: colors.surface,
+            color: colors.teal,
+            borderRadius: `${tokens.controlRadiusPx}px`,
+          }}
         >
           Manage Targets
         </button>
       </div>
 
+      {/* Redesigned Workspace Dashboard (Root View) */}
+      {activeFolderId === 'default' && !searchQuery.trim() && (
+        <DashboardWorkspacePanel
+          papers={papers}
+          currentPaper={currentPaper}
+          attempts={attempts}
+          dailyAnalytics={dailyAnalytics}
+          pomodoroConfig={pomodoroConfig}
+          studyNotesCount={studyNotes.length}
+          totalVocabWords={totalVocabWords}
+          prefs={dashboardPrefs}
+          onSavePrefs={onSaveDashboardPrefs}
+          onResetPrefs={onResetDashboardPrefs}
+          onSelectPaper={onSelectPaper}
+          onNavigateTab={onNavigateTab}
+          onOpenCreateModal={() => onOpenCreateModal(activeFolderId)}
+          onOpenBatchImportModal={() => onOpenBatchImportModal(activeFolderId)}
+        />
+      )}
+
       {/* Header & Top Actions */}
       <div
-        className="p-4 rounded-xl flex flex-col md:flex-row md:items-center justify-between gap-3"
-        style={{ backgroundColor: colors.surfaceVariant, border: `1px solid ${colors.border}` }}
+        className="flex flex-col md:flex-row md:items-center justify-between gap-3"
+        style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
       >
         <div>
           <h3 className="text-base font-bold flex items-center gap-2" style={{ color: colors.inkBold }}>
@@ -344,8 +402,12 @@ export const FolderManagerTab: React.FC<FolderManagerTabProps> = ({
           <button
             type="button"
             onClick={() => onOpenCreateModal(activeFolderId)}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold shadow-sm"
-            style={{ backgroundColor: colors.teal, color: colors.onAccentText }}
+            className="min-h-[44px] flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold shadow-sm flex-shrink-0"
+            style={{
+              backgroundColor: colors.teal,
+              color: colors.onAccentText,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             <FilePlus2 className="w-4 h-4" />
             New Question Set
@@ -353,8 +415,13 @@ export const FolderManagerTab: React.FC<FolderManagerTabProps> = ({
           <button
             type="button"
             onClick={() => onOpenBatchImportModal(activeFolderId)}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold border"
-            style={{ borderColor: colors.border, backgroundColor: colors.surface, color: colors.inkBold }}
+            className="min-h-[44px] flex items-center gap-1.5 px-3 py-2 text-xs font-bold border flex-shrink-0"
+            style={{
+              borderColor: colors.border,
+              backgroundColor: colors.surface,
+              color: colors.inkBold,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             <Layers className="w-3.5 h-3.5" style={{ color: colors.teal }} />
             Batch Import
@@ -362,8 +429,13 @@ export const FolderManagerTab: React.FC<FolderManagerTabProps> = ({
           <button
             type="button"
             onClick={() => setIsCreatingFolder((v) => !v)}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold border"
-            style={{ borderColor: colors.border, backgroundColor: colors.surface, color: colors.ink }}
+            className="min-h-[44px] flex items-center gap-1.5 px-3 py-2 text-xs font-bold border flex-shrink-0"
+            style={{
+              borderColor: colors.border,
+              backgroundColor: colors.surface,
+              color: colors.ink,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             <FolderPlus className="w-3.5 h-3.5" style={{ color: colors.teal }} />
             New Subfolder
@@ -435,8 +507,8 @@ export const FolderManagerTab: React.FC<FolderManagerTabProps> = ({
                 key={f.id}
                 data-scroll-anchor={`folder-${f.id}`}
                 onClick={() => navigateFolder(f.id, false)}
-                className="p-3 rounded-xl flex items-center justify-between gap-2 cursor-pointer transition hover:shadow-sm"
-                style={{ backgroundColor: colors.surfaceVariant, border: `1px solid ${colors.border}` }}
+                className="flex items-center justify-between gap-2 cursor-pointer transition hover:shadow-sm"
+                style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div
@@ -522,21 +594,30 @@ export const FolderManagerTab: React.FC<FolderManagerTabProps> = ({
         </div>
       </div>
 
-      {/* Batch Toolbar */}
+      {/* Batch Toolbar (outer flex-wrap eliminates nested es-scroll-row inside es-scroll-row) */}
       {selectedIds.length > 0 && (
         <div
-          className="p-3 rounded-xl es-scroll-row min-w-0 max-w-full justify-between gap-2 text-xs"
-          style={{ backgroundColor: colors.tealLight, border: `1px solid ${colors.teal}` }}
+          className="p-3 flex flex-wrap items-center justify-between gap-2 text-xs"
+          style={{
+            backgroundColor: colors.tealLight,
+            border: `1px solid ${colors.teal}`,
+            borderRadius: `${tokens.cardRadiusPx}px`,
+          }}
         >
           <span className="font-bold flex-shrink-0" style={{ color: colors.tealDark }}>
             {selectedIds.length} paper(s) selected
           </span>
-          <div className="es-scroll-row min-w-0 gap-2">
+          <div className="es-scroll-row min-w-0 max-w-full gap-2">
             <select
               value={moveTargetFolderId}
               onChange={(e) => setMoveTargetFolderId(e.target.value)}
-              className="px-2 py-1 rounded text-xs"
-              style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}`, color: colors.inkBold }}
+              className="min-h-[44px] px-2 py-1 rounded text-xs flex-shrink-0"
+              style={{
+                backgroundColor: colors.surface,
+                border: `1px solid ${colors.border}`,
+                color: colors.inkBold,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               {folders.map((f) => (
                 <option key={f.id} value={f.id}>
@@ -550,16 +631,25 @@ export const FolderManagerTab: React.FC<FolderManagerTabProps> = ({
                 onMovePapersToFolder(selectedIds, moveTargetFolderId);
                 setSelectedIds([]);
               }}
-              className="px-2.5 py-1 rounded font-bold"
-              style={{ backgroundColor: colors.teal, color: colors.onAccentText }}
+              className="min-h-[44px] px-3 py-1 font-bold flex-shrink-0"
+              style={{
+                backgroundColor: colors.teal,
+                color: colors.onAccentText,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               Move
             </button>
             <button
               type="button"
               onClick={handleExportSelectedBundle}
-              className="px-2.5 py-1 rounded font-bold border"
-              style={{ borderColor: colors.border, backgroundColor: colors.surface, color: colors.ink }}
+              className="min-h-[44px] px-3 py-1 font-bold border flex-shrink-0"
+              style={{
+                borderColor: colors.border,
+                backgroundColor: colors.surface,
+                color: colors.ink,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               <Download className="w-3 h-3 inline mr-1" />
               Export Bundle
@@ -567,8 +657,13 @@ export const FolderManagerTab: React.FC<FolderManagerTabProps> = ({
             <button
               type="button"
               onClick={handleExportCohortCsv}
-              className="px-2.5 py-1 rounded font-bold border"
-              style={{ borderColor: colors.border, backgroundColor: colors.surface, color: colors.ink }}
+              className="min-h-[44px] px-3 py-1 font-bold border flex-shrink-0"
+              style={{
+                borderColor: colors.border,
+                backgroundColor: colors.surface,
+                color: colors.ink,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               Cohort CSV
             </button>
@@ -580,12 +675,20 @@ export const FolderManagerTab: React.FC<FolderManagerTabProps> = ({
                   setSelectedIds([]);
                 }
               }}
-              className="px-2.5 py-1 rounded font-bold text-white"
-              style={{ backgroundColor: colors.red }}
+              className="min-h-[44px] px-3 py-1 font-bold text-white flex-shrink-0"
+              style={{
+                backgroundColor: colors.red,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               Delete
             </button>
-            <button type="button" onClick={() => setSelectedIds([])} className="font-semibold" style={{ color: colors.muted }}>
+            <button
+              type="button"
+              onClick={() => setSelectedIds([])}
+              className="min-h-[44px] px-2 font-semibold flex-shrink-0"
+              style={{ color: colors.muted }}
+            >
               Clear
             </button>
           </div>
@@ -619,11 +722,8 @@ export const FolderManagerTab: React.FC<FolderManagerTabProps> = ({
               <div
                 key={p.metadata.id}
                 data-scroll-anchor={`paper-${p.metadata.id}`}
-                className="p-4 rounded-xl flex flex-col md:flex-row md:items-center justify-between gap-3 transition"
-                style={{
-                  backgroundColor: isActive ? colors.tealLight : colors.surfaceVariant,
-                  border: `1.5px solid ${isActive ? colors.teal : colors.border}`,
-                }}
+                className="flex flex-col md:flex-row md:items-center justify-between gap-3 transition"
+                style={resolveCardSurfaceCss(colors, tokens, { selected: isActive, includePadding: true })}
               >
                 <div className="flex items-start gap-3 min-w-0 flex-1">
                   <button

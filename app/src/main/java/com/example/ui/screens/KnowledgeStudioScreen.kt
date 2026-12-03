@@ -1181,16 +1181,18 @@ fun KnowledgeStudioReaderScreen(
 
                     if (visibleBlocks.isEmpty()) {
                         item(key = "reader_empty_filtered") {
+                            val tokens = ExamTheme.tokens
                             Card(
-                                shape = RoundedCornerShape(12.dp),
-                                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                                border = BorderStroke(0.8.dp, colors.border),
+                                shape = RoundedCornerShape(tokens.cardRadius),
+                                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                                border = tokens.cardBorderStroke(colors),
+                                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(24.dp),
+                                        .padding(tokens.spacingLg),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Text(
@@ -1207,7 +1209,9 @@ fun KnowledgeStudioReaderScreen(
                                             starredOnly = false
                                             hideMastered = false
                                             searchQuery = ""
-                                        }
+                                        },
+                                        shape = RoundedCornerShape(tokens.controlRadius),
+                                        modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                                     ) {
                                         Text("Show All Items")
                                     }

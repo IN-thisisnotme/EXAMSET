@@ -1,6 +1,7 @@
 package com.example.ui.theme
 
 import android.app.Activity
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -8,10 +9,11 @@ import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
@@ -48,13 +50,33 @@ data class ExamDesignTokens(
     val pillRadius: Dp = 8.dp,
     val dialogRadius: Dp = 20.dp,
     val cardBorderWidth: Dp = 1.dp,
-    val cardElevation: Dp = 0.dp
+    val cardElevation: Dp = 0.dp,
+    val minTouchTarget: Dp = 48.dp
 ) {
     fun motionDurationMs(standardMs: Int): Int = when (animationIntensity) {
         AnimationIntensity.STANDARD -> standardMs
         AnimationIntensity.SUBTLE -> (standardMs * 0.65f).toInt().coerceAtLeast(80)
         AnimationIntensity.REDUCED -> 0
     }
+
+    fun cardContainerColor(colors: ExamColorPalette): Color = when (cardStyle) {
+        CardSurfaceStyle.TONAL -> colors.surfaceVariant
+        CardSurfaceStyle.ELEVATED -> colors.surfaceElevated
+        CardSurfaceStyle.OUTLINED -> colors.surface
+    }
+
+    fun cardBorderStroke(
+        colors: ExamColorPalette,
+        highlighted: Boolean = false,
+        highlightColor: Color = colors.teal
+    ): BorderStroke? = when {
+        highlighted -> BorderStroke(1.5.dp, highlightColor)
+        cardBorderWidth > 0.dp -> BorderStroke(cardBorderWidth, colors.border)
+        else -> null
+    }
+
+    fun cardShadowElevation(colors: ExamColorPalette): Dp =
+        if (colors.isDark) 0.dp else cardElevation
 }
 
 private data class DensitySpacing(
@@ -143,8 +165,12 @@ fun ExamSetTheme(
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
-    val colorScheme = resolveMaterialColorScheme(colorSchemePreset, darkTheme, context)
-    val examPalette = resolveExamColorPalette(colorSchemePreset, darkTheme, context)
+    val colorScheme = remember(colorSchemePreset, darkTheme, context) {
+        resolveMaterialColorScheme(colorSchemePreset, darkTheme, context)
+    }
+    val examPalette = remember(colorSchemePreset, darkTheme, context) {
+        resolveExamColorPalette(colorSchemePreset, darkTheme, context)
+    }
     val designTokens = remember(appearanceSettings) { resolveExamDesignTokens(appearanceSettings) }
     val appTypography = remember(appearanceSettings.fontChoice, appearanceSettings.profile, appearanceSettings.distractionFreeReading) {
         resolveTypography(
@@ -159,7 +185,8 @@ fun ExamSetTheme(
 
     val view = LocalView.current
     if (!view.isInEditMode) {
-        SideEffect {
+        // [DEPRECATED 2026-12-03] Reason: Unkeyed SideEffect updated system bar flags on every unrelated font/token recomposition, causing a visual bar flash on font changes. Key strictly on (darkTheme, view). Restore if: per-frame window bar enforcement is needed.
+        LaunchedEffect(darkTheme, view) {
             val window = (view.context as? Activity)?.window
             if (window != null) {
                 val insetsController = WindowCompat.getInsetsController(window, view)

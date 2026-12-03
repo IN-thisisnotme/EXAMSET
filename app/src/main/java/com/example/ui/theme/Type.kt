@@ -45,11 +45,18 @@ val TabularIndexTextStyle = TextStyle(
     fontFeatureSettings = "tnum"
 )
 
+private val typographyCache = mutableMapOf<Triple<com.example.data.AppFontChoice, Boolean, Boolean>, Typography>()
+
 fun resolveTypography(
     fontChoice: com.example.data.AppFontChoice = com.example.data.AppFontChoice.INTER,
     profile: com.example.data.AppearanceProfile = com.example.data.AppearanceProfile.MINIMAL,
     distractionFreeReading: Boolean = false
 ): Typography {
+    val comfortableLineBoost = distractionFreeReading || profile == com.example.data.AppearanceProfile.COMFORTABLE
+    val cacheKey = Triple(fontChoice, comfortableLineBoost, distractionFreeReading)
+    synchronized(typographyCache) {
+        typographyCache[cacheKey]?.let { return it }
+    }
     val headingFamily = when (fontChoice) {
         com.example.data.AppFontChoice.INTER -> InterFontFamily
         com.example.data.AppFontChoice.PLUS_JAKARTA -> PlusJakartaFontFamily
@@ -64,8 +71,8 @@ fun resolveTypography(
         com.example.data.AppFontChoice.MONO -> JetBrainsMonoFontFamily
         com.example.data.AppFontChoice.SYSTEM -> SystemDefaultFontFamily
     }
-    val lineBoost = if (distractionFreeReading || profile == com.example.data.AppearanceProfile.COMFORTABLE) 2f else 0f
-    return Typography(
+    val lineBoost = if (comfortableLineBoost) 2f else 0f
+    val built = Typography(
         headlineLarge = TextStyle(
             fontFamily = headingFamily,
             fontWeight = FontWeight.Bold,
@@ -144,6 +151,10 @@ fun resolveTypography(
             letterSpacing = 0.3.sp
         )
     )
+    synchronized(typographyCache) {
+        typographyCache[cacheKey] = built
+    }
+    return built
 }
 
 // [DEPRECATED 2026-12-01] Reason: Default static Typography used Plus Jakarta display; replaced with dynamic Inter-default resolveTypography(). Retained as default fallback.
