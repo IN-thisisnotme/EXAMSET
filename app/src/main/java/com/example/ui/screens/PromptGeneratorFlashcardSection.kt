@@ -80,6 +80,7 @@ import com.example.model.KnowledgeFormatRule
 import com.example.model.KnowledgeLayerOrder
 import com.example.ui.components.UserFolderDropdownMenu
 import com.example.ui.theme.ExamColorPalette
+import com.example.ui.theme.ExamDesignTokens
 import com.example.util.PaperLanguageDetector
 import com.example.util.StudyNoteParser
 import kotlin.math.roundToInt
@@ -204,7 +205,8 @@ fun LazyListScope.flashcardPromptBuilderItems(
     onOpenFlashcardStudio: (title: String, subject: String, collectionType: KnowledgeCollectionType, rule: KnowledgeFormatRule) -> Unit,
     showAdvancedSettings: Boolean = true,
     onToggleAdvancedSettings: (() -> Unit)? = null,
-    folders: List<FolderItem> = emptyList()
+    folders: List<FolderItem> = emptyList(),
+    tokens: ExamDesignTokens = ExamDesignTokens()
 ) {
     val countInt = state.cardCount.toInt()
     val compiledPrompt = state.buildPrompt()
@@ -212,13 +214,14 @@ fun LazyListScope.flashcardPromptBuilderItems(
     // 1. Flashcard Scope & Deck Topic
     item(key = "flashcard_scope_params") {
         Card(
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(0.8.dp, colors.border)
+            shape = RoundedCornerShape(tokens.cardRadius),
+            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+            border = tokens.cardBorderStroke(colors),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
         ) {
             Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
             ) {
                 Text(
                     text = "FLASHCARD DECK SCOPE",
@@ -253,7 +256,7 @@ fun LazyListScope.flashcardPromptBuilderItems(
                                 }
                             }
                         } else null,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         colors = fieldColors,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                         modifier = Modifier
@@ -301,7 +304,7 @@ fun LazyListScope.flashcardPromptBuilderItems(
                                 }
                             }
                         } else null,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         colors = fieldColors,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                         modifier = Modifier
@@ -358,19 +361,20 @@ fun LazyListScope.flashcardPromptBuilderItems(
             val summaryChips = state.toConfig().specChips()
             Surface(
                 onClick = onToggleAdvancedSettings,
-                shape = RoundedCornerShape(12.dp),
-                color = colors.surface,
-                border = BorderStroke(0.8.dp, colors.border),
+                shape = RoundedCornerShape(tokens.cardRadius),
+                color = tokens.cardContainerColor(colors),
+                border = tokens.cardBorderStroke(colors),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = tokens.minTouchTarget)
                     .testTag("flashcard_expand_settings_card")
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Tune,
@@ -419,13 +423,14 @@ fun LazyListScope.flashcardPromptBuilderItems(
     // 2. Card Pattern, Volume & Depth
     item(key = "flashcard_pattern_volume") {
         Card(
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(0.8.dp, colors.border)
+            shape = RoundedCornerShape(tokens.cardRadius),
+            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+            border = tokens.cardBorderStroke(colors),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
         ) {
             Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
             ) {
                 Text(
                     text = "CARD PATTERN & VOLUME",
@@ -435,7 +440,7 @@ fun LazyListScope.flashcardPromptBuilderItems(
                     letterSpacing = 0.5.sp
                 )
 
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)) {
                     FlashcardPromptStyle.entries.forEach { style ->
                         val isSelected = state.cardStyle == style
                         Surface(
@@ -447,7 +452,7 @@ fun LazyListScope.flashcardPromptBuilderItems(
                                     state.includeExamTraps = true
                                 }
                             },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             color = if (isSelected) colors.tealLight else colors.surfaceVariant.copy(alpha = 0.55f),
                             border = BorderStroke(
                                 if (isSelected) 1.4.dp else 0.7.dp,
@@ -455,9 +460,10 @@ fun LazyListScope.flashcardPromptBuilderItems(
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = tokens.minTouchTarget)
                                 .testTag("flashcard_style_${style.name.lowercase()}")
                         ) {
-                            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
+                            Column(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.spacingSm)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -470,7 +476,7 @@ fun LazyListScope.flashcardPromptBuilderItems(
                                         color = if (isSelected) colors.tealDark else colors.inkBold
                                     )
                                     Surface(
-                                        shape = RoundedCornerShape(5.dp),
+                                        shape = RoundedCornerShape(tokens.pillRadius),
                                         color = if (isSelected) colors.teal else colors.surface
                                     ) {
                                         Text(
@@ -510,7 +516,7 @@ fun LazyListScope.flashcardPromptBuilderItems(
                             color = colors.inkBold
                         )
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RoundedCornerShape(tokens.pillRadius),
                             color = colors.tealLight,
                             border = BorderStroke(0.6.dp, colors.teal.copy(alpha = 0.4f))
                         ) {
@@ -528,7 +534,7 @@ fun LazyListScope.flashcardPromptBuilderItems(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         presetCounts.forEach { cnt ->
@@ -538,19 +544,21 @@ fun LazyListScope.flashcardPromptBuilderItems(
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     state.cardCount = cnt.toFloat()
                                 },
-                                shape = RoundedCornerShape(6.dp),
+                                shape = RoundedCornerShape(tokens.pillRadius),
                                 color = if (isSelected) colors.teal else colors.surfaceVariant,
-                                border = BorderStroke(0.6.dp, if (isSelected) colors.teal else colors.border)
+                                border = BorderStroke(0.6.dp, if (isSelected) colors.teal else colors.border),
+                                modifier = Modifier.heightIn(min = 38.dp)
                             ) {
-                                Text(
-                                    text = "$cnt Cards",
-                                    fontSize = 11.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) Color.White else colors.inkBold,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                                    Text(
+                                        text = "$cnt Cards",
+                                        fontSize = 11.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) Color.White else colors.inkBold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
                             }
                         }
                     }
@@ -573,7 +581,7 @@ fun LazyListScope.flashcardPromptBuilderItems(
 
                 HorizontalDivider(color = colors.border.copy(alpha = 0.5f), thickness = 0.6.dp)
 
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)) {
                     Text(
                         text = "Back-of-Card Detail Level",
                         fontSize = 12.sp,
@@ -584,7 +592,7 @@ fun LazyListScope.flashcardPromptBuilderItems(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         KnowledgeDepth.entries.forEach { d ->
@@ -594,19 +602,21 @@ fun LazyListScope.flashcardPromptBuilderItems(
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     state.depth = d
                                 },
-                                shape = RoundedCornerShape(6.dp),
+                                shape = RoundedCornerShape(tokens.pillRadius),
                                 color = if (isSelected) colors.teal else colors.surfaceVariant,
-                                border = BorderStroke(0.6.dp, if (isSelected) colors.teal else colors.border)
+                                border = BorderStroke(0.6.dp, if (isSelected) colors.teal else colors.border),
+                                modifier = Modifier.heightIn(min = 38.dp)
                             ) {
-                                Text(
-                                    text = d.label,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (isSelected) Color.White else colors.inkBold,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                                    Text(
+                                        text = d.label,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isSelected) Color.White else colors.inkBold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
                             }
                         }
                     }
@@ -618,13 +628,14 @@ fun LazyListScope.flashcardPromptBuilderItems(
     // 3. Language Settings
     item(key = "flashcard_language_config") {
         Card(
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(0.8.dp, colors.border)
+            shape = RoundedCornerShape(tokens.cardRadius),
+            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+            border = tokens.cardBorderStroke(colors),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
         ) {
             Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
             ) {
                 Text(
                     text = "LANGUAGE SETTINGS",
@@ -641,7 +652,7 @@ fun LazyListScope.flashcardPromptBuilderItems(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     textStyle = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = colors.inkBold),
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     colors = fieldColors
                 )
 
@@ -649,7 +660,7 @@ fun LazyListScope.flashcardPromptBuilderItems(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs)
                 ) {
                     PaperLanguageDetector.PRESET_LANGUAGES.forEach { lang ->
                         val isSelected = state.language.trim().equals(lang, ignoreCase = true)
@@ -658,19 +669,21 @@ fun LazyListScope.flashcardPromptBuilderItems(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 state.language = lang
                             },
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RoundedCornerShape(tokens.pillRadius),
                             color = if (isSelected) colors.teal else colors.surfaceVariant,
-                            border = BorderStroke(0.6.dp, if (isSelected) colors.teal else colors.border)
+                            border = BorderStroke(0.6.dp, if (isSelected) colors.teal else colors.border),
+                            modifier = Modifier.heightIn(min = 38.dp)
                         ) {
-                            Text(
-                                text = lang,
-                                fontSize = 11.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) Color.White else colors.inkBold,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                            )
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)) {
+                                Text(
+                                    text = lang,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) Color.White else colors.inkBold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
                     }
                 }
@@ -704,13 +717,14 @@ fun LazyListScope.flashcardPromptBuilderItems(
     // 4. Spaced Repetition Rules & Format Sample
     item(key = "flashcard_srs_rules") {
         Card(
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(0.8.dp, colors.border)
+            shape = RoundedCornerShape(tokens.cardRadius),
+            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+            border = tokens.cardBorderStroke(colors),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
         ) {
             Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
             ) {
                 Text(
                     text = "SPACED REPETITION RULES & SAMPLE",
@@ -731,10 +745,10 @@ fun LazyListScope.flashcardPromptBuilderItems(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(colors.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
-                        .border(0.8.dp, colors.border, RoundedCornerShape(10.dp))
-                        .padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                        .background(colors.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(tokens.controlRadius))
+                        .border(0.8.dp, colors.border, RoundedCornerShape(tokens.controlRadius))
+                        .padding(tokens.spacingSm),
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -754,9 +768,10 @@ fun LazyListScope.flashcardPromptBuilderItems(
                                 clipboard.setPrimaryClip(ClipData.newPlainText("Flashcard Sample Format", sampleText))
                                 Toast.makeText(context, "Copied sample flashcard format", Toast.LENGTH_SHORT).show()
                             },
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RoundedCornerShape(tokens.pillRadius),
                             color = colors.surface,
-                            border = BorderStroke(0.6.dp, colors.teal.copy(alpha = 0.5f))
+                            border = BorderStroke(0.6.dp, colors.teal.copy(alpha = 0.5f)),
+                            modifier = Modifier.heightIn(min = 36.dp)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
@@ -819,7 +834,7 @@ fun LazyListScope.flashcardPromptBuilderItems(
                     label = { Text("Custom Deck Instruction (Optional)", fontSize = 12.sp) },
                     placeholder = { Text("e.g. Emphasize differential diagnoses or constitutional articles", fontSize = 12.sp) },
                     singleLine = true,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -831,11 +846,12 @@ fun LazyListScope.flashcardPromptBuilderItems(
     // 5. Constructed Flashcard Prompt Preview & CTAs
     item(key = "flashcard_constructed_prompt") {
         Card(
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(0.8.dp, colors.border)
+            shape = RoundedCornerShape(tokens.cardRadius),
+            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+            border = tokens.cardBorderStroke(colors),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
+            Column(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -849,7 +865,7 @@ fun LazyListScope.flashcardPromptBuilderItems(
                         letterSpacing = 0.5.sp
                     )
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(tokens.pillRadius),
                         color = colors.greenLight,
                         border = BorderStroke(0.5.dp, colors.green.copy(alpha = 0.4f))
                     ) {
@@ -863,10 +879,10 @@ fun LazyListScope.flashcardPromptBuilderItems(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(tokens.spacingSm))
 
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     color = colors.surfaceVariant.copy(alpha = 0.45f),
                     border = BorderStroke(0.6.dp, colors.border),
                     modifier = Modifier.fillMaxWidth()
@@ -876,26 +892,26 @@ fun LazyListScope.flashcardPromptBuilderItems(
                         fontSize = 11.5.sp,
                         fontFamily = FontFamily.Monospace,
                         color = colors.inkBold,
-                        lineHeight = 17.sp,
-                        modifier = Modifier.padding(12.dp)
+                        lineHeight = if (tokens.distractionFreeReading) 19.sp else 17.sp,
+                        modifier = Modifier.padding(tokens.spacingSm)
                     )
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(tokens.spacingMd))
 
                 val stackFooterButtons = LocalDensity.current.fontScale >= 1.35f
                 if (stackFooterButtons) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)
                     ) {
                         Button(
                             onClick = onCopyPrompt,
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = tokens.minTouchTarget)
                                 .testTag("flashcard_prompt_footer_copy_button"),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (copied) colors.green else colors.navyBanner,
@@ -924,11 +940,11 @@ fun LazyListScope.flashcardPromptBuilderItems(
                                     state.toFormatRule()
                                 )
                             },
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = tokens.minTouchTarget)
                                 .testTag("flashcard_prompt_open_studio_button"),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 contentColor = colors.teal,
@@ -955,16 +971,16 @@ fun LazyListScope.flashcardPromptBuilderItems(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Button(
                             onClick = onCopyPrompt,
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .widthIn(min = 156.dp)
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = tokens.minTouchTarget)
                                 .testTag("flashcard_prompt_footer_copy_button"),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (copied) colors.green else colors.navyBanner,
@@ -996,11 +1012,11 @@ fun LazyListScope.flashcardPromptBuilderItems(
                                     state.toFormatRule()
                                 )
                             },
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .widthIn(min = 156.dp)
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = tokens.minTouchTarget)
                                 .testTag("flashcard_prompt_open_studio_button"),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 contentColor = colors.teal,

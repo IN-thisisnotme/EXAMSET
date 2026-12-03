@@ -65,6 +65,7 @@ fun SchulteTrailView(
     onRecordCompletion: (mode: BrainLabQuantScanEngine.SchulteMode, elapsedMs: Long, activeSeconds: Long) -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     var mode by remember { mutableStateOf(BrainLabQuantScanEngine.SchulteMode.SCHULTE_5X5) }
     var board by remember(mode) { mutableStateOf(BrainLabQuantScanEngine.generateSchulteBoard(mode)) }
     var nextStepIdx by remember(board) { mutableIntStateOf(0) }
@@ -91,17 +92,21 @@ fun SchulteTrailView(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(tokens.spacingMd),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
     ) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(1.dp, colors.border),
-            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+            border = tokens.cardBorderStroke(colors),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
+            shape = RoundedCornerShape(tokens.cardRadius),
             modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp)
         ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -120,14 +125,15 @@ fun SchulteTrailView(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs)
                 ) {
                     BrainLabQuantScanEngine.SchulteMode.entries.forEach { m ->
                         FilterChip(
                             selected = mode == m,
                             onClick = { mode = m },
+                            shape = RoundedCornerShape(tokens.pillRadius),
                             label = { Text(m.label, maxLines = 1, softWrap = false) },
-                            modifier = Modifier.heightIn(min = 48.dp),
+                            modifier = Modifier.heightIn(min = tokens.minTouchTarget),
                             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.tealLight, selectedLabelColor = colors.teal)
                         )
                     }
@@ -169,7 +175,7 @@ fun SchulteTrailView(
                 .widthIn(max = 380.dp)
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .background(colors.surface, RoundedCornerShape(16.dp))
+                .background(tokens.cardContainerColor(colors), RoundedCornerShape(tokens.cardRadius))
                 .padding(8.dp)
         ) {
             val cellSideDp = (maxWidth.value - (n - 1) * 5f) / n
@@ -184,7 +190,7 @@ fun SchulteTrailView(
                             val orderPos = board.expectedOrder.indexOf(label)
                             val alreadyTapped = orderPos in 0 until nextStepIdx
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(tokens.pillRadius),
                                 color = if (alreadyTapped) colors.tealLight else colors.surfaceVariant,
                                 border = BorderStroke(
                                     width = if (idx == centerIndex) 1.5.dp else 1.dp,
@@ -193,7 +199,7 @@ fun SchulteTrailView(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxSize()
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(tokens.pillRadius))
                                     .clickable(enabled = !isCompleted) {
                                         if (!isRunning) {
                                             isRunning = true
@@ -243,8 +249,8 @@ fun SchulteTrailView(
         Button(
             onClick = { board = BrainLabQuantScanEngine.generateSchulteBoard(mode) },
             colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth().widthIn(max = 360.dp).heightIn(min = 48.dp).testTag("schulte_reset_btn")
+            shape = RoundedCornerShape(tokens.controlRadius),
+            modifier = Modifier.fillMaxWidth().widthIn(max = 360.dp).heightIn(min = tokens.minTouchTarget).testTag("schulte_reset_btn")
         ) {
             Icon(Icons.Default.Refresh, contentDescription = null)
             Spacer(modifier = Modifier.width(6.dp))
@@ -259,6 +265,7 @@ fun MentalQuantBlitzView(
     onRecordBlitz: (score: Int, activeSeconds: Long) -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val sprintSeconds = 60
     var isRunning by remember { mutableStateOf(false) }
     var remainingSeconds by remember { mutableIntStateOf(sprintSeconds) }
@@ -284,17 +291,21 @@ fun MentalQuantBlitzView(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(tokens.spacingMd),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
     ) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(1.dp, colors.border),
-            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+            border = tokens.cardBorderStroke(colors),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
+            shape = RoundedCornerShape(tokens.cardRadius),
             modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp)
         ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -334,13 +345,17 @@ fun MentalQuantBlitzView(
 
         if (isRunning) {
             Card(
-                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(1.dp, colors.border),
-                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                border = tokens.cardBorderStroke(colors),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
+                shape = RoundedCornerShape(tokens.cardRadius),
                 modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp)
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Surface(shape = RoundedCornerShape(6.dp), color = colors.tealLight) {
+                Column(
+                    modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
+                ) {
+                    Surface(shape = RoundedCornerShape(tokens.pillRadius), color = colors.tealLight) {
                         Text(
                             text = question.type.badge,
                             fontSize = 11.sp,
@@ -364,13 +379,14 @@ fun MentalQuantBlitzView(
 
             question.options.forEachIndexed { idx, opt ->
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = colors.surface,
-                    border = BorderStroke(1.dp, colors.border),
+                    shape = RoundedCornerShape(tokens.controlRadius),
+                    color = tokens.cardContainerColor(colors),
+                    border = tokens.cardBorderStroke(colors),
+                    shadowElevation = tokens.cardShadowElevation(colors),
                     modifier = Modifier
                         .fillMaxWidth()
                         .widthIn(max = 560.dp)
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = tokens.minTouchTarget)
                         .clickable {
                             attempted++
                             val ok = idx == question.correctIndex
@@ -395,10 +411,13 @@ fun MentalQuantBlitzView(
                 Card(
                     colors = CardDefaults.cardColors(containerColor = colors.tealLight),
                     border = BorderStroke(1.dp, colors.teal.copy(alpha = 0.4f)),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(tokens.cardRadius),
                     modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp)
                 ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         Text("Blitz Complete: $score / $attempted correct", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colors.inkBold)
                         lastNote?.let { Text(it, fontSize = 12.sp, color = colors.ink) }
                     }
@@ -416,7 +435,7 @@ fun MentalQuantBlitzView(
                     isRunning = true
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(tokens.controlRadius),
                 modifier = Modifier.fillMaxWidth().widthIn(max = 360.dp).heightIn(min = 52.dp).testTag("quant_start_btn")
             ) {
                 Icon(Icons.Default.PlayArrow, contentDescription = null)

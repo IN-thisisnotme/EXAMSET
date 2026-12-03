@@ -90,6 +90,7 @@ fun HeadwordInboxDialog(
     onDismiss: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
 
@@ -301,19 +302,19 @@ fun HeadwordInboxDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Button(
                             onClick = { showQuickCaptureDialog = true },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = colors.primaryButtonBg,
                                 contentColor = colors.primaryButtonText
                             ),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                             modifier = Modifier
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = tokens.minTouchTarget)
                                 .testTag("inbox_quick_capture_btn")
                         ) {
                             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -329,12 +330,12 @@ fun HeadwordInboxDialog(
 
                         OutlinedButton(
                             onClick = { showPasteImportDialog = true },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             border = BorderStroke(1.dp, colors.teal),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.teal),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                             modifier = Modifier
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = tokens.minTouchTarget)
                                 .testTag("inbox_import_json_btn")
                         ) {
                             Icon(Icons.Default.ContentPaste, contentDescription = null, modifier = Modifier.size(15.dp))
@@ -369,12 +370,12 @@ fun HeadwordInboxDialog(
                                         Toast.LENGTH_LONG
                                     ).show()
                                 },
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 border = BorderStroke(1.dp, colors.amber),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.amber),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                                 modifier = Modifier
-                                    .heightIn(min = 48.dp)
+                                    .heightIn(min = tokens.minTouchTarget)
                                     .testTag("inbox_enrich_batch_btn")
                             ) {
                                 Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(15.dp))
@@ -391,12 +392,12 @@ fun HeadwordInboxDialog(
 
                         OutlinedButton(
                             onClick = { showPasteEnrichedDialog = true },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             border = BorderStroke(1.dp, colors.green),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.green),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                             modifier = Modifier
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = tokens.minTouchTarget)
                                 .testTag("inbox_paste_enriched_btn")
                         ) {
                             Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(15.dp))
@@ -413,12 +414,12 @@ fun HeadwordInboxDialog(
                         if (inboxItems.isNotEmpty()) {
                             OutlinedButton(
                                 onClick = { showConfirmClearDialog = true },
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 border = BorderStroke(1.dp, colors.border),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.inkMuted),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                                 modifier = Modifier
-                                    .heightIn(min = 48.dp)
+                                    .heightIn(min = tokens.minTouchTarget)
                                     .testTag("inbox_clear_all_btn")
                             ) {
                                 Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(15.dp))
@@ -476,7 +477,7 @@ fun HeadwordInboxDialog(
                             focusedTextColor = colors.inkBold,
                             unfocusedTextColor = colors.ink
                         ),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("inbox_search_input")
@@ -565,7 +566,7 @@ fun HeadwordInboxDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(RoundedCornerShape(tokens.cardRadius))
                                 .background(colors.surfaceVariant.copy(alpha = 0.35f))
                                 .padding(20.dp),
                             contentAlignment = Alignment.Center
@@ -607,7 +608,7 @@ fun HeadwordInboxDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(tokens.spacingSm),
                             contentPadding = PaddingValues(vertical = 4.dp)
                         ) {
                             items(filteredItems, key = { it.id }) { item ->
@@ -875,27 +876,33 @@ private fun InboxFilterChip(
     testTag: String? = null
 ) {
     val colors = ExamTheme.colors
-    Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = if (selected) colors.teal else colors.surfaceVariant,
-        border = BorderStroke(0.7.dp, if (selected) colors.teal else colors.border),
+    val tokens = ExamTheme.tokens
+    Box(
+        contentAlignment = Alignment.Center,
         modifier = Modifier
-            .heightIn(min = 36.dp)
+            .heightIn(min = tokens.minTouchTarget)
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
             .clickable(onClick = onClick)
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+        Surface(
+            shape = RoundedCornerShape(tokens.pillRadius),
+            color = if (selected) colors.teal else colors.surfaceVariant,
+            border = BorderStroke(0.7.dp, if (selected) colors.teal else colors.border),
+            modifier = Modifier.heightIn(min = 36.dp)
         ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) colors.primaryButtonText else colors.ink,
-                maxLines = 1,
-                softWrap = false
-            )
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    color = if (selected) colors.primaryButtonText else colors.ink,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
         }
     }
 }
@@ -907,11 +914,13 @@ private fun HeadwordQueueItemCard(
     onRemoveFromQueue: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
 
     Card(
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant.copy(alpha = 0.35f)),
-        border = BorderStroke(1.dp, colors.border),
+        shape = RoundedCornerShape(tokens.cardRadius),
+        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+        border = tokens.cardBorderStroke(colors),
+        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("headword_card_${item.word.lowercase()}")
@@ -919,8 +928,8 @@ private fun HeadwordQueueItemCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+            verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
         ) {
             // Row 1: Headword + POS separated cleanly from compact single-line pills
             Row(
@@ -1077,6 +1086,7 @@ private fun QuickHeadwordCaptureDialog(
     onDismiss: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     var rawInput by remember { mutableStateOf("") }
     var language by remember { mutableStateOf(defaultLanguage.ifBlank { "English" }) }
     var selectedLevel by remember { mutableStateOf("B2") }
@@ -1089,7 +1099,7 @@ private fun QuickHeadwordCaptureDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Card(
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(tokens.dialogRadius),
             colors = CardDefaults.cardColors(containerColor = colors.surface),
             border = BorderStroke(1.dp, colors.border),
             modifier = Modifier
@@ -1127,25 +1137,30 @@ private fun QuickHeadwordCaptureDialog(
                 ) {
                     commonLanguages.forEach { presetLang ->
                         val active = language.equals(presetLang, ignoreCase = true)
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (active) colors.teal else colors.surfaceVariant,
+                        Box(
+                            contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .heightIn(min = 38.dp)
+                                .heightIn(min = tokens.minTouchTarget)
                                 .clickable { language = presetLang }
                         ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            Surface(
+                                shape = RoundedCornerShape(tokens.pillRadius),
+                                color = if (active) colors.teal else colors.surfaceVariant,
+                                modifier = Modifier.heightIn(min = 38.dp)
                             ) {
-                                Text(
-                                    text = presetLang,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (active) colors.primaryButtonText else colors.ink,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = presetLang,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (active) colors.primaryButtonText else colors.ink,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
                             }
                         }
                     }
@@ -1186,25 +1201,30 @@ private fun QuickHeadwordCaptureDialog(
                 ) {
                     quickLevels.forEach { lvl ->
                         val active = selectedLevel == lvl
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (active) colors.teal else colors.surfaceVariant,
+                        Box(
+                            contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .heightIn(min = 38.dp)
+                                .heightIn(min = tokens.minTouchTarget)
                                 .clickable { selectedLevel = lvl }
                         ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            Surface(
+                                shape = RoundedCornerShape(tokens.pillRadius),
+                                color = if (active) colors.teal else colors.surfaceVariant,
+                                modifier = Modifier.heightIn(min = 38.dp)
                             ) {
-                                Text(
-                                    text = VocabularyLevel.fromCode(lvl).compactBadgeForLanguage(language),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (active) colors.primaryButtonText else colors.ink,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = VocabularyLevel.fromCode(lvl).compactBadgeForLanguage(language),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (active) colors.primaryButtonText else colors.ink,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
                             }
                         }
                     }
@@ -1284,6 +1304,7 @@ private fun HeadwordJsonPasteDialog(
     onDismiss: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     var jsonText by remember { mutableStateOf("") }
     var language by remember { mutableStateOf(defaultLanguage.ifBlank { "English" }) }
     var strictLevel by remember(initialStrictLevel) { mutableStateOf(initialStrictLevel) }
@@ -1294,7 +1315,7 @@ private fun HeadwordJsonPasteDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Card(
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(tokens.dialogRadius),
             colors = CardDefaults.cardColors(containerColor = colors.surface),
             border = BorderStroke(1.dp, colors.border),
             modifier = Modifier
@@ -1442,6 +1463,7 @@ private fun Stage2EnrichedPasteDialog(
     onDismiss: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     var rawText by remember { mutableStateOf("") }
     var language by remember { mutableStateOf(defaultLanguage.ifBlank { "English" }) }
 
@@ -1450,7 +1472,7 @@ private fun Stage2EnrichedPasteDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Card(
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(tokens.dialogRadius),
             colors = CardDefaults.cardColors(containerColor = colors.surface),
             border = BorderStroke(1.dp, colors.border),
             modifier = Modifier

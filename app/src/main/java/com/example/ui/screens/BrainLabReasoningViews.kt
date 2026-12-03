@@ -60,6 +60,7 @@ fun SyllogismArenaView(
     onRecordAnswer: (correct: Boolean, activeSeconds: Long) -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     var puzzle by remember { mutableStateOf(BrainLabReasoningEngine.generateSyllogismPuzzle()) }
     var selectedAnswer by remember { mutableStateOf<BrainLabReasoningEngine.SyllogismAnswer?>(null) }
     var startedAtMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -68,17 +69,21 @@ fun SyllogismArenaView(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(tokens.spacingMd),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
     ) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(1.dp, colors.border),
-            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+            border = tokens.cardBorderStroke(colors),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
+            shape = RoundedCornerShape(tokens.cardRadius),
             modifier = Modifier.fillMaxWidth().widthIn(max = 600.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -150,13 +155,13 @@ fun SyllogismArenaView(
                 else -> colors.border
             }
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(tokens.controlRadius),
                 color = container,
                 border = BorderStroke(1.dp, borderCol),
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 600.dp)
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = tokens.minTouchTarget)
                     .clickable(enabled = selectedAnswer == null) {
                         selectedAnswer = choice
                         val secs = ((System.currentTimeMillis() - startedAtMs) / 1000L).coerceIn(1L, 300L)
@@ -174,10 +179,13 @@ fun SyllogismArenaView(
             Card(
                 colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant),
                 border = BorderStroke(1.dp, colors.border),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(tokens.cardRadius),
                 modifier = Modifier.fillMaxWidth().widthIn(max = 600.dp)
             ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(
+                    modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)
+                ) {
                     Text(
                         text = if (it == puzzle.verification.answer) "Verified Correct" else "Counterexample Breakdown",
                         fontSize = 13.5.sp,
@@ -188,7 +196,7 @@ fun SyllogismArenaView(
                         text = puzzle.verification.explanation,
                         fontSize = 12.5.sp,
                         color = colors.ink,
-                        lineHeight = 18.sp
+                        lineHeight = if (tokens.distractionFreeReading) 20.sp else 18.sp
                     )
                 }
             }
@@ -199,8 +207,8 @@ fun SyllogismArenaView(
                     startedAtMs = System.currentTimeMillis()
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().widthIn(max = 360.dp).heightIn(min = 48.dp)
+                shape = RoundedCornerShape(tokens.controlRadius),
+                modifier = Modifier.fillMaxWidth().widthIn(max = 360.dp).heightIn(min = tokens.minTouchTarget)
             ) {
                 Icon(Icons.Default.Refresh, contentDescription = null)
                 Spacer(modifier = Modifier.width(6.dp))
@@ -216,6 +224,7 @@ fun ConstraintSeatingView(
     onRecordSolved: (correct: Boolean, activeSeconds: Long) -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     var isCircular by remember { mutableStateOf(false) }
     var seatCount by remember { mutableIntStateOf(4) }
     var puzzle by remember(isCircular, seatCount) {
@@ -234,17 +243,21 @@ fun ConstraintSeatingView(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(tokens.spacingMd),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
     ) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(1.dp, colors.border),
-            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+            border = tokens.cardBorderStroke(colors),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
+            shape = RoundedCornerShape(tokens.cardRadius),
             modifier = Modifier.fillMaxWidth().widthIn(max = 600.dp)
         ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -263,33 +276,37 @@ fun ConstraintSeatingView(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs)
                 ) {
                     FilterChip(
                         selected = !isCircular,
                         onClick = { isCircular = false; selectedOption = null },
+                        shape = RoundedCornerShape(tokens.pillRadius),
                         label = { Text("Linear Row", maxLines = 1, softWrap = false) },
-                        modifier = Modifier.heightIn(min = 48.dp),
+                        modifier = Modifier.heightIn(min = tokens.minTouchTarget),
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.tealLight, selectedLabelColor = colors.teal)
                     )
                     FilterChip(
                         selected = isCircular,
                         onClick = { isCircular = true; selectedOption = null },
+                        shape = RoundedCornerShape(tokens.pillRadius),
                         label = { Text("Circular Table", maxLines = 1, softWrap = false) },
-                        modifier = Modifier.heightIn(min = 48.dp),
+                        modifier = Modifier.heightIn(min = tokens.minTouchTarget),
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.tealLight, selectedLabelColor = colors.teal)
                     )
                     FilterChip(
                         selected = seatCount == 4,
                         onClick = { seatCount = 4; selectedOption = null },
+                        shape = RoundedCornerShape(tokens.pillRadius),
                         label = { Text("4 Seats", maxLines = 1, softWrap = false) },
-                        modifier = Modifier.heightIn(min = 48.dp)
+                        modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                     )
                     FilterChip(
                         selected = seatCount == 5,
                         onClick = { seatCount = 5; selectedOption = null },
+                        shape = RoundedCornerShape(tokens.pillRadius),
                         label = { Text("5 Seats", maxLines = 1, softWrap = false) },
-                        modifier = Modifier.heightIn(min = 48.dp)
+                        modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                     )
                 }
                 puzzle.clues.forEachIndexed { idx, clue ->
@@ -308,10 +325,10 @@ fun ConstraintSeatingView(
         Card(
             colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant),
             border = BorderStroke(1.dp, colors.border),
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(tokens.cardRadius),
             modifier = Modifier.fillMaxWidth().widthIn(max = 600.dp)
         ) {
-            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.padding(tokens.spacingSm), verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -430,12 +447,12 @@ fun ConstraintSeatingView(
                             else -> colors.surface
                         }
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             color = bg,
                             border = BorderStroke(1.dp, if (selectedOption != null && isRight) colors.green else colors.border),
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = tokens.minTouchTarget)
                                 .clickable(enabled = selectedOption == null) {
                                     selectedOption = idx
                                     val secs = ((System.currentTimeMillis() - startedAtMs) / 1000L).coerceIn(1L, 300L)
@@ -459,6 +476,7 @@ fun ConstraintSeatingView(
             Text(
                 text = puzzle.explanation,
                 fontSize = 12.5.sp,
+                lineHeight = if (tokens.distractionFreeReading) 20.sp else 18.sp,
                 color = colors.ink,
                 modifier = Modifier.fillMaxWidth().widthIn(max = 600.dp)
             )
@@ -469,8 +487,8 @@ fun ConstraintSeatingView(
                     startedAtMs = System.currentTimeMillis()
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().widthIn(max = 360.dp).heightIn(min = 48.dp)
+                shape = RoundedCornerShape(tokens.controlRadius),
+                modifier = Modifier.fillMaxWidth().widthIn(max = 360.dp).heightIn(min = tokens.minTouchTarget)
             ) {
                 Text("Next Seating Puzzle", fontWeight = FontWeight.Bold)
             }
@@ -484,6 +502,7 @@ fun ArgumentCritiqueView(
     onRecordSolved: (correct: Boolean, activeSeconds: Long) -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val bank = remember { BrainLabReasoningEngine.getShuffledArgumentBank() }
     var index by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<Int?>(null) }
@@ -495,24 +514,28 @@ fun ArgumentCritiqueView(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(tokens.spacingMd),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
     ) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(1.dp, colors.border),
-            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+            border = tokens.cardBorderStroke(colors),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
+            shape = RoundedCornerShape(tokens.cardRadius),
             modifier = Modifier.fillMaxWidth().widthIn(max = 600.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(modifier = Modifier.weight(1f)) {
-                        Surface(shape = RoundedCornerShape(6.dp), color = colors.tealLight) {
+                        Surface(shape = RoundedCornerShape(tokens.pillRadius), color = colors.tealLight) {
                             Text(
                                 text = q.categoryTag,
                                 fontSize = 11.sp,
@@ -524,7 +547,12 @@ fun ArgumentCritiqueView(
                     }
                     Text("Solved: ${stats.argumentSolved}", fontSize = 12.sp, color = colors.muted)
                 }
-                Text(q.passage, fontSize = 13.5.sp, color = colors.ink, lineHeight = 20.sp)
+                Text(
+                    text = q.passage,
+                    fontSize = 13.5.sp,
+                    color = colors.ink,
+                    lineHeight = if (tokens.distractionFreeReading) 22.sp else 20.sp
+                )
                 Text(q.prompt, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = colors.inkBold)
             }
         }
@@ -539,13 +567,13 @@ fun ArgumentCritiqueView(
                 else -> colors.surface
             }
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(tokens.controlRadius),
                 color = bg,
                 border = BorderStroke(1.dp, if (selected != null && isRight) colors.green else colors.border),
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 600.dp)
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = tokens.minTouchTarget)
                     .clickable(enabled = selected == null) {
                         selected = idx
                         val secs = ((System.currentTimeMillis() - startedAtMs) / 1000L).coerceIn(1L, 300L)
@@ -567,15 +595,15 @@ fun ArgumentCritiqueView(
             Card(
                 colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant),
                 border = BorderStroke(1.dp, colors.border),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(tokens.cardRadius),
                 modifier = Modifier.fillMaxWidth().widthIn(max = 600.dp)
             ) {
                 Text(
                     text = q.explanation,
                     fontSize = 12.5.sp,
                     color = colors.ink,
-                    lineHeight = 18.sp,
-                    modifier = Modifier.padding(14.dp)
+                    lineHeight = if (tokens.distractionFreeReading) 20.sp else 18.sp,
+                    modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)
                 )
             }
             Button(
@@ -585,8 +613,8 @@ fun ArgumentCritiqueView(
                     startedAtMs = System.currentTimeMillis()
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().widthIn(max = 360.dp).heightIn(min = 48.dp)
+                shape = RoundedCornerShape(tokens.controlRadius),
+                modifier = Modifier.fillMaxWidth().widthIn(max = 360.dp).heightIn(min = tokens.minTouchTarget)
             ) {
                 Text("Next Argument", fontWeight = FontWeight.Bold)
             }
@@ -600,6 +628,7 @@ fun DataSufficiencyView(
     onRecordSolved: (correct: Boolean, activeSeconds: Long) -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val bank = remember { BrainLabReasoningEngine.getShuffledDataSufficiencyBank() }
     var index by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf<BrainLabReasoningEngine.DataSufficiencyAnswer?>(null) }
@@ -611,24 +640,28 @@ fun DataSufficiencyView(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(tokens.spacingMd),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
     ) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(1.dp, colors.border),
-            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+            border = tokens.cardBorderStroke(colors),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
+            shape = RoundedCornerShape(tokens.cardRadius),
             modifier = Modifier.fillMaxWidth().widthIn(max = 600.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(modifier = Modifier.weight(1f)) {
-                        Surface(shape = RoundedCornerShape(6.dp), color = colors.amberLight) {
+                        Surface(shape = RoundedCornerShape(tokens.pillRadius), color = colors.amberLight) {
                             Text(
                                 text = q.trapTag,
                                 fontSize = 11.sp,
@@ -642,7 +675,7 @@ fun DataSufficiencyView(
                 }
                 Text(q.question, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colors.inkBold)
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     color = colors.surfaceVariant,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -664,13 +697,13 @@ fun DataSufficiencyView(
                 else -> colors.surface
             }
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(tokens.controlRadius),
                 color = bg,
                 border = BorderStroke(1.dp, if (selected != null && isRight) colors.green else colors.border),
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 600.dp)
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = tokens.minTouchTarget)
                     .clickable(enabled = selected == null) {
                         selected = ans
                         val secs = ((System.currentTimeMillis() - startedAtMs) / 1000L).coerceIn(1L, 300L)
@@ -692,15 +725,15 @@ fun DataSufficiencyView(
             Card(
                 colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant),
                 border = BorderStroke(1.dp, colors.border),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(tokens.cardRadius),
                 modifier = Modifier.fillMaxWidth().widthIn(max = 600.dp)
             ) {
                 Text(
                     text = q.explanation,
                     fontSize = 12.5.sp,
                     color = colors.ink,
-                    lineHeight = 18.sp,
-                    modifier = Modifier.padding(14.dp)
+                    lineHeight = if (tokens.distractionFreeReading) 20.sp else 18.sp,
+                    modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)
                 )
             }
             Button(
@@ -710,8 +743,8 @@ fun DataSufficiencyView(
                     startedAtMs = System.currentTimeMillis()
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth().widthIn(max = 360.dp).heightIn(min = 48.dp)
+                shape = RoundedCornerShape(tokens.controlRadius),
+                modifier = Modifier.fillMaxWidth().widthIn(max = 360.dp).heightIn(min = tokens.minTouchTarget)
             ) {
                 Text("Next Sufficiency Check", fontWeight = FontWeight.Bold)
             }

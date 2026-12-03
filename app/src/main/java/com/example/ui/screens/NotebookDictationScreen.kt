@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -105,6 +106,7 @@ fun NotebookDictationScreen(
     onDismiss: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val view = LocalView.current
 
     val formatRule = remember(note.formatRuleJson, note.collectionType) { note.parsedFormatRule() }
@@ -215,11 +217,11 @@ fun NotebookDictationScreen(
 
                     Surface(
                         onClick = { showProofreadText = !showProofreadText },
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         color = if (isProofreadVisible) colors.teal else colors.surfaceVariant,
-                        border = BorderStroke(1.dp, if (isProofreadVisible) colors.teal else colors.border),
+                        border = BorderStroke(tokens.cardBorderWidth, if (isProofreadVisible) colors.teal else colors.border),
                         modifier = Modifier
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = tokens.minTouchTarget)
                             .testTag("dictation_proofread_toggle")
                     ) {
                         Row(
@@ -290,9 +292,10 @@ fun NotebookDictationScreen(
                     // Passage Navigation Card
                     if (passages.size > 1) {
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = colors.surface,
-                            border = BorderStroke(0.9.dp, colors.border),
+                            shape = RoundedCornerShape(tokens.cardRadius),
+                            color = tokens.cardContainerColor(colors),
+                            border = tokens.cardBorderStroke(colors),
+                            shadowElevation = tokens.cardShadowElevation(colors),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
@@ -364,9 +367,10 @@ fun NotebookDictationScreen(
 
                     // Active Paper-First Dictation Hero Stage
                     Card(
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = colors.surface),
-                        border = BorderStroke(1.dp, if (controller.isPlaying) colors.teal else colors.border),
+                        shape = RoundedCornerShape(tokens.cardRadius),
+                        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                        border = tokens.cardBorderStroke(colors, highlighted = controller.isPlaying),
+                        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("dictation_hero_card")
@@ -378,12 +382,12 @@ fun NotebookDictationScreen(
                                     Brush.verticalGradient(
                                         listOf(
                                             colors.tealLight.copy(alpha = if (colors.isDark) 0.25f else 0.45f),
-                                            colors.surface
+                                            tokens.cardContainerColor(colors)
                                         )
                                     )
                                 )
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                            verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -470,9 +474,10 @@ fun NotebookDictationScreen(
                                             color = colors.tealDark
                                         )
                                         Spacer(modifier = Modifier.height(2.dp))
+                                        val basePromptStyle = MaterialTheme.typography.bodyLarge
                                         Text(
                                             text = promptText,
-                                            style = MaterialTheme.typography.bodyLarge,
+                                            style = if (tokens.distractionFreeReading) basePromptStyle.copy(lineHeight = basePromptStyle.lineHeight * 1.15f) else basePromptStyle,
                                             fontWeight = FontWeight.SemiBold,
                                             color = colors.inkBold
                                         )
@@ -487,7 +492,7 @@ fun NotebookDictationScreen(
                                 } else if (phrases.isNotEmpty()) {
                                     ((controller.currentPhraseIndex + 1).toFloat() / phrases.size.toFloat()).coerceIn(0f, 1f)
                                 } else 0f,
-                                animationSpec = spring(),
+                                animationSpec = if (tokens.motionDurationMs(100) == 0) snap() else spring(),
                                 label = "dictation_progress"
                             )
                             LinearProgressIndicator(
@@ -550,11 +555,11 @@ fun NotebookDictationScreen(
                                     phrases.forEach { ph ->
                                         val isActive = ph.index == controller.currentPhraseIndex
                                         Surface(
-                                            shape = RoundedCornerShape(8.dp),
+                                            shape = RoundedCornerShape(tokens.controlRadius),
                                             color = if (isActive) colors.teal else colors.surfaceVariant.copy(alpha = 0.65f),
-                                            border = if (isActive) BorderStroke(1.dp, colors.tealDark) else BorderStroke(0.8.dp, colors.borderLight),
+                                            border = if (isActive) BorderStroke(1.dp, colors.tealDark) else BorderStroke(tokens.cardBorderWidth, colors.borderLight),
                                             modifier = Modifier
-                                                .heightIn(min = 40.dp)
+                                                .heightIn(min = tokens.minTouchTarget)
                                                 .clickable { controller.jumpToPhrase(ph.index) }
                                         ) {
                                             Box(
@@ -574,15 +579,16 @@ fun NotebookDictationScreen(
                                     }
                                 }
                                 Surface(
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(tokens.controlRadius),
                                     color = colors.surfaceVariant.copy(alpha = 0.45f),
-                                    border = BorderStroke(0.8.dp, colors.borderLight),
+                                    border = BorderStroke(tokens.cardBorderWidth, colors.borderLight),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
+                                    val baseProofreadStyle = MaterialTheme.typography.bodyLarge
                                     Text(
                                         text = currentPassage?.originalProofreadText?.ifBlank { currentPassage.rawDictationText }
                                             ?: currentPassage?.rawDictationText.orEmpty(),
-                                        style = MaterialTheme.typography.bodyLarge,
+                                        style = if (tokens.distractionFreeReading) baseProofreadStyle.copy(lineHeight = baseProofreadStyle.lineHeight * 1.15f) else baseProofreadStyle,
                                         color = colors.inkBold,
                                         modifier = Modifier.padding(12.dp)
                                     )
@@ -593,9 +599,10 @@ fun NotebookDictationScreen(
 
                     // Oversized Pen-in-Hand Transport Controls
                     Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = colors.surface),
-                        border = BorderStroke(0.9.dp, colors.border),
+                        shape = RoundedCornerShape(tokens.cardRadius),
+                        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                        border = tokens.cardBorderStroke(colors),
+                        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -723,16 +730,17 @@ fun NotebookDictationScreen(
 
                     // Adjustable WPM Switch Card (Live -5 / +5 WPM & Slider)
                     Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = colors.surface),
-                        border = BorderStroke(0.9.dp, colors.border),
+                        shape = RoundedCornerShape(tokens.cardRadius),
+                        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                        border = tokens.cardBorderStroke(colors),
+                        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                            verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -850,16 +858,17 @@ fun NotebookDictationScreen(
 
                     // Elevating WPM Mode Card
                     Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = colors.surface),
-                        border = BorderStroke(0.9.dp, if (cfg.elevatingEnabled) colors.amber else colors.border),
+                        shape = RoundedCornerShape(tokens.cardRadius),
+                        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                        border = tokens.cardBorderStroke(colors, highlighted = cfg.elevatingEnabled, highlightColor = colors.amber),
+                        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                            verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -997,16 +1006,17 @@ fun NotebookDictationScreen(
 
                     // Formatting Cues & Speech Language Card
                     Card(
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = colors.surface),
-                        border = BorderStroke(0.9.dp, colors.border),
+                        shape = RoundedCornerShape(tokens.cardRadius),
+                        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                        border = tokens.cardBorderStroke(colors),
+                        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                            verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 val activePunctMode = cfg.effectivePunctuationMode
@@ -1117,15 +1127,16 @@ private fun DictationSessionTimerPill(
     isPlaying: Boolean
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val secs = secondsProvider()
     val mins = secs / 60L
     val rem = secs % 60L
     val formatted = String.format(java.util.Locale.US, "%02d:%02d", mins, rem)
 
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(tokens.pillRadius),
         color = if (isPlaying) colors.tealLight else colors.surfaceVariant,
-        border = BorderStroke(0.8.dp, if (isPlaying) colors.teal else colors.border),
+        border = BorderStroke(tokens.cardBorderWidth, if (isPlaying) colors.teal else colors.border),
         modifier = Modifier.widthIn(min = 66.dp)
     ) {
         Row(

@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { useTheme } from '../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../theme/colors';
 import { PromptPreset, PromptPresetMode } from '../types/phase4';
 
 interface PromptPresetBarProps {
@@ -38,7 +39,7 @@ export const PromptPresetBar: React.FC<PromptPresetBarProps> = ({
   onTogglePinPreset,
   onDeletePreset,
 }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [isNamingNew, setIsNamingNew] = useState<boolean>(false);
   const [newNameInput, setNewNameInput] = useState<string>('');
@@ -80,8 +81,8 @@ export const PromptPresetBar: React.FC<PromptPresetBarProps> = ({
 
   return (
     <div
-      className="rounded-xl border p-3.5 space-y-2.5 text-xs"
-      style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+      className="space-y-2.5 text-xs"
+      style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="es-scroll-row min-w-0 max-w-full gap-2">
@@ -91,11 +92,12 @@ export const PromptPresetBar: React.FC<PromptPresetBarProps> = ({
           </span>
           {activePreset && (
             <span
-              className="px-2 py-0.5 rounded-full text-[0.625rem] font-bold border"
+              className="px-2 py-0.5 text-[0.625rem] font-bold border"
               style={{
                 backgroundColor: colors.tealLight,
                 color: colors.tealDark,
                 borderColor: colors.teal,
+                borderRadius: `${tokens.pillRadiusPx}px`,
               }}
             >
               Active: {activePreset.name}
@@ -109,11 +111,13 @@ export const PromptPresetBar: React.FC<PromptPresetBarProps> = ({
               <button
                 type="button"
                 onClick={onUpdateActivePreset}
-                className="flex items-center gap-1 px-2.5 py-1 rounded-lg border font-bold transition"
+                className="min-h-[44px] flex items-center gap-1 px-2.5 py-1 border font-bold transition focus-visible:outline-none focus-visible:ring-2"
                 style={{
                   backgroundColor: colors.surface,
                   borderColor: colors.teal,
                   color: colors.tealDark,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                  transitionDuration: `${tokens.motionMs(160)}ms`,
                 }}
                 title="Overwrite active preset with current settings"
               >
@@ -197,10 +201,12 @@ export const PromptPresetBar: React.FC<PromptPresetBarProps> = ({
               setIsNamingNew((v) => !v);
               setIsRenaming(false);
             }}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold transition"
+            className="min-h-[44px] flex items-center gap-1 px-3 py-1 font-bold transition focus-visible:outline-none focus-visible:ring-2"
             style={{
               backgroundColor: colors.primaryButtonBg,
               color: colors.primaryButtonText,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+              transitionDuration: `${tokens.motionMs(160)}ms`,
             }}
           >
             <Plus className="w-3.5 h-3.5" />
@@ -305,9 +311,11 @@ export const PromptPresetBar: React.FC<PromptPresetBarProps> = ({
                 key={preset.id}
                 type="button"
                 onClick={() => onSelectPreset(preset)}
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-semibold transition text-[0.6875rem]"
-                style={
-                  isSel
+                className="min-h-[44px] flex items-center gap-1.5 px-3 py-1 border font-semibold transition text-[0.6875rem] focus-visible:outline-none focus-visible:ring-2"
+                style={{
+                  borderRadius: `${tokens.pillRadiusPx}px`,
+                  transitionDuration: `${tokens.motionMs(160)}ms`,
+                  ...(isSel
                     ? {
                         backgroundColor: colors.primaryButtonBg,
                         color: colors.primaryButtonText,
@@ -317,8 +325,8 @@ export const PromptPresetBar: React.FC<PromptPresetBarProps> = ({
                         backgroundColor: colors.surface,
                         color: colors.ink,
                         borderColor: colors.border,
-                      }
-                }
+                      }),
+                }}
               >
                 {preset.isPinned && <Pin className="w-3 h-3 text-amber-400" />}
                 <span>{preset.name}</span>

@@ -21,6 +21,7 @@ import {
   Type,
 } from 'lucide-react';
 import { useTheme } from '../../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../../theme/colors';
 import { AttemptRecord, FolderItem, QuestionPaper } from '../../types/exam';
 import {
   DEFAULT_KNOWLEDGE_RULE,
@@ -104,8 +105,9 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
   onOpenThemeModal,
   onOpenFontModal,
 }) => {
-  const { colors, isDark, scalePx } = useTheme();
+  const { colors, tokens, isDark, scalePx } = useTheme();
   const readableAccent = isDark ? colors.inkBold : colors.tealDark;
+  const readingLineHeight = tokens.distractionFreeReading ? 1.72 : 1.56;
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);
   const [selectedCourse, setSelectedCourse] = useState<string | null>(null);
   const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
@@ -644,14 +646,19 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
       return (
         <div
           ref={indexStripRef}
-          className="px-2.5 py-1.5 rounded-xl border es-scroll-row min-w-0 max-w-full gap-1.5 items-center"
-          style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+          className="px-2.5 py-1.5 es-scroll-row min-w-0 max-w-full gap-1.5 items-center"
+          style={{ ...resolveCardSurfaceCss(colors, tokens), backgroundColor: colors.surfaceVariant }}
         >
           <button
             type="button"
             onClick={() => setShowNavigator(true)}
-            className="min-h-[34px] px-2.5 py-1 rounded-lg border text-[0.6875rem] font-black font-mono tabular-nums flex items-center gap-1 flex-shrink-0"
-            style={{ backgroundColor: colors.navyBanner, borderColor: colors.navyBanner, color: colors.navyBannerText }}
+            className="min-h-[44px] px-2.5 py-1 border text-[0.6875rem] font-black font-mono tabular-nums flex items-center gap-1 flex-shrink-0"
+            style={{
+              backgroundColor: colors.navyBanner,
+              borderColor: colors.navyBanner,
+              color: colors.navyBannerText,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
             title="Open Study Navigator"
           >
             <Grid className="w-3 h-3" />
@@ -671,8 +678,10 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                 onClick={() => jumpToBlock(unit.blockIndex)}
                 aria-label={`Jump to study unit ${idx + 1}`}
                 aria-current={isActive ? 'true' : undefined}
-                className="min-w-[34px] h-9 px-2 rounded-lg border text-xs font-extrabold font-mono tabular-nums flex-shrink-0 transition flex items-center justify-center"
+                className="min-w-[44px] min-h-[44px] px-2 border text-xs font-extrabold font-mono tabular-nums flex-shrink-0 transition flex items-center justify-center"
                 style={{
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                  transitionDuration: `${tokens.motionMs(150)}ms`,
                   backgroundColor: isActive
                     ? colors.teal
                     : isMastered
@@ -696,17 +705,22 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
 
     return (
       <div className="space-y-3" ref={readerTopRef}>
-        {/* Unified Adaptive Reader Action Bar (uniform 36px pills, scroll-collapsible secondary row, ⋮ settings) */}
+        {/* Unified Adaptive Reader Action Bar (uniform pills, scroll-collapsible secondary row, ⋮ settings) */}
         <div
-          className="p-3 sm:p-4 rounded-xl border flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 es-landscape-reader-bar"
-          style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+          className="p-3 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 es-landscape-reader-bar"
+          style={{ ...resolveCardSurfaceCss(colors, tokens), backgroundColor: colors.surfaceVariant }}
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={handleBackFromNoteOrDeck}
-              className="min-h-[36px] flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold flex-shrink-0"
-              style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
+              className="min-h-[44px] flex items-center gap-1 px-2.5 py-1.5 border text-xs font-bold flex-shrink-0"
+              style={{
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                color: colors.inkBold,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               <ArrowLeft className="w-4 h-4" />
               {viewMode === 'FLASHCARDS' ? 'Reader' : 'Back'}
@@ -974,8 +988,8 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
             {/* Study-First Mastery & Recall Transition Banner (hidden on compact landscape to save space) */}
             {studyUnits.length > 0 && (
               <div
-                className="p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 es-landscape-hide"
-                style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+                className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 es-landscape-hide"
+                style={resolveCardSurfaceCss(colors, tokens)}
               >
                 <div className="flex-1 space-y-1.5">
                   <div className="flex items-center justify-between text-xs font-bold">
@@ -989,7 +1003,11 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                   <div className="w-full h-2 rounded-full overflow-hidden" style={{ backgroundColor: colors.surfaceVariant }}>
                     <div
                       className="h-full transition-all"
-                      style={{ width: `${masteryPct}%`, backgroundColor: colors.green }}
+                      style={{
+                        width: `${masteryPct}%`,
+                        backgroundColor: colors.green,
+                        transitionDuration: `${tokens.motionMs(200)}ms`,
+                      }}
                     />
                   </div>
                 </div>
@@ -1003,8 +1021,12 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                     setViewMode('FLASHCARDS');
                     setDeckActiveRecall(false);
                   }}
-                  className="min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-black flex items-center gap-1.5 flex-shrink-0"
-                  style={{ backgroundColor: colors.teal, color: colors.onAccentText }}
+                  className="min-h-[44px] px-3.5 py-1.5 text-xs font-black flex items-center gap-1.5 flex-shrink-0"
+                  style={{
+                    backgroundColor: colors.teal,
+                    color: colors.onAccentText,
+                    borderRadius: `${tokens.controlRadiusPx}px`,
+                  }}
                 >
                   <Layers className="w-3.5 h-3.5" />
                   Open Deck →
@@ -1153,8 +1175,8 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                       key={block.blockIndex}
                       id={`knowledge-block-${block.blockIndex}`}
                       data-scroll-anchor={`k-block-${block.blockIndex}`}
-                      className="p-3.5 rounded-xl border"
-                      style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+                      className="p-3.5"
+                      style={resolveCardSurfaceCss(colors, tokens)}
                     >
                       <HierarchyParagraph text={block.text} />
                     </div>
@@ -1171,36 +1193,37 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                       data-scroll-anchor={`k-block-${block.blockIndex}`}
                       data-study-unit="true"
                       data-block-index={block.blockIndex}
-                      className="p-3.5 rounded-xl border flex items-start justify-between gap-3 transition"
+                      className="p-3.5 flex items-start justify-between gap-3 transition"
                       style={{
+                        ...resolveCardSurfaceCss(colors, tokens, {
+                          selected: isHighlighted || isMastered || isStarred,
+                          highlightColor: isHighlighted ? colors.teal : isMastered ? colors.green : colors.amber,
+                        }),
                         backgroundColor: isMastered
                           ? colors.greenLight
                           : isStarred
                           ? colors.amberLight
                           : colors.surfaceVariant,
-                        borderColor: isHighlighted
-                          ? colors.teal
-                          : isMastered
-                          ? colors.green
-                          : isStarred
-                          ? colors.amber
-                          : colors.border,
-                        borderWidth: isHighlighted ? '2px' : '1px',
+                        transitionDuration: `${tokens.motionMs(150)}ms`,
                       }}
                     >
                       <div className="flex-1 min-w-0 flex items-start gap-2">
                         <span
-                          className="px-1.5 py-0.5 rounded-md font-mono font-bold tabular-nums flex-shrink-0 mt-0.5"
+                          className="px-1.5 py-0.5 font-mono font-bold tabular-nums flex-shrink-0 mt-0.5"
                           style={{
                             fontSize: scalePx(11),
                             backgroundColor: isDark ? colors.surfaceVariant : colors.tealLight,
                             color: isDark ? colors.inkBold : colors.navyBanner,
                             border: `1px solid ${colors.border}`,
+                            borderRadius: `${tokens.pillRadiusPx}px`,
                           }}
                         >
                           {block.displayIndex}
                         </span>
-                        <div className="flex-1 min-w-0 leading-relaxed" style={{ color: colors.ink, fontSize: scalePx(13.5) }}>
+                        <div
+                          className="flex-1 min-w-0"
+                          style={{ color: colors.ink, fontSize: scalePx(13.5), lineHeight: readingLineHeight }}
+                        >
                           {block.leadTerm && (
                             <div className="font-bold mb-0.5" style={{ color: colors.inkBold, fontSize: scalePx(14.5) }}>
                               {hideLead ? '[ • • • Hidden Term • • • ]' : <LatexText text={block.leadTerm} />}
@@ -1210,8 +1233,13 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                             <button
                               type="button"
                               onClick={togglePeek}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-xs font-bold mt-0.5"
-                              style={{ backgroundColor: colors.surface, borderColor: colors.teal, color: readableAccent }}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 min-h-[44px] border text-xs font-bold mt-0.5"
+                              style={{
+                                backgroundColor: colors.surface,
+                                borderColor: colors.teal,
+                                color: readableAccent,
+                                borderRadius: `${tokens.controlRadiusPx}px`,
+                              }}
                             >
                               <Eye className="w-3 h-3" />
                               Tap to Reveal Answer
@@ -1228,13 +1256,15 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                         <button
                           type="button"
                           onClick={() => handleToggleMastered(selectedNote, block.blockIndex)}
-                          className="p-1.5 rounded-lg border"
+                          className="min-w-[44px] min-h-[44px] flex items-center justify-center border"
                           style={{
                             backgroundColor: isMastered ? colors.green : colors.surface,
                             borderColor: isMastered ? colors.green : colors.border,
                             color: isMastered ? '#ffffff' : colors.muted,
+                            borderRadius: `${tokens.controlRadiusPx}px`,
                           }}
                           title={isMastered ? 'Marked Mastered' : 'Mark Understood / Mastered'}
+                          aria-label={isMastered ? 'Marked Mastered' : 'Mark Understood / Mastered'}
                         >
                           <Check className="w-3.5 h-3.5" />
                         </button>
@@ -1242,9 +1272,15 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                           <button
                             type="button"
                             onClick={togglePeek}
-                            className="p-1.5 rounded-lg border text-[0.6875rem]"
-                            style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
+                            className="min-w-[44px] min-h-[44px] flex items-center justify-center border text-[0.6875rem]"
+                            style={{
+                              backgroundColor: colors.surface,
+                              borderColor: colors.border,
+                              color: colors.ink,
+                              borderRadius: `${tokens.controlRadiusPx}px`,
+                            }}
                             title="Toggle Peek"
+                            aria-label="Toggle Peek"
                           >
                             {isPeeked ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                           </button>
@@ -1252,9 +1288,14 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                         <button
                           type="button"
                           onClick={() => handleToggleBookmark(selectedNote, block.blockIndex)}
-                          className="p-1.5 rounded-lg border"
-                          style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+                          className="min-w-[44px] min-h-[44px] flex items-center justify-center border"
+                          style={{
+                            backgroundColor: colors.surface,
+                            borderColor: colors.border,
+                            borderRadius: `${tokens.controlRadiusPx}px`,
+                          }}
                           title="Star Item"
+                          aria-label="Star Item"
                         >
                           <Star
                             className="w-3.5 h-3.5"
@@ -1300,65 +1341,80 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                     data-scroll-anchor={`k-block-${block.blockIndex}`}
                     data-study-unit="true"
                     data-block-index={block.blockIndex}
-                    className="p-4 rounded-xl border space-y-2.5 transition"
+                    className="p-4 space-y-2.5 transition"
                     style={{
+                      ...resolveCardSurfaceCss(colors, tokens, {
+                        selected: isHighlighted || isMastered || isStarred,
+                        highlightColor: isHighlighted ? colors.teal : isMastered ? colors.green : colors.amber,
+                      }),
                       backgroundColor: isMastered
                         ? colors.greenLight
                         : isStarred
                         ? colors.amberLight
                         : colors.surface,
-                      borderColor: isHighlighted
-                        ? colors.teal
-                        : isMastered
-                        ? colors.green
-                        : isStarred
-                        ? colors.amber
-                        : colors.border,
-                      borderWidth: isHighlighted ? '2px' : '1px',
+                      transitionDuration: `${tokens.motionMs(150)}ms`,
                     }}
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
                         <div className="es-scroll-row flex-1 min-w-0 max-w-full gap-1.5">
                           <span
-                            className="px-2 py-0.5 rounded-md font-extrabold font-mono tabular-nums flex-shrink-0"
+                            className="px-2 py-0.5 font-extrabold font-mono tabular-nums flex-shrink-0"
                             style={{
                               fontSize: scalePx(11.5),
                               backgroundColor: block.isQuestionCard ? colors.navyBanner : colors.surfaceVariant,
                               color: block.isQuestionCard ? colors.navyBannerText : colors.inkBold,
                               border: block.isQuestionCard ? 'none' : `1px solid ${colors.border}`,
+                              borderRadius: `${tokens.pillRadiusPx}px`,
                             }}
                           >
                             {block.displayIndex}
                           </span>
                           {(block.badge || block.questionType) && (
                             <span
-                              className="px-2 py-0.5 rounded text-[0.625rem] font-bold border whitespace-nowrap flex-shrink-0"
-                              style={{ backgroundColor: colors.blueLight, color: readableAccent, borderColor: colors.border }}
+                              className="px-2 py-0.5 text-[0.625rem] font-bold border whitespace-nowrap flex-shrink-0"
+                              style={{
+                                backgroundColor: colors.blueLight,
+                                color: readableAccent,
+                                borderColor: colors.border,
+                                borderRadius: `${tokens.pillRadiusPx}px`,
+                              }}
                             >
                               {block.badge || block.questionType}
                             </span>
                           )}
                           {block.statusTag && (
                             <span
-                              className="px-2 py-0.5 rounded text-[0.625rem] font-bold whitespace-nowrap flex-shrink-0"
-                              style={{ backgroundColor: colors.redLight, color: colors.red }}
+                              className="px-2 py-0.5 text-[0.625rem] font-bold whitespace-nowrap flex-shrink-0"
+                              style={{
+                                backgroundColor: colors.redLight,
+                                color: colors.red,
+                                borderRadius: `${tokens.pillRadiusPx}px`,
+                              }}
                             >
                               {block.statusTag}
                             </span>
                           )}
                           {!block.isQuestionCard && block.nestedBullets.length > 0 && (
                             <span
-                              className="px-2 py-0.5 rounded text-[0.625rem] font-medium font-mono tabular-nums whitespace-nowrap flex-shrink-0"
-                              style={{ backgroundColor: colors.surfaceVariant, color: colors.inkMuted }}
+                              className="px-2 py-0.5 text-[0.625rem] font-medium font-mono tabular-nums whitespace-nowrap flex-shrink-0"
+                              style={{
+                                backgroundColor: colors.surfaceVariant,
+                                color: colors.inkMuted,
+                                borderRadius: `${tokens.pillRadiusPx}px`,
+                              }}
                             >
                               {block.nestedBullets.length} sub-points
                             </span>
                           )}
                           {showWordCountPill && (
                             <span
-                              className="px-2 py-0.5 rounded text-[0.625rem] font-medium font-mono tabular-nums whitespace-nowrap flex-shrink-0"
-                              style={{ backgroundColor: colors.surfaceVariant, color: colors.inkMuted }}
+                              className="px-2 py-0.5 text-[0.625rem] font-medium font-mono tabular-nums whitespace-nowrap flex-shrink-0"
+                              style={{
+                                backgroundColor: colors.surfaceVariant,
+                                color: colors.inkMuted,
+                                borderRadius: `${tokens.pillRadiusPx}px`,
+                              }}
                             >
                               ~{answerWordCount} words
                             </span>
@@ -1369,13 +1425,15 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                           <button
                             type="button"
                             onClick={() => handleToggleMastered(selectedNote, block.blockIndex)}
-                            className="p-1.5 rounded-lg border"
+                            className="min-w-[44px] min-h-[44px] flex items-center justify-center border"
                             style={{
                               backgroundColor: isMastered ? colors.green : colors.surfaceVariant,
                               borderColor: isMastered ? colors.green : colors.border,
                               color: isMastered ? '#ffffff' : colors.muted,
+                              borderRadius: `${tokens.controlRadiusPx}px`,
                             }}
                             title={isMastered ? 'Marked Mastered' : 'Mark Understood / Mastered'}
+                            aria-label={isMastered ? 'Marked Mastered' : 'Mark Understood / Mastered'}
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" />
                           </button>
@@ -1383,8 +1441,15 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                             <button
                               type="button"
                               onClick={togglePeek}
-                              className="p-1.5 rounded-lg border"
-                              style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.ink }}
+                              className="min-w-[44px] min-h-[44px] flex items-center justify-center border"
+                              style={{
+                                backgroundColor: colors.surfaceVariant,
+                                borderColor: colors.border,
+                                color: colors.ink,
+                                borderRadius: `${tokens.controlRadiusPx}px`,
+                              }}
+                              title="Toggle Peek"
+                              aria-label="Toggle Peek"
                             >
                               {isPeeked ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                             </button>
@@ -1392,8 +1457,14 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                           <button
                             type="button"
                             onClick={() => handleToggleBookmark(selectedNote, block.blockIndex)}
-                            className="p-1.5 rounded-lg border"
-                            style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+                            className="min-w-[44px] min-h-[44px] flex items-center justify-center border"
+                            style={{
+                              backgroundColor: colors.surfaceVariant,
+                              borderColor: colors.border,
+                              borderRadius: `${tokens.controlRadiusPx}px`,
+                            }}
+                            title="Star Item"
+                            aria-label="Star Item"
                           >
                             <Star
                               className="w-3.5 h-3.5"
@@ -1503,8 +1574,13 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
     <div className="space-y-5">
       {/* Header */}
       <div
-        className="p-4 sm:p-5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-        style={{ background: colors.heroGradient, borderColor: colors.border, boxShadow: colors.cardShadow }}
+        className="p-4 sm:p-5 border flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        style={{
+          background: colors.heroGradient,
+          borderColor: colors.border,
+          boxShadow: colors.cardShadow,
+          borderRadius: `${tokens.cardRadiusPx}px`,
+        }}
       >
         <div className="min-w-0">
           <h3 className="text-base font-black flex items-center gap-2 tracking-tight" style={{ color: colors.inkBold }}>
@@ -1520,8 +1596,13 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
           <button
             type="button"
             onClick={() => setShowWeakCompiler((v) => !v)}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-bold"
-            style={{ backgroundColor: colors.surface, borderColor: colors.amber, color: colors.amber }}
+            className="flex items-center gap-1.5 px-3 py-2 min-h-[44px] border text-xs font-bold flex-shrink-0 whitespace-nowrap"
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.amber,
+              color: colors.amber,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             <FileWarning className="w-4 h-4" />
             Compile Weak Areas
@@ -1538,8 +1619,12 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                 subject: selectedSubject || undefined,
               })
             }
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold shadow-sm"
-            style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+            className="flex items-center gap-1.5 px-4 py-2 min-h-[44px] text-xs font-bold shadow-sm flex-shrink-0 whitespace-nowrap"
+            style={{
+              backgroundColor: colors.primaryButtonBg,
+              color: colors.primaryButtonText,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             <Plus className="w-4 h-4" />
             New Study Note

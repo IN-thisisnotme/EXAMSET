@@ -38,6 +38,7 @@ fun AttemptHistoryDialog(
     onLoadAttempt: (AttemptEntity) -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     
     Dialog(
         onDismissRequest = onDismiss,
@@ -47,11 +48,11 @@ fun AttemptHistoryDialog(
             modifier = Modifier
                 .fillMaxWidth(0.95f)
                 .padding(vertical = 24.dp),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(tokens.dialogRadius),
             color = colors.surface,
             border = BorderStroke(1.dp, colors.border)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(tokens.spacingMd)) {
                 Text(
                     text = "Attempt History",
                     fontSize = 20.sp,
@@ -59,7 +60,7 @@ fun AttemptHistoryDialog(
                     color = colors.inkBold
                 )
                 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(tokens.spacingMd))
                 
                 LazyColumn(
                     modifier = Modifier
@@ -70,15 +71,19 @@ fun AttemptHistoryDialog(
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                            colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant),
-                            border = BorderStroke(1.dp, colors.border),
-                            shape = RoundedCornerShape(8.dp)
+                                .padding(vertical = tokens.spacingXs),
+                            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                            border = tokens.cardBorderStroke(colors),
+                            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
+                            shape = RoundedCornerShape(tokens.cardRadius)
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(12.dp),
+                                    .padding(
+                                        horizontal = tokens.cardPaddingHorizontal,
+                                        vertical = tokens.cardPaddingVertical
+                                    ),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
@@ -104,8 +109,8 @@ fun AttemptHistoryDialog(
                                 
                                 Button(
                                     onClick = { onLoadAttempt(attempt) },
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier.heightIn(min = 44.dp)
+                                    shape = RoundedCornerShape(tokens.controlRadius),
+                                    modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                                 ) {
                                     Text(if (attempt.isSubmitted) "Review" else "Resume")
                                 }
@@ -114,12 +119,12 @@ fun AttemptHistoryDialog(
                     }
                 }
                 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(tokens.spacingMd))
                 
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End) {
                     TextButton(
                         onClick = onDismiss,
-                        modifier = Modifier.heightIn(min = 44.dp)
+                        modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                     ) {
                         Text("Close")
                     }

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { AuditPhase, AuditQuestionReport, QuestionPaper } from '../types/exam';
 import { useTheme } from '../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../theme/colors';
 import { QuestionAuditHelper } from '../utils/questionAuditHelper';
 
 interface AuditResolutionModalProps {
@@ -27,7 +28,7 @@ export const AuditResolutionModal: React.FC<AuditResolutionModalProps> = ({
   onUpdatePaper,
   onClose,
 }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const [phase, setPhase] = useState<AuditPhase>('PHASE_1_KEYS');
   const [reports, setReports] = useState<AuditQuestionReport[]>(() =>
     QuestionAuditHelper.runHeuristicPreAudit(paper)
@@ -122,11 +123,12 @@ export const AuditResolutionModal: React.FC<AuditResolutionModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-4xl max-h-[92vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+        className="w-full max-w-4xl max-h-[92vh] shadow-2xl flex flex-col overflow-hidden"
         style={{
           backgroundColor: colors.surface,
           border: `1px solid ${colors.border}`,
           color: colors.ink,
+          borderRadius: `${tokens.dialogRadiusPx}px`,
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -136,8 +138,12 @@ export const AuditResolutionModal: React.FC<AuditResolutionModalProps> = ({
         >
           <div className="flex items-center gap-2.5">
             <div
-              className="w-9 h-9 rounded-lg flex items-center justify-center"
-              style={{ backgroundColor: colors.tealLight, color: colors.teal }}
+              className="w-9 h-9 flex items-center justify-center"
+              style={{
+                backgroundColor: colors.tealLight,
+                color: colors.teal,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               <ShieldCheck className="w-5 h-5" />
             </div>
@@ -155,14 +161,24 @@ export const AuditResolutionModal: React.FC<AuditResolutionModalProps> = ({
               <button
                 type="button"
                 onClick={handleUndo}
-                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold border"
-                style={{ borderColor: colors.amber, color: colors.amber, backgroundColor: colors.amberLight }}
+                className="flex items-center gap-1 px-2.5 py-1.5 min-h-[44px] text-xs font-bold border"
+                style={{
+                  borderColor: colors.amber,
+                  color: colors.amber,
+                  backgroundColor: colors.amberLight,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Undo Last ({undoStack.length})
               </button>
             )}
-            <button onClick={onClose} className="p-1.5 rounded-lg" style={{ color: colors.muted }}>
+            <button
+              onClick={onClose}
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center"
+              style={{ color: colors.muted, borderRadius: `${tokens.controlRadiusPx}px` }}
+              aria-label="Close Audit Hub"
+            >
               <X className="w-4 h-4" />
             </button>
           </div>
@@ -178,7 +194,15 @@ export const AuditResolutionModal: React.FC<AuditResolutionModalProps> = ({
               { label: 'Verified', val: metrics.verifiedCount, bg: colors.tealLight, fg: colors.tealDark },
               { label: 'Neutralized', val: metrics.neutralizedCount, bg: colors.purpleLight, fg: colors.purple },
             ].map((m) => (
-              <div key={m.label} className="p-2.5 rounded-xl" style={{ backgroundColor: m.bg }}>
+              <div
+                key={m.label}
+                className="p-2.5 border"
+                style={{
+                  backgroundColor: m.bg,
+                  borderColor: colors.borderLight,
+                  borderRadius: `${tokens.cardRadiusPx}px`,
+                }}
+              >
                 <div className="text-base font-black" style={{ color: m.fg }}>
                   {m.val}
                 </div>
@@ -190,10 +214,7 @@ export const AuditResolutionModal: React.FC<AuditResolutionModalProps> = ({
           </div>
 
           {/* 3-Phase Stepper + Copy Prompt */}
-          <div
-            className="p-4 rounded-xl space-y-3"
-            style={{ backgroundColor: colors.surfaceVariant, border: `1px solid ${colors.border}` }}
-          >
+          <div className="p-4 space-y-3" style={resolveCardSurfaceCss(colors, tokens)}>
             <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
               <div className="es-scroll-row min-w-0 gap-1.5">
                 {([
@@ -205,11 +226,13 @@ export const AuditResolutionModal: React.FC<AuditResolutionModalProps> = ({
                     key={p.id}
                     type="button"
                     onClick={() => setPhase(p.id)}
-                    className="px-3 py-1.5 rounded-lg text-xs font-bold transition"
+                    className="px-3 py-1.5 min-h-[44px] text-xs font-bold transition"
                     style={{
-                      backgroundColor: phase === p.id ? colors.teal : colors.surface,
+                      backgroundColor: phase === p.id ? colors.teal : colors.surfaceVariant,
                       color: phase === p.id ? colors.onAccentText : colors.ink,
                       border: `1px solid ${phase === p.id ? colors.teal : colors.border}`,
+                      borderRadius: `${tokens.pillRadiusPx}px`,
+                      transitionDuration: `${tokens.motionMs(150)}ms`,
                     }}
                   >
                     {p.label}
@@ -220,8 +243,13 @@ export const AuditResolutionModal: React.FC<AuditResolutionModalProps> = ({
                 <button
                   type="button"
                   onClick={handleRunHeuristic}
-                  className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold border"
-                  style={{ borderColor: colors.border, backgroundColor: colors.surface, color: colors.ink }}
+                  className="flex items-center gap-1 px-3 py-1.5 min-h-[44px] text-xs font-bold border"
+                  style={{
+                    borderColor: colors.border,
+                    backgroundColor: colors.surfaceVariant,
+                    color: colors.ink,
+                    borderRadius: `${tokens.controlRadiusPx}px`,
+                  }}
                 >
                   <Wrench className="w-3.5 h-3.5" style={{ color: colors.teal }} />
                   Re-scan Locally
@@ -229,8 +257,12 @@ export const AuditResolutionModal: React.FC<AuditResolutionModalProps> = ({
                 <button
                   type="button"
                   onClick={handleCopyPrompt}
-                  className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold"
-                  style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+                  className="flex items-center gap-1 px-3 py-1.5 min-h-[44px] text-xs font-bold"
+                  style={{
+                    backgroundColor: colors.primaryButtonBg,
+                    color: colors.primaryButtonText,
+                    borderRadius: `${tokens.controlRadiusPx}px`,
+                  }}
                 >
                   {copiedPrompt ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                   {copiedPrompt ? 'Copied Audit Prompt' : 'Copy Audit Prompt'}
@@ -244,14 +276,23 @@ export const AuditResolutionModal: React.FC<AuditResolutionModalProps> = ({
                 onChange={(e) => setRawJsonInput(e.target.value)}
                 rows={3}
                 placeholder="Paste JSON audit response from Gemini, ChatGPT, or Claude..."
-                className="flex-1 p-2.5 rounded-lg font-mono text-[0.6875rem] min-h-[4.75rem] resize-y focus:outline-none"
-                style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}`, color: colors.inkBold }}
+                className="flex-1 p-2.5 font-mono text-[0.6875rem] min-h-[4.75rem] resize-y focus:outline-none"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  border: `1px solid ${colors.border}`,
+                  color: colors.inkBold,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               />
               <button
                 type="button"
                 onClick={handleImportAiAudit}
-                className="px-4 py-2 rounded-lg text-xs font-bold self-stretch"
-                style={{ backgroundColor: colors.teal, color: colors.onAccentText }}
+                className="px-4 py-2 min-h-[44px] text-xs font-bold self-stretch"
+                style={{
+                  backgroundColor: colors.teal,
+                  color: colors.onAccentText,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 <Sparkles className="w-3.5 h-3.5 inline mr-1" />
                 Parse Report
@@ -265,7 +306,7 @@ export const AuditResolutionModal: React.FC<AuditResolutionModalProps> = ({
           </div>
 
           {/* Filter Bar */}
-          <div className="flex items-center justify-between text-xs">
+          <div className="es-scroll-row min-w-0 max-w-full justify-between text-xs gap-2">
             <span className="font-bold" style={{ color: colors.inkBold }}>
               Audit Queue ({visibleReports.length} shown)
             </span>
@@ -273,10 +314,11 @@ export const AuditResolutionModal: React.FC<AuditResolutionModalProps> = ({
               <button
                 type="button"
                 onClick={() => setFilterMode('issues')}
-                className="px-2.5 py-1 rounded-lg font-semibold"
+                className="px-3 py-1.5 min-h-[44px] font-semibold"
                 style={{
                   backgroundColor: filterMode === 'issues' ? colors.tealLight : colors.surfaceVariant,
                   color: filterMode === 'issues' ? colors.tealDark : colors.muted,
+                  borderRadius: `${tokens.pillRadiusPx}px`,
                 }}
               >
                 Actionable Issues
@@ -284,10 +326,11 @@ export const AuditResolutionModal: React.FC<AuditResolutionModalProps> = ({
               <button
                 type="button"
                 onClick={() => setFilterMode('all')}
-                className="px-2.5 py-1 rounded-lg font-semibold"
+                className="px-3 py-1.5 min-h-[44px] font-semibold"
                 style={{
                   backgroundColor: filterMode === 'all' ? colors.tealLight : colors.surfaceVariant,
                   color: filterMode === 'all' ? colors.tealDark : colors.muted,
+                  borderRadius: `${tokens.pillRadiusPx}px`,
                 }}
               >
                 All ({reports.length})
@@ -312,25 +355,30 @@ export const AuditResolutionModal: React.FC<AuditResolutionModalProps> = ({
                 return (
                   <div
                     key={rep.qNum}
-                    className="p-3.5 rounded-xl space-y-2"
-                    style={{
-                      backgroundColor: colors.surfaceVariant,
-                      border: `1px solid ${isIssue ? colors.amber : colors.border}`,
-                    }}
+                    className="p-3.5 space-y-2"
+                    style={resolveCardSurfaceCss(colors, tokens, {
+                      selected: isIssue,
+                      highlightColor: colors.amber,
+                    })}
                   >
                     <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <span
-                          className="px-2 py-0.5 rounded text-xs font-bold"
-                          style={{ backgroundColor: colors.navyBanner, color: colors.navyBannerText }}
+                          className="px-2 py-0.5 text-xs font-bold"
+                          style={{
+                            backgroundColor: colors.navyBanner,
+                            color: colors.navyBannerText,
+                            borderRadius: `${tokens.pillRadiusPx}px`,
+                          }}
                         >
                           Q{rep.qNum}
                         </span>
                         <span
-                          className="px-2 py-0.5 rounded text-[0.625rem] font-bold"
+                          className="px-2 py-0.5 text-[0.625rem] font-bold"
                           style={{
                             backgroundColor: rep.status === 'CLEAN' ? colors.greenLight : colors.amberLight,
                             color: rep.status === 'CLEAN' ? colors.green : colors.amber,
+                            borderRadius: `${tokens.pillRadiusPx}px`,
                           }}
                         >
                           {rep.status}
@@ -351,11 +399,12 @@ export const AuditResolutionModal: React.FC<AuditResolutionModalProps> = ({
                         <button
                           type="button"
                           onClick={() => handleToggleNeutralize(rep.qNum)}
-                          className="px-2.5 py-1 rounded text-[0.6875rem] font-semibold border"
+                          className="px-2.5 py-1.5 min-h-[44px] text-[0.6875rem] font-semibold border"
                           style={{
                             borderColor: colors.border,
-                            backgroundColor: q?.isNeutralized ? colors.purpleLight : colors.surface,
+                            backgroundColor: q?.isNeutralized ? colors.purpleLight : colors.surfaceVariant,
                             color: q?.isNeutralized ? colors.purple : colors.ink,
+                            borderRadius: `${tokens.controlRadiusPx}px`,
                           }}
                         >
                           {q?.isNeutralized ? 'Un-neutralize' : 'Neutralize (Full Marks)'}
@@ -364,8 +413,12 @@ export const AuditResolutionModal: React.FC<AuditResolutionModalProps> = ({
                           <button
                             type="button"
                             onClick={() => handleApplyFix(rep)}
-                            className="px-2.5 py-1 rounded text-[0.6875rem] font-bold"
-                            style={{ backgroundColor: colors.teal, color: colors.onAccentText }}
+                            className="px-2.5 py-1.5 min-h-[44px] text-[0.6875rem] font-bold"
+                            style={{
+                              backgroundColor: colors.teal,
+                              color: colors.onAccentText,
+                              borderRadius: `${tokens.controlRadiusPx}px`,
+                            }}
                           >
                             Apply Fix
                           </button>
@@ -415,8 +468,12 @@ export const AuditResolutionModal: React.FC<AuditResolutionModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-lg text-xs font-bold"
-            style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+            className="px-4 py-2 min-h-[44px] text-xs font-bold"
+            style={{
+              backgroundColor: colors.primaryButtonBg,
+              color: colors.primaryButtonText,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             Close Audit Hub
           </button>

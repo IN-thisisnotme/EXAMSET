@@ -148,7 +148,7 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
   onCloseAppGuideModal,
   onNavigateDestination,
 }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
 
   return (
     <Suspense fallback={null}>
@@ -220,18 +220,24 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
           onClick={onDismissCountdownAlert}
         >
           <div
-            className="w-full max-w-md rounded-2xl shadow-2xl p-5 space-y-3"
+            className="w-full max-w-md shadow-2xl space-y-3"
             style={{
               backgroundColor: colors.surface,
               border: `2px solid ${colors.teal}`,
+              borderRadius: `${tokens.dialogRadiusPx}px`,
+              padding: `${tokens.cardPaddingYPx + 4}px ${tokens.cardPaddingXPx + 4}px`,
               color: colors.ink,
             }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start gap-3">
               <div
-                className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
-                style={{ backgroundColor: colors.tealLight, color: colors.teal }}
+                className="w-10 h-10 flex items-center justify-center flex-shrink-0"
+                style={{
+                  backgroundColor: colors.tealLight,
+                  color: colors.teal,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 <Bell className="w-5 h-5" />
               </div>
@@ -254,10 +260,11 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
 
             {activeCountdownAlert.customMessage && (
               <div
-                className="p-3 rounded-xl text-sm font-medium border"
+                className="p-3 text-sm font-medium border"
                 style={{
                   backgroundColor: colors.tealLight,
                   borderColor: colors.teal,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
                   color: colors.inkBold,
                 }}
               >
@@ -273,11 +280,13 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
               <button
                 type="button"
                 onClick={() => onSnoozeCountdownAlert(activeCountdownAlert, 10)}
-                className="px-4 py-2 rounded-xl text-xs font-bold border"
+                className="min-h-[44px] px-4 py-2 text-xs font-bold border transition"
                 style={{
                   backgroundColor: colors.surfaceVariant,
                   borderColor: colors.border,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
                   color: colors.inkBold,
+                  transitionDuration: `${tokens.motionMs(160)}ms`,
                 }}
               >
                 Snooze 10m
@@ -285,10 +294,12 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
               <button
                 type="button"
                 onClick={onDismissCountdownAlert}
-                className="px-4 py-2 rounded-xl text-xs font-bold"
+                className="min-h-[44px] px-4 py-2 text-xs font-bold transition"
                 style={{
                   backgroundColor: colors.teal,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
                   color: colors.onAccentText,
+                  transitionDuration: `${tokens.motionMs(160)}ms`,
                 }}
               >
                 Dismiss

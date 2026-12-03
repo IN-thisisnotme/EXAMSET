@@ -16,6 +16,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { useTheme } from '../../../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../../../theme/colors';
 import {
   FlashcardSrsState,
   HeadwordQueueItem,
@@ -98,7 +99,7 @@ export const VocabularyLevelsView: React.FC<VocabularyLevelsViewProps> = ({
   onDeleteFolder,
   onOpenDeck,
 }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const langDecks = decks.filter(
     (d) => d.language.trim().toLowerCase() === language.trim().toLowerCase()
   );
@@ -115,17 +116,25 @@ export const VocabularyLevelsView: React.FC<VocabularyLevelsViewProps> = ({
   }
 
   return (
-    <div className="space-y-5">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: `${tokens.spacingMdPx}px` }}>
       <div
-        className="p-4 rounded-xl border es-scroll-row min-w-0 max-w-full justify-between gap-3"
-        style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+        className="border es-scroll-row min-w-0 max-w-full justify-between gap-3 items-center"
+        style={{
+          ...resolveCardSurfaceCss(colors, tokens, { includePadding: true }),
+          backgroundColor: colors.surfaceVariant,
+        }}
       >
         <div className="flex items-center gap-3 flex-shrink-0">
           <button
             type="button"
             onClick={onBackToLanguages}
-            className="flex items-center gap-1 px-3 py-1.5 rounded-lg border text-xs font-bold"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
+            className="flex items-center gap-1.5 px-3 py-2 min-h-[44px] border text-xs font-bold focus-visible:outline-none focus-visible:ring-2"
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              color: colors.inkBold,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             <ArrowLeft className="w-4 h-4" />
             All Languages
@@ -140,16 +149,17 @@ export const VocabularyLevelsView: React.FC<VocabularyLevelsViewProps> = ({
           </div>
         </div>
 
-        <div className="es-scroll-row min-w-0 max-w-full gap-2">
+        <div className="es-scroll-row min-w-0 max-w-full gap-2 items-center">
           {langDecks.length > 0 && (
             <button
               type="button"
               onClick={() => onPracticeMixedCompilation(langDecks)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold"
+              className="flex items-center gap-1.5 px-3 py-2 min-h-[44px] border text-xs font-bold focus-visible:outline-none focus-visible:ring-2"
               style={{
                 backgroundColor: colors.tealLight,
                 color: colors.tealDark,
                 borderColor: colors.teal,
+                borderRadius: `${tokens.controlRadiusPx}px`,
               }}
             >
               <Layers className="w-3.5 h-3.5" />
@@ -159,8 +169,12 @@ export const VocabularyLevelsView: React.FC<VocabularyLevelsViewProps> = ({
           <button
             type="button"
             onClick={() => onOpenImportModal(language)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold"
-            style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+            className="flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] text-xs font-bold focus-visible:outline-none focus-visible:ring-2"
+            style={{
+              backgroundColor: colors.primaryButtonBg,
+              color: colors.primaryButtonText,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             <Plus className="w-3.5 h-3.5" />
             Import {language} Words
@@ -171,10 +185,17 @@ export const VocabularyLevelsView: React.FC<VocabularyLevelsViewProps> = ({
       {/* Word of the Day Card */}
       {wotdResolution && (
         <div
-          className="p-4 rounded-xl border space-y-2.5"
-          style={{ backgroundColor: colors.blueLight, borderColor: colors.teal }}
+          className="border space-y-2.5"
+          style={{
+            ...resolveCardSurfaceCss(colors, tokens, {
+              selected: true,
+              highlightColor: colors.teal,
+              includePadding: true,
+            }),
+            backgroundColor: colors.blueLight,
+          }}
         >
-          <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
+          <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2 items-center">
             <div className="flex items-center gap-2 text-xs font-black" style={{ color: colors.inkBold }}>
               <Calendar className="w-4 h-4" style={{ color: colors.teal }} />
               <span>
@@ -191,11 +212,12 @@ export const VocabularyLevelsView: React.FC<VocabularyLevelsViewProps> = ({
                       lang: resolveSpeechLocale(language, wotdResolution.entry!.languageVariant),
                     })
                   }
-                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg border font-bold"
+                  className="flex items-center gap-1 px-3 py-1.5 min-h-[44px] border font-bold focus-visible:outline-none focus-visible:ring-2"
                   style={{
                     backgroundColor: colors.surface,
                     borderColor: colors.border,
                     color: colors.tealDark,
+                    borderRadius: `${tokens.controlRadiusPx}px`,
                   }}
                 >
                   <Volume2 className="w-3.5 h-3.5" />
@@ -204,8 +226,13 @@ export const VocabularyLevelsView: React.FC<VocabularyLevelsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onCycleWotd(language)}
-                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg border font-bold"
-                  style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
+                  className="flex items-center gap-1 px-3 py-1.5 min-h-[44px] border font-bold focus-visible:outline-none focus-visible:ring-2"
+                  style={{
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                    color: colors.ink,
+                    borderRadius: `${tokens.controlRadiusPx}px`,
+                  }}
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   Next Spotlight
@@ -213,8 +240,13 @@ export const VocabularyLevelsView: React.FC<VocabularyLevelsViewProps> = ({
                 <button
                   type="button"
                   onClick={onToggleWotdHistory}
-                  className="px-2.5 py-1 rounded-lg border font-bold"
-                  style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
+                  className="px-3 py-1.5 min-h-[44px] border font-bold focus-visible:outline-none focus-visible:ring-2"
+                  style={{
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                    color: colors.ink,
+                    borderRadius: `${tokens.controlRadiusPx}px`,
+                  }}
                 >
                   History ({wotdResolution.history.length})
                 </button>
@@ -224,7 +256,10 @@ export const VocabularyLevelsView: React.FC<VocabularyLevelsViewProps> = ({
 
           {!wotdResolution.unlocked ? (
             <div className="space-y-1.5 text-xs">
-              <p style={{ color: colors.ink }}>
+              <p
+                className={tokens.distractionFreeReading ? 'leading-[1.7]' : 'leading-relaxed'}
+                style={{ color: colors.ink }}
+              >
                 Daily spotlight unlocks once you save at least{' '}
                 <strong>{WOTD_MIN_WORDS_THRESHOLD} unique words</strong> in {language} (currently{' '}
                 <strong>
@@ -238,6 +273,7 @@ export const VocabularyLevelsView: React.FC<VocabularyLevelsViewProps> = ({
                   style={{
                     width: `${Math.min(100, (wotdResolution.uniqueCount / WOTD_MIN_WORDS_THRESHOLD) * 100)}%`,
                     backgroundColor: colors.teal,
+                    transition: `width ${tokens.motionMs(240)}ms ease`,
                   }}
                 />
               </div>
@@ -245,10 +281,12 @@ export const VocabularyLevelsView: React.FC<VocabularyLevelsViewProps> = ({
           ) : (
             wotdResolution.entry && (
               <div
-                className="p-3.5 rounded-xl border space-y-1.5"
-                style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+                className="border space-y-1.5"
+                style={{
+                  ...resolveCardSurfaceCss(colors, tokens, { includePadding: true }),
+                }}
               >
-                <div className="es-scroll-row min-w-0 max-w-full gap-2">
+                <div className="es-scroll-row min-w-0 max-w-full gap-2 items-center">
                   <span className="text-lg font-black" style={{ color: colors.inkBold }}>
                     {wotdResolution.entry.word}
                   </span>
@@ -262,11 +300,17 @@ export const VocabularyLevelsView: React.FC<VocabularyLevelsViewProps> = ({
                     {wotdResolution.uniqueCount} seen)
                   </span>
                 </div>
-                <p className="text-xs font-semibold" style={{ color: colors.ink }}>
+                <p
+                  className={`text-xs font-semibold ${tokens.distractionFreeReading ? 'leading-[1.7]' : 'leading-relaxed'}`}
+                  style={{ color: colors.ink }}
+                >
                   {wotdResolution.entry.meaning}
                 </p>
                 {wotdResolution.entry.examples[0] && (
-                  <p className="text-xs italic" style={{ color: colors.muted }}>
+                  <p
+                    className={`text-xs italic ${tokens.distractionFreeReading ? 'leading-[1.7]' : 'leading-relaxed'}`}
+                    style={{ color: colors.muted }}
+                  >
                     “{wotdResolution.entry.examples[0].sentence}”
                   </p>
                 )}
@@ -324,8 +368,8 @@ export const VocabularyLevelsView: React.FC<VocabularyLevelsViewProps> = ({
             <div
               key={code}
               data-scroll-anchor={`vocab-level-${code}`}
-              className="rounded-xl border p-4 space-y-3"
-              style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+              className="border space-y-3"
+              style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -335,8 +379,12 @@ export const VocabularyLevelsView: React.FC<VocabularyLevelsViewProps> = ({
                   </span>
                 </div>
                 <span
-                  className="px-2 py-0.5 rounded text-[0.625rem] font-bold"
-                  style={{ backgroundColor: colors.surfaceVariant, color: colors.ink }}
+                  className="px-2 py-0.5 text-[0.625rem] font-bold"
+                  style={{
+                    backgroundColor: colors.surfaceVariant,
+                    color: colors.ink,
+                    borderRadius: `${tokens.pillRadiusPx}px`,
+                  }}
                 >
                   {totalWords} words
                 </span>
@@ -358,10 +406,11 @@ export const VocabularyLevelsView: React.FC<VocabularyLevelsViewProps> = ({
                       <div
                         key={deck.id}
                         data-scroll-anchor={`vocab-deck-${deck.id}`}
-                        className="p-2.5 rounded-lg border space-y-2"
+                        className="p-2.5 border space-y-2"
                         style={{
                           backgroundColor: colors.surfaceVariant,
                           borderColor: colors.borderLight,
+                          borderRadius: `${tokens.controlRadiusPx}px`,
                         }}
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -377,14 +426,15 @@ export const VocabularyLevelsView: React.FC<VocabularyLevelsViewProps> = ({
                         </div>
 
                         <div className="flex items-center justify-between gap-1">
-                          <div className="flex gap-1">
+                          <div className="flex gap-1.5">
                             <button
                               type="button"
                               onClick={() => onOpenDeck(deck.id, 'WORDS')}
-                              className="px-2.5 py-1.5 rounded text-[0.6875rem] font-bold min-h-[36px] focus-visible:outline-none focus-visible:ring-2"
+                              className="px-3 py-1.5 text-[0.6875rem] font-bold min-h-[44px] focus-visible:outline-none focus-visible:ring-2"
                               style={{
                                 backgroundColor: colors.primaryButtonBg,
                                 color: colors.primaryButtonText,
+                                borderRadius: `${tokens.controlRadiusPx}px`,
                               }}
                             >
                               Open Deck
@@ -392,11 +442,12 @@ export const VocabularyLevelsView: React.FC<VocabularyLevelsViewProps> = ({
                             <button
                               type="button"
                               onClick={() => onOpenDeck(deck.id, 'RECALL')}
-                              className="px-2.5 py-1.5 rounded border text-[0.6875rem] font-bold min-h-[36px] focus-visible:outline-none focus-visible:ring-2"
+                              className="px-3 py-1.5 border text-[0.6875rem] font-bold min-h-[44px] focus-visible:outline-none focus-visible:ring-2"
                               style={{
                                 backgroundColor: colors.surface,
                                 borderColor: colors.border,
                                 color: colors.tealDark,
+                                borderRadius: `${tokens.controlRadiusPx}px`,
                               }}
                             >
                               Train SM-2
@@ -407,11 +458,12 @@ export const VocabularyLevelsView: React.FC<VocabularyLevelsViewProps> = ({
                             <button
                               type="button"
                               onClick={() => onConfirmDeleteDeck(deck.id)}
-                              className="px-2.5 py-1.5 rounded border text-[0.625rem] font-bold min-h-[36px] focus-visible:outline-none focus-visible:ring-2"
+                              className="px-3 py-1.5 border text-[0.625rem] font-bold min-h-[44px] focus-visible:outline-none focus-visible:ring-2"
                               style={{
                                 backgroundColor: colors.badgeDangerBg,
                                 borderColor: colors.red,
                                 color: colors.badgeDangerText,
+                                borderRadius: `${tokens.controlRadiusPx}px`,
                               }}
                             >
                               Confirm
@@ -420,11 +472,12 @@ export const VocabularyLevelsView: React.FC<VocabularyLevelsViewProps> = ({
                             <button
                               type="button"
                               onClick={() => onArmDeleteDeck(deck.id)}
-                              className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded border focus-visible:outline-none focus-visible:ring-2"
+                              className="min-w-[44px] min-h-[44px] flex items-center justify-center border focus-visible:outline-none focus-visible:ring-2"
                               style={{
                                 backgroundColor: colors.surface,
                                 borderColor: colors.border,
                                 color: colors.red,
+                                borderRadius: `${tokens.controlRadiusPx}px`,
                               }}
                               title="Delete deck"
                               aria-label={`Delete deck ${deck.title}`}
@@ -485,35 +538,40 @@ export const VocabularyLanguagesHomeView: React.FC<VocabularyLanguagesHomeViewPr
   onOpenLanguageLevels,
   renderWordCard,
 }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
 
   return (
-    <div className="space-y-5">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: `${tokens.spacingMdPx}px` }}>
       <div
-        className="p-4 sm:p-5 rounded-2xl border flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+        className="p-4 sm:p-5 border flex flex-col lg:flex-row lg:items-center justify-between gap-4"
         style={{
           background: colors.heroGradient,
           borderColor: colors.border,
-          boxShadow: colors.cardShadow,
+          borderRadius: `${tokens.cardRadiusPx}px`,
+          boxShadow: tokens.cardElevationLevel > 0 ? colors.cardShadow : 'none',
         }}
       >
         <div className="min-w-0">
           <h3
             className="text-base font-black flex items-center gap-2 tracking-tight"
-            style={{ color: colors.inkBold }}
+            style={{ color: colors.navyBannerText }}
           >
-            <Globe className="w-5 h-5 flex-shrink-0" style={{ color: colors.teal }} />
+            <Globe className="w-5 h-5 flex-shrink-0" style={{ color: colors.navyBannerText }} />
             <span className="es-clamp-2">Vocabulary Hub &amp; Active Recall Lexicon</span>
           </h3>
-          <p className="text-xs mt-1 es-scroll-x" style={{ color: colors.muted }}>
+          <p className="text-xs mt-1 es-scroll-x opacity-85" style={{ color: colors.navyBannerText }}>
             Organize vocabulary by Language → Proficiency Folder (CEFR / JLPT / HSK / TOPIK) with UTC Word of the Day, Headword Inbox &amp; SM-2 SRS.
           </p>
         </div>
 
-        <div className="es-scroll-row min-w-0 max-w-full gap-2 text-xs">
+        <div className="es-scroll-row min-w-0 max-w-full gap-2 text-xs items-center">
           <div
-            className="flex items-center gap-1 px-2 py-1 rounded-lg border"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+            className="flex items-center gap-1 px-2 py-1 border min-h-[44px]"
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             <span className="font-bold text-[0.6875rem] mr-1" style={{ color: colors.muted }}>
               Variant:
@@ -523,12 +581,13 @@ export const VocabularyLanguagesHomeView: React.FC<VocabularyLanguagesHomeViewPr
                 key={vr}
                 type="button"
                 onClick={() => onChangeEnglishVariant(vr)}
-                className="px-2 py-0.5 rounded font-bold text-[0.6875rem]"
-                style={
-                  englishVariant.toUpperCase() === vr.toUpperCase()
+                className="px-2.5 py-1.5 min-h-[36px] font-bold text-[0.6875rem] focus-visible:outline-none focus-visible:ring-2"
+                style={{
+                  borderRadius: `${tokens.pillRadiusPx}px`,
+                  ...(englishVariant.toUpperCase() === vr.toUpperCase()
                     ? { backgroundColor: colors.teal, color: colors.onAccentText }
-                    : { color: colors.ink }
-                }
+                    : { color: colors.ink }),
+                }}
               >
                 {vr}
               </button>
@@ -538,8 +597,13 @@ export const VocabularyLanguagesHomeView: React.FC<VocabularyLanguagesHomeViewPr
           <button
             type="button"
             onClick={onOpenHeadwordInbox}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg border font-bold"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
+            className="flex items-center gap-1.5 px-3 py-2 min-h-[44px] border font-bold focus-visible:outline-none focus-visible:ring-2"
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              color: colors.inkBold,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             <Inbox className="w-4 h-4" style={{ color: colors.teal }} />
             Headword Inbox ({headwordInbox.length})
@@ -549,11 +613,12 @@ export const VocabularyLanguagesHomeView: React.FC<VocabularyLanguagesHomeViewPr
             <button
               type="button"
               onClick={onReviewAllDue}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg border font-bold"
+              className="flex items-center gap-1.5 px-3 py-2 min-h-[44px] border font-bold focus-visible:outline-none focus-visible:ring-2"
               style={{
                 backgroundColor: colors.tealLight,
                 borderColor: colors.teal,
                 color: colors.tealDark,
+                borderRadius: `${tokens.controlRadiusPx}px`,
               }}
             >
               <Flame className="w-4 h-4" />
@@ -564,8 +629,12 @@ export const VocabularyLanguagesHomeView: React.FC<VocabularyLanguagesHomeViewPr
           <button
             type="button"
             onClick={() => onOpenImportModal('English')}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg font-bold shadow-sm"
-            style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+            className="flex items-center gap-1.5 px-4 py-2 min-h-[44px] font-bold shadow-sm focus-visible:outline-none focus-visible:ring-2"
+            style={{
+              backgroundColor: colors.primaryButtonBg,
+              color: colors.primaryButtonText,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             <Plus className="w-4 h-4" />
             Import Words
@@ -576,7 +645,7 @@ export const VocabularyLanguagesHomeView: React.FC<VocabularyLanguagesHomeViewPr
       {/* Global Search */}
       <div className="relative">
         <Search
-          className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2"
+          className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
           style={{ color: colors.muted }}
         />
         <input
@@ -584,11 +653,13 @@ export const VocabularyLanguagesHomeView: React.FC<VocabularyLanguagesHomeViewPr
           value={globalSearch}
           onChange={(e) => onChangeGlobalSearch(e.target.value)}
           placeholder="Search any word, definition, or translation across all language decks..."
-          className="w-full pl-10 pr-4 py-2.5 rounded-xl border text-xs"
+          aria-label="Search vocabulary across all language decks"
+          className="w-full pl-10 pr-4 py-2.5 min-h-[44px] border text-xs focus-visible:outline-none focus-visible:ring-2"
           style={{
             backgroundColor: colors.surfaceVariant,
             borderColor: colors.border,
             color: colors.inkBold,
+            borderRadius: `${tokens.controlRadiusPx}px`,
           }}
         />
       </div>
@@ -601,25 +672,29 @@ export const VocabularyLanguagesHomeView: React.FC<VocabularyLanguagesHomeViewPr
           </div>
           {globalSearchHits.length === 0 ? (
             <div
-              className="p-8 rounded-xl border text-center text-xs"
+              className="p-8 border text-center text-xs"
               style={{
                 backgroundColor: colors.surfaceVariant,
                 borderColor: colors.border,
                 color: colors.muted,
+                borderRadius: `${tokens.cardRadiusPx}px`,
               }}
             >
               No matching vocabulary entries found for “{globalSearch}”.
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: `${tokens.spacingSmPx}px` }}>
               {globalSearchHits.map((hit) => renderWordCard(hit.deckId, hit.entry, hit.deckTitle))}
             </div>
           )}
         </div>
       ) : languageStats.length === 0 ? (
         <div
-          className="p-10 rounded-xl border text-center space-y-3"
-          style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+          className="p-10 border text-center space-y-3"
+          style={{
+            ...resolveCardSurfaceCss(colors, tokens),
+            backgroundColor: colors.surfaceVariant,
+          }}
         >
           <BookOpen className="w-10 h-10 mx-auto" style={{ color: colors.muted }} />
           <p className="text-sm font-bold" style={{ color: colors.inkBold }}>
@@ -628,8 +703,12 @@ export const VocabularyLanguagesHomeView: React.FC<VocabularyLanguagesHomeViewPr
           <button
             type="button"
             onClick={() => onOpenImportModal('English')}
-            className="px-4 py-2 rounded-lg text-xs font-bold"
-            style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+            className="px-4 py-2 min-h-[44px] text-xs font-bold"
+            style={{
+              backgroundColor: colors.primaryButtonBg,
+              color: colors.primaryButtonText,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             Import First Vocabulary Deck
           </button>
@@ -640,14 +719,21 @@ export const VocabularyLanguagesHomeView: React.FC<VocabularyLanguagesHomeViewPr
             <div
               key={ls.language}
               data-scroll-anchor={`vocab-lang-${ls.language}`}
-              className="p-5 rounded-xl border space-y-4 transition"
-              style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+              className="border space-y-4 transition"
+              style={{
+                ...resolveCardSurfaceCss(colors, tokens, { includePadding: true }),
+                transitionDuration: `${tokens.motionMs(200)}ms`,
+              }}
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
                   <div
-                    className="p-2.5 rounded-xl"
-                    style={{ backgroundColor: colors.tealLight, color: colors.tealDark }}
+                    className="p-2.5"
+                    style={{
+                      backgroundColor: colors.tealLight,
+                      color: colors.tealDark,
+                      borderRadius: `${tokens.controlRadiusPx}px`,
+                    }}
                   >
                     <Sparkles className="w-5 h-5" />
                   </div>
@@ -664,14 +750,22 @@ export const VocabularyLanguagesHomeView: React.FC<VocabularyLanguagesHomeViewPr
 
               <div className="es-scroll-row min-w-0 max-w-full gap-2 text-[0.6875rem] font-bold">
                 <span
-                  className="px-2.5 py-1 rounded-lg"
-                  style={{ backgroundColor: colors.blueLight, color: colors.inkBold }}
+                  className="px-2.5 py-1"
+                  style={{
+                    backgroundColor: colors.blueLight,
+                    color: colors.inkBold,
+                    borderRadius: `${tokens.pillRadiusPx}px`,
+                  }}
                 >
                   {ls.dueCount} Due / New
                 </span>
                 <span
-                  className="px-2.5 py-1 rounded-lg"
-                  style={{ backgroundColor: colors.greenLight, color: colors.greenDark }}
+                  className="px-2.5 py-1"
+                  style={{
+                    backgroundColor: colors.greenLight,
+                    color: colors.greenDark,
+                    borderRadius: `${tokens.pillRadiusPx}px`,
+                  }}
                 >
                   {ls.masteredCount} Mastered
                 </span>
@@ -680,8 +774,13 @@ export const VocabularyLanguagesHomeView: React.FC<VocabularyLanguagesHomeViewPr
               <button
                 type="button"
                 onClick={() => onOpenLanguageLevels(ls.language)}
-                className="w-full py-2.5 rounded-lg text-xs font-bold transition"
-                style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+                className="w-full py-2.5 px-3 min-h-[44px] text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2"
+                style={{
+                  backgroundColor: colors.primaryButtonBg,
+                  color: colors.primaryButtonText,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                  transitionDuration: `${tokens.motionMs(180)}ms`,
+                }}
               >
                 Open {ls.language} Levels &amp; Word of the Day
               </button>

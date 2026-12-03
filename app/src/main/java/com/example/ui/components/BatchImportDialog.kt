@@ -110,6 +110,7 @@ fun BatchImportDialog(
     viewModel: MainViewModel
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val coroutineScope = rememberCoroutineScope()
 
     var items by remember { mutableStateOf(initialItems) }
@@ -171,9 +172,9 @@ fun BatchImportDialog(
         ) {
             val isCompactFields = maxWidth < 460.dp || LocalDensity.current.fontScale >= 1.3f
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(tokens.dialogRadius),
                 color = colors.background,
-                border = BorderStroke(1.dp, colors.border),
+                border = tokens.cardBorderStroke(colors),
                 modifier = Modifier
                     .widthIn(max = 760.dp)
                     .fillMaxWidth()
@@ -265,11 +266,11 @@ fun BatchImportDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             color = if (inputMode == InputMode.FILES) colors.teal else Color.Transparent,
-                            border = if (inputMode == InputMode.FILES) null else BorderStroke(0.8.dp, colors.border),
+                            border = if (inputMode == InputMode.FILES) null else BorderStroke(tokens.cardBorderWidth, colors.border),
                             modifier = Modifier
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = tokens.minTouchTarget)
                                 .clickable { inputMode = InputMode.FILES }
                         ) {
                             Row(
@@ -295,11 +296,11 @@ fun BatchImportDialog(
                         }
 
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             color = if (inputMode == InputMode.PASTE_JSON) colors.teal else Color.Transparent,
-                            border = if (inputMode == InputMode.PASTE_JSON) null else BorderStroke(0.8.dp, colors.border),
+                            border = if (inputMode == InputMode.PASTE_JSON) null else BorderStroke(tokens.cardBorderWidth, colors.border),
                             modifier = Modifier
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = tokens.minTouchTarget)
                                 .clickable { inputMode = InputMode.PASTE_JSON }
                         ) {
                             Row(
@@ -328,9 +329,9 @@ fun BatchImportDialog(
                     if (inputMode == InputMode.FILES) {
                         OutlinedButton(
                             onClick = onAddMoreFiles,
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                         ) {
                             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(14.dp))
                             Spacer(modifier = Modifier.width(4.dp))
@@ -823,8 +824,8 @@ fun BatchImportDialog(
                             OutlinedButton(
                                 onClick = onDismiss,
                                 enabled = !isImporting,
-                                shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.heightIn(min = 48.dp)
+                                shape = RoundedCornerShape(tokens.controlRadius),
+                                modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                             ) {
                                 Text("Cancel", fontSize = 12.sp, maxLines = 1, softWrap = false)
                             }
@@ -892,14 +893,17 @@ private fun ValidationFilterChip(
     onClick: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(tokens.pillRadius),
         color = if (isSelected) badgeColor.copy(alpha = 0.15f) else colors.surfaceVariant.copy(alpha = 0.4f),
-        border = BorderStroke(1.dp, if (isSelected) badgeColor else colors.border),
-        modifier = Modifier.clickable { onClick() }
+        border = BorderStroke(tokens.cardBorderWidth, if (isSelected) badgeColor else colors.border),
+        modifier = Modifier
+            .heightIn(min = tokens.minTouchTarget)
+            .clickable { onClick() }
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
@@ -925,6 +929,7 @@ private fun BatchPaperCard(
     onRemove: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     var isExpandedIssues by remember { mutableStateOf(item.status != BatchItemStatus.VALID) }
     var isExpandedQuestions by remember { mutableStateOf(false) }
 
@@ -943,15 +948,17 @@ private fun BatchPaperCard(
     val isCardDisabled = item.status == BatchItemStatus.INVALID
 
     Card(
-        shape = RoundedCornerShape(10.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(
-            1.dp,
-            if (item.isSelected && !isCardDisabled) statusColor.copy(alpha = 0.5f) else colors.border
+        shape = RoundedCornerShape(tokens.cardRadius),
+        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+        border = tokens.cardBorderStroke(
+            colors = colors,
+            highlighted = item.isSelected && !isCardDisabled,
+            highlightColor = statusColor
         ),
+        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)) {
             // Header Row: Checkbox, Title/Filename, Status Badge, Remove
             Row(
                 modifier = Modifier.fillMaxWidth(),

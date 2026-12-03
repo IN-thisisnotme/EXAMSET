@@ -224,6 +224,7 @@ private fun ExamPaletteSheetContent(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val layoutDirection = LocalLayoutDirection.current
 
     var masterFilter by remember { mutableStateOf(MasterFilterMode.ALL) }
@@ -272,7 +273,7 @@ private fun ExamPaletteSheetContent(
 
     // [DEPRECATED 2026-12-01] Reason: Top/bottom safe padding inside Surface caused the opaque side sheet panel to extend behind and cover the status bar. Moved outside Surface before fillMaxHeight(). Restore if: edge-to-edge full-height sheet Surface is desired.
     Surface(
-        shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp),
+        shape = RoundedCornerShape(topStart = tokens.dialogRadius, bottomStart = tokens.dialogRadius),
         color = colors.surface,
         border = BorderStroke(1.dp, colors.border),
         shadowElevation = 16.dp,
@@ -350,7 +351,7 @@ private fun ExamPaletteSheetContent(
                     IconButton(
                         onClick = onDismiss,
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(tokens.minTouchTarget)
                             .testTag("side_palette_close_button")
                     ) {
                         Icon(
@@ -362,18 +363,19 @@ private fun ExamPaletteSheetContent(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(if (isCompactHeight) 4.dp else 8.dp))
+                Spacer(modifier = Modifier.height(if (isCompactHeight) 4.dp else tokens.spacingSm))
                 HorizontalDivider(color = colors.border, thickness = 0.6.dp)
-                Spacer(modifier = Modifier.height(if (isCompactHeight) 6.dp else 10.dp))
+                Spacer(modifier = Modifier.height(if (isCompactHeight) 6.dp else tokens.spacingSm))
 
                 // Mode-specific Overview / Legend Section
                 if (isCbtMode) {
                     if (!isCompactHeight) {
                     // Candidate Identity Details (TCS iON Standard)
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = colors.surfaceVariant,
-                        border = BorderStroke(1.dp, colors.border),
+                        shape = RoundedCornerShape(tokens.cardRadius),
+                        color = tokens.cardContainerColor(colors),
+                        border = tokens.cardBorderStroke(colors),
+                        shadowElevation = tokens.cardShadowElevation(colors),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp)
@@ -681,7 +683,7 @@ private fun ExamPaletteSheetContent(
                                 onQuestionClick(origIdx, q.num)
                                 onDismiss()
                             },
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(tokens.pillRadius),
                             color = bubbleBg,
                             border = BorderStroke(
                                 width = if (isCurrent) 2.5.dp else 1.dp,
@@ -690,13 +692,13 @@ private fun ExamPaletteSheetContent(
                             shadowElevation = if (isCurrent) 4.dp else 0.dp,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = tokens.minTouchTarget)
                                 .testTag("side_palette_bubble_${q.num}")
                         ) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 48.dp),
+                                    .heightIn(min = tokens.minTouchTarget),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -807,8 +809,9 @@ private fun CbtLegendPill(
     modifier: Modifier = Modifier,
     hasDot: Boolean = false
 ) {
+    val tokens = ExamTheme.tokens
     Surface(
-        shape = RoundedCornerShape(6.dp),
+        shape = RoundedCornerShape(tokens.pillRadius),
         color = colors.surfaceVariant,
         border = BorderStroke(0.8.dp, colors.border),
         modifier = modifier

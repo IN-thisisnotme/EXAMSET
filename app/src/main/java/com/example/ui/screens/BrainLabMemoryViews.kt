@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.speech.tts.TextToSpeech
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -79,6 +80,7 @@ fun NBackDrillView(
     onRecordSession: (tier: Int, accuracy: Int, activeSeconds: Long) -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val context = LocalContext.current
 
     var currentN by remember { mutableIntStateOf(stats.bestNBackTier.coerceIn(1, 4)) }
@@ -145,20 +147,24 @@ fun NBackDrillView(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(tokens.spacingMd),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(tokens.spacingMd)
     ) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(1.dp, colors.border),
-            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+            border = tokens.cardBorderStroke(colors),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
+            shape = RoundedCornerShape(tokens.cardRadius),
             modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp)
         ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -177,8 +183,8 @@ fun NBackDrillView(
                     OutlinedButton(
                         onClick = onToggleAudio,
                         border = BorderStroke(1.dp, colors.border),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.heightIn(min = 48.dp).testTag("nback_audio_toggle")
+                        shape = RoundedCornerShape(tokens.controlRadius),
+                        modifier = Modifier.heightIn(min = tokens.minTouchTarget).testTag("nback_audio_toggle")
                     ) {
                         Icon(
                             imageVector = if (settings.audioEnabled) Icons.Default.VolumeUp else Icons.Default.VolumeOff,
@@ -199,15 +205,16 @@ fun NBackDrillView(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs)
                 ) {
                     (1..4).forEach { tier ->
                         FilterChip(
                             selected = currentN == tier,
                             onClick = { if (!isRunning) currentN = tier },
+                            shape = RoundedCornerShape(tokens.pillRadius),
                             label = { Text("${tier}-Back", maxLines = 1, softWrap = false) },
                             enabled = !isRunning,
-                            modifier = Modifier.heightIn(min = 48.dp),
+                            modifier = Modifier.heightIn(min = tokens.minTouchTarget),
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = colors.tealLight,
                                 selectedLabelColor = colors.teal
@@ -220,15 +227,16 @@ fun NBackDrillView(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs)
                 ) {
                     NBackMode.entries.forEach { m ->
                         FilterChip(
                             selected = mode == m,
                             onClick = { if (!isRunning) mode = m },
+                            shape = RoundedCornerShape(tokens.pillRadius),
                             label = { Text(m.label, maxLines = 1, softWrap = false) },
                             enabled = !isRunning,
-                            modifier = Modifier.heightIn(min = 48.dp),
+                            modifier = Modifier.heightIn(min = tokens.minTouchTarget),
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = colors.tealLight,
                                 selectedLabelColor = colors.teal
@@ -262,7 +270,7 @@ fun NBackDrillView(
                     .widthIn(max = 320.dp)
                     .fillMaxWidth()
                     .aspectRatio(1f)
-                    .background(colors.surface, RoundedCornerShape(16.dp))
+                    .background(tokens.cardContainerColor(colors), RoundedCornerShape(tokens.cardRadius))
                     .padding(10.dp)
             ) {
                 val tileSideDp = (maxWidth.value - 16f) / 3f
@@ -286,10 +294,11 @@ fun NBackDrillView(
                                     cellId == 4
                                 val tileColor by animateColorAsState(
                                     targetValue = if (isActive || isCenterLetterOnly) colors.teal else colors.surfaceVariant,
+                                    animationSpec = tween(durationMillis = tokens.motionDurationMs(180)),
                                     label = "nbackTile"
                                 )
                                 Surface(
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(tokens.controlRadius),
                                     color = tileColor,
                                     border = BorderStroke(1.dp, colors.border),
                                     modifier = Modifier.weight(1f).fillMaxSize()
@@ -333,7 +342,7 @@ fun NBackDrillView(
             val letTapped = currentStep in letterTaps
 
             Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm),
                 modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp)
             ) {
                 if (mode != NBackMode.LETTER_ONLY) {
@@ -346,7 +355,7 @@ fun NBackDrillView(
                             containerColor = if (posTapped) colors.green else colors.navyBanner,
                             contentColor = Color.White
                         ),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                         modifier = Modifier
                             .weight(1f)
@@ -370,7 +379,7 @@ fun NBackDrillView(
                             containerColor = if (letTapped) colors.green else colors.teal,
                             contentColor = Color.White
                         ),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                         modifier = Modifier
                             .weight(1f)
@@ -390,10 +399,13 @@ fun NBackDrillView(
                 Card(
                     colors = CardDefaults.cardColors(containerColor = colors.tealLight),
                     border = BorderStroke(1.dp, colors.teal.copy(alpha = 0.4f)),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(tokens.cardRadius),
                     modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp)
                 ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                        verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)
+                    ) {
                         Text(
                             text = "Session Accuracy: ${eval.accuracyPercent}%  •  ${eval.tierDeltaLabel}",
                             fontSize = 15.sp,
@@ -424,7 +436,7 @@ fun NBackDrillView(
                     isRunning = true
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(tokens.controlRadius),
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 360.dp)
@@ -445,6 +457,7 @@ fun CorsiSpanDrillView(
     onRecordSpan: (span: Int, reverseMode: Boolean, activeSeconds: Long) -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     var gridSize by remember { mutableIntStateOf(4) }
     var span by remember { mutableIntStateOf(4) }
     var reverseMode by remember { mutableStateOf(true) }
@@ -476,17 +489,21 @@ fun CorsiSpanDrillView(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(tokens.spacingMd),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(tokens.spacingMd)
     ) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(1.dp, colors.border),
-            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+            border = tokens.cardBorderStroke(colors),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
+            shape = RoundedCornerShape(tokens.cardRadius),
             modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp)
         ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
+            ) {
                 Text(
                     text = "Corsi Matrix & Reverse Sequence Span",
                     fontSize = 16.sp,
@@ -502,53 +519,59 @@ fun CorsiSpanDrillView(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs)
                 ) {
                     FilterChip(
                         selected = reverseMode,
                         onClick = { if (phase == "IDLE" || phase == "RESULT") reverseMode = true },
+                        shape = RoundedCornerShape(tokens.pillRadius),
                         label = { Text("Reverse Recall", maxLines = 1, softWrap = false) },
-                        modifier = Modifier.heightIn(min = 48.dp),
+                        modifier = Modifier.heightIn(min = tokens.minTouchTarget),
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.tealLight, selectedLabelColor = colors.teal)
                     )
                     FilterChip(
                         selected = !reverseMode,
                         onClick = { if (phase == "IDLE" || phase == "RESULT") reverseMode = false },
+                        shape = RoundedCornerShape(tokens.pillRadius),
                         label = { Text("Forward Recall", maxLines = 1, softWrap = false) },
-                        modifier = Modifier.heightIn(min = 48.dp),
+                        modifier = Modifier.heightIn(min = tokens.minTouchTarget),
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.tealLight, selectedLabelColor = colors.teal)
                     )
                     FilterChip(
                         selected = gridSize == 4,
                         onClick = { if (phase == "IDLE" || phase == "RESULT") gridSize = 4 },
+                        shape = RoundedCornerShape(tokens.pillRadius),
                         label = { Text("4×4 Board", maxLines = 1, softWrap = false) },
-                        modifier = Modifier.heightIn(min = 48.dp)
+                        modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                     )
                     FilterChip(
                         selected = gridSize == 5,
                         onClick = { if (phase == "IDLE" || phase == "RESULT") gridSize = 5 },
+                        shape = RoundedCornerShape(tokens.pillRadius),
                         label = { Text("5×5 Board", maxLines = 1, softWrap = false) },
-                        modifier = Modifier.heightIn(min = 48.dp)
+                        modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                     )
                     FilterChip(
                         selected = withAlphanumeric,
                         onClick = { if (phase == "IDLE" || phase == "RESULT") withAlphanumeric = !withAlphanumeric },
+                        shape = RoundedCornerShape(tokens.pillRadius),
                         label = { Text("Alphanumeric Tags", maxLines = 1, softWrap = false) },
-                        modifier = Modifier.heightIn(min = 48.dp)
+                        modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                     )
                 }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs)
                 ) {
                     (4..8).forEach { s ->
                         FilterChip(
                             selected = span == s,
                             onClick = { if (phase == "IDLE" || phase == "RESULT") span = s },
+                            shape = RoundedCornerShape(tokens.pillRadius),
                             label = { Text("Span $s", maxLines = 1, softWrap = false) },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                            modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                         )
                     }
                 }
@@ -589,7 +612,7 @@ fun CorsiSpanDrillView(
                 .widthIn(max = 340.dp)
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .background(colors.surface, RoundedCornerShape(16.dp))
+                .background(tokens.cardContainerColor(colors), RoundedCornerShape(tokens.cardRadius))
                 .padding(10.dp)
         ) {
             val cellSideDp = (maxWidth.value - (activeGrid - 1) * 6f) / activeGrid
@@ -607,13 +630,13 @@ fun CorsiSpanDrillView(
                                 else -> colors.surfaceVariant
                             }
                             Surface(
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 color = cellColor,
                                 border = BorderStroke(1.dp, colors.border),
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxSize()
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(RoundedCornerShape(tokens.controlRadius))
                                     .clickable(enabled = phase == "INPUT" && idx !in userSequence) {
                                         val p = puzzle ?: return@clickable
                                         userSequence.add(idx)
@@ -664,7 +687,7 @@ fun CorsiSpanDrillView(
             },
             enabled = phase != "SHOWING" && phase != "INPUT",
             colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(tokens.controlRadius),
             modifier = Modifier.fillMaxWidth().widthIn(max = 360.dp).heightIn(min = 52.dp).testTag("corsi_start_btn")
         ) {
             Icon(Icons.Default.PlayArrow, contentDescription = null)
@@ -680,6 +703,7 @@ fun StroopRuleSwitchView(
     onRecordRound: (accuracyPercent: Int, avgReactionMs: Long, activeSeconds: Long) -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val totalTrials = 16
     var allowArrows by remember { mutableStateOf(true) }
     var isRunning by remember { mutableStateOf(false) }
@@ -702,17 +726,21 @@ fun StroopRuleSwitchView(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(tokens.spacingMd),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(tokens.spacingMd)
     ) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(1.dp, colors.border),
-            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+            border = tokens.cardBorderStroke(colors),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
+            shape = RoundedCornerShape(tokens.cardRadius),
             modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp)
         ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)
+            ) {
                 Text(
                     text = "Stroop Impulse & Rule-Switch Arena",
                     fontSize = 16.sp,
@@ -733,8 +761,9 @@ fun StroopRuleSwitchView(
                     FilterChip(
                         selected = allowArrows,
                         onClick = { if (!isRunning) allowArrows = !allowArrows },
+                        shape = RoundedCornerShape(tokens.pillRadius),
                         label = { Text("Include Arrow / Opposite-Direction Conflicts", maxLines = 1, softWrap = false) },
-                        modifier = Modifier.heightIn(min = 48.dp)
+                        modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                     )
                 }
             }
@@ -749,7 +778,7 @@ fun StroopRuleSwitchView(
                 modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp).height(6.dp)
             )
             Surface(
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(tokens.controlRadius),
                 color = colors.amberLight,
                 border = BorderStroke(1.dp, colors.amber),
                 modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp)
@@ -775,9 +804,10 @@ fun StroopRuleSwitchView(
             }
 
             Card(
-                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(1.dp, colors.border),
-                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                border = tokens.cardBorderStroke(colors),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
+                shape = RoundedCornerShape(tokens.cardRadius),
                 modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp)
             ) {
                 Box(
@@ -812,12 +842,12 @@ fun StroopRuleSwitchView(
 
             val indexedChoices = t.choices.withIndex().toList()
             Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingSm),
                 modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp)
             ) {
                 indexedChoices.chunked(2).forEach { pair ->
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         pair.forEach { (idx, label) ->
@@ -848,7 +878,7 @@ fun StroopRuleSwitchView(
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = colors.surfaceVariant, contentColor = colors.inkBold),
                                 border = BorderStroke(1.dp, colors.border),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
                                 modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag("stroop_choice_$idx")
                             ) {
@@ -866,13 +896,13 @@ fun StroopRuleSwitchView(
                 Card(
                     colors = CardDefaults.cardColors(containerColor = colors.tealLight),
                     border = BorderStroke(1.dp, colors.teal.copy(alpha = 0.4f)),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(tokens.cardRadius),
                     modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                     ) {
                         Icon(Icons.Default.CheckCircle, contentDescription = null, tint = colors.teal)
                         Text(summary, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = colors.inkBold)
@@ -892,7 +922,7 @@ fun StroopRuleSwitchView(
                     isRunning = true
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(tokens.controlRadius),
                 modifier = Modifier.fillMaxWidth().widthIn(max = 360.dp).heightIn(min = 52.dp).testTag("stroop_start_btn")
             ) {
                 Icon(Icons.Default.Refresh, contentDescription = null)

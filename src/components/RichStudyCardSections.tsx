@@ -36,8 +36,9 @@ export const SemanticCalloutBox: React.FC<{
   body: string;
   className?: string;
 }> = React.memo(({ label, body, className = '' }) => {
-  const { colors, isDark, scalePx } = useTheme();
+  const { colors, tokens, isDark, scalePx } = useTheme();
   const readableAccent = isDark ? colors.inkBold : colors.tealDark;
+  const readingLineHeight = tokens.distractionFreeReading ? 1.72 : 1.55;
   const tone = classifyCalloutTone(label);
 
   const tonePalette =
@@ -67,11 +68,12 @@ export const SemanticCalloutBox: React.FC<{
 
   return (
     <div
-      className={`rounded-xl border border-l-4 px-3 py-2.5 space-y-1 ${className}`}
+      className={`border border-l-4 px-3 py-2.5 space-y-1 ${className}`}
       style={{
         backgroundColor: tonePalette.bg,
         borderColor: colors.border,
         borderLeftColor: tonePalette.accent,
+        borderRadius: `${tokens.cardRadiusPx}px`,
       }}
     >
       <div className="flex items-center gap-1.5">
@@ -88,9 +90,10 @@ export const SemanticCalloutBox: React.FC<{
         </span>
       </div>
       <div
-        className="leading-relaxed font-medium"
+        className="font-medium"
         style={{
           fontSize: scalePx(13),
+          lineHeight: readingLineHeight,
           color: colors.inkBold,
         }}
       >
@@ -127,8 +130,9 @@ export const HierarchyParagraph: React.FC<{
   text: string;
   className?: string;
 }> = React.memo(({ text, className = '' }) => {
-  const { colors, isDark, scalePx } = useTheme();
+  const { colors, tokens, isDark, scalePx } = useTheme();
   const readableAccent = isDark ? colors.inkBold : colors.tealDark;
+  const readingLineHeight = tokens.distractionFreeReading ? 1.74 : 1.58;
   const trimmed = (text || '').trim();
   const isDisplayMath =
     (trimmed.startsWith('$$') && trimmed.endsWith('$$')) ||
@@ -137,10 +141,11 @@ export const HierarchyParagraph: React.FC<{
   if (isDisplayMath) {
     return (
       <div
-        className={`px-3 py-2 rounded-lg border font-mono text-xs overflow-x-auto ${className}`}
+        className={`px-3 py-2 border font-mono text-xs overflow-x-auto ${className}`}
         style={{
           backgroundColor: colors.blueLight,
           borderColor: colors.border,
+          borderRadius: `${tokens.controlRadiusPx}px`,
           color: readableAccent,
         }}
       >
@@ -168,8 +173,7 @@ export const HierarchyParagraph: React.FC<{
           return (
             <div
               key={idx}
-              className="leading-relaxed"
-              style={{ fontSize: scalePx(13.5), color: colors.ink }}
+              style={{ fontSize: scalePx(13.5), lineHeight: readingLineHeight, color: colors.ink }}
             >
               <span
                 className="font-bold underline decoration-2 underline-offset-2 mr-1.5"
@@ -189,8 +193,7 @@ export const HierarchyParagraph: React.FC<{
         return (
           <div
             key={idx}
-            className="leading-relaxed"
-            style={{ fontSize: scalePx(13.5), color: colors.ink }}
+            style={{ fontSize: scalePx(13.5), lineHeight: readingLineHeight, color: colors.ink }}
           >
             <LatexText text={line} />
           </div>
@@ -204,7 +207,8 @@ export const HierarchyBulletRow: React.FC<{
   level: number;
   text: string;
 }> = React.memo(({ level, text }) => {
-  const { colors, scalePx } = useTheme();
+  const { colors, tokens, scalePx } = useTheme();
+  const readingLineHeight = tokens.distractionFreeReading ? 1.72 : 1.56;
   const clampedLevel = Math.max(1, Math.min(3, level));
   const indentPx = (clampedLevel - 1) * 14;
   const rawSplit = extractColonHeadingOrLead(text.trim(), false);
@@ -212,10 +216,11 @@ export const HierarchyBulletRow: React.FC<{
 
   return (
     <div
-      className="flex items-start gap-2 leading-relaxed"
+      className="flex items-start gap-2"
       style={{
         paddingLeft: `${indentPx}px`,
         fontSize: scalePx(13),
+        lineHeight: readingLineHeight,
         color: colors.ink,
       }}
     >
@@ -257,7 +262,7 @@ export const HierarchyBulletRow: React.FC<{
 });
 
 const KeyTakeawayBox: React.FC<{ text: string }> = ({ text }) => {
-  const { colors, isDark, scalePx } = useTheme();
+  const { colors, tokens, isDark, scalePx } = useTheme();
   const readableAccent = isDark ? colors.inkBold : colors.tealDark;
   const cleanLines = text
     .replace(/\s+-\s+\(([A-Ea-e])\)/g, '\n($1)')
@@ -267,10 +272,11 @@ const KeyTakeawayBox: React.FC<{ text: string }> = ({ text }) => {
 
   return (
     <div
-      className="rounded-xl border px-3 py-2.5 space-y-1.5"
+      className="border px-3 py-2.5 space-y-1.5"
       style={{
         backgroundColor: colors.surfaceVariant,
         borderColor: colors.border,
+        borderRadius: `${tokens.cardRadiusPx}px`,
       }}
     >
       <div
@@ -343,7 +349,7 @@ export const RichStudyCardSections: React.FC<{
   block: MultiLinerBlock;
   hideExtras?: boolean;
 }> = React.memo(({ block, hideExtras = false }) => {
-  const { colors, isDark, scalePx } = useTheme();
+  const { colors, tokens, isDark, scalePx } = useTheme();
   const formulaInk = isDark ? colors.inkBold : colors.tealDark;
   const sections: StudyNoteCardSection[] | undefined =
     block.richSections && block.richSections.length > 0 ? block.richSections : undefined;
@@ -377,10 +383,11 @@ export const RichStudyCardSections: React.FC<{
             return (
               <div
                 key={idx}
-                className="px-3 py-2 rounded-lg border font-mono overflow-x-auto"
+                className="px-3 py-2 border font-mono overflow-x-auto"
                 style={{
                   backgroundColor: colors.blueLight,
                   borderColor: colors.border,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
                   color: formulaInk,
                   fontSize: scalePx(12.5),
                 }}
@@ -404,10 +411,11 @@ export const RichStudyCardSections: React.FC<{
           ))}
           {!hideExtras && block.formula && (
             <div
-              className="px-3 py-2 rounded-lg border font-mono overflow-x-auto"
+              className="px-3 py-2 border font-mono overflow-x-auto"
               style={{
                 backgroundColor: colors.blueLight,
                 borderColor: colors.border,
+                borderRadius: `${tokens.controlRadiusPx}px`,
                 color: formulaInk,
                 fontSize: scalePx(12.5),
               }}

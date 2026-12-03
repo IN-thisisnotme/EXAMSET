@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { AttemptRecord, QuestionPaper } from '../types/exam';
 import { useTheme } from '../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../theme/colors';
 import {
   CohortPsychometricReport,
   PsychometricEngine,
@@ -30,7 +31,7 @@ export const PsychometricAnalysisModal: React.FC<PsychometricAnalysisModalProps>
   paper,
   realAttempts,
 }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const [useSyntheticDemo, setUseSyntheticDemo] = useState<boolean>(realAttempts.length === 0);
   const [activeSubTab, setActiveSubTab] = useState<'items' | 'candidates'>('items');
   const [flaggedOnly, setFlaggedOnly] = useState<boolean>(false);
@@ -62,8 +63,13 @@ export const PsychometricAnalysisModal: React.FC<PsychometricAnalysisModalProps>
       style={{ backgroundColor: 'rgba(15, 23, 42, 0.58)' }}
     >
       <div
-        className="w-full max-w-5xl max-h-[90vh] rounded-2xl shadow-2xl border flex flex-col overflow-hidden"
-        style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
+        className="w-full max-w-5xl max-h-[90vh] shadow-2xl border flex flex-col overflow-hidden"
+        style={{
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
+          color: colors.ink,
+          borderRadius: `${tokens.dialogRadiusPx}px`,
+        }}
       >
         {/* Header */}
         <div
@@ -84,7 +90,8 @@ export const PsychometricAnalysisModal: React.FC<PsychometricAnalysisModalProps>
 
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:opacity-80"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center hover:opacity-80"
+            style={{ borderRadius: `${tokens.controlRadiusPx}px` }}
             aria-label="Close psychometric analysis"
           >
             <X className="w-5 h-5" />
@@ -100,11 +107,21 @@ export const PsychometricAnalysisModal: React.FC<PsychometricAnalysisModalProps>
             <button
               onClick={() => setUseSyntheticDemo(false)}
               disabled={realAttempts.length === 0}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition disabled:opacity-50"
+              className="flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] text-xs font-bold border transition disabled:opacity-50"
               style={
                 !useSyntheticDemo && realAttempts.length > 0
-                  ? { backgroundColor: colors.teal, color: colors.onAccentText, borderColor: colors.teal }
-                  : { backgroundColor: colors.surface, color: colors.ink, borderColor: colors.border }
+                  ? {
+                      backgroundColor: colors.teal,
+                      color: colors.onAccentText,
+                      borderColor: colors.teal,
+                      borderRadius: `${tokens.pillRadiusPx}px`,
+                    }
+                  : {
+                      backgroundColor: colors.surface,
+                      color: colors.ink,
+                      borderColor: colors.border,
+                      borderRadius: `${tokens.pillRadiusPx}px`,
+                    }
               }
             >
               <Users className="w-3.5 h-3.5" />
@@ -113,11 +130,21 @@ export const PsychometricAnalysisModal: React.FC<PsychometricAnalysisModalProps>
 
             <button
               onClick={() => setUseSyntheticDemo(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition"
+              className="flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] text-xs font-bold border transition"
               style={
                 useSyntheticDemo
-                  ? { backgroundColor: colors.amber, color: colors.onAccentText, borderColor: colors.amber }
-                  : { backgroundColor: colors.surface, color: colors.ink, borderColor: colors.border }
+                  ? {
+                      backgroundColor: colors.amber,
+                      color: colors.onAccentText,
+                      borderColor: colors.amber,
+                      borderRadius: `${tokens.pillRadiusPx}px`,
+                    }
+                  : {
+                      backgroundColor: colors.surface,
+                      color: colors.ink,
+                      borderColor: colors.border,
+                      borderRadius: `${tokens.pillRadiusPx}px`,
+                    }
               }
             >
               <FlaskConical className="w-3.5 h-3.5" />
@@ -133,8 +160,13 @@ export const PsychometricAnalysisModal: React.FC<PsychometricAnalysisModalProps>
                   PsychometricEngine.formatPsychometricReportCsv(report, paper.metadata.title)
                 )
               }
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border"
-              style={{ backgroundColor: colors.surface, color: colors.inkBold, borderColor: colors.border }}
+              className="flex items-center gap-1 px-2.5 py-1.5 min-h-[44px] text-xs font-semibold border"
+              style={{
+                backgroundColor: colors.surface,
+                color: colors.inkBold,
+                borderColor: colors.border,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               <Download className="w-3.5 h-3.5" />
               Items CSV
@@ -146,8 +178,13 @@ export const PsychometricAnalysisModal: React.FC<PsychometricAnalysisModalProps>
                   PsychometricEngine.formatCandidateScorecardsCsv(report, paper.metadata.title)
                 )
               }
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border"
-              style={{ backgroundColor: colors.surface, color: colors.inkBold, borderColor: colors.border }}
+              className="flex items-center gap-1 px-2.5 py-1.5 min-h-[44px] text-xs font-semibold border"
+              style={{
+                backgroundColor: colors.surface,
+                color: colors.inkBold,
+                borderColor: colors.border,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               <Download className="w-3.5 h-3.5" />
               Scorecards CSV
@@ -186,8 +223,8 @@ export const PsychometricAnalysisModal: React.FC<PsychometricAnalysisModalProps>
             ].map((stat, i) => (
               <div
                 key={i}
-                className="p-3 rounded-xl border"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+                className="p-3"
+                style={resolveCardSurfaceCss(colors, tokens)}
               >
                 <div className="text-[0.6875rem] font-semibold" style={{ color: colors.muted }}>
                   {stat.label}
@@ -207,11 +244,19 @@ export const PsychometricAnalysisModal: React.FC<PsychometricAnalysisModalProps>
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setActiveSubTab('items')}
-                className="px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5"
+                className="px-3 py-1.5 min-h-[44px] text-xs font-bold flex items-center gap-1.5"
                 style={
                   activeSubTab === 'items'
-                    ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }
-                    : { backgroundColor: colors.surfaceVariant, color: colors.ink }
+                    ? {
+                        backgroundColor: colors.primaryButtonBg,
+                        color: colors.primaryButtonText,
+                        borderRadius: `${tokens.pillRadiusPx}px`,
+                      }
+                    : {
+                        backgroundColor: colors.surfaceVariant,
+                        color: colors.ink,
+                        borderRadius: `${tokens.pillRadiusPx}px`,
+                      }
                 }
               >
                 <BarChart3 className="w-3.5 h-3.5" />
@@ -219,11 +264,19 @@ export const PsychometricAnalysisModal: React.FC<PsychometricAnalysisModalProps>
               </button>
               <button
                 onClick={() => setActiveSubTab('candidates')}
-                className="px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5"
+                className="px-3 py-1.5 min-h-[44px] text-xs font-bold flex items-center gap-1.5"
                 style={
                   activeSubTab === 'candidates'
-                    ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }
-                    : { backgroundColor: colors.surfaceVariant, color: colors.ink }
+                    ? {
+                        backgroundColor: colors.primaryButtonBg,
+                        color: colors.primaryButtonText,
+                        borderRadius: `${tokens.pillRadiusPx}px`,
+                      }
+                    : {
+                        backgroundColor: colors.surfaceVariant,
+                        color: colors.ink,
+                        borderRadius: `${tokens.pillRadiusPx}px`,
+                      }
                 }
               >
                 <Users className="w-3.5 h-3.5" />
@@ -232,7 +285,7 @@ export const PsychometricAnalysisModal: React.FC<PsychometricAnalysisModalProps>
             </div>
 
             {activeSubTab === 'items' && (
-              <label className="flex items-center gap-1.5 text-xs font-semibold cursor-pointer">
+              <label className="flex items-center gap-1.5 text-xs font-semibold cursor-pointer min-h-[44px]">
                 <input
                   type="checkbox"
                   checked={flaggedOnly}
@@ -245,7 +298,7 @@ export const PsychometricAnalysisModal: React.FC<PsychometricAnalysisModalProps>
 
           {/* Tab 1: Item Matrix */}
           {activeSubTab === 'items' && (
-            <div className="overflow-x-auto border rounded-xl" style={{ borderColor: colors.border }}>
+            <div className="overflow-x-auto" style={resolveCardSurfaceCss(colors, tokens)}>
               <table className="w-full text-xs text-left border-collapse">
                 <thead>
                   <tr style={{ backgroundColor: colors.surfaceVariant, color: colors.inkBold }}>
@@ -338,7 +391,7 @@ export const PsychometricAnalysisModal: React.FC<PsychometricAnalysisModalProps>
 
           {/* Tab 2: Ranked Candidates */}
           {activeSubTab === 'candidates' && (
-            <div className="overflow-x-auto border rounded-xl" style={{ borderColor: colors.border }}>
+            <div className="overflow-x-auto" style={resolveCardSurfaceCss(colors, tokens)}>
               <table className="w-full text-xs text-left border-collapse">
                 <thead>
                   <tr style={{ backgroundColor: colors.surfaceVariant, color: colors.inkBold }}>

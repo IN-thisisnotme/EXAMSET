@@ -69,10 +69,13 @@ internal fun AssignFolderTreeDialog(
     onDismiss: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val flattenedFolders = remember(folders) { flattenFolderHierarchy(folders) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(tokens.dialogRadius),
+        containerColor = tokens.cardContainerColor(colors),
         title = {
             Text(
                 text = if (targetPaper != null) "Move to Folder" else "Move $batchCount Sets to Folder",
@@ -102,8 +105,9 @@ internal fun AssignFolderTreeDialog(
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = tokens.minTouchTarget)
                                 .clickable { onAssign(null, "General") },
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             color = if (targetPaper != null && targetPaper.folderId == null) colors.surfaceVariant else Color.Transparent
                         ) {
                             Row(
@@ -134,7 +138,9 @@ internal fun AssignFolderTreeDialog(
                 Spacer(modifier = Modifier.height(10.dp))
                 TextButton(
                     onClick = { onCreateNewFolder(null) },
-                    modifier = Modifier.align(Alignment.Start)
+                    modifier = Modifier
+                        .align(Alignment.Start)
+                        .heightIn(min = tokens.minTouchTarget)
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp))
                     Spacer(modifier = Modifier.width(4.dp))
@@ -144,7 +150,10 @@ internal fun AssignFolderTreeDialog(
         },
         confirmButton = {},
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = tokens.minTouchTarget)
+            ) {
                 Text("Close")
             }
         }
@@ -163,6 +172,7 @@ internal fun ReparentFolderDialog(
     onDismiss: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     var selectedParentId by remember { mutableStateOf<String?>(folderToReparent.parentId) }
 
     // Exclude folder itself and all of its descendants from destinations
@@ -176,6 +186,8 @@ internal fun ReparentFolderDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(tokens.dialogRadius),
+        containerColor = tokens.cardContainerColor(colors),
         title = {
             Text(
                 text = "Move Folder",
@@ -208,10 +220,11 @@ internal fun ReparentFolderDialog(
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = tokens.minTouchTarget)
                                 .clickable { selectedParentId = null },
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             color = if (isSelected) colors.navyBanner.copy(alpha = 0.12f) else colors.surfaceVariant.copy(alpha = 0.4f),
-                            border = if (isSelected) BorderStroke(1.5.dp, colors.navyBanner) else BorderStroke(0.5.dp, colors.border)
+                            border = if (isSelected) BorderStroke(1.5.dp, colors.navyBanner) else BorderStroke(tokens.cardBorderWidth, colors.border)
                         ) {
                             Row(
                                 modifier = Modifier
@@ -264,10 +277,11 @@ internal fun ReparentFolderDialog(
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .heightIn(min = tokens.minTouchTarget)
                                     .clickable { selectedParentId = node.folder.id },
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (isSelected) colors.navyBanner.copy(alpha = 0.12f) else colors.surface,
-                                border = if (isSelected) BorderStroke(1.5.dp, colors.navyBanner) else BorderStroke(0.5.dp, colors.border.copy(alpha = 0.6f))
+                                shape = RoundedCornerShape(tokens.controlRadius),
+                                color = if (isSelected) colors.navyBanner.copy(alpha = 0.12f) else tokens.cardContainerColor(colors),
+                                border = if (isSelected) BorderStroke(1.5.dp, colors.navyBanner) else tokens.cardBorderStroke(colors)
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -338,16 +352,21 @@ internal fun ReparentFolderDialog(
         confirmButton = {
             Button(
                 onClick = { onReparent(selectedParentId) },
+                shape = RoundedCornerShape(tokens.controlRadius),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.navyBanner,
                     contentColor = colors.navyBannerText
-                )
+                ),
+                modifier = Modifier.heightIn(min = tokens.minTouchTarget)
             ) {
                 Text("Move Here", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = tokens.minTouchTarget)
+            ) {
                 Text("Cancel")
             }
         }
@@ -366,12 +385,15 @@ internal fun DuplicateFolderDialog(
     onDismiss: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     var newName by remember { mutableStateOf("${folder.name} (Copy)") }
     var includePapers by remember { mutableStateOf(true) }
     var includeSubfolders by remember { mutableStateOf(true) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(tokens.dialogRadius),
+        containerColor = tokens.cardContainerColor(colors),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
@@ -458,16 +480,21 @@ internal fun DuplicateFolderDialog(
                     }
                 },
                 enabled = newName.isNotBlank(),
+                shape = RoundedCornerShape(tokens.controlRadius),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.navyBanner,
                     contentColor = colors.navyBannerText
-                )
+                ),
+                modifier = Modifier.heightIn(min = tokens.minTouchTarget)
             ) {
                 Text("Duplicate", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = tokens.minTouchTarget)
+            ) {
                 Text("Cancel")
             }
         }
@@ -488,6 +515,7 @@ internal fun FolderQuickJumpDialog(
     onDismiss: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     var searchQuery by remember { mutableStateOf("") }
     val allNodes = remember(folders) { flattenFolderHierarchy(folders) }
 
@@ -504,6 +532,8 @@ internal fun FolderQuickJumpDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(tokens.dialogRadius),
+        containerColor = tokens.cardContainerColor(colors),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
@@ -557,13 +587,14 @@ internal fun FolderQuickJumpDialog(
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .heightIn(min = tokens.minTouchTarget)
                                     .clickable {
                                         onSelectFolder("all")
                                         onDismiss()
                                     },
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (isSelected) colors.navyBanner.copy(alpha = 0.12f) else colors.surface,
-                                border = if (isSelected) BorderStroke(1.2.dp, colors.navyBanner) else BorderStroke(0.5.dp, colors.border.copy(alpha = 0.6f))
+                                shape = RoundedCornerShape(tokens.controlRadius),
+                                color = if (isSelected) colors.navyBanner.copy(alpha = 0.12f) else tokens.cardContainerColor(colors),
+                                border = if (isSelected) BorderStroke(1.2.dp, colors.navyBanner) else tokens.cardBorderStroke(colors)
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -613,13 +644,14 @@ internal fun FolderQuickJumpDialog(
                             Surface(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .heightIn(min = tokens.minTouchTarget)
                                     .clickable {
                                         onSelectFolder(node.folder.id)
                                         onDismiss()
                                     },
-                                shape = RoundedCornerShape(8.dp),
-                                color = if (isSelected) colors.navyBanner.copy(alpha = 0.12f) else colors.surface,
-                                border = if (isSelected) BorderStroke(1.2.dp, colors.navyBanner) else BorderStroke(0.5.dp, colors.border.copy(alpha = 0.6f))
+                                shape = RoundedCornerShape(tokens.controlRadius),
+                                color = if (isSelected) colors.navyBanner.copy(alpha = 0.12f) else tokens.cardContainerColor(colors),
+                                border = if (isSelected) BorderStroke(1.2.dp, colors.navyBanner) else tokens.cardBorderStroke(colors)
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -694,7 +726,10 @@ internal fun FolderQuickJumpDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = tokens.minTouchTarget)
+            ) {
                 Text("Close")
             }
         }
@@ -710,6 +745,7 @@ internal fun FolderTreeItem(
     onAddSub: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val col = parseHexColorSafe(folder.color)
     val indent = (depth * 18).dp
 
@@ -717,12 +753,13 @@ internal fun FolderTreeItem(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = indent)
+            .heightIn(min = tokens.minTouchTarget)
             .clickable { onSelect() },
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(tokens.controlRadius),
         color = if (isSelected) col.copy(alpha = 0.15f) else Color.Transparent
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 7.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (depth > 0) {
@@ -746,9 +783,9 @@ internal fun FolderTreeItem(
 
             IconButton(
                 onClick = onAddSub,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(tokens.minTouchTarget)
             ) {
-                Icon(Icons.Default.Add, contentDescription = "Add subfolder", tint = colors.inkMuted, modifier = Modifier.size(14.dp))
+                Icon(Icons.Default.Add, contentDescription = "Add subfolder", tint = colors.inkMuted, modifier = Modifier.size(16.dp))
             }
         }
     }

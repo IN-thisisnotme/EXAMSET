@@ -143,6 +143,7 @@ fun VocabularyImportDialog(
     ) -> Unit)? = null
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val context = LocalContext.current
     val isHubImport = targetDeck == null
 
@@ -396,7 +397,10 @@ fun VocabularyImportDialog(
                                 .padding(horizontal = 8.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            IconButton(onClick = onDismiss) {
+                            IconButton(
+                                onClick = onDismiss,
+                                modifier = Modifier.size(tokens.minTouchTarget)
+                            ) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Close", tint = colors.inkBold)
                             }
                             Column(modifier = Modifier.weight(1f)) {
@@ -428,7 +432,7 @@ fun VocabularyImportDialog(
                             .weight(1f)
                             .verticalScroll(rememberScrollState())
                             .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(tokens.spacingMd)
                     ) {
                         // Mode toggle (horizontally scrollable so large system font never truncates)
                         val modeOptions = if (isHubImport) {
@@ -452,11 +456,11 @@ fun VocabularyImportDialog(
                                 val selected = inputMode == idx
                                 Surface(
                                     onClick = { inputMode = idx; parseError = null },
-                                    shape = RoundedCornerShape(9.dp),
+                                    shape = RoundedCornerShape(tokens.controlRadius),
                                     color = if (selected) colors.tealLight else colors.surface,
                                     border = BorderStroke(if (selected) 1.2.dp else 0.8.dp, if (selected) colors.teal else colors.border),
                                     modifier = Modifier
-                                        .heightIn(min = 44.dp)
+                                        .heightIn(min = tokens.minTouchTarget)
                                         .testTag("vocab_import_mode_$idx")
                                 ) {
                                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
@@ -475,9 +479,10 @@ fun VocabularyImportDialog(
                         // Paste Input FIRST when importing via Paste (Smart Auto-Route or Single Set)
                         if (!isManualSingleWord) {
                             Card(
-                                shape = RoundedCornerShape(14.dp),
-                                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                                border = BorderStroke(0.8.dp, colors.border)
+                                shape = RoundedCornerShape(tokens.cardRadius),
+                                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                                border = tokens.cardBorderStroke(colors),
+                                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
                             ) {
                                 Column(
                                     modifier = Modifier.padding(14.dp),
@@ -629,9 +634,10 @@ fun VocabularyImportDialog(
                             }
                         } else {
                             Card(
-                                shape = RoundedCornerShape(14.dp),
-                                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                                border = BorderStroke(0.8.dp, colors.border)
+                                shape = RoundedCornerShape(tokens.cardRadius),
+                                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                                border = tokens.cardBorderStroke(colors),
+                                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
                             ) {
                                 Column(
                                     modifier = Modifier.padding(14.dp),
@@ -731,9 +737,10 @@ fun VocabularyImportDialog(
                         // Folder & Level Placement (shown in Add Single Word mode when creating/routing directly into a Level Folder)
                         if (isHubImport && !isSmartRouteMode) {
                             Card(
-                                shape = RoundedCornerShape(14.dp),
-                                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                                border = BorderStroke(0.8.dp, colors.border)
+                                shape = RoundedCornerShape(tokens.cardRadius),
+                                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                                border = tokens.cardBorderStroke(colors),
+                                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
                             ) {
                                 Column(
                                     modifier = Modifier.padding(14.dp),
@@ -1076,6 +1083,7 @@ private fun SmartVocabularyRoutingStep(
     onConfirmRoute: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = colors.teal,
         unfocusedBorderColor = colors.border,
@@ -1101,7 +1109,10 @@ private fun SmartVocabularyRoutingStep(
                         .padding(horizontal = 8.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.size(tokens.minTouchTarget)
+                    ) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = colors.inkBold)
                     }
                     Column(modifier = Modifier.weight(1f)) {
@@ -1221,9 +1232,10 @@ private fun SmartVocabularyRoutingStep(
                     }
 
                     Card(
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = colors.surface),
-                        border = BorderStroke(0.9.dp, colors.border)
+                        shape = RoundedCornerShape(tokens.cardRadius),
+                        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                        border = tokens.cardBorderStroke(colors),
+                        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
                     ) {
                         Column(
                             modifier = Modifier.padding(14.dp),
@@ -1522,6 +1534,7 @@ fun VocabularyDuplicateMergeReviewHub(
     onApplyDecisions: (Map<String, VocabularyMergeDecision>) -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val decisions = remember(analysis) {
         mutableStateMapOf<String, VocabularyMergeDecision>().apply {
             analysis.duplicateItems.forEach { dup ->
@@ -1561,7 +1574,10 @@ fun VocabularyDuplicateMergeReviewHub(
                         .padding(horizontal = 8.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = onBack) {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.size(tokens.minTouchTarget)
+                    ) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = colors.inkBold)
                     }
                     Column(modifier = Modifier.weight(1f)) {
@@ -1591,9 +1607,10 @@ fun VocabularyDuplicateMergeReviewHub(
                 // Summary & Bulk Actions
                 item(key = "dup_summary") {
                     Card(
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(containerColor = colors.surface),
-                        border = BorderStroke(0.9.dp, colors.amber.copy(alpha = 0.45f))
+                        shape = RoundedCornerShape(tokens.cardRadius),
+                        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                        border = tokens.cardBorderStroke(colors, highlighted = true, highlightColor = colors.amber.copy(alpha = 0.45f)),
+                        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
                     ) {
                         Column(
                             modifier = Modifier.padding(14.dp),
@@ -1727,10 +1744,12 @@ private fun DuplicateWordDiffCard(
     colors: ExamColorPalette,
     onDecisionChange: (VocabularyMergeDecision) -> Unit
 ) {
+    val tokens = ExamTheme.tokens
     Card(
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(0.9.dp, colors.border)
+        shape = RoundedCornerShape(tokens.cardRadius),
+        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+        border = tokens.cardBorderStroke(colors),
+        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -1924,6 +1943,7 @@ fun VocabularyAuditHubDialog(
     onApplyAuditFixes: (List<VocabularyAuditFinding>) -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val context = LocalContext.current
 
     var activeTab by remember { mutableIntStateOf(0) } // 0 = Audit Prompt, 1 = Review & Apply Findings
@@ -1964,7 +1984,10 @@ fun VocabularyAuditHubDialog(
                             .padding(horizontal = 8.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconButton(onClick = onDismiss) {
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.size(tokens.minTouchTarget)
+                        ) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Close Audit Hub", tint = colors.inkBold)
                         }
                         Column(modifier = Modifier.weight(1f)) {
@@ -1992,12 +2015,12 @@ fun VocabularyAuditHubDialog(
                         val selected = activeTab == idx
                         Surface(
                             onClick = { activeTab = idx },
-                            shape = RoundedCornerShape(9.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             color = if (selected) colors.tealLight else colors.surface,
                             border = BorderStroke(if (selected) 1.2.dp else 0.8.dp, if (selected) colors.teal else colors.border),
                             modifier = Modifier
                                 .widthIn(min = 160.dp)
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = tokens.minTouchTarget)
                         ) {
                             Box(
                                 contentAlignment = Alignment.Center,
@@ -2024,12 +2047,13 @@ fun VocabularyAuditHubDialog(
                             .verticalScroll(rememberScrollState())
                             .navigationBarsPadding()
                             .padding(horizontal = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(tokens.spacingMd)
                     ) {
                         Card(
-                            shape = RoundedCornerShape(14.dp),
-                            colors = CardDefaults.cardColors(containerColor = colors.surface),
-                            border = BorderStroke(0.8.dp, colors.border)
+                            shape = RoundedCornerShape(tokens.cardRadius),
+                            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                            border = tokens.cardBorderStroke(colors),
+                            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
                         ) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2097,9 +2121,10 @@ fun VocabularyAuditHubDialog(
                     ) {
                         item(key = "audit_input") {
                             Card(
-                                shape = RoundedCornerShape(14.dp),
-                                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                                border = BorderStroke(0.8.dp, colors.border)
+                                shape = RoundedCornerShape(tokens.cardRadius),
+                                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                                border = tokens.cardBorderStroke(colors),
+                                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
                             ) {
                                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Row(
@@ -2265,14 +2290,16 @@ private fun AuditFindingCard(
     colors: ExamColorPalette,
     onToggleCheck: (Boolean) -> Unit
 ) {
+    val tokens = ExamTheme.tokens
     val isVerified = finding.status == VocabularyAuditStatus.VERIFIED
     val badgeBg = if (isVerified) colors.greenLight else colors.amberLight
     val badgeFg = if (isVerified) colors.green else colors.amber
 
     Card(
-        shape = RoundedCornerShape(13.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(0.8.dp, if (isVerified) colors.green.copy(alpha = 0.35f) else colors.amber.copy(alpha = 0.45f))
+        shape = RoundedCornerShape(tokens.cardRadius),
+        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+        border = tokens.cardBorderStroke(colors, highlighted = true, highlightColor = if (isVerified) colors.green.copy(alpha = 0.4f) else colors.amber.copy(alpha = 0.5f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(

@@ -9,6 +9,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { useTheme } from '../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../theme/colors';
 import {
   FlashcardSrsState,
   SrsRating,
@@ -42,7 +43,7 @@ export const VocabularyRecallView: React.FC<VocabularyRecallViewProps> = ({
   onToggleBookmark,
   onResetSrs,
 }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const [direction, setDirection] = useState<VocabularyRecallDirection>('WORD_TO_MEANING');
   const [cramAll, setCramAll] = useState<boolean>(false);
   const [shuffleSeed, setShuffleSeed] = useState<number>(0);
@@ -138,8 +139,11 @@ export const VocabularyRecallView: React.FC<VocabularyRecallViewProps> = ({
   if (items.length === 0) {
     return (
       <div
-        className="p-8 rounded-xl border text-center space-y-2"
-        style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+        className="p-8 border text-center space-y-2"
+        style={{
+          ...resolveCardSurfaceCss(colors, tokens),
+          backgroundColor: colors.surfaceVariant,
+        }}
       >
         <p className="text-sm font-bold" style={{ color: colors.inkBold }}>
           No vocabulary entries available in this queue.
@@ -149,35 +153,52 @@ export const VocabularyRecallView: React.FC<VocabularyRecallViewProps> = ({
   }
 
   return (
-    <div className="space-y-4">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: `${tokens.spacingMdPx}px` }}>
       {/* Stats & Direction Bar */}
       <div
-        className="p-4 rounded-xl border flex flex-col md:flex-row md:items-center justify-between gap-3"
-        style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+        className="border flex flex-col md:flex-row md:items-center justify-between gap-3"
+        style={{
+          ...resolveCardSurfaceCss(colors, tokens, { includePadding: true }),
+          backgroundColor: colors.surfaceVariant,
+        }}
       >
-        <div className="es-scroll-row min-w-0 max-w-full gap-2 text-xs">
+        <div className="es-scroll-row min-w-0 max-w-full gap-2 text-xs items-center">
           <span className="font-black" style={{ color: colors.inkBold }}>
             {title}
           </span>
-          <span className="px-2 py-0.5 rounded font-bold" style={{ backgroundColor: colors.redLight, color: colors.red }}>
+          <span
+            className="px-2 py-0.5 font-bold"
+            style={{ backgroundColor: colors.redLight, color: colors.red, borderRadius: `${tokens.pillRadiusPx}px` }}
+          >
             Due: {deckStats.dueCount}
           </span>
-          <span className="px-2 py-0.5 rounded font-bold" style={{ backgroundColor: colors.blueLight, color: colors.inkBold }}>
+          <span
+            className="px-2 py-0.5 font-bold"
+            style={{ backgroundColor: colors.blueLight, color: colors.inkBold, borderRadius: `${tokens.pillRadiusPx}px` }}
+          >
             New: {deckStats.newCount}
           </span>
-          <span className="px-2 py-0.5 rounded font-bold" style={{ backgroundColor: colors.greenLight, color: colors.greenDark }}>
+          <span
+            className="px-2 py-0.5 font-bold"
+            style={{ backgroundColor: colors.greenLight, color: colors.greenDark, borderRadius: `${tokens.pillRadiusPx}px` }}
+          >
             Mastered: {deckStats.masteredCount}/{deckStats.totalCount}
           </span>
         </div>
 
-        <div className="es-scroll-row min-w-0 max-w-full gap-1.5 text-xs">
+        <div className="es-scroll-row min-w-0 max-w-full gap-1.5 text-xs items-center">
           <button
             type="button"
             onClick={() =>
               setDirection((d) => (d === 'WORD_TO_MEANING' ? 'MEANING_TO_WORD' : 'WORD_TO_MEANING'))
             }
-            className="px-2.5 py-1.5 rounded-lg border font-bold min-h-[36px] focus-visible:outline-none focus-visible:ring-2"
-            style={{ backgroundColor: colors.tealLight, color: colors.tealDark, borderColor: colors.teal }}
+            className="px-3 py-1.5 border font-bold min-h-[44px] focus-visible:outline-none focus-visible:ring-2"
+            style={{
+              backgroundColor: colors.tealLight,
+              color: colors.tealDark,
+              borderColor: colors.teal,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             {direction === 'WORD_TO_MEANING' ? 'Word → Meaning' : 'Meaning → Word'}
           </button>
@@ -185,12 +206,13 @@ export const VocabularyRecallView: React.FC<VocabularyRecallViewProps> = ({
           <button
             type="button"
             onClick={() => setCramAll((v) => !v)}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold min-h-[36px] focus-visible:outline-none focus-visible:ring-2"
-            style={
-              cramAll
+            className="flex items-center gap-1 px-3 py-1.5 border font-bold min-h-[44px] focus-visible:outline-none focus-visible:ring-2"
+            style={{
+              borderRadius: `${tokens.controlRadiusPx}px`,
+              ...(cramAll
                 ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText, borderColor: colors.primaryButtonBg }
-                : { backgroundColor: colors.surface, color: colors.ink, borderColor: colors.border }
-            }
+                : { backgroundColor: colors.surface, color: colors.ink, borderColor: colors.border }),
+            }}
           >
             <Flame className="w-3.5 h-3.5" />
             {cramAll ? 'Cramming All' : 'Due & New'}
@@ -199,8 +221,13 @@ export const VocabularyRecallView: React.FC<VocabularyRecallViewProps> = ({
           <button
             type="button"
             onClick={() => setShuffleSeed((s) => (s === 0 ? Date.now() : s + 1))}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold min-h-[36px] focus-visible:outline-none focus-visible:ring-2"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
+            className="flex items-center gap-1 px-3 py-1.5 border font-bold min-h-[44px] focus-visible:outline-none focus-visible:ring-2"
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              color: colors.ink,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             <Shuffle className="w-3.5 h-3.5" />
             Shuffle
@@ -215,16 +242,21 @@ export const VocabularyRecallView: React.FC<VocabularyRecallViewProps> = ({
                     onResetSrs(Array.from(new Set(items.map((i) => i.deckId))));
                     setConfirmReset(false);
                   }}
-                  className="px-2.5 py-1.5 rounded-lg font-bold text-white min-h-[36px] focus-visible:outline-none focus-visible:ring-2"
-                  style={{ backgroundColor: colors.red }}
+                  className="px-3 py-1.5 font-bold text-white min-h-[44px] focus-visible:outline-none focus-visible:ring-2"
+                  style={{ backgroundColor: colors.red, borderRadius: `${tokens.controlRadiusPx}px` }}
                 >
                   Confirm Reset
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmReset(false)}
-                  className="px-2 py-1.5 rounded-lg border min-h-[36px] focus-visible:outline-none focus-visible:ring-2"
-                  style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.muted }}
+                  className="px-3 py-1.5 border min-h-[44px] focus-visible:outline-none focus-visible:ring-2"
+                  style={{
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                    color: colors.muted,
+                    borderRadius: `${tokens.controlRadiusPx}px`,
+                  }}
                 >
                   Cancel
                 </button>
@@ -233,8 +265,13 @@ export const VocabularyRecallView: React.FC<VocabularyRecallViewProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmReset(true)}
-                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold min-h-[36px] focus-visible:outline-none focus-visible:ring-2"
-                style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.red }}
+                className="flex items-center gap-1 px-3 py-1.5 border font-bold min-h-[44px] focus-visible:outline-none focus-visible:ring-2"
+                style={{
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                  color: colors.red,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 Reset SRS
@@ -247,8 +284,11 @@ export const VocabularyRecallView: React.FC<VocabularyRecallViewProps> = ({
       {/* Active Card Stage */}
       {!activeItem ? (
         <div
-          className="rounded-2xl border p-8 text-center space-y-4"
-          style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+          className="border p-8 text-center space-y-4"
+          style={{
+            ...resolveCardSurfaceCss(colors, tokens),
+            backgroundColor: colors.surfaceVariant,
+          }}
         >
           <CheckCircle2 className="w-12 h-12 mx-auto" style={{ color: colors.green }} />
           <div>
@@ -263,16 +303,25 @@ export const VocabularyRecallView: React.FC<VocabularyRecallViewProps> = ({
             <button
               type="button"
               onClick={() => setCramAll(true)}
-              className="px-4 py-2 rounded-lg text-xs font-bold"
-              style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+              className="px-4 py-2 min-h-[44px] text-xs font-bold"
+              style={{
+                backgroundColor: colors.primaryButtonBg,
+                color: colors.primaryButtonText,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               Practice All Words
             </button>
             <button
               type="button"
               onClick={() => rebuildQueue(cramAll, shuffleSeed)}
-              className="px-4 py-2 rounded-lg border text-xs font-bold"
-              style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
+              className="px-4 py-2 min-h-[44px] border text-xs font-bold"
+              style={{
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                color: colors.ink,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               Reload Queue
             </button>
@@ -280,8 +329,8 @@ export const VocabularyRecallView: React.FC<VocabularyRecallViewProps> = ({
         </div>
       ) : (
         <div
-          className="rounded-2xl border p-5 sm:p-7 space-y-5 shadow-sm"
-          style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+          className="border p-5 sm:p-7 space-y-5"
+          style={resolveCardSurfaceCss(colors, tokens)}
         >
           <div className="flex items-center justify-between text-xs" style={{ color: colors.muted }}>
             <span className="font-bold">
@@ -298,8 +347,13 @@ export const VocabularyRecallView: React.FC<VocabularyRecallViewProps> = ({
                     ),
                   })
                 }
-                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold min-h-[36px] focus-visible:outline-none focus-visible:ring-2"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.tealDark }}
+                className="flex items-center gap-1 px-3 py-1.5 border font-bold min-h-[44px] focus-visible:outline-none focus-visible:ring-2"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.border,
+                  color: colors.tealDark,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 <Volume2 className="w-3.5 h-3.5" />
                 Speak
@@ -307,8 +361,12 @@ export const VocabularyRecallView: React.FC<VocabularyRecallViewProps> = ({
               <button
                 type="button"
                 onClick={() => onToggleBookmark(activeItem.deckId, activeItem.entry.id)}
-                className="p-1.5 rounded-lg border min-w-[40px] min-h-[40px] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+                className="p-1.5 border min-w-[44px] min-h-[44px] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.border,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
                 title="Star Word"
                 aria-label="Star Word"
               >
@@ -325,20 +383,34 @@ export const VocabularyRecallView: React.FC<VocabularyRecallViewProps> = ({
 
           {/* Front Prompt */}
           <div
-            className="min-h-[140px] flex flex-col items-center justify-center p-5 rounded-xl border text-center space-y-2"
-            style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.borderLight }}
+            className="min-h-[140px] flex flex-col items-center justify-center p-5 border text-center space-y-2"
+            style={{
+              backgroundColor: colors.surfaceVariant,
+              borderColor: colors.borderLight,
+              borderRadius: `${tokens.cardRadiusPx}px`,
+            }}
           >
             <div className="flex items-center gap-1.5 text-[0.625rem] font-bold">
               <span
-                className="px-2 py-0.5 rounded border"
-                style={{ backgroundColor: colors.tealLight, color: colors.tealDark, borderColor: colors.teal }}
+                className="px-2 py-0.5 border"
+                style={{
+                  backgroundColor: colors.tealLight,
+                  color: colors.tealDark,
+                  borderColor: colors.teal,
+                  borderRadius: `${tokens.pillRadiusPx}px`,
+                }}
               >
                 {activeItem.entry.customLevelLabel || activeItem.entry.levelCode}
               </span>
               {activeItem.entry.partOfSpeech && (
                 <span
-                  className="px-2 py-0.5 rounded border"
-                  style={{ backgroundColor: colors.surface, color: colors.ink, borderColor: colors.border }}
+                  className="px-2 py-0.5 border"
+                  style={{
+                    backgroundColor: colors.surface,
+                    color: colors.ink,
+                    borderColor: colors.border,
+                    borderRadius: `${tokens.pillRadiusPx}px`,
+                  }}
                 >
                   {activeItem.entry.partOfSpeech}
                 </span>
@@ -357,7 +429,10 @@ export const VocabularyRecallView: React.FC<VocabularyRecallViewProps> = ({
                 )}
               </>
             ) : (
-              <div className="text-base sm:text-lg font-bold max-w-xl" style={{ color: colors.inkBold }}>
+              <div
+                className={`text-base sm:text-lg font-bold max-w-xl ${tokens.distractionFreeReading ? 'leading-[1.7]' : 'leading-relaxed'}`}
+                style={{ color: colors.inkBold }}
+              >
                 {activeItem.entry.meaning}
               </div>
             )}
@@ -369,8 +444,12 @@ export const VocabularyRecallView: React.FC<VocabularyRecallViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsFlipped(true)}
-                className="flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-black shadow"
-                style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+                className="flex items-center gap-2 px-6 py-3 min-h-[48px] text-sm font-black shadow focus-visible:outline-none focus-visible:ring-2"
+                style={{
+                  backgroundColor: colors.primaryButtonBg,
+                  color: colors.primaryButtonText,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 <Eye className="w-4 h-4" />
                 Reveal Definition &amp; Usage (Space)
@@ -379,8 +458,12 @@ export const VocabularyRecallView: React.FC<VocabularyRecallViewProps> = ({
           ) : (
             <div className="space-y-4">
               <div
-                className="p-4 rounded-xl border space-y-2.5 text-xs"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.teal }}
+                className={`p-4 border space-y-2.5 text-xs ${tokens.distractionFreeReading ? 'leading-[1.7]' : 'leading-relaxed'}`}
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.teal,
+                  borderRadius: `${tokens.cardRadiusPx}px`,
+                }}
               >
                 {direction === 'MEANING_TO_WORD' && (
                   <div className="text-lg font-black" style={{ color: colors.tealDark }}>
@@ -435,8 +518,13 @@ export const VocabularyRecallView: React.FC<VocabularyRecallViewProps> = ({
 
                 {activeItem.entry.usageNote && (
                   <div
-                    className="p-2.5 rounded-lg border"
-                    style={{ backgroundColor: colors.amberLight, borderColor: colors.amber, color: colors.inkBold }}
+                    className="p-2.5 border"
+                    style={{
+                      backgroundColor: colors.amberLight,
+                      borderColor: colors.amber,
+                      color: colors.inkBold,
+                      borderRadius: `${tokens.controlRadiusPx}px`,
+                    }}
                   >
                     <strong>Usage Note:</strong> {activeItem.entry.usageNote}
                   </div>
@@ -457,8 +545,13 @@ export const VocabularyRecallView: React.FC<VocabularyRecallViewProps> = ({
                     key={b.r}
                     type="button"
                     onClick={() => handleRate(b.r)}
-                    className="p-3 rounded-xl border text-center min-h-[48px] focus-visible:outline-none focus-visible:ring-2"
-                    style={{ backgroundColor: b.bg, borderColor: b.bd, color: b.fg }}
+                    className="p-3 border text-center min-h-[48px] focus-visible:outline-none focus-visible:ring-2"
+                    style={{
+                      backgroundColor: b.bg,
+                      borderColor: b.bd,
+                      color: b.fg,
+                      borderRadius: `${tokens.controlRadiusPx}px`,
+                    }}
                   >
                     <div className="text-xs font-black">{b.lbl}</div>
                     <div className="text-[0.6875rem] font-bold opacity-85 mt-0.5">

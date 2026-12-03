@@ -12,6 +12,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useTheme } from '../../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../../theme/colors';
 import {
   BRAIN_LAB_ACTIVITIES,
   BRAIN_LAB_PILLARS,
@@ -54,7 +55,7 @@ export const BrainLabTab: React.FC<BrainLabTabProps> = ({
   onRecordStudySeconds,
   onNotify,
 }) => {
-  const { colors, scalePx } = useTheme();
+  const { colors, tokens, scalePx } = useTheme();
   const [selectedPillar, setSelectedPillar] = useState<BrainLabPillar | 'ALL'>('ALL');
   const [activeActivityId, setActiveActivityId] = useState<BrainLabActivityId | null>(null);
 
@@ -155,15 +156,21 @@ export const BrainLabTab: React.FC<BrainLabTabProps> = ({
     return (
       <div className="space-y-5">
         <div
-          className="p-4 rounded-2xl border es-scroll-row min-w-0 max-w-full justify-between gap-3"
-          style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+          className="es-scroll-row min-w-0 max-w-full justify-between gap-3"
+          style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
         >
           <div className="flex items-center gap-3 flex-shrink-0">
             <button
               type="button"
               onClick={() => setActiveActivityId(null)}
-              className="p-2 rounded-xl border"
-              style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
+              className="min-w-[44px] min-h-[44px] p-2 border flex items-center justify-center focus-visible:outline-none focus-visible:ring-2"
+              style={{
+                backgroundColor: colors.surfaceVariant,
+                borderColor: colors.border,
+                color: colors.inkBold,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+                transitionDuration: `${tokens.motionMs(160)}ms`,
+              }}
               aria-label="Back to Brain Lab Hub"
             >
               <ArrowLeft className="w-4 h-4" />
@@ -181,8 +188,12 @@ export const BrainLabTab: React.FC<BrainLabTabProps> = ({
           <div className="flex items-center gap-2 flex-shrink-0">
             {budgetActive && (
               <span
-                className="px-3 py-1 rounded-full text-xs font-black tabular-nums"
-                style={{ backgroundColor: colors.amberLight, color: colors.amber }}
+                className="px-3 py-1 text-xs font-black tabular-nums"
+                style={{
+                  backgroundColor: colors.amberLight,
+                  color: colors.amber,
+                  borderRadius: `${tokens.pillRadiusPx}px`,
+                }}
               >
                 Budget: {formatMmSs(budgetSecondsLeft)}
               </span>
@@ -192,23 +203,23 @@ export const BrainLabTab: React.FC<BrainLabTabProps> = ({
               onClick={() =>
                 onSaveSettings({ ...settings, audioEnabled: !settings.audioEnabled })
               }
-              className="p-2 rounded-xl border"
+              className="min-w-[44px] min-h-[44px] p-2 border flex items-center justify-center focus-visible:outline-none focus-visible:ring-2"
               style={{
-                backgroundColor: colors.surface,
+                backgroundColor: colors.surfaceVariant,
                 borderColor: colors.border,
                 color: settings.audioEnabled ? colors.teal : colors.muted,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+                transitionDuration: `${tokens.motionMs(160)}ms`,
               }}
               title="Toggle subtle drill chimes"
+              aria-label="Toggle subtle drill chimes"
             >
               {settings.audioEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
             </button>
           </div>
         </div>
 
-        <div
-          className="p-4 sm:p-6 rounded-2xl border"
-          style={{ backgroundColor: colors.surface, borderColor: colors.border }}
-        >
+        <div style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}>
           {activeMeta.id === 'N_BACK' && (
             <NBackDrill stats={stats} settings={settings} onUpdateStats={handleUpdateStats} />
           )}
@@ -255,17 +266,22 @@ export const BrainLabTab: React.FC<BrainLabTabProps> = ({
     <div className="space-y-6">
       {/* Hub Banner */}
       <div
-        className="rounded-2xl border p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
-        style={{ background: colors.heroGradient, borderColor: colors.border, boxShadow: colors.cardShadow }}
+        className="border p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+        style={{
+          background: colors.heroGradient,
+          borderColor: colors.border,
+          boxShadow: colors.cardShadow,
+          borderRadius: `${tokens.cardRadiusPx}px`,
+        }}
       >
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <Brain className="w-5 h-5 flex-shrink-0" style={{ color: colors.teal }} />
-            <h2 className="font-black es-clamp-2" style={{ fontSize: scalePx(20), color: colors.inkBold }}>
+            <Brain className="w-5 h-5 flex-shrink-0" style={{ color: colors.navyBannerText }} />
+            <h2 className="font-black es-clamp-2" style={{ fontSize: scalePx(20), color: colors.navyBannerText }}>
               Brain &amp; Calm Lab
             </h2>
           </div>
-          <p className="text-xs mt-1 es-scroll-x" style={{ color: colors.muted }}>
+          <p className="text-xs mt-1 es-scroll-x opacity-90" style={{ color: colors.navyBannerText }}>
             12 offline exam-transfer cognitive drills &amp; calm reset exercises with deterministic verification
           </p>
         </div>
@@ -273,8 +289,13 @@ export const BrainLabTab: React.FC<BrainLabTabProps> = ({
         {/* Metrics + Sound + Break Budget Control */}
         <div className="es-scroll-row min-w-0 max-w-full gap-2">
           <div
-            className="px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.amber }}
+            className="min-h-[44px] px-3 py-1.5 border text-xs font-bold flex items-center gap-1.5"
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              color: colors.amber,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             <Flame className="w-3.5 h-3.5" />
             Reasoning Streak: {stats.bestReasoningStreak}
@@ -291,12 +312,14 @@ export const BrainLabTab: React.FC<BrainLabTabProps> = ({
                 onNotify(`Started ${settings.preferredBudgetMinutes}-minute Break Budget`);
               }
             }}
-            className="px-3 py-1.5 rounded-xl border text-xs font-black flex items-center gap-1.5"
-            style={
-              budgetActive
+            className="min-h-[44px] px-3 py-1.5 border text-xs font-black flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2"
+            style={{
+              borderRadius: `${tokens.controlRadiusPx}px`,
+              transitionDuration: `${tokens.motionMs(160)}ms`,
+              ...(budgetActive
                 ? { backgroundColor: colors.amberLight, borderColor: colors.amber, color: colors.amber }
-                : { backgroundColor: colors.teal, borderColor: colors.teal, color: colors.onAccentText }
-            }
+                : { backgroundColor: colors.teal, borderColor: colors.teal, color: colors.onAccentText }),
+            }}
           >
             <Clock className="w-3.5 h-3.5" />
             {budgetActive
@@ -309,8 +332,13 @@ export const BrainLabTab: React.FC<BrainLabTabProps> = ({
             onChange={(e) =>
               onSaveSettings({ ...settings, preferredBudgetMinutes: Number(e.target.value) })
             }
-            className="px-2 py-1.5 rounded-xl border text-xs font-bold"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
+            className="min-h-[44px] px-2.5 py-1.5 border text-xs font-bold focus-visible:outline-none focus-visible:ring-2"
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              color: colors.inkBold,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
             aria-label="Break Budget Minutes"
           >
             {[2, 3, 5, 7, 10].map((m) => (
@@ -323,13 +351,16 @@ export const BrainLabTab: React.FC<BrainLabTabProps> = ({
           <button
             type="button"
             onClick={() => onSaveSettings({ ...settings, audioEnabled: !settings.audioEnabled })}
-            className="p-2 rounded-xl border"
+            className="min-w-[44px] min-h-[44px] p-2 border flex items-center justify-center focus-visible:outline-none focus-visible:ring-2"
             style={{
               backgroundColor: colors.surface,
               borderColor: colors.border,
               color: settings.audioEnabled ? colors.teal : colors.muted,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+              transitionDuration: `${tokens.motionMs(160)}ms`,
             }}
             title="Toggle Drill Sound Chimes"
+            aria-label="Toggle Drill Sound Chimes"
           >
             {settings.audioEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
           </button>
@@ -342,12 +373,14 @@ export const BrainLabTab: React.FC<BrainLabTabProps> = ({
           <button
             type="button"
             onClick={() => setSelectedPillar('ALL')}
-            className="px-3 py-1.5 rounded-xl font-bold border"
-            style={
-              selectedPillar === 'ALL'
+            className="min-h-[44px] px-3 py-1.5 font-bold border focus-visible:outline-none focus-visible:ring-2"
+            style={{
+              borderRadius: `${tokens.pillRadiusPx}px`,
+              transitionDuration: `${tokens.motionMs(160)}ms`,
+              ...(selectedPillar === 'ALL'
                 ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText, borderColor: colors.primaryButtonBg }
-                : { backgroundColor: colors.surfaceVariant, color: colors.ink, borderColor: colors.border }
-            }
+                : { backgroundColor: colors.surfaceVariant, color: colors.ink, borderColor: colors.border }),
+            }}
           >
             All (12)
           </button>
@@ -358,12 +391,14 @@ export const BrainLabTab: React.FC<BrainLabTabProps> = ({
                 key={p.id}
                 type="button"
                 onClick={() => setSelectedPillar(p.id)}
-                className="px-3 py-1.5 rounded-xl font-bold border"
-                style={
-                  sel
+                className="min-h-[44px] px-3 py-1.5 font-bold border focus-visible:outline-none focus-visible:ring-2"
+                style={{
+                  borderRadius: `${tokens.pillRadiusPx}px`,
+                  transitionDuration: `${tokens.motionMs(160)}ms`,
+                  ...(sel
                     ? { backgroundColor: colors.tealLight, color: colors.tealDark, borderColor: colors.teal }
-                    : { backgroundColor: colors.surfaceVariant, color: colors.ink, borderColor: colors.border }
-                }
+                    : { backgroundColor: colors.surfaceVariant, color: colors.ink, borderColor: colors.border }),
+                }}
               >
                 {p.title}
               </button>
@@ -371,7 +406,7 @@ export const BrainLabTab: React.FC<BrainLabTabProps> = ({
           })}
         </div>
 
-        <label className="flex items-center gap-2 font-semibold cursor-pointer" style={{ color: colors.ink }}>
+        <label className="min-h-[44px] flex items-center gap-2 font-semibold cursor-pointer" style={{ color: colors.ink }}>
           <input
             type="checkbox"
             checked={settings.countCalmInDailyStudyTime}
@@ -385,23 +420,24 @@ export const BrainLabTab: React.FC<BrainLabTabProps> = ({
       </div>
 
       {/* Activity Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3" style={{ gap: `${tokens.spacingMdPx}px` }}>
         {visibleActivities.map((act) => {
           const pillarMeta = BRAIN_LAB_PILLARS.find((p) => p.id === act.pillar)!;
           const isCalm = !act.countsAsCognitiveStudy;
           return (
             <div
               key={act.id}
-              className="p-4 rounded-2xl border flex flex-col justify-between gap-3"
-              style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+              className="flex flex-col justify-between gap-3"
+              style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
             >
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span
-                    className="text-[0.625rem] font-black px-2 py-0.5 rounded-full uppercase"
+                    className="text-[0.625rem] font-black px-2 py-0.5 uppercase"
                     style={{
-                      backgroundColor: isCalm ? colors.tealLight : colors.surface,
+                      backgroundColor: isCalm ? colors.tealLight : colors.surfaceVariant,
                       color: isCalm ? colors.tealDark : colors.teal,
+                      borderRadius: `${tokens.pillRadiusPx}px`,
                     }}
                   >
                     {pillarMeta.badge}
@@ -421,13 +457,21 @@ export const BrainLabTab: React.FC<BrainLabTabProps> = ({
                   </h3>
                 </div>
 
-                <p className="text-xs leading-relaxed" style={{ color: colors.ink }}>
+                <p
+                  className="text-xs"
+                  style={{ color: colors.ink, lineHeight: tokens.distractionFreeReading ? 1.7 : 1.55 }}
+                >
                   {act.shortSummary}
                 </p>
 
                 <div
-                  className="p-2 rounded-lg border text-[0.6875rem]"
-                  style={{ backgroundColor: colors.surface, borderColor: colors.borderLight, color: colors.muted }}
+                  className="p-2 border text-[0.6875rem]"
+                  style={{
+                    backgroundColor: colors.surfaceVariant,
+                    borderColor: colors.borderLight,
+                    color: colors.muted,
+                    borderRadius: `${tokens.controlRadiusPx}px`,
+                  }}
                 >
                   <strong>Exam Transfer:</strong> {act.examTransfer}
                 </div>
@@ -440,8 +484,13 @@ export const BrainLabTab: React.FC<BrainLabTabProps> = ({
                 <button
                   type="button"
                   onClick={() => setActiveActivityId(act.id)}
-                  className="px-3.5 py-1.5 rounded-xl text-xs font-black flex items-center gap-1.5"
-                  style={{ backgroundColor: colors.teal, color: colors.onAccentText }}
+                  className="min-h-[44px] px-3.5 py-1.5 text-xs font-black flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2"
+                  style={{
+                    backgroundColor: colors.teal,
+                    color: colors.onAccentText,
+                    borderRadius: `${tokens.controlRadiusPx}px`,
+                    transitionDuration: `${tokens.motionMs(160)}ms`,
+                  }}
                 >
                   <Play className="w-3.5 h-3.5" />
                   Launch

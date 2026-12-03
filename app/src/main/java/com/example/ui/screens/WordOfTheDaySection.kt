@@ -1,6 +1,11 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -57,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.example.model.VocabularyLevel
 import com.example.ui.theme.ExamColorPalette
+import com.example.ui.theme.ExamTheme
 import com.example.util.TrustedTimeManager
 import com.example.util.VocabularyTtsSpeaker
 import com.example.util.WordOfTheDayHistoryItem
@@ -78,6 +84,7 @@ internal fun WordOfTheDayCard(
     onPracticeMixed: () -> Unit,
     onOpenSourceLevel: () -> Unit
 ) {
+    val tokens = ExamTheme.tokens
     var expanded by remember(state.utcDateKey, state.entry.id) { mutableStateOf(false) }
     var countdownLabel by remember {
         mutableStateOf(WordOfTheDayService.formatUtcCountdownLabel(TrustedTimeManager.getTrustedTimeMillis()))
@@ -91,16 +98,17 @@ internal fun WordOfTheDayCard(
     val entry = state.entry
 
     Card(
-        shape = RoundedCornerShape(15.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(1.dp, colors.teal.copy(alpha = 0.45f)),
+        shape = RoundedCornerShape(tokens.cardRadius),
+        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+        border = tokens.cardBorderStroke(colors, highlighted = true, highlightColor = colors.teal.copy(alpha = 0.5f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("vocab_word_of_the_day_card")
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+            verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
         ) {
             // Header Row 1: Title badge + Speak, Bookmark, History & Next actions (no clipping)
             Row(
@@ -115,7 +123,7 @@ internal fun WordOfTheDayCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(shape = RoundedCornerShape(6.dp), color = colors.tealLight) {
+                    Surface(shape = RoundedCornerShape(tokens.pillRadius), color = colors.tealLight) {
                         Text(
                             text = "WORD OF THE DAY",
                             fontSize = 10.sp,
@@ -200,7 +208,7 @@ internal fun WordOfTheDayCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(shape = RoundedCornerShape(6.dp), color = colors.surfaceVariant) {
+                Surface(shape = RoundedCornerShape(tokens.pillRadius), color = colors.surfaceVariant) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
@@ -217,7 +225,7 @@ internal fun WordOfTheDayCard(
                         )
                     }
                 }
-                Surface(shape = RoundedCornerShape(6.dp), color = colors.amberLight) {
+                Surface(shape = RoundedCornerShape(tokens.pillRadius), color = colors.amberLight) {
                     Text(
                         text = "Cycle ${state.cycleNumber} • ${state.seenInCycleCount}/${state.uniqueWordCount}",
                         fontSize = 10.5.sp,
@@ -301,7 +309,7 @@ internal fun WordOfTheDayCard(
                 text = entry.meaning,
                 fontSize = 13.sp,
                 color = colors.ink,
-                lineHeight = 19.sp,
+                lineHeight = if (tokens.distractionFreeReading) 21.sp else 19.sp,
                 maxLines = if (expanded) Int.MAX_VALUE else 3,
                 overflow = TextOverflow.Ellipsis
             )
@@ -315,19 +323,28 @@ internal fun WordOfTheDayCard(
                 )
             }
 
-            AnimatedVisibility(visible = expanded) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AnimatedVisibility(
+                visible = expanded,
+                enter = fadeIn(tween(tokens.motionDurationMs(180))) + expandVertically(tween(tokens.motionDurationMs(220))),
+                exit = fadeOut(tween(tokens.motionDurationMs(150))) + shrinkVertically(tween(tokens.motionDurationMs(200)))
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)) {
                     if (entry.examples.isNotEmpty()) {
                         entry.examples.take(2).forEach { ex ->
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 color = colors.surfaceVariant.copy(alpha = 0.5f),
                                 border = BorderStroke(0.6.dp, colors.borderLight),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(modifier = Modifier.padding(9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(ex.context.uppercase(Locale.ROOT), fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = colors.teal)
-                                    Text(ex.sentence, fontSize = 12.sp, color = colors.inkBold, lineHeight = 17.sp)
+                                    Text(
+                                        ex.sentence,
+                                        fontSize = 12.sp,
+                                        color = colors.inkBold,
+                                        lineHeight = if (tokens.distractionFreeReading) 19.sp else 17.sp
+                                    )
                                     if (ex.translation.isNotBlank()) {
                                         Text(ex.translation, fontSize = 11.5.sp, color = colors.inkMuted, fontStyle = FontStyle.Italic)
                                     }
@@ -379,11 +396,11 @@ internal fun WordOfTheDayCard(
                     ?: VocabularyLevel.INTERMEDIATE
                 Surface(
                     onClick = onOpenSourceLevel,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     color = colors.tealLight.copy(alpha = 0.7f),
                     border = BorderStroke(0.75.dp, colors.teal.copy(alpha = 0.35f)),
                     modifier = Modifier
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = tokens.minTouchTarget)
                         .testTag("vocab_wotd_open_deck_button")
                 ) {
                     Row(
@@ -405,11 +422,11 @@ internal fun WordOfTheDayCard(
 
                 Surface(
                     onClick = onPracticeMixed,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     color = colors.badgeWarningBg,
                     border = BorderStroke(0.75.dp, colors.amber.copy(alpha = 0.45f)),
                     modifier = Modifier
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = tokens.minTouchTarget)
                         .testTag("vocab_wotd_practice_mixed_button")
                 ) {
                     Row(
@@ -431,10 +448,10 @@ internal fun WordOfTheDayCard(
 
                 Surface(
                     onClick = { expanded = !expanded },
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     color = colors.surfaceVariant.copy(alpha = 0.75f),
                     border = BorderStroke(0.75.dp, colors.border),
-                    modifier = Modifier.heightIn(min = 48.dp)
+                    modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -475,9 +492,11 @@ internal fun WordOfTheDayHistoryDialog(
     onDismiss: () -> Unit,
     onOpenHistoryItem: (WordOfTheDayHistoryItem) -> Unit
 ) {
+    val tokens = ExamTheme.tokens
     AlertDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
+        shape = RoundedCornerShape(tokens.dialogRadius),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 18.dp, vertical = 24.dp)
@@ -523,7 +542,7 @@ internal fun WordOfTheDayHistoryDialog(
                     ) { item ->
                         Surface(
                             onClick = { onOpenHistoryItem(item) },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             color = colors.surfaceVariant.copy(alpha = 0.45f),
                             border = BorderStroke(0.7.dp, colors.borderLight),
                             modifier = Modifier.fillMaxWidth()
@@ -609,11 +628,12 @@ internal fun WordOfTheDayHistoryDialog(
         confirmButton = {
             Button(
                 onClick = onDismiss,
+                shape = RoundedCornerShape(tokens.controlRadius),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.teal,
                     contentColor = com.example.ui.theme.contrastOn(colors.teal)
                 ),
-                modifier = Modifier.heightIn(min = 48.dp)
+                modifier = Modifier.heightIn(min = tokens.minTouchTarget)
             ) {
                 Text("Close")
             }

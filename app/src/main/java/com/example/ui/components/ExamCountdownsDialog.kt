@@ -103,6 +103,7 @@ fun PinnedExamCountdownsStrip(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     var liveNowMillis by remember(nowMillis) { mutableLongStateOf(nowMillis) }
     val hasTimedTarget = remember(countdowns) {
         countdowns.any { it.hasExplicitTime() || (it.targetUtcMillis ?: 0L) > 0L }
@@ -127,9 +128,9 @@ fun PinnedExamCountdownsStrip(
         modifier = modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 14.dp, vertical = 6.dp)
+            .padding(horizontal = tokens.spacingMd, vertical = tokens.spacingXs)
             .testTag("pinned_exam_countdowns_strip"),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm),
         verticalAlignment = Alignment.CenterVertically
     ) {
         pinned.forEach { target ->
@@ -141,11 +142,11 @@ fun PinnedExamCountdownsStrip(
             }
             Surface(
                 onClick = onManageCountdowns,
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(tokens.controlRadius),
                 color = accent.copy(alpha = 0.12f),
                 border = BorderStroke(0.9.dp, accent.copy(alpha = 0.45f)),
                 modifier = Modifier
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = tokens.minTouchTarget)
                     .testTag("pinned_countdown_${target.id}")
             ) {
                 Row(
@@ -173,11 +174,11 @@ fun PinnedExamCountdownsStrip(
 
         Surface(
             onClick = onManageCountdowns,
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(tokens.controlRadius),
             color = colors.surfaceVariant,
             border = BorderStroke(0.8.dp, colors.border),
             modifier = Modifier
-                .heightIn(min = 48.dp)
+                .heightIn(min = tokens.minTouchTarget)
                 .testTag("manage_exam_countdowns_button")
         ) {
             Row(
@@ -231,6 +232,7 @@ fun ExamCountdownsDialog(
     onDismiss: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -499,10 +501,10 @@ fun ExamCountdownsDialog(
     ) {
         val currentFontScale = LocalDensity.current.fontScale
         Surface(
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(tokens.dialogRadius),
             color = colors.surface,
             border = BorderStroke(1.dp, colors.border),
-            tonalElevation = 6.dp,
+            tonalElevation = if (colors.isDark) 0.dp else 6.dp,
             modifier = Modifier
                 .fillMaxWidth(0.94f)
                 .widthIn(max = 520.dp)
@@ -517,7 +519,7 @@ fun ExamCountdownsDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                        .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)
                 ) {
                     // Header
                     Row(
@@ -548,7 +550,7 @@ fun ExamCountdownsDialog(
                         else -> colors.green
                     }
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(tokens.cardRadius),
                         color = bannerAccent.copy(alpha = if (hasBlockingIssue || hasExactOrAdvisoryGap) 0.12f else 0.09f),
                         border = BorderStroke(0.9.dp, bannerAccent.copy(alpha = 0.50f)),
                         modifier = Modifier
@@ -666,19 +668,19 @@ fun ExamCountdownsDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f, fill = false),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                     ) {
                         item(key = "countdown_form") {
                             Surface(
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(tokens.cardRadius),
                                 color = colors.surfaceVariant,
                                 border = BorderStroke(0.8.dp, colors.border)
                             ) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                        .padding(tokens.cardPaddingHorizontal, tokens.cardPaddingVertical),
+                                    verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -1387,15 +1389,16 @@ fun ExamCountdownsDialog(
                                     else -> parseHexColorSafe(target.colorHex, colors.teal)
                                 }
                                 Card(
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = CardDefaults.cardColors(containerColor = colors.surface),
-                                    border = BorderStroke(1.dp, if (target.isPinned) colors.teal else colors.border)
+                                    shape = RoundedCornerShape(tokens.cardRadius),
+                                    colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                                    border = tokens.cardBorderStroke(colors, highlighted = target.isPinned, highlightColor = colors.teal),
+                                    elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
                                 ) {
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                                        verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)
                                     ) {
                                         // Row 1: Title + Live Remaining Pill (stacked at high font scale so neither clips)
                                         if (isLargeScaleOrNarrow) {

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Type, Check, X, MonitorSmartphone } from 'lucide-react';
-import { FONT_SCALE_OPTIONS } from '../theme/colors';
+import { FONT_SCALE_OPTIONS, resolveCardSurfaceCss } from '../theme/colors';
 import { useTheme } from '../theme/ThemeProvider';
 
 interface FontScaleModalProps {
@@ -16,6 +16,7 @@ export const FontScaleModal: React.FC<FontScaleModalProps> = ({ isOpen, onClose 
     browserBaselinePx,
     effectiveRootPx,
     colors,
+    tokens,
     scalePx,
   } = useTheme();
 
@@ -28,10 +29,11 @@ export const FontScaleModal: React.FC<FontScaleModalProps> = ({ isOpen, onClose 
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md max-h-[90dvh] flex flex-col rounded-2xl shadow-2xl overflow-hidden"
+        className="w-full max-w-md max-h-[90dvh] flex flex-col shadow-2xl overflow-hidden"
         style={{
           backgroundColor: colors.surface,
           border: `1px solid ${colors.border}`,
+          borderRadius: `${tokens.dialogRadiusPx}px`,
           color: colors.ink,
         }}
         onClick={(e) => e.stopPropagation()}
@@ -42,8 +44,12 @@ export const FontScaleModal: React.FC<FontScaleModalProps> = ({ isOpen, onClose 
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <div
-              className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0"
-              style={{ backgroundColor: colors.tealLight, color: colors.teal }}
+              className="w-9 h-9 flex items-center justify-center flex-shrink-0"
+              style={{
+                backgroundColor: colors.tealLight,
+                color: colors.teal,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               <Type className="w-4 h-4" />
             </div>
@@ -59,8 +65,12 @@ export const FontScaleModal: React.FC<FontScaleModalProps> = ({ isOpen, onClose 
           <button
             type="button"
             onClick={onClose}
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg flex-shrink-0"
-            style={{ color: colors.muted }}
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center flex-shrink-0 transition"
+            style={{
+              color: colors.muted,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+              transitionDuration: `${tokens.motionMs(160)}ms`,
+            }}
             aria-label="Close font size modal"
           >
             <X className="w-4 h-4" />
@@ -70,10 +80,11 @@ export const FontScaleModal: React.FC<FontScaleModalProps> = ({ isOpen, onClose 
         <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1">
           {/* Active Resolution Diagnostic Bar */}
           <div
-            className="px-3 py-2 rounded-xl border es-scroll-row min-w-0 max-w-full justify-between gap-2 text-[0.6875rem]"
+            className="px-3 py-2 border es-scroll-row min-w-0 max-w-full justify-between gap-2 text-[0.6875rem]"
             style={{
               backgroundColor: colors.surfaceVariant,
               borderColor: colors.border,
+              borderRadius: `${tokens.controlRadiusPx}px`,
               color: colors.ink,
             }}
           >
@@ -94,10 +105,14 @@ export const FontScaleModal: React.FC<FontScaleModalProps> = ({ isOpen, onClose 
                   key={opt.mode}
                   type="button"
                   onClick={() => setFontScaleMode(opt.mode)}
-                  className="w-full min-h-[48px] flex items-center justify-between gap-3 p-3 rounded-xl text-left transition"
+                  className="w-full min-h-[48px] flex items-center justify-between gap-3 text-left transition"
                   style={{
-                    backgroundColor: selected ? colors.tealLight : colors.surfaceVariant,
-                    border: `1.5px solid ${selected ? colors.teal : colors.border}`,
+                    ...resolveCardSurfaceCss(colors, tokens, {
+                      selected,
+                      highlightColor: selected ? colors.teal : undefined,
+                      includePadding: true,
+                    }),
+                    transitionDuration: `${tokens.motionMs(160)}ms`,
                   }}
                 >
                   <div className="min-w-0 flex-1">
@@ -123,10 +138,11 @@ export const FontScaleModal: React.FC<FontScaleModalProps> = ({ isOpen, onClose 
 
           {/* Live Preview */}
           <div
-            className="p-3.5 rounded-xl space-y-1.5"
+            className="p-3.5 space-y-1.5"
             style={{
               backgroundColor: colors.blueLight,
               border: `1px solid ${colors.border}`,
+              borderRadius: `${tokens.cardRadiusPx}px`,
             }}
           >
             <div className="text-[0.625rem] font-bold uppercase tracking-wider" style={{ color: colors.teal }}>
@@ -154,8 +170,13 @@ export const FontScaleModal: React.FC<FontScaleModalProps> = ({ isOpen, onClose 
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] px-4 py-2 rounded-lg text-xs font-bold flex-shrink-0"
-            style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+            className="min-h-[44px] px-4 py-2 text-xs font-bold flex-shrink-0 transition"
+            style={{
+              backgroundColor: colors.primaryButtonBg,
+              color: colors.primaryButtonText,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+              transitionDuration: `${tokens.motionMs(160)}ms`,
+            }}
           >
             Apply Typography
           </button>

@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { QuestionItem, QuestionPaper } from '../../types/exam';
 import { useTheme } from '../../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../../theme/colors';
 import { AnswerKeyMatcher } from '../../utils/answerKeyMatcher';
 import { McqParser } from '../../utils/mcqParser';
 import { shouldStackOptions } from '../../utils/questionFormatter';
@@ -49,7 +50,7 @@ export const MasterViewTab: React.FC<MasterViewTabProps> = ({
   onOpenAuditModal,
   registerBackHandler,
 }) => {
-  const { colors, scalePx } = useTheme();
+  const { colors, tokens, scalePx } = useTheme();
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [filterMode, setFilterMode] = useState<MasterFilter>('all');
 
@@ -282,8 +283,13 @@ export const MasterViewTab: React.FC<MasterViewTabProps> = ({
 
       {/* Top Banner */}
       <div
-        className="p-4 sm:p-5 rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-4"
-        style={{ background: colors.heroGradient, color: colors.navyBannerText, boxShadow: colors.cardShadow }}
+        className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+        style={{
+          background: colors.heroGradient,
+          color: colors.navyBannerText,
+          boxShadow: tokens.cardElevationLevel > 0 ? colors.cardShadow : 'none',
+          borderRadius: `${tokens.cardRadiusPx}px`,
+        }}
       >
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 text-xs font-bold opacity-85 uppercase tracking-wider">
@@ -378,8 +384,8 @@ export const MasterViewTab: React.FC<MasterViewTabProps> = ({
 
       {/* Quick Jump Question Number Chips */}
       <div
-        className="p-3 rounded-xl es-scroll-row min-w-0 max-w-full gap-1.5"
-        style={{ backgroundColor: colors.surfaceVariant, border: `1px solid ${colors.border}` }}
+        className="p-3 es-scroll-row min-w-0 max-w-full gap-1.5"
+        style={resolveCardSurfaceCss(colors, tokens)}
       >
         <span className="text-[0.6875rem] font-bold uppercase tracking-wider mr-1 flex-shrink-0" style={{ color: colors.muted }}>
           Jump:
@@ -390,15 +396,17 @@ export const MasterViewTab: React.FC<MasterViewTabProps> = ({
             <a
               key={q.id}
               href={`#master-q-${q.num}`}
-              className="px-2 py-1 rounded text-[0.6875rem] font-bold flex-shrink-0 transition"
+              className="px-2.5 py-1.5 min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-[0.6875rem] font-bold flex-shrink-0 transition"
               style={{
                 backgroundColor: q.isNeutralized
                   ? colors.purpleLight
                   : !hasKey
                     ? colors.amberLight
-                    : colors.surface,
+                    : colors.surfaceVariant,
                 color: q.isNeutralized ? colors.purple : !hasKey ? colors.amber : colors.inkBold,
                 border: `1px solid ${colors.border}`,
+                borderRadius: `${tokens.pillRadiusPx}px`,
+                transitionDuration: `${tokens.motionMs(150)}ms`,
               }}
             >
               {q.num}
@@ -410,14 +418,19 @@ export const MasterViewTab: React.FC<MasterViewTabProps> = ({
       {/* Search & Filter Pills */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 absolute left-3 top-2.5" style={{ color: colors.muted }} />
+          <Search className="w-4 h-4 absolute left-3 top-3.5" style={{ color: colors.muted }} />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search Q#, stem, options, or explanation..."
-            className="w-full pl-9 pr-3 py-2 rounded-lg text-xs focus:outline-none"
-            style={{ backgroundColor: colors.surfaceVariant, border: `1px solid ${colors.border}`, color: colors.inkBold }}
+            className="w-full pl-9 pr-3 py-2 min-h-[44px] text-xs focus:outline-none"
+            style={{
+              backgroundColor: colors.surfaceVariant,
+              border: `1px solid ${colors.border}`,
+              color: colors.inkBold,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           />
         </div>
 
@@ -434,10 +447,12 @@ export const MasterViewTab: React.FC<MasterViewTabProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setFilterMode(tab.id)}
-              className="px-2.5 py-1.5 rounded-lg font-bold transition"
+              className="px-3 py-1.5 min-h-[44px] font-bold transition"
               style={{
                 backgroundColor: filterMode === tab.id ? colors.teal : colors.surfaceVariant,
                 color: filterMode === tab.id ? colors.onAccentText : colors.ink,
+                borderRadius: `${tokens.pillRadiusPx}px`,
+                transitionDuration: `${tokens.motionMs(150)}ms`,
               }}
             >
               {tab.label}
@@ -457,11 +472,13 @@ export const MasterViewTab: React.FC<MasterViewTabProps> = ({
               key={q.id}
               id={`master-q-${q.num}`}
               data-scroll-anchor={`master-q-${q.num}`}
-              className="p-5 rounded-2xl space-y-3.5"
+              className="p-5 space-y-3.5"
               style={{
                 scrollMarginTop: '76px',
-                backgroundColor: colors.surface,
-                border: `1.5px solid ${q.isNeutralized ? colors.purple : colors.border}`,
+                ...resolveCardSurfaceCss(colors, tokens, {
+                  selected: Boolean(q.isNeutralized),
+                  highlightColor: colors.purple,
+                }),
               }}
             >
               {/* Card Header */}
@@ -727,8 +744,13 @@ export const MasterViewTab: React.FC<MasterViewTabProps> = ({
           onClick={() => setShowBulkModal(false)}
         >
           <div
-            className="w-full max-w-xl max-h-[90dvh] flex flex-col rounded-2xl shadow-2xl overflow-hidden"
-            style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}`, color: colors.ink }}
+            className="w-full max-w-xl max-h-[90dvh] flex flex-col shadow-2xl overflow-hidden"
+            style={{
+              backgroundColor: colors.surface,
+              border: `1px solid ${colors.border}`,
+              color: colors.ink,
+              borderRadius: `${tokens.dialogRadiusPx}px`,
+            }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-4 sm:px-5 py-3.5 sm:py-4 flex items-center justify-between gap-2 shrink-0" style={{ borderBottom: `1px solid ${colors.border}` }}>
@@ -742,8 +764,8 @@ export const MasterViewTab: React.FC<MasterViewTabProps> = ({
                 type="button"
                 aria-label="Close modal"
                 onClick={() => setShowBulkModal(false)}
-                className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg"
-                style={{ color: colors.muted }}
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center"
+                style={{ color: colors.muted, borderRadius: `${tokens.controlRadiusPx}px` }}
               >
                 ✕
               </button>

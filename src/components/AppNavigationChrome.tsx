@@ -23,6 +23,7 @@ import {
 import { QuestionPaper } from '../types/exam';
 import { ActiveTab } from '../types/navigation';
 import { useTheme } from '../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../theme/colors';
 
 export type NavGroup = 'exam' | 'study' | 'focus';
 
@@ -114,12 +115,13 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
               <button
                 type="button"
                 onClick={onBackStep}
-                className="min-h-[44px] px-2.5 py-1.5 flex items-center gap-1 rounded-xl border text-xs font-bold transition flex-shrink-0"
+                className="min-h-[44px] px-2.5 py-1.5 flex items-center gap-1 border text-xs font-bold transition flex-shrink-0"
                 style={{
                   backgroundColor: colors.tealLight,
                   borderColor: colors.teal,
                   color: colors.tealDark,
                   borderRadius: `${tokens.controlRadiusPx}px`,
+                  transitionDuration: `${tokens.motionMs(160)}ms`,
                 }}
                 title="Step Back (or press browser Back / Esc)"
                 aria-label="Go back to previous view"
@@ -132,12 +134,13 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
               <button
                 type="button"
                 onClick={onToggleRailExpanded}
-                className={`${navPref === 'NAVIGATION_RAIL' ? 'flex' : 'hidden lg:flex'} min-w-[44px] min-h-[44px] items-center justify-center rounded-xl border transition flex-shrink-0`}
+                className={`${navPref === 'NAVIGATION_RAIL' ? 'flex' : 'hidden lg:flex'} min-w-[44px] min-h-[44px] items-center justify-center border transition flex-shrink-0`}
                 style={{
                   backgroundColor: colors.surfaceVariant,
                   borderColor: colors.border,
                   color: colors.inkBold,
                   borderRadius: `${tokens.controlRadiusPx}px`,
+                  transitionDuration: `${tokens.motionMs(160)}ms`,
                 }}
                 title={railExpanded ? 'Collapse Sidebar Rail' : 'Expand Sidebar Rail'}
                 aria-label="Toggle workspace navigation rail"
@@ -150,7 +153,7 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
               </button>
             )}
             <div
-              className="w-9 h-9 rounded-xl flex items-center justify-center font-black shadow-sm flex-shrink-0"
+              className="w-9 h-9 flex items-center justify-center font-black shadow-sm flex-shrink-0"
               style={{
                 backgroundColor: colors.navyBanner,
                 color: colors.navyBannerText,
@@ -169,11 +172,12 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
                 </h1>
                 {!tokens.distractionFreeReading && (
                   <span
-                    className="hidden sm:inline-block text-[0.625rem] px-2.5 py-0.5 rounded-full font-bold border truncate"
+                    className="hidden sm:inline-block text-[0.625rem] px-2.5 py-0.5 font-bold border truncate"
                     style={{
                       backgroundColor: colors.tealLight,
                       color: colors.tealDark,
                       borderColor: colors.border,
+                      borderRadius: `${tokens.pillRadiusPx}px`,
                     }}
                   >
                     Set {currentPaper ? currentPaper.metadata.setNumber || '01' : '--'} • A4 OMR • SM-2
@@ -214,6 +218,7 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
                 borderColor: colors.border,
                 color: colors.inkBold,
                 borderRadius: `${tokens.controlRadiusPx}px`,
+                transitionDuration: `${tokens.motionMs(160)}ms`,
               }}
               title="Exam Countdowns & Targets"
             >
@@ -230,6 +235,7 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
                 borderColor: colors.border,
                 color: colors.tealDark,
                 borderRadius: `${tokens.controlRadiusPx}px`,
+                transitionDuration: `${tokens.motionMs(160)}ms`,
               }}
               title="App Guide & Feature Finder"
             >
@@ -246,6 +252,7 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
                 borderColor: colors.border,
                 color: colors.inkBold,
                 borderRadius: `${tokens.controlRadiusPx}px`,
+                transitionDuration: `${tokens.motionMs(160)}ms`,
               }}
               title="Appearance Studio & Themes"
             >
@@ -262,6 +269,7 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
                 borderColor: colors.border,
                 color: colors.inkBold,
                 borderRadius: `${tokens.controlRadiusPx}px`,
+                transitionDuration: `${tokens.motionMs(160)}ms`,
               }}
               title="Typography & System Scaling"
               aria-label="Typography & System Scaling"
@@ -273,12 +281,13 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
               <button
                 type="button"
                 onClick={onToggleMobileMenu}
-                className={`${navPref === 'BOTTOM_BAR' ? 'flex' : 'lg:hidden flex'} min-w-[44px] min-h-[44px] items-center justify-center border`}
+                className={`${navPref === 'BOTTOM_BAR' ? 'flex' : 'lg:hidden flex'} min-w-[44px] min-h-[44px] items-center justify-center border transition`}
                 style={{
                   backgroundColor: colors.surfaceVariant,
                   borderColor: colors.border,
                   color: colors.inkBold,
                   borderRadius: `${tokens.controlRadiusPx}px`,
+                  transitionDuration: `${tokens.motionMs(160)}ms`,
                 }}
                 aria-label="Toggle Full Navigation"
               >
@@ -308,25 +317,40 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigateTab(item.id)}
-                    className="min-h-[44px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition flex-shrink-0"
+                    className="min-h-[44px] flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold whitespace-nowrap transition flex-shrink-0"
                     style={
                       isActive
-                        ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }
-                        : { color: colors.inkMuted, backgroundColor: 'transparent' }
+                        ? {
+                            backgroundColor: colors.primaryButtonBg,
+                            color: colors.primaryButtonText,
+                            borderRadius: `${tokens.controlRadiusPx}px`,
+                            transitionDuration: `${tokens.motionMs(160)}ms`,
+                          }
+                        : {
+                            color: colors.inkMuted,
+                            backgroundColor: 'transparent',
+                            borderRadius: `${tokens.controlRadiusPx}px`,
+                            transitionDuration: `${tokens.motionMs(160)}ms`,
+                          }
                     }
                   >
                     {item.icon}
                     <span>{item.shortLabel}</span>
                     {item.badge && (
                       <span
-                        className="ml-0.5 text-[0.625rem] px-1.5 py-0.2 rounded-full font-bold"
+                        className="ml-0.5 text-[0.625rem] px-1.5 py-0.2 font-bold"
                         style={
                           isActive
                             ? {
                                 backgroundColor: 'rgba(255,255,255,0.22)',
                                 color: colors.primaryButtonText,
+                                borderRadius: `${tokens.pillRadiusPx}px`,
                               }
-                            : { backgroundColor: colors.surfaceVariant, color: colors.ink }
+                            : {
+                                backgroundColor: colors.surfaceVariant,
+                                color: colors.ink,
+                                borderRadius: `${tokens.pillRadiusPx}px`,
+                              }
                         }
                       >
                         {item.badge}
@@ -354,7 +378,7 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
               value={menuQuery}
               onChange={(e) => setMenuQuery(e.target.value)}
               placeholder="Filter workspaces & tools..."
-              className="w-full min-h-[44px] pl-9 pr-9 py-2 text-xs font-medium focus:outline-none"
+              className="w-full min-h-[44px] pl-9 pr-11 py-2 text-xs font-medium focus:outline-none"
               style={{
                 backgroundColor: colors.surfaceVariant,
                 border: `1px solid ${colors.border}`,
@@ -366,8 +390,8 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
               <button
                 type="button"
                 onClick={() => setMenuQuery('')}
-                className="absolute right-2 top-2 min-w-[28px] min-h-[28px] flex items-center justify-center rounded-md"
-                style={{ color: colors.muted }}
+                className="absolute right-0.5 top-0 min-w-[44px] min-h-[44px] flex items-center justify-center"
+                style={{ color: colors.muted, borderRadius: `${tokens.controlRadiusPx}px` }}
                 aria-label="Clear filter"
               >
                 <X className="w-3.5 h-3.5" />
@@ -384,12 +408,13 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
                   onToggleMobileMenu();
                   onOpenCountdowns();
                 }}
-                className="min-h-[44px] flex items-center justify-center gap-1.5 px-2 py-2 text-xs font-bold border"
+                className="min-h-[44px] flex items-center justify-center gap-1.5 px-2 py-2 text-xs font-bold border transition"
                 style={{
                   backgroundColor: colors.surfaceVariant,
                   borderColor: colors.border,
                   color: colors.inkBold,
                   borderRadius: `${tokens.controlRadiusPx}px`,
+                  transitionDuration: `${tokens.motionMs(160)}ms`,
                 }}
               >
                 <CalendarClock className="w-3.5 h-3.5" style={{ color: colors.amber }} />
@@ -398,12 +423,13 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigateTab('knowledge_studio')}
-                className="min-h-[44px] flex items-center justify-center gap-1.5 px-2 py-2 text-xs font-bold border"
+                className="min-h-[44px] flex items-center justify-center gap-1.5 px-2 py-2 text-xs font-bold border transition"
                 style={{
                   backgroundColor: colors.surfaceVariant,
                   borderColor: colors.border,
                   color: colors.inkBold,
                   borderRadius: `${tokens.controlRadiusPx}px`,
+                  transitionDuration: `${tokens.motionMs(160)}ms`,
                 }}
               >
                 <BookMarked className="w-3.5 h-3.5" style={{ color: colors.teal }} />
@@ -412,12 +438,13 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigateTab('vocabulary_hub')}
-                className="min-h-[44px] flex items-center justify-center gap-1.5 px-2 py-2 text-xs font-bold border"
+                className="min-h-[44px] flex items-center justify-center gap-1.5 px-2 py-2 text-xs font-bold border transition"
                 style={{
                   backgroundColor: colors.surfaceVariant,
                   borderColor: colors.border,
                   color: colors.inkBold,
                   borderRadius: `${tokens.controlRadiusPx}px`,
+                  transitionDuration: `${tokens.motionMs(160)}ms`,
                 }}
               >
                 <Globe className="w-3.5 h-3.5" style={{ color: colors.tealDark }} />
@@ -435,8 +462,8 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
                 <button
                   type="button"
                   onClick={() => toggleGroup(grp)}
-                  className="w-full min-h-[40px] flex items-center justify-between px-2 py-1 text-[0.65rem] font-black uppercase tracking-wider rounded-lg"
-                  style={{ color: colors.muted }}
+                  className="w-full min-h-[44px] flex items-center justify-between px-2 py-1 text-[0.65rem] font-black uppercase tracking-wider"
+                  style={{ color: colors.muted, borderRadius: `${tokens.controlRadiusPx}px` }}
                 >
                   <span>{NAV_GROUP_LABELS[grp]}</span>
                   {isGroupExpanded ? (
@@ -461,11 +488,13 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
                                   backgroundColor: colors.primaryButtonBg,
                                   color: colors.primaryButtonText,
                                   borderRadius: `${tokens.controlRadiusPx}px`,
+                                  transitionDuration: `${tokens.motionMs(160)}ms`,
                                 }
                               : {
                                   color: colors.ink,
                                   backgroundColor: colors.surfaceVariant,
                                   borderRadius: `${tokens.controlRadiusPx}px`,
+                                  transitionDuration: `${tokens.motionMs(160)}ms`,
                                 }
                           }
                         >
@@ -474,7 +503,10 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
                             <span className="truncate">{item.label}</span>
                           </div>
                           {item.badge && (
-                            <span className="text-[0.6875rem] px-2 py-0.5 rounded-full bg-black/15 flex-shrink-0">
+                            <span
+                              className="text-[0.6875rem] px-2 py-0.5 bg-black/15 flex-shrink-0"
+                              style={{ borderRadius: `${tokens.pillRadiusPx}px` }}
+                            >
                               {item.badge}
                             </span>
                           )}
@@ -493,11 +525,12 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
               <button
                 type="button"
                 onClick={() => setMenuQuery('')}
-                className="min-h-[44px] px-3 py-1.5 rounded-lg font-bold border"
+                className="min-h-[44px] px-3 py-1.5 font-bold border"
                 style={{
                   borderColor: colors.border,
                   color: colors.teal,
                   backgroundColor: colors.surfaceVariant,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
                 }}
               >
                 Clear Filter
@@ -548,28 +581,25 @@ export const DesktopNavigationRail: React.FC<DesktopNavigationRailProps> = ({
     <aside
       className={`${
         navPref === 'NAVIGATION_RAIL' ? 'flex' : 'hidden lg:flex'
-      } flex-col flex-shrink-0 border p-2.5 self-start sticky top-[4.5rem] max-h-[calc(100dvh-5.5rem)] overflow-y-auto transition-all duration-200 ${
+      } flex-col flex-shrink-0 p-2.5 self-start sticky top-[4.5rem] max-h-[calc(100dvh-5.5rem)] overflow-y-auto transition-all ${
         railExpanded ? 'w-56 sm:w-60' : 'w-[62px] sm:w-[72px]'
       }`}
       style={{
-        backgroundColor: tokens.cardStyle === 'TONAL' ? colors.surfaceVariant : colors.surface,
-        borderColor: colors.border,
-        borderWidth: `${tokens.cardBorderWidthPx}px`,
-        borderRadius: `${tokens.cardRadiusPx}px`,
-        boxShadow: tokens.cardElevationLevel > 0 ? colors.cardShadow : 'none',
+        ...resolveCardSurfaceCss(colors, tokens),
+        transitionDuration: `${tokens.motionMs(200)}ms`,
       }}
     >
       <div className="space-y-2.5">
         {railExpanded && (
           <div className="space-y-1.5">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 absolute left-2.5 top-3" style={{ color: colors.muted }} />
+              <Search className="w-3.5 h-3.5 absolute left-2.5 top-3.5" style={{ color: colors.muted }} />
               <input
                 type="text"
                 value={railQuery}
                 onChange={(e) => setRailQuery(e.target.value)}
                 placeholder="Quick filter..."
-                className="w-full min-h-[38px] pl-8 pr-7 py-1.5 text-xs focus:outline-none"
+                className="w-full min-h-[44px] pl-8 pr-9 py-1.5 text-xs focus:outline-none"
                 style={{
                   backgroundColor: colors.surfaceVariant,
                   border: `1px solid ${colors.border}`,
@@ -581,7 +611,7 @@ export const DesktopNavigationRail: React.FC<DesktopNavigationRailProps> = ({
                 <button
                   type="button"
                   onClick={() => setRailQuery('')}
-                  className="absolute right-1.5 top-1.5 p-1 rounded"
+                  className="absolute right-0.5 top-0 min-w-[40px] min-h-[44px] flex items-center justify-center"
                   style={{ color: colors.muted }}
                   aria-label="Clear filter"
                 >
@@ -593,12 +623,13 @@ export const DesktopNavigationRail: React.FC<DesktopNavigationRailProps> = ({
               <button
                 type="button"
                 onClick={onOpenCountdowns}
-                className="w-full min-h-[38px] flex items-center gap-2 px-3 py-1.5 text-xs font-bold border transition"
+                className="w-full min-h-[44px] flex items-center gap-2 px-3 py-1.5 text-xs font-bold border transition"
                 style={{
                   backgroundColor: colors.tealLight,
                   borderColor: colors.border,
                   color: colors.tealDark,
                   borderRadius: `${tokens.controlRadiusPx}px`,
+                  transitionDuration: `${tokens.motionMs(160)}ms`,
                 }}
               >
                 <CalendarClock className="w-3.5 h-3.5 flex-shrink-0" style={{ color: colors.teal }} />
@@ -618,7 +649,7 @@ export const DesktopNavigationRail: React.FC<DesktopNavigationRailProps> = ({
                 <button
                   type="button"
                   onClick={() => setOpenGroups((prev) => ({ ...prev, [grp]: !prev[grp] }))}
-                  className="w-full flex items-center justify-between px-2.5 py-1 text-[0.625rem] font-black uppercase tracking-wider"
+                  className="w-full min-h-[36px] flex items-center justify-between px-2.5 py-1 text-[0.625rem] font-black uppercase tracking-wider"
                   style={{ color: colors.muted }}
                 >
                   <span>{NAV_GROUP_LABELS[grp]}</span>
@@ -645,11 +676,13 @@ export const DesktopNavigationRail: React.FC<DesktopNavigationRailProps> = ({
                               backgroundColor: colors.primaryButtonBg,
                               color: colors.primaryButtonText,
                               borderRadius: `${tokens.controlRadiusPx}px`,
+                              transitionDuration: `${tokens.motionMs(160)}ms`,
                             }
                           : {
                               color: colors.inkMuted,
                               backgroundColor: 'transparent',
                               borderRadius: `${tokens.controlRadiusPx}px`,
+                              transitionDuration: `${tokens.motionMs(160)}ms`,
                             }
                       }
                     >
@@ -659,14 +692,19 @@ export const DesktopNavigationRail: React.FC<DesktopNavigationRailProps> = ({
                       </div>
                       {railExpanded && item.badge && (
                         <span
-                          className="text-[0.625rem] px-1.5 py-0.5 rounded-full font-bold flex-shrink-0"
+                          className="text-[0.625rem] px-1.5 py-0.5 font-bold flex-shrink-0"
                           style={
                             isActive
                               ? {
                                   backgroundColor: 'rgba(255,255,255,0.22)',
                                   color: colors.primaryButtonText,
+                                  borderRadius: `${tokens.pillRadiusPx}px`,
                                 }
-                              : { backgroundColor: colors.surfaceVariant, color: colors.ink }
+                              : {
+                                  backgroundColor: colors.surfaceVariant,
+                                  color: colors.ink,
+                                  borderRadius: `${tokens.pillRadiusPx}px`,
+                                }
                           }
                         >
                           {item.badge}
@@ -696,7 +734,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   onNavigateTab,
   onToggleMobileMenu,
 }) => {
-  const { colors, appearance } = useTheme();
+  const { colors, tokens, appearance } = useTheme();
   const navPref = appearance.navigationLayout;
 
   if (navPref === 'NAVIGATION_RAIL') return null;
@@ -733,10 +771,11 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
             key={item.id}
             type="button"
             onClick={() => onNavigateTab(item.id)}
-            className="min-h-[54px] flex flex-col items-center justify-center gap-0.5 text-[0.625rem] font-bold es-landscape-bottom-nav-btn"
+            className="min-h-[54px] flex flex-col items-center justify-center gap-0.5 text-[0.625rem] font-bold transition es-landscape-bottom-nav-btn"
             style={{
-              color: active ? colors.teal : colors.muted,
+              color: active ? colors.tealDark : colors.muted,
               backgroundColor: active ? colors.tealLight : 'transparent',
+              transitionDuration: `${tokens.motionMs(160)}ms`,
             }}
           >
             {item.icon}
@@ -747,10 +786,11 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       <button
         type="button"
         onClick={onToggleMobileMenu}
-        className="min-h-[54px] flex flex-col items-center justify-center gap-0.5 text-[0.625rem] font-bold es-landscape-bottom-nav-btn"
+        className="min-h-[54px] flex flex-col items-center justify-center gap-0.5 text-[0.625rem] font-bold transition es-landscape-bottom-nav-btn"
         style={{
-          color: mobileMenuOpen ? colors.teal : colors.muted,
+          color: mobileMenuOpen ? colors.tealDark : colors.muted,
           backgroundColor: mobileMenuOpen ? colors.tealLight : 'transparent',
+          transitionDuration: `${tokens.motionMs(160)}ms`,
         }}
       >
         <MoreHorizontal className="w-4 h-4" />
@@ -758,4 +798,5 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       </button>
     </nav>
   );
+};
 };

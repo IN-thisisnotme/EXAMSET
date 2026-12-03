@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { QuestionPaper } from '../../types/exam';
 import { useTheme } from '../../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../../theme/colors';
 import { BatchExamImporter } from '../../utils/batchExamImporter';
 import { SvgQrGenerator } from '../../utils/qrCodeHelper';
 import { downloadTextSafely } from '../../utils/downloadHelper';
@@ -34,7 +35,7 @@ export const ShareSystemTab: React.FC<ShareSystemTabProps> = ({
   onOpenBatchImport,
   onOpenCreateModal,
 }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
   const [copiedJson, setCopiedJson] = useState<boolean>(false);
   const [importJsonText, setImportJsonText] = useState<string>('');
@@ -159,15 +160,20 @@ export const ShareSystemTab: React.FC<ShareSystemTabProps> = ({
     <div className="space-y-6">
       {/* Header */}
       <div
-        className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl border"
-        style={{ background: colors.heroGradient, borderColor: colors.border, boxShadow: colors.cardShadow }}
+        className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-5 border"
+        style={{
+          background: colors.heroGradient,
+          borderColor: colors.border,
+          boxShadow: colors.cardShadow,
+          borderRadius: `${tokens.cardRadiusPx}px`,
+        }}
       >
         <div className="min-w-0">
-          <h3 className="text-base font-black flex items-center gap-2 tracking-tight" style={{ color: colors.inkBold }}>
-            <Share2 className="w-5 h-5 flex-shrink-0" style={{ color: colors.teal }} />
+          <h3 className="text-base font-black flex items-center gap-2 tracking-tight" style={{ color: colors.navyBannerText }}>
+            <Share2 className="w-5 h-5 flex-shrink-0" style={{ color: colors.navyBannerText }} />
             <span className="es-clamp-2">Share, Bundle Export &amp; Peer Import Hub</span>
           </h3>
-          <p className="text-xs mt-1 es-scroll-x" style={{ color: colors.muted }}>
+          <p className="text-xs mt-1 es-scroll-x opacity-90" style={{ color: colors.navyBannerText }}>
             Export single assessments (.examset.json), full library bundles, or scan/import peer packages seamlessly.
           </p>
         </div>
@@ -176,8 +182,14 @@ export const ShareSystemTab: React.FC<ShareSystemTabProps> = ({
           {allPapers.length > 1 && (
             <button
               onClick={handleDownloadLibraryBundle}
-              className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg border transition"
-              style={{ backgroundColor: colors.surface, color: colors.inkBold, borderColor: colors.border }}
+              className="min-h-[44px] flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold border transition focus-visible:outline-none focus-visible:ring-2"
+              style={{
+                backgroundColor: colors.surface,
+                color: colors.inkBold,
+                borderColor: colors.border,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+                transitionDuration: `${tokens.motionMs(160)}ms`,
+              }}
             >
               <Layers className="w-3.5 h-3.5" style={{ color: colors.teal }} />
               Export All ({allPapers.length} Sets)
@@ -186,8 +198,13 @@ export const ShareSystemTab: React.FC<ShareSystemTabProps> = ({
           {currentPaper && (
             <button
               onClick={handleDownloadSingleJson}
-              className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-lg shadow-sm transition"
-              style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+              className="min-h-[44px] flex items-center gap-1.5 px-4 py-2 text-xs font-bold shadow-sm transition focus-visible:outline-none focus-visible:ring-2"
+              style={{
+                backgroundColor: colors.primaryButtonBg,
+                color: colors.primaryButtonText,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+                transitionDuration: `${tokens.motionMs(160)}ms`,
+              }}
             >
               <Download className="w-4 h-4" />
               Download .examset.json
@@ -197,12 +214,12 @@ export const ShareSystemTab: React.FC<ShareSystemTabProps> = ({
       </div>
 
       {/* Main Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-6 space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12" style={{ gap: `${tokens.spacingMdPx}px` }}>
+        <div className="lg:col-span-6" style={{ display: 'flex', flexDirection: 'column', gap: `${tokens.spacingMdPx}px` }}>
           {/* Distribution Identity & Offline Key QR */}
           <div
-            className="rounded-xl border p-5 space-y-4"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+            className="space-y-4"
+            style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
           >
             <h4 className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5" style={{ color: colors.muted }}>
               <Link className="w-3.5 h-3.5" />
@@ -214,13 +231,22 @@ export const ShareSystemTab: React.FC<ShareSystemTabProps> = ({
                 type="text"
                 readOnly
                 value={window.location.href}
-                className="min-w-0 flex-1 text-xs font-mono border rounded-lg px-3 py-2 focus:outline-none"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.ink }}
+                className="min-w-0 min-h-[44px] flex-1 text-xs font-mono border px-3 py-2 focus:outline-none"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.border,
+                  color: colors.ink,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               />
               <button
                 onClick={handleCopyLink}
-                className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-lg flex-shrink-0"
-                style={{ backgroundColor: colors.navyBanner, color: colors.navyBannerText }}
+                className="min-h-[44px] flex items-center gap-1.5 px-4 py-2 text-xs font-bold flex-shrink-0 focus-visible:outline-none focus-visible:ring-2"
+                style={{
+                  backgroundColor: colors.navyBanner,
+                  color: colors.navyBannerText,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copiedLink ? 'Copied' : 'Copy'}</span>
@@ -229,8 +255,12 @@ export const ShareSystemTab: React.FC<ShareSystemTabProps> = ({
 
             {currentPaper ? (
               <div
-                className="p-4 rounded-xl border flex items-center justify-between gap-4"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+                className="p-4 border flex items-center justify-between gap-4"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.border,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 <div className="space-y-1 min-w-0">
                   <span className="text-[0.6875rem] font-bold uppercase tracking-wider" style={{ color: colors.teal }}>
@@ -296,8 +326,8 @@ export const ShareSystemTab: React.FC<ShareSystemTabProps> = ({
 
           {/* Import Card */}
           <div
-            className="rounded-xl border p-5 space-y-3"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+            className="space-y-3"
+            style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
           >
             <div className="flex items-center justify-between">
               <h4 className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5" style={{ color: colors.muted }}>
@@ -307,7 +337,7 @@ export const ShareSystemTab: React.FC<ShareSystemTabProps> = ({
               {onOpenBatchImport && (
                 <button
                   onClick={onOpenBatchImport}
-                  className="text-[0.6875rem] font-bold"
+                  className="min-h-[44px] px-2 text-[0.6875rem] font-bold"
                   style={{ color: colors.teal }}
                 >
                   Open Multi-File Batch Importer →
@@ -320,14 +350,24 @@ export const ShareSystemTab: React.FC<ShareSystemTabProps> = ({
               onChange={(e) => setImportJsonText(e.target.value)}
               placeholder="Paste single .examset.json or multi-paper bundle JSON here..."
               rows={5}
-              className="w-full min-h-[8rem] resize-y p-3 font-mono text-xs border rounded-lg leading-relaxed focus:outline-none"
-              style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+              className="w-full min-h-[8rem] resize-y p-3 font-mono text-xs border focus:outline-none"
+              style={{
+                backgroundColor: colors.surfaceVariant,
+                borderColor: colors.border,
+                color: colors.inkBold,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+                lineHeight: tokens.distractionFreeReading ? 1.7 : 1.55,
+              }}
             />
 
             {importError && (
               <div
-                className="p-2.5 rounded-lg text-xs font-semibold"
-                style={{ backgroundColor: colors.badgeDangerBg, color: colors.badgeDangerText }}
+                className="p-2.5 text-xs font-semibold"
+                style={{
+                  backgroundColor: colors.badgeDangerBg,
+                  color: colors.badgeDangerText,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 {importError}
               </div>
@@ -335,8 +375,12 @@ export const ShareSystemTab: React.FC<ShareSystemTabProps> = ({
 
             {importSuccess && (
               <div
-                className="p-2.5 rounded-lg text-xs font-semibold flex items-center gap-1.5"
-                style={{ backgroundColor: colors.badgeSuccessBg, color: colors.badgeSuccessText }}
+                className="p-2.5 text-xs font-semibold flex items-center gap-1.5"
+                style={{
+                  backgroundColor: colors.badgeSuccessBg,
+                  color: colors.badgeSuccessText,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
                 <span>{importSuccess}</span>
@@ -345,8 +389,13 @@ export const ShareSystemTab: React.FC<ShareSystemTabProps> = ({
 
             <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
               <label
-                className="cursor-pointer flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+                className="min-h-[44px] cursor-pointer flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold border"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.border,
+                  color: colors.inkBold,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 <Upload className="w-3.5 h-3.5" />
                 <span>Choose .json File</span>
@@ -355,8 +404,12 @@ export const ShareSystemTab: React.FC<ShareSystemTabProps> = ({
 
               <button
                 onClick={() => processImportedText(importJsonText)}
-                className="px-4 py-1.5 text-xs font-bold rounded-lg shadow-sm"
-                style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+                className="min-h-[44px] px-4 py-1.5 text-xs font-bold shadow-sm focus-visible:outline-none focus-visible:ring-2"
+                style={{
+                  backgroundColor: colors.primaryButtonBg,
+                  color: colors.primaryButtonText,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 Load into Workspace
               </button>

@@ -87,6 +87,7 @@ fun SubjectFolderDialog(
     onDismiss: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val dateFormat = remember { SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()) }
     var searchQuery by remember { mutableStateOf("") }
     var segregationMode by remember { mutableStateOf(DialogSegregation.ALL) }
@@ -163,10 +164,10 @@ fun SubjectFolderDialog(
         ) {
             val maxDialogHeight = (maxHeight * 0.92f).coerceAtMost(680.dp).coerceAtLeast(280.dp)
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(tokens.dialogRadius),
                 color = colors.surface,
                 border = BorderStroke(1.dp, colors.border),
-                tonalElevation = 8.dp,
+                tonalElevation = if (colors.isDark) 0.dp else 8.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 780.dp)
@@ -175,7 +176,7 @@ fun SubjectFolderDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(18.dp)
+                    .padding(tokens.spacingMd)
             ) {
                 // Header with breadcrumb styling
                 Row(
@@ -228,18 +229,18 @@ fun SubjectFolderDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     DialogSegregation.values().forEach { mode ->
                         val isSelected = segregationMode == mode
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             color = if (isSelected) colors.primaryButtonBg else colors.surfaceVariant,
                             border = BorderStroke(0.6.dp, if (isSelected) colors.primaryButtonBg else colors.border),
                             modifier = Modifier
                                 .widthIn(min = 104.dp)
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = tokens.minTouchTarget)
                                 .clickable { segregationMode = mode }
                         ) {
                             Row(
@@ -500,18 +501,20 @@ private fun SubjectPaperItem(
     onDismiss: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val paperAttempts = remember(allAttempts, paper.id) { allAttempts.filter { it.paperId == paper.id } }
     val attemptsForPaper = paperAttempts.size
     val isCompleted = paperAttempts.any { it.isSubmitted }
     val isInProgress = !isCompleted && paperAttempts.any { !it.isSubmitted }
 
     Card(
-        colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant),
-        border = BorderStroke(1.dp, colors.border),
-        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+        border = tokens.cardBorderStroke(colors),
+        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
+        shape = RoundedCornerShape(tokens.cardRadius),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -618,8 +621,8 @@ private fun SubjectPaperItem(
                     },
                     modifier = Modifier
                         .widthIn(min = 124.dp)
-                        .heightIn(min = 48.dp),
-                    shape = RoundedCornerShape(8.dp),
+                        .heightIn(min = tokens.minTouchTarget),
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.inkBold),
                     border = BorderStroke(1.dp, colors.border)
@@ -636,8 +639,8 @@ private fun SubjectPaperItem(
                     },
                     modifier = Modifier
                         .widthIn(min = 124.dp)
-                        .heightIn(min = 48.dp),
-                    shape = RoundedCornerShape(8.dp),
+                        .heightIn(min = tokens.minTouchTarget),
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = when {

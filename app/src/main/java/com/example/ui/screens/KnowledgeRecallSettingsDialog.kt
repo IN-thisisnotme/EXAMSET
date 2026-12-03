@@ -72,6 +72,7 @@ internal fun ActiveRecallSettingsDialog(
     onDismiss: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -81,9 +82,9 @@ internal fun ActiveRecallSettingsDialog(
                 .fillMaxWidth(0.94f)
                 .heightIn(max = 720.dp)
                 .testTag("active_recall_settings_dialog"),
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(tokens.dialogRadius),
             color = colors.surface,
-            border = BorderStroke(1.dp, colors.border),
+            border = BorderStroke(tokens.cardBorderWidth.coerceAtLeast(1.dp), colors.border),
             tonalElevation = 8.dp
         ) {
             Column(
@@ -122,7 +123,7 @@ internal fun ActiveRecallSettingsDialog(
                             )
                         }
                     }
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(tokens.minTouchTarget)) {
                         Icon(Icons.Default.Close, contentDescription = "Close setup", tint = colors.inkMuted)
                     }
                 }
@@ -135,11 +136,11 @@ internal fun ActiveRecallSettingsDialog(
                         .weight(1f, fill = false)
                         .verticalScroll(rememberScrollState())
                         .padding(vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacingMd)
                 ) {
                     // Section 1: Master Active Recall Switch
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(tokens.cardRadius),
                         color = if (recallMode) colors.tealLight.copy(alpha = 0.45f) else colors.surfaceVariant,
                         border = BorderStroke(1.dp, if (recallMode) colors.teal else colors.border),
                         modifier = Modifier.fillMaxWidth()
@@ -147,7 +148,7 @@ internal fun ActiveRecallSettingsDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -173,7 +174,7 @@ internal fun ActiveRecallSettingsDialog(
                     }
 
                     // Section 2: What Should Active Recall Hide / Prompt?
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)) {
                         Text(
                             text = "RECALL MASKING STRATEGY",
                             fontSize = 11.sp,
@@ -185,10 +186,12 @@ internal fun ActiveRecallSettingsDialog(
                             val selected = maskMode == mode
                             Surface(
                                 onClick = { onSelectMaskMode(mode) },
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (selected) colors.tealLight.copy(alpha = 0.55f) else colors.surfaceVariant.copy(alpha = 0.5f),
-                                border = BorderStroke(if (selected) 1.5.dp else 0.8.dp, if (selected) colors.teal else colors.border),
-                                modifier = Modifier.fillMaxWidth()
+                                shape = RoundedCornerShape(tokens.cardRadius),
+                                color = if (selected) colors.tealLight.copy(alpha = 0.55f) else tokens.cardContainerColor(colors),
+                                border = tokens.cardBorderStroke(colors, highlighted = selected),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = tokens.minTouchTarget)
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -250,7 +253,8 @@ internal fun ActiveRecallSettingsDialog(
                                 FilterChip(
                                     selected = isSel,
                                     onClick = { onSelectTypeFilter(option) },
-                                    modifier = Modifier.heightIn(min = 48.dp),
+                                    modifier = Modifier.heightIn(min = tokens.minTouchTarget),
+                                    shape = RoundedCornerShape(tokens.pillRadius),
                                     label = {
                                         Text(
                                             text = "${option.label} ($count)",
@@ -279,9 +283,9 @@ internal fun ActiveRecallSettingsDialog(
                             color = colors.inkMuted
                         )
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = colors.surfaceVariant.copy(alpha = 0.5f),
-                            border = BorderStroke(0.8.dp, colors.border),
+                            shape = RoundedCornerShape(tokens.cardRadius),
+                            color = tokens.cardContainerColor(colors),
+                            border = tokens.cardBorderStroke(colors),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
@@ -346,10 +350,10 @@ internal fun ActiveRecallSettingsDialog(
                                 onHideAll()
                                 onDismiss()
                             },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 44.dp)
+                                .heightIn(min = tokens.minTouchTarget)
                         ) {
                             Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(5.dp))
@@ -360,10 +364,10 @@ internal fun ActiveRecallSettingsDialog(
                                 onRevealAll()
                                 onDismiss()
                             },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 44.dp)
+                                .heightIn(min = tokens.minTouchTarget)
                         ) {
                             Icon(Icons.Default.Visibility, contentDescription = null, modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(5.dp))
@@ -374,11 +378,11 @@ internal fun ActiveRecallSettingsDialog(
 
                 Button(
                     onClick = onDismiss,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = tokens.minTouchTarget)
                 ) {
                     Text("Done & Apply", fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
                 }

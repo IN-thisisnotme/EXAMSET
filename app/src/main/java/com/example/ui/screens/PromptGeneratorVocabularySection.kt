@@ -69,6 +69,7 @@ import com.example.model.VocabularyLevel
 import com.example.model.VocabularyPromptConfig
 import com.example.model.VocabularyUtilityTier
 import com.example.ui.theme.ExamColorPalette
+import com.example.ui.theme.ExamDesignTokens
 
 // [DEPRECATED 2026-11-23] Reason: 100-word inline exclude cap omitted words beyond index 100, causing LLM repeats. Restore if: Strict inline prompt token capping is needed again.
 // const val MAX_INLINE_VOCAB_EXCLUDE_WORDS = 100
@@ -465,19 +466,21 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
     showAdvancedSettings: Boolean = true,
     onExpandAdvancedSettings: () -> Unit = {},
     onCopyPrompt: () -> Unit,
-    onOpenVocabularyHub: () -> Unit
+    onOpenVocabularyHub: () -> Unit,
+    tokens: ExamDesignTokens = ExamDesignTokens()
 ) {
     // 1. Language, Translation & Focus Topic Card
     item(key = "vocab_scope_card") {
         val fieldColors = vocabFieldColors(colors)
         Card(
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(0.8.dp, colors.border)
+            shape = RoundedCornerShape(tokens.cardRadius),
+            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+            border = tokens.cardBorderStroke(colors),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
         ) {
             Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
             ) {
                 Row(
                     modifier = Modifier
@@ -529,7 +532,7 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                                 state.isHeadwordIndexOnly = indexOnly
                                 if (indexOnly) state.outputFormat = "Strict JSON"
                             },
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             color = if (selected) colors.tealLight else colors.surfaceVariant.copy(alpha = 0.45f),
                             border = BorderStroke(
                                 if (selected) 1.3.dp else 0.7.dp,
@@ -537,6 +540,7 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                             ),
                             modifier = Modifier
                                 .widthIn(min = 168.dp)
+                                .heightIn(min = tokens.minTouchTarget)
                                 .testTag(if (indexOnly) "vocab_stage_headword_index" else "vocab_stage_full_cards")
                         ) {
                             Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
@@ -706,7 +710,7 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                             placeholder = { Text("Any language...", fontSize = 11.5.sp) },
                             singleLine = true,
                             colors = fieldColors,
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -720,7 +724,7 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                             placeholder = { Text("Blank = None", fontSize = 11.5.sp) },
                             singleLine = true,
                             colors = fieldColors,
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -739,7 +743,7 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                             placeholder = { Text("Any language...", fontSize = 11.5.sp) },
                             singleLine = true,
                             colors = fieldColors,
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                             modifier = Modifier
                                 .weight(1f)
@@ -753,7 +757,7 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                             placeholder = { Text("Blank = None", fontSize = 11.5.sp) },
                             singleLine = true,
                             colors = fieldColors,
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                             modifier = Modifier
                                 .weight(1f)
@@ -827,19 +831,20 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
             val lvlTitle = VocabularyLevel.fromCode(state.levelCode).displayTitleForLanguage(state.language, state.customLevelLabel)
             Surface(
                 onClick = onExpandAdvancedSettings,
-                shape = RoundedCornerShape(12.dp),
-                color = colors.surface,
-                border = BorderStroke(0.8.dp, colors.border),
+                shape = RoundedCornerShape(tokens.cardRadius),
+                color = tokens.cardContainerColor(colors),
+                border = tokens.cardBorderStroke(colors),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = tokens.minTouchTarget)
                     .testTag("vocab_expand_settings_card")
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Tune,
@@ -883,13 +888,14 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
     if (showAdvancedSettings) {
         item(key = "vocab_level_card") {
             Card(
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(0.8.dp, colors.border)
+                shape = RoundedCornerShape(tokens.cardRadius),
+                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                border = tokens.cardBorderStroke(colors),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
             ) {
                 Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                 ) {
                     Text(
                         text = "PROFICIENCY LEVEL & REGISTER",
@@ -1068,13 +1074,14 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
         // 3. Volume, Multi-Context Examples & Output Format Card
         item(key = "vocab_format_card") {
             Card(
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(0.8.dp, colors.border)
+                shape = RoundedCornerShape(tokens.cardRadius),
+                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                border = tokens.cardBorderStroke(colors),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
             ) {
                 Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                 ) {
                     Text(
                         text = if (state.isHeadwordIndexOnly) "HEADWORD BATCH VOLUME" else "OUTPUT FORMAT & CARD DEPTH",
@@ -1090,7 +1097,7 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs)
                         ) {
                             listOf(
                                 "Strict JSON" to "Recommended • Zero-drift",
@@ -1099,7 +1106,7 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                                 val selected = state.outputFormat == fmt
                                 Surface(
                                     onClick = { state.outputFormat = fmt },
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(tokens.controlRadius),
                                     color = if (selected) colors.tealLight else colors.surfaceVariant.copy(alpha = 0.4f),
                                     border = BorderStroke(
                                         if (selected) 1.3.dp else 0.7.dp,
@@ -1107,6 +1114,7 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                                     ),
                                     modifier = Modifier
                                         .widthIn(min = 160.dp)
+                                        .heightIn(min = tokens.minTouchTarget)
                                         .testTag("vocab_format_${fmt.lowercase().replace(" ", "_")}")
                                 ) {
                                     Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
@@ -1252,19 +1260,20 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
             else -> "JSON"
         }
         Card(
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(0.9.dp, colors.teal.copy(alpha = 0.45f))
+            shape = RoundedCornerShape(tokens.cardRadius),
+            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+            border = tokens.cardBorderStroke(colors, highlighted = true, highlightColor = colors.teal.copy(alpha = 0.45f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
         ) {
             Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1285,7 +1294,7 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                             softWrap = false
                         )
                     }
-                    Surface(shape = RoundedCornerShape(6.dp), color = colors.tealLight) {
+                    Surface(shape = RoundedCornerShape(tokens.pillRadius), color = colors.tealLight) {
                         Text(
                             text = "$fmtLabel · $lvlBadge · ${state.wordCount.toInt()} Words",
                             fontSize = 10.sp,
@@ -1299,7 +1308,7 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     color = colors.surfaceVariant.copy(alpha = 0.45f),
                     border = BorderStroke(0.7.dp, colors.border),
                     modifier = Modifier.fillMaxWidth()
@@ -1309,11 +1318,11 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                         fontSize = 11.5.sp,
                         fontFamily = FontFamily.Monospace,
                         color = colors.inkBold,
-                        lineHeight = 17.sp,
+                        lineHeight = if (tokens.distractionFreeReading) 19.sp else 17.sp,
                         softWrap = true,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(12.dp)
+                            .padding(tokens.spacingSm)
                             .testTag("vocab_prompt_preview_text")
                     )
                 }
@@ -1324,20 +1333,21 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
 
     item(key = "vocab_prompt_action_bar") {
         Card(
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(0.9.dp, colors.teal.copy(alpha = 0.45f))
+            shape = RoundedCornerShape(tokens.cardRadius),
+            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+            border = tokens.cardBorderStroke(colors, highlighted = true, highlightColor = colors.teal.copy(alpha = 0.45f)),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
         ) {
-            Box(modifier = Modifier.padding(14.dp)) {
+            Box(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)) {
                 val isLargeFontScale = LocalDensity.current.fontScale >= 1.3f
                 if (isLargeFontScale) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)
                     ) {
                         Button(
                             onClick = onCopyPrompt,
-                            shape = RoundedCornerShape(9.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (copied) colors.green else colors.navyBanner,
                                 contentColor = colors.navyBannerText
@@ -1345,7 +1355,7 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = tokens.minTouchTarget)
                                 .testTag("vocab_prompt_copy_button")
                         ) {
                             Icon(
@@ -1363,7 +1373,7 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
 
                         OutlinedButton(
                             onClick = onOpenVocabularyHub,
-                            shape = RoundedCornerShape(9.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 containerColor = colors.surface,
                                 contentColor = colors.tealDark
@@ -1372,7 +1382,7 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = tokens.minTouchTarget)
                                 .testTag("vocab_prompt_open_hub_button")
                         ) {
                             Icon(
@@ -1394,12 +1404,12 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Button(
                             onClick = onCopyPrompt,
-                            shape = RoundedCornerShape(9.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = if (copied) colors.green else colors.navyBanner,
                                 contentColor = colors.navyBannerText
@@ -1407,7 +1417,7 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .widthIn(min = 156.dp)
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = tokens.minTouchTarget)
                                 .testTag("vocab_prompt_copy_button")
                         ) {
                             Icon(
@@ -1427,7 +1437,7 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
 
                         OutlinedButton(
                             onClick = onOpenVocabularyHub,
-                            shape = RoundedCornerShape(9.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 containerColor = colors.surface,
                                 contentColor = colors.tealDark
@@ -1436,7 +1446,7 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .widthIn(min = 156.dp)
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = tokens.minTouchTarget)
                                 .testTag("vocab_prompt_open_hub_button")
                         ) {
                             Icon(

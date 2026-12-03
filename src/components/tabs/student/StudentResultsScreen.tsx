@@ -1,6 +1,7 @@
 import React from 'react';
 import { Activity, Award, BarChart2, Clock, Eye, History, RotateCcw, Zap } from 'lucide-react';
 import { useTheme } from '../../../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../../../theme/colors';
 import {
   AttemptRecord,
   MsqScoringPolicy,
@@ -63,7 +64,7 @@ export const StudentResultsScreen: React.FC<StudentResultsScreenProps> = ({
   onOpenHistoryModal,
   onOpenPsychometricModal,
 }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
 
   const filteredReview = activeQuestions.filter((q) => {
     const res = AnswerKeyMatcher.scoreQuestion(
@@ -101,11 +102,12 @@ export const StudentResultsScreen: React.FC<StudentResultsScreenProps> = ({
     <div className="space-y-6">
       {/* Hero Scorecard */}
       <div
-        className="p-6 sm:p-8 rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-6"
+        className="p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6"
         style={{
           background: colors.heroGradient,
           color: colors.navyBannerText,
-          boxShadow: colors.cardShadow,
+          boxShadow: tokens.cardElevationLevel > 0 ? colors.cardShadow : 'none',
+          borderRadius: `${tokens.cardRadiusPx}px`,
         }}
       >
         <div className="space-y-1.5 min-w-0 flex-1">
@@ -162,8 +164,8 @@ export const StudentResultsScreen: React.FC<StudentResultsScreenProps> = ({
         ].map((tile, i) => (
           <div
             key={i}
-            className="p-4 rounded-xl border text-center"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+            className="p-4 text-center"
+            style={resolveCardSurfaceCss(colors, tokens)}
           >
             <div className="text-2xl font-black" style={{ color: tile.color }}>
               {tile.val}
@@ -227,8 +229,8 @@ export const StudentResultsScreen: React.FC<StudentResultsScreenProps> = ({
 
       {/* Sub-Tabs: Solutions Review vs Diagnostics & Pacing */}
       <div
-        className="rounded-2xl border p-5 space-y-5"
-        style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+        className="p-5 space-y-5"
+        style={resolveCardSurfaceCss(colors, tokens)}
       >
         <div
           className="es-scroll-row min-w-0 max-w-full justify-between gap-3 border-b pb-3"
@@ -237,11 +239,19 @@ export const StudentResultsScreen: React.FC<StudentResultsScreenProps> = ({
           <div className="flex items-center gap-2">
             <button
               onClick={() => onChangeResultsSubTab('solutions')}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold"
+              className="flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] text-xs font-bold"
               style={
                 resultsSubTab === 'solutions'
-                  ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }
-                  : { backgroundColor: colors.surfaceVariant, color: colors.ink }
+                  ? {
+                      backgroundColor: colors.primaryButtonBg,
+                      color: colors.primaryButtonText,
+                      borderRadius: `${tokens.pillRadiusPx}px`,
+                    }
+                  : {
+                      backgroundColor: colors.surfaceVariant,
+                      color: colors.ink,
+                      borderRadius: `${tokens.pillRadiusPx}px`,
+                    }
               }
             >
               <Eye className="w-4 h-4" />
@@ -249,11 +259,19 @@ export const StudentResultsScreen: React.FC<StudentResultsScreenProps> = ({
             </button>
             <button
               onClick={() => onChangeResultsSubTab('diagnostics')}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold"
+              className="flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] text-xs font-bold"
               style={
                 resultsSubTab === 'diagnostics'
-                  ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }
-                  : { backgroundColor: colors.surfaceVariant, color: colors.ink }
+                  ? {
+                      backgroundColor: colors.primaryButtonBg,
+                      color: colors.primaryButtonText,
+                      borderRadius: `${tokens.pillRadiusPx}px`,
+                    }
+                  : {
+                      backgroundColor: colors.surfaceVariant,
+                      color: colors.ink,
+                      borderRadius: `${tokens.pillRadiusPx}px`,
+                    }
               }
             >
               <BarChart2 className="w-4 h-4" />
@@ -279,11 +297,21 @@ export const StudentResultsScreen: React.FC<StudentResultsScreenProps> = ({
                 <button
                   key={f.id}
                   onClick={() => onChangeReviewFilter(f.id)}
-                  className="px-2.5 py-1 rounded-lg text-[0.6875rem] font-bold border"
+                  className="px-2.5 py-1.5 min-h-[44px] text-[0.6875rem] font-bold border"
                   style={
                     reviewFilter === f.id
-                      ? { backgroundColor: colors.teal, color: colors.onAccentText, borderColor: colors.teal }
-                      : { backgroundColor: colors.surfaceVariant, color: colors.ink, borderColor: colors.border }
+                      ? {
+                          backgroundColor: colors.teal,
+                          color: colors.onAccentText,
+                          borderColor: colors.teal,
+                          borderRadius: `${tokens.pillRadiusPx}px`,
+                        }
+                      : {
+                          backgroundColor: colors.surfaceVariant,
+                          color: colors.ink,
+                          borderColor: colors.border,
+                          borderRadius: `${tokens.pillRadiusPx}px`,
+                        }
                   }
                 >
                   {f.label}
@@ -338,8 +366,8 @@ export const StudentResultsScreen: React.FC<StudentResultsScreenProps> = ({
                 <div
                   key={q.id}
                   data-scroll-anchor={`student-review-q-${q.num}`}
-                  className="p-4 rounded-xl border space-y-3"
-                  style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+                  className="p-4 space-y-3"
+                  style={resolveCardSurfaceCss(colors, tokens)}
                 >
                   <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
                     <div className="flex items-center gap-2">
@@ -545,7 +573,7 @@ export const StudentResultsScreen: React.FC<StudentResultsScreenProps> = ({
             </div>
 
             {/* Question-Type Weak-Area Table */}
-            <div className="overflow-x-auto border rounded-xl" style={{ borderColor: colors.border }}>
+            <div className="overflow-x-auto" style={resolveCardSurfaceCss(colors, tokens)}>
               <table className="w-full text-xs text-left border-collapse">
                 <thead>
                   <tr style={{ backgroundColor: colors.surfaceVariant, color: colors.inkBold }}>

@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { FolderItem, QuestionPaper } from '../types/exam';
 import { useTheme } from '../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../theme/colors';
 import { McqParser } from '../utils/mcqParser';
 import { PaperLanguageDetector } from '../utils/paperLanguageDetector';
 import { ExamNumberGenerator } from '../utils/examNumberGenerator';
@@ -41,7 +42,7 @@ export const InputModal: React.FC<InputModalProps> = ({
   onCreatePaper,
   onClose,
 }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const [rawText, setRawText] = useState<string>(initialText);
   const [customTitle, setCustomTitle] = useState<string>('');
   const [customSubject, setCustomSubject] = useState<string>('');
@@ -133,10 +134,11 @@ export const InputModal: React.FC<InputModalProps> = ({
       onClick={requestSafeClose}
     >
       <div
-        className="w-full max-w-4xl max-h-[92vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+        className="w-full max-w-4xl max-h-[92vh] shadow-2xl flex flex-col overflow-hidden"
         style={{
           backgroundColor: colors.surface,
           border: `1px solid ${colors.border}`,
+          borderRadius: `${tokens.dialogRadiusPx}px`,
           color: colors.ink,
         }}
         onClick={(e) => e.stopPropagation()}
@@ -147,8 +149,12 @@ export const InputModal: React.FC<InputModalProps> = ({
         >
           <div className="flex items-center gap-2.5">
             <div
-              className="w-9 h-9 rounded-lg flex items-center justify-center"
-              style={{ backgroundColor: colors.tealLight, color: colors.teal }}
+              className="w-9 h-9 flex items-center justify-center"
+              style={{
+                backgroundColor: colors.tealLight,
+                color: colors.teal,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               <FilePlus2 className="w-5 h-5" />
             </div>
@@ -161,7 +167,17 @@ export const InputModal: React.FC<InputModalProps> = ({
               </p>
             </div>
           </div>
-          <button onClick={requestSafeClose} className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg" style={{ color: colors.muted }} aria-label="Close">
+          <button
+            type="button"
+            onClick={requestSafeClose}
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center transition"
+            style={{
+              color: colors.muted,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+              transitionDuration: `${tokens.motionMs(160)}ms`,
+            }}
+            aria-label="Close"
+          >
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -170,7 +186,7 @@ export const InputModal: React.FC<InputModalProps> = ({
           {/* Quick Sample Loaders & File Upload */}
           <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
             <div className="es-scroll-row min-w-0 flex-1 gap-1.5">
-              <span className="text-[0.6875rem] font-bold uppercase tracking-wider mr-1" style={{ color: colors.muted }}>
+              <span className="text-[0.6875rem] font-bold uppercase tracking-wider mr-1 flex-shrink-0" style={{ color: colors.muted }}>
                 Samples:
               </span>
               {[
@@ -183,11 +199,13 @@ export const InputModal: React.FC<InputModalProps> = ({
                   key={s.label}
                   type="button"
                   onClick={() => setRawText(s.text)}
-                  className="px-2.5 py-1 rounded-lg text-[0.6875rem] font-semibold transition border"
+                  className="min-h-[44px] px-3 py-1.5 text-[0.6875rem] font-semibold transition border whitespace-nowrap flex-shrink-0"
                   style={{
                     backgroundColor: colors.surfaceVariant,
                     borderColor: colors.border,
+                    borderRadius: `${tokens.pillRadiusPx}px`,
                     color: colors.ink,
+                    transitionDuration: `${tokens.motionMs(160)}ms`,
                   }}
                 >
                   <Sparkles className="w-3 h-3 inline mr-1" style={{ color: colors.teal }} />
@@ -197,11 +215,13 @@ export const InputModal: React.FC<InputModalProps> = ({
             </div>
 
             <label
-              className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border"
+              className="min-h-[44px] cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold border transition flex-shrink-0"
               style={{
                 backgroundColor: colors.blueLight,
                 borderColor: colors.border,
-                color: colors.teal,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+                color: colors.tealDark,
+                transitionDuration: `${tokens.motionMs(160)}ms`,
               }}
             >
               <Upload className="w-3.5 h-3.5" />
@@ -216,10 +236,12 @@ export const InputModal: React.FC<InputModalProps> = ({
             onChange={(e) => setRawText(e.target.value)}
             rows={10}
             placeholder="Paste questions, options (A)–(D) or (E), MSQ keys (e.g. A, C), Markdown tables, or ExamSet JSON..."
-            className="w-full min-h-[12rem] resize-y p-3.5 rounded-xl font-mono text-xs leading-relaxed focus:outline-none"
+            className="w-full min-h-[12rem] resize-y p-3.5 font-mono text-xs focus:outline-none"
             style={{
               backgroundColor: colors.surfaceVariant,
               border: `1px solid ${colors.border}`,
+              borderRadius: `${tokens.cardRadiusPx}px`,
+              lineHeight: tokens.distractionFreeReading ? 1.72 : 1.55,
               color: colors.inkBold,
             }}
           />
@@ -227,10 +249,11 @@ export const InputModal: React.FC<InputModalProps> = ({
           {/* Live Detection Summary Strip */}
           {rawText.trim().length > 0 && (
             <div
-              className="p-3 rounded-xl es-scroll-row min-w-0 max-w-full justify-between gap-2 text-xs"
+              className="p-3 es-scroll-row min-w-0 max-w-full justify-between gap-2 text-xs"
               style={{
                 backgroundColor: parseResult.rawCount > 0 ? colors.greenLight : colors.redLight,
                 border: `1px solid ${parseResult.rawCount > 0 ? colors.green : colors.red}`,
+                borderRadius: `${tokens.cardRadiusPx}px`,
               }}
             >
               <div className="flex items-center gap-2 font-bold flex-shrink-0" style={{ color: parseResult.rawCount > 0 ? colors.green : colors.red }}>
@@ -242,26 +265,41 @@ export const InputModal: React.FC<InputModalProps> = ({
                 </span>
               </div>
               <div className="es-scroll-row min-w-0 gap-1.5 text-[0.6875rem]">
-                <span className="px-2 py-0.5 rounded font-semibold" style={{ backgroundColor: colors.surface, color: colors.ink }}>
+                <span
+                  className="px-2 py-0.5 font-semibold"
+                  style={{ backgroundColor: colors.surface, color: colors.ink, borderRadius: `${tokens.pillRadiusPx}px` }}
+                >
                   Lang: {detectedLangs.join(' + ')}
                 </span>
                 {parseResult.hasAnswerKeys && (
-                  <span className="px-2 py-0.5 rounded font-semibold" style={{ backgroundColor: colors.surface, color: colors.green }}>
+                  <span
+                    className="px-2 py-0.5 font-semibold"
+                    style={{ backgroundColor: colors.surface, color: colors.green, borderRadius: `${tokens.pillRadiusPx}px` }}
+                  >
                     ✓ Keys Found
                   </span>
                 )}
                 {parseResult.hasExplanations && (
-                  <span className="px-2 py-0.5 rounded font-semibold" style={{ backgroundColor: colors.surface, color: colors.teal }}>
+                  <span
+                    className="px-2 py-0.5 font-semibold"
+                    style={{ backgroundColor: colors.surface, color: colors.tealDark, borderRadius: `${tokens.pillRadiusPx}px` }}
+                  >
                     ★ Explanations Found
                   </span>
                 )}
                 {(parseResult.detectedMsqCount || 0) > 0 && (
-                  <span className="px-2 py-0.5 rounded font-semibold" style={{ backgroundColor: colors.purpleLight, color: colors.purple }}>
+                  <span
+                    className="px-2 py-0.5 font-semibold"
+                    style={{ backgroundColor: colors.purpleLight, color: colors.purple, borderRadius: `${tokens.pillRadiusPx}px` }}
+                  >
                     {parseResult.detectedMsqCount} MSQ
                   </span>
                 )}
                 {(parseResult.detectedOptionECount || 0) > 0 && (
-                  <span className="px-2 py-0.5 rounded font-semibold" style={{ backgroundColor: colors.amberLight, color: colors.amber }}>
+                  <span
+                    className="px-2 py-0.5 font-semibold"
+                    style={{ backgroundColor: colors.amberLight, color: colors.amber, borderRadius: `${tokens.pillRadiusPx}px` }}
+                  >
                     {parseResult.detectedOptionECount} Option E
                   </span>
                 )}
@@ -280,8 +318,13 @@ export const InputModal: React.FC<InputModalProps> = ({
                 value={customTitle}
                 onChange={(e) => setCustomTitle(e.target.value)}
                 placeholder={parseResult.paper.metadata.title || 'Auto-detected from text'}
-                className="w-full px-3 py-2 rounded-lg focus:outline-none"
-                style={{ backgroundColor: colors.surfaceVariant, border: `1px solid ${colors.border}`, color: colors.inkBold }}
+                className="w-full min-h-[44px] px-3 py-2 focus:outline-none"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  border: `1px solid ${colors.border}`,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                  color: colors.inkBold,
+                }}
               />
             </div>
             <div>
@@ -298,8 +341,13 @@ export const InputModal: React.FC<InputModalProps> = ({
                 folders={folders}
                 placeholder={parseResult.paper.metadata.subject || 'General Studies'}
                 buttonAriaLabel="Choose Subject from your folders"
-                inputClassName="w-full px-3 py-2 pr-9 rounded-lg focus:outline-none"
-                inputStyle={{ backgroundColor: colors.surfaceVariant, border: `1px solid ${colors.border}`, color: colors.inkBold }}
+                inputClassName="w-full min-h-[44px] px-3 py-2 pr-11 focus:outline-none"
+                inputStyle={{
+                  backgroundColor: colors.surfaceVariant,
+                  border: `1px solid ${colors.border}`,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                  color: colors.inkBold,
+                }}
               />
             </div>
             <div>
@@ -309,8 +357,13 @@ export const InputModal: React.FC<InputModalProps> = ({
               <select
                 value={folderId}
                 onChange={(e) => setFolderId(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg focus:outline-none"
-                style={{ backgroundColor: colors.surfaceVariant, border: `1px solid ${colors.border}`, color: colors.inkBold }}
+                className="w-full min-h-[44px] px-3 py-2 focus:outline-none"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  border: `1px solid ${colors.border}`,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                  color: colors.inkBold,
+                }}
               >
                 {folders
                   .filter((f) => f.id === 'default')
@@ -337,8 +390,13 @@ export const InputModal: React.FC<InputModalProps> = ({
                 type="text"
                 value={setNumber}
                 onChange={(e) => setSetNumber(e.target.value)}
-                className="w-full px-3 py-1.5 rounded-lg font-mono focus:outline-none"
-                style={{ backgroundColor: colors.surfaceVariant, border: `1px solid ${colors.border}`, color: colors.inkBold }}
+                className="w-full min-h-[44px] px-3 py-1.5 font-mono focus:outline-none"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  border: `1px solid ${colors.border}`,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                  color: colors.inkBold,
+                }}
               />
             </div>
             <div>
@@ -351,8 +409,13 @@ export const InputModal: React.FC<InputModalProps> = ({
                 max={360}
                 value={durationMinutes}
                 onChange={(e) => setDurationMinutes(Number(e.target.value) || 60)}
-                className="w-full px-3 py-1.5 rounded-lg focus:outline-none"
-                style={{ backgroundColor: colors.surfaceVariant, border: `1px solid ${colors.border}`, color: colors.inkBold }}
+                className="w-full min-h-[44px] px-3 py-1.5 focus:outline-none"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  border: `1px solid ${colors.border}`,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                  color: colors.inkBold,
+                }}
               />
             </div>
             <div>
@@ -365,8 +428,13 @@ export const InputModal: React.FC<InputModalProps> = ({
                 min={0.5}
                 value={positiveMarks}
                 onChange={(e) => setPositiveMarks(Number(e.target.value) || 1)}
-                className="w-full px-3 py-1.5 rounded-lg focus:outline-none"
-                style={{ backgroundColor: colors.surfaceVariant, border: `1px solid ${colors.border}`, color: colors.inkBold }}
+                className="w-full min-h-[44px] px-3 py-1.5 focus:outline-none"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  border: `1px solid ${colors.border}`,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                  color: colors.inkBold,
+                }}
               />
             </div>
             <div>
@@ -379,16 +447,26 @@ export const InputModal: React.FC<InputModalProps> = ({
                 min={0}
                 value={negativeMarks}
                 onChange={(e) => setNegativeMarks(Math.max(0, Number(e.target.value) || 0))}
-                className="w-full px-3 py-1.5 rounded-lg focus:outline-none"
-                style={{ backgroundColor: colors.surfaceVariant, border: `1px solid ${colors.border}`, color: colors.inkBold }}
+                className="w-full min-h-[44px] px-3 py-1.5 focus:outline-none"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  border: `1px solid ${colors.border}`,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                  color: colors.inkBold,
+                }}
               />
             </div>
           </div>
 
           {duplicateSetWarning && (
             <div
-              className="p-2.5 rounded-lg text-xs flex items-center gap-2"
-              style={{ backgroundColor: colors.amberLight, color: colors.amber, border: `1px solid ${colors.amber}` }}
+              className="p-2.5 text-xs flex items-center gap-2"
+              style={{
+                backgroundColor: colors.amberLight,
+                color: colors.amber,
+                border: `1px solid ${colors.amber}`,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               <AlertTriangle className="w-4 h-4 flex-shrink-0" />
               <span>
@@ -410,8 +488,12 @@ export const InputModal: React.FC<InputModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-2 rounded-lg text-xs font-semibold"
-              style={{ color: colors.muted }}
+              className="min-h-[44px] px-3.5 py-2 text-xs font-semibold transition"
+              style={{
+                color: colors.muted,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+                transitionDuration: `${tokens.motionMs(160)}ms`,
+              }}
             >
               Cancel
             </button>
@@ -419,8 +501,13 @@ export const InputModal: React.FC<InputModalProps> = ({
               type="button"
               disabled={parseResult.rawCount === 0}
               onClick={handleCreate}
-              className="px-4 py-2 rounded-lg text-xs font-bold disabled:opacity-40 transition"
-              style={{ backgroundColor: colors.teal, color: colors.onAccentText }}
+              className="min-h-[44px] px-4 py-2 text-xs font-bold disabled:opacity-40 transition"
+              style={{
+                backgroundColor: colors.teal,
+                color: colors.onAccentText,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+                transitionDuration: `${tokens.motionMs(160)}ms`,
+              }}
             >
               Create & Load Set ({parseResult.rawCount} Qs)
             </button>

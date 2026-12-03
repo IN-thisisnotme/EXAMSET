@@ -20,6 +20,7 @@ import {
   QuestionPaper,
 } from '../../types/exam';
 import { useTheme } from '../../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../../theme/colors';
 import { ExamNumberGenerator } from '../../utils/examNumberGenerator';
 import { PrintDocumentHelper } from '../../utils/printDocumentHelper';
 import { downloadTextSafely } from '../../utils/downloadHelper';
@@ -40,7 +41,7 @@ export const PrintGeneratorTab: React.FC<PrintGeneratorTabProps> = ({
   onOpenBatchImportModal,
   onNavigateToVault,
 }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
 
   const [config, setConfig] = useState<ExamConfig>(() => {
     if (!currentPaper) return { ...DEFAULT_EXAM_CONFIG };
@@ -180,8 +181,13 @@ export const PrintGeneratorTab: React.FC<PrintGeneratorTabProps> = ({
     <div className="space-y-6">
       {/* Header Strip */}
       <div
-        className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-4 sm:p-5 rounded-2xl border"
-        style={{ background: colors.heroGradient, borderColor: colors.border, boxShadow: colors.cardShadow }}
+        className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-4 sm:p-5 border"
+        style={{
+          background: colors.heroGradient,
+          borderColor: colors.border,
+          boxShadow: tokens.cardElevationLevel > 0 ? colors.cardShadow : 'none',
+          borderRadius: `${tokens.cardRadiusPx}px`,
+        }}
       >
         <div className="min-w-0">
           <h3 className="text-base font-black flex items-center gap-2 tracking-tight" style={{ color: colors.inkBold }}>
@@ -196,8 +202,13 @@ export const PrintGeneratorTab: React.FC<PrintGeneratorTabProps> = ({
         <div className="es-scroll-row min-w-0 max-w-full gap-2">
           <button
             onClick={handleDownloadInteractiveCbt}
-            className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg border transition"
-            style={{ backgroundColor: colors.tealLight, color: colors.tealDark, borderColor: colors.teal }}
+            className="flex items-center gap-1.5 px-3 py-2 min-h-[44px] text-xs font-bold border transition"
+            style={{
+              backgroundColor: colors.tealLight,
+              color: colors.tealDark,
+              borderColor: colors.teal,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             <MonitorPlay className="w-3.5 h-3.5" />
             Export Offline CBT (.html)
@@ -205,8 +216,13 @@ export const PrintGeneratorTab: React.FC<PrintGeneratorTabProps> = ({
 
           <button
             onClick={handleDownloadPrintableHtml}
-            className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border transition"
-            style={{ backgroundColor: colors.surface, color: colors.inkBold, borderColor: colors.border }}
+            className="flex items-center gap-1.5 px-3 py-2 min-h-[44px] text-xs font-semibold border transition"
+            style={{
+              backgroundColor: colors.surface,
+              color: colors.inkBold,
+              borderColor: colors.border,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             <Download className="w-3.5 h-3.5" />
             Download Print HTML
@@ -214,8 +230,13 @@ export const PrintGeneratorTab: React.FC<PrintGeneratorTabProps> = ({
 
           <button
             onClick={handleOpenInNewTab}
-            className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border transition"
-            style={{ backgroundColor: colors.surface, color: colors.inkBold, borderColor: colors.border }}
+            className="flex items-center gap-1.5 px-3 py-2 min-h-[44px] text-xs font-semibold border transition"
+            style={{
+              backgroundColor: colors.surface,
+              color: colors.inkBold,
+              borderColor: colors.border,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             <ExternalLink className="w-3.5 h-3.5" />
             Full Tab
@@ -223,8 +244,12 @@ export const PrintGeneratorTab: React.FC<PrintGeneratorTabProps> = ({
 
           <button
             onClick={handlePrint}
-            className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-lg shadow transition"
-            style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+            className="flex items-center gap-1.5 px-4 py-2 min-h-[44px] text-xs font-bold shadow transition"
+            style={{
+              backgroundColor: colors.primaryButtonBg,
+              color: colors.primaryButtonText,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             <Printer className="w-4 h-4" />
             Print / Save PDF
@@ -248,11 +273,23 @@ export const PrintGeneratorTab: React.FC<PrintGeneratorTabProps> = ({
             <button
               key={m.id}
               onClick={() => setActiveMode(m.id)}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition whitespace-nowrap border"
+              className="flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] text-xs font-bold transition whitespace-nowrap border"
               style={
                 active
-                  ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText, borderColor: colors.primaryButtonBg }
-                  : { backgroundColor: colors.surface, color: colors.ink, borderColor: colors.border }
+                  ? {
+                      backgroundColor: colors.primaryButtonBg,
+                      color: colors.primaryButtonText,
+                      borderColor: colors.primaryButtonBg,
+                      borderRadius: `${tokens.pillRadiusPx}px`,
+                      transitionDuration: `${tokens.motionMs(150)}ms`,
+                    }
+                  : {
+                      backgroundColor: colors.surface,
+                      color: colors.ink,
+                      borderColor: colors.border,
+                      borderRadius: `${tokens.pillRadiusPx}px`,
+                      transitionDuration: `${tokens.motionMs(150)}ms`,
+                    }
               }
             >
               {m.icon}
@@ -267,8 +304,8 @@ export const PrintGeneratorTab: React.FC<PrintGeneratorTabProps> = ({
         {/* Left Settings Sidebar */}
         <div className="lg:col-span-4 space-y-4">
           <div
-            className="rounded-xl border p-4 space-y-3 text-xs"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+            className="p-4 space-y-3 text-xs"
+            style={resolveCardSurfaceCss(colors, tokens)}
           >
             <h4 className="font-bold uppercase tracking-wider flex items-center gap-1.5" style={{ color: colors.muted }}>
               <Settings className="w-3.5 h-3.5" />
@@ -518,8 +555,8 @@ export const PrintGeneratorTab: React.FC<PrintGeneratorTabProps> = ({
         {/* Right Live Preview Frame */}
         <div className="lg:col-span-8 min-w-0">
           <div
-            className="rounded-xl p-2.5 sm:p-4 border flex flex-col items-center justify-center min-h-[380px]"
-            style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+            className="p-2.5 sm:p-4 flex flex-col items-center justify-center min-h-[380px]"
+            style={resolveCardSurfaceCss(colors, tokens)}
           >
             <div className="w-full max-w-[790px] bg-white rounded-lg shadow-md overflow-hidden border" style={{ borderColor: colors.border }}>
               <iframe

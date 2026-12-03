@@ -13,6 +13,7 @@ import {
   Star,
 } from 'lucide-react';
 import { useTheme } from '../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../theme/colors';
 import {
   FlashcardSrsState,
   SrsRating,
@@ -48,8 +49,9 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
   onFocusBlockIndex,
   onToggleMastered,
 }) => {
-  const { colors, isDark } = useTheme();
+  const { colors, tokens, isDark } = useTheme();
   const readableAccent = isDark ? colors.inkBold : colors.tealDark;
+  const readingLineHeight = tokens.distractionFreeReading ? 1.72 : 1.55;
   const [internalActiveRecall, setInternalActiveRecall] = useState<boolean>(false);
   const isActiveRecall = activeRecall ?? internalActiveRecall;
   const setActiveRecall = useCallback(
@@ -231,8 +233,8 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
   if (studyCards.length === 0) {
     return (
       <div
-        className="rounded-xl border p-8 text-center space-y-2"
-        style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+        className="p-8 text-center space-y-2"
+        style={{ ...resolveCardSurfaceCss(colors, tokens), backgroundColor: colors.surfaceVariant }}
       >
         <Layers className="w-8 h-8 mx-auto" style={{ color: colors.muted }} />
         <p className="text-sm font-bold" style={{ color: colors.inkBold }}>
@@ -318,7 +320,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
           <div className="text-[0.6875rem] font-bold uppercase tracking-wider" style={{ color: colors.teal }}>
             {headingText}
           </div>
-          <div className="text-sm sm:text-base leading-relaxed" style={{ color: colors.inkBold }}>
+          <div className="text-sm sm:text-base" style={{ color: colors.inkBold, lineHeight: readingLineHeight }}>
             <LatexText text={back} />
           </div>
         </div>
@@ -354,13 +356,18 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
       <div className="space-y-3">
         {/* Clean Browse Header + Opt-in Active Recall Trigger */}
         <div
-          className="p-3 rounded-xl border flex flex-col md:flex-row md:items-center justify-between gap-2.5 es-landscape-reader-bar"
-          style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+          className="p-3 flex flex-col md:flex-row md:items-center justify-between gap-2.5 es-landscape-reader-bar"
+          style={{ ...resolveCardSurfaceCss(colors, tokens), backgroundColor: colors.surfaceVariant }}
         >
           <div className="flex items-center gap-2 flex-wrap">
             <span
-              className="px-2.5 py-1 rounded-lg border text-xs font-black font-mono tabular-nums"
-              style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
+              className="px-2.5 py-1 border text-xs font-black font-mono tabular-nums"
+              style={{
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                color: colors.inkBold,
+                borderRadius: `${tokens.pillRadiusPx}px`,
+              }}
             >
               Browse Deck • {browseIndex + 1} / {studyCards.length}
             </span>
@@ -378,12 +385,13 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
                 setBrowseMaskAnswer((m) => !m);
                 setBrowsePeeked(false);
               }}
-              className="min-h-[36px] flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold whitespace-nowrap"
-              style={
-                browseMaskAnswer
+              className="min-h-[44px] flex items-center gap-1 px-2.5 py-1.5 border font-bold whitespace-nowrap"
+              style={{
+                borderRadius: `${tokens.controlRadiusPx}px`,
+                ...(browseMaskAnswer
                   ? { backgroundColor: colors.amberLight, color: colors.badgeWarningText, borderColor: colors.amber }
-                  : { backgroundColor: colors.surface, color: colors.ink, borderColor: colors.border }
-              }
+                  : { backgroundColor: colors.surface, color: colors.ink, borderColor: colors.border }),
+              }}
             >
               {browseMaskAnswer ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
               {browseMaskAnswer ? 'Answers Hidden' : 'Hide Answers'}
@@ -392,12 +400,13 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
             <button
               type="button"
               onClick={() => setReverseSides((r) => !r)}
-              className="min-h-[36px] px-2.5 py-1.5 rounded-lg border font-bold whitespace-nowrap"
-              style={
-                reverseSides
+              className="min-h-[44px] px-2.5 py-1.5 border font-bold whitespace-nowrap"
+              style={{
+                borderRadius: `${tokens.controlRadiusPx}px`,
+                ...(reverseSides
                   ? { backgroundColor: colors.tealLight, color: readableAccent, borderColor: colors.teal }
-                  : { backgroundColor: colors.surface, color: colors.ink, borderColor: colors.border }
-              }
+                  : { backgroundColor: colors.surface, color: colors.ink, borderColor: colors.border }),
+              }}
             >
               {reverseSides ? 'Reverse Sides' : 'Standard Sides'}
             </button>
@@ -405,8 +414,12 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
             <button
               type="button"
               onClick={() => setActiveRecall(true)}
-              className="min-h-[36px] flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black shadow-sm whitespace-nowrap"
-              style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+              className="min-h-[44px] flex items-center gap-1.5 px-3 py-1.5 text-xs font-black shadow-sm whitespace-nowrap"
+              style={{
+                backgroundColor: colors.primaryButtonBg,
+                color: colors.primaryButtonText,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               <Sparkles className="w-3.5 h-3.5" />
               Active Recall (SM-2)
@@ -416,10 +429,13 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
 
         {/* Browsable Flashcard Stage */}
         <div
-          className="rounded-2xl border p-4 sm:p-6 space-y-3.5 shadow-sm es-landscape-deck-stage"
+          className="p-4 sm:p-6 space-y-3.5 es-landscape-deck-stage"
           style={{
+            ...resolveCardSurfaceCss(colors, tokens, {
+              selected: isMastered || isStarred,
+              highlightColor: isMastered ? colors.green : colors.amber,
+            }),
             backgroundColor: isMastered ? colors.greenLight : colors.surface,
-            borderColor: isMastered ? colors.green : isStarred ? colors.amber : colors.border,
           }}
         >
           {/* Card Progress & Status Actions */}
@@ -432,11 +448,12 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onToggleMastered(browseCard.blockIndex)}
-                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg border font-bold whitespace-nowrap"
+                  className="flex items-center gap-1 px-2.5 py-1.5 min-h-[44px] border font-bold whitespace-nowrap"
                   style={{
                     backgroundColor: isMastered ? colors.green : colors.surfaceVariant,
                     borderColor: isMastered ? colors.green : colors.border,
                     color: isMastered ? '#ffffff' : colors.ink,
+                    borderRadius: `${tokens.controlRadiusPx}px`,
                   }}
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
@@ -446,11 +463,12 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
               <button
                 type="button"
                 onClick={() => onToggleBookmark(browseCard.blockIndex)}
-                className="flex items-center gap-1 px-2.5 py-1 rounded-lg border font-bold whitespace-nowrap"
+                className="flex items-center gap-1 px-2.5 py-1.5 min-h-[44px] border font-bold whitespace-nowrap"
                 style={{
                   backgroundColor: isStarred ? colors.amberLight : colors.surfaceVariant,
                   borderColor: isStarred ? colors.amber : colors.border,
                   color: isStarred ? colors.badgeWarningText : colors.muted,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
                 }}
               >
                 <Star
@@ -471,14 +489,19 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
               style={{
                 width: `${Math.round(((browseIndex + 1) / Math.max(1, studyCards.length)) * 100)}%`,
                 backgroundColor: colors.teal,
+                transitionDuration: `${tokens.motionMs(200)}ms`,
               }}
             />
           </div>
 
           {/* Front Prompt */}
           <div
-            className="min-h-[104px] flex items-center justify-center p-4 rounded-xl border es-landscape-deck-prompt"
-            style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.borderLight }}
+            className="min-h-[104px] flex items-center justify-center p-4 border es-landscape-deck-prompt"
+            style={{
+              backgroundColor: colors.surfaceVariant,
+              borderColor: colors.borderLight,
+              borderRadius: `${tokens.cardRadiusPx}px`,
+            }}
           >
             {renderCardFront(browseCard)}
           </div>
@@ -486,8 +509,12 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
           {/* Answer Body or Self-Peek Gate */}
           {answerVisible ? (
             <div
-              className="p-4 sm:p-5 rounded-xl border es-landscape-deck-answer"
-              style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.teal }}
+              className="p-4 sm:p-5 border es-landscape-deck-answer"
+              style={{
+                backgroundColor: colors.surfaceVariant,
+                borderColor: colors.teal,
+                borderRadius: `${tokens.cardRadiusPx}px`,
+              }}
             >
               {renderCardBack(browseCard, 'Full Breakdown & Hierarchy')}
             </div>
@@ -496,8 +523,12 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
               <button
                 type="button"
                 onClick={() => setBrowsePeeked(true)}
-                className="min-h-[40px] flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-black shadow-sm"
-                style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+                className="min-h-[44px] flex items-center gap-2 px-5 py-2 text-xs font-black shadow-sm"
+                style={{
+                  backgroundColor: colors.primaryButtonBg,
+                  color: colors.primaryButtonText,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 <Eye className="w-4 h-4" />
                 Reveal Answer (Space)
@@ -511,8 +542,13 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
               type="button"
               disabled={browseIndex <= 0}
               onClick={() => goToBrowseIndex(browseIndex - 1)}
-              className="min-h-[36px] flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border text-xs font-bold disabled:opacity-40"
-              style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+              className="min-h-[44px] flex items-center gap-1.5 px-3.5 py-1.5 border text-xs font-bold disabled:opacity-40"
+              style={{
+                backgroundColor: colors.surfaceVariant,
+                borderColor: colors.border,
+                color: colors.inkBold,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               Prev
@@ -526,8 +562,13 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
               type="button"
               disabled={browseIndex >= studyCards.length - 1}
               onClick={() => goToBrowseIndex(browseIndex + 1)}
-              className="min-h-[36px] flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border text-xs font-bold disabled:opacity-40"
-              style={{ backgroundColor: colors.tealLight, borderColor: colors.teal, color: readableAccent }}
+              className="min-h-[44px] flex items-center gap-1.5 px-3.5 py-1.5 border text-xs font-bold disabled:opacity-40"
+              style={{
+                backgroundColor: colors.tealLight,
+                borderColor: colors.teal,
+                color: readableAccent,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               Next
               <ArrowRight className="w-3.5 h-3.5" />
@@ -543,8 +584,8 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
     <div className="space-y-4">
       {/* SRS Stats & Controls Header */}
       <div
-        className="p-3.5 rounded-xl border flex flex-col md:flex-row md:items-center justify-between gap-2.5 es-landscape-reader-bar"
-        style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+        className="p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-2.5 es-landscape-reader-bar"
+        style={{ ...resolveCardSurfaceCss(colors, tokens), backgroundColor: colors.surfaceVariant }}
       >
         <div className="es-scroll-row min-w-0 max-w-full gap-1.5 text-xs">
           <button
@@ -598,12 +639,13 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
           <button
             type="button"
             onClick={() => setCramAll((v) => !v)}
-            className="min-h-[36px] flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold whitespace-nowrap"
-            style={
-              cramAll
+            className="min-h-[44px] flex items-center gap-1 px-2.5 py-1.5 border font-bold whitespace-nowrap"
+            style={{
+              borderRadius: `${tokens.controlRadiusPx}px`,
+              ...(cramAll
                 ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText, borderColor: colors.primaryButtonBg }
-                : { backgroundColor: colors.surface, color: colors.ink, borderColor: colors.border }
-            }
+                : { backgroundColor: colors.surface, color: colors.ink, borderColor: colors.border }),
+            }}
           >
             <Flame className="w-3.5 h-3.5" />
             {cramAll ? 'Cramming All' : 'Due & New Only'}
@@ -612,12 +654,13 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
           <button
             type="button"
             onClick={() => setReverseSides((r) => !r)}
-            className="min-h-[36px] px-2.5 py-1.5 rounded-lg border font-bold whitespace-nowrap focus-visible:outline-none focus-visible:ring-2"
-            style={
-              reverseSides
+            className="min-h-[44px] px-2.5 py-1.5 border font-bold whitespace-nowrap focus-visible:outline-none focus-visible:ring-2"
+            style={{
+              borderRadius: `${tokens.controlRadiusPx}px`,
+              ...(reverseSides
                 ? { backgroundColor: colors.tealLight, color: readableAccent, borderColor: colors.teal }
-                : { backgroundColor: colors.surface, color: colors.ink, borderColor: colors.border }
-            }
+                : { backgroundColor: colors.surface, color: colors.ink, borderColor: colors.border }),
+            }}
           >
             {reverseSides ? 'Reverse Sides' : 'Standard Sides'}
           </button>
@@ -625,8 +668,13 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
           <button
             type="button"
             onClick={() => setShuffleSeed((s) => (s === 0 ? Date.now() : s + 1))}
-            className="min-h-[36px] flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold whitespace-nowrap focus-visible:outline-none focus-visible:ring-2"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
+            className="min-h-[44px] flex items-center gap-1 px-2.5 py-1.5 border font-bold whitespace-nowrap focus-visible:outline-none focus-visible:ring-2"
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              color: colors.ink,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             <Shuffle className="w-3.5 h-3.5" />
             Shuffle
@@ -640,16 +688,21 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
                   onUpdateSrsStates({});
                   setConfirmReset(false);
                 }}
-                className="min-h-[36px] px-2.5 py-1.5 rounded-lg font-bold text-white whitespace-nowrap focus-visible:outline-none focus-visible:ring-2"
-                style={{ backgroundColor: colors.red }}
+                className="min-h-[44px] px-2.5 py-1.5 font-bold text-white whitespace-nowrap focus-visible:outline-none focus-visible:ring-2"
+                style={{ backgroundColor: colors.red, borderRadius: `${tokens.controlRadiusPx}px` }}
               >
                 Confirm Reset
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmReset(false)}
-                className="min-h-[36px] px-2 py-1.5 rounded-lg border font-semibold whitespace-nowrap focus-visible:outline-none focus-visible:ring-2"
-                style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.muted }}
+                className="min-h-[44px] px-2.5 py-1.5 border font-semibold whitespace-nowrap focus-visible:outline-none focus-visible:ring-2"
+                style={{
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                  color: colors.muted,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 Cancel
               </button>
@@ -658,8 +711,13 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
             <button
               type="button"
               onClick={() => setConfirmReset(true)}
-              className="min-h-[36px] flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold whitespace-nowrap focus-visible:outline-none focus-visible:ring-2"
-              style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.red }}
+              className="min-h-[44px] flex items-center gap-1 px-2.5 py-1.5 border font-bold whitespace-nowrap focus-visible:outline-none focus-visible:ring-2"
+              style={{
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                color: colors.red,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Reset SRS
@@ -671,8 +729,8 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
       {/* Main Flashcard Stage */}
       {!activeCard ? (
         <div
-          className="rounded-2xl border p-8 text-center space-y-4"
-          style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+          className="p-8 text-center space-y-4"
+          style={{ ...resolveCardSurfaceCss(colors, tokens), backgroundColor: colors.surfaceVariant }}
         >
           <CheckCircle2 className="w-12 h-12 mx-auto" style={{ color: colors.green }} />
           <div>
@@ -689,24 +747,38 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
             <button
               type="button"
               onClick={() => setCramAll(true)}
-              className="px-4 py-2 rounded-lg text-xs font-bold"
-              style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+              className="px-4 py-2 min-h-[44px] text-xs font-bold flex-shrink-0"
+              style={{
+                backgroundColor: colors.primaryButtonBg,
+                color: colors.primaryButtonText,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               Practice All Cards (Cram Mode)
             </button>
             <button
               type="button"
               onClick={() => rebuildQueue(cramAll, shuffleSeed)}
-              className="px-4 py-2 rounded-lg border text-xs font-bold"
-              style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
+              className="px-4 py-2 min-h-[44px] border text-xs font-bold flex-shrink-0"
+              style={{
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                color: colors.ink,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               Reload Queue
             </button>
             <button
               type="button"
               onClick={() => setActiveRecall(false)}
-              className="px-4 py-2 rounded-lg border text-xs font-bold"
-              style={{ backgroundColor: colors.surface, borderColor: colors.teal, color: readableAccent }}
+              className="px-4 py-2 min-h-[44px] border text-xs font-bold flex-shrink-0"
+              style={{
+                backgroundColor: colors.surface,
+                borderColor: colors.teal,
+                color: readableAccent,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               Back to Browse Deck
             </button>
@@ -714,8 +786,8 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
         </div>
       ) : (
         <div
-          className="rounded-2xl border p-5 sm:p-7 space-y-4 shadow-sm es-landscape-deck-stage"
-          style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+          className="p-5 sm:p-7 space-y-4 es-landscape-deck-stage"
+          style={resolveCardSurfaceCss(colors, tokens)}
         >
           {/* Progress + Bookmark Bar */}
           <div className="flex items-center justify-between text-xs" style={{ color: colors.muted }}>
@@ -730,8 +802,12 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
               <button
                 type="button"
                 onClick={() => onToggleBookmark(activeCard.blockIndex)}
-                className="p-1.5 rounded-lg border min-w-[40px] min-h-[40px] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+                className="p-1.5 border min-w-[44px] min-h-[44px] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.border,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
                 title="Bookmark Card"
                 aria-label="Bookmark Card"
               >
@@ -752,14 +828,19 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
               style={{
                 width: `${Math.round(((currentIdx + 1) / Math.max(1, queue.length)) * 100)}%`,
                 backgroundColor: colors.teal,
+                transitionDuration: `${tokens.motionMs(200)}ms`,
               }}
             />
           </div>
 
           {/* Front Content */}
           <div
-            className="min-h-[120px] flex items-center justify-center p-4 rounded-xl border es-landscape-deck-prompt"
-            style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.borderLight }}
+            className="min-h-[120px] flex items-center justify-center p-4 border es-landscape-deck-prompt"
+            style={{
+              backgroundColor: colors.surfaceVariant,
+              borderColor: colors.borderLight,
+              borderRadius: `${tokens.cardRadiusPx}px`,
+            }}
           >
             {renderCardFront(activeCard)}
           </div>
@@ -770,8 +851,13 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsFlipped(true)}
-                className="min-h-[42px] flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-black shadow transition"
-                style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+                className="min-h-[44px] flex items-center gap-2 px-6 py-2.5 text-sm font-black shadow transition"
+                style={{
+                  backgroundColor: colors.primaryButtonBg,
+                  color: colors.primaryButtonText,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                  transitionDuration: `${tokens.motionMs(150)}ms`,
+                }}
               >
                 <Eye className="w-4 h-4" />
                 Reveal Answer (Space)
@@ -780,8 +866,12 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
           ) : (
             <div className="space-y-3">
               <div
-                className="p-4 sm:p-5 rounded-xl border es-landscape-deck-answer"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.teal }}
+                className="p-4 sm:p-5 border es-landscape-deck-answer"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.teal,
+                  borderRadius: `${tokens.cardRadiusPx}px`,
+                }}
               >
                 {renderCardBack(activeCard, 'Active Recall Answer')}
               </div>
@@ -801,8 +891,14 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
                     key={btn.rating}
                     type="button"
                     onClick={() => handleRate(btn.rating)}
-                    className="p-3 rounded-xl border text-center min-h-[48px] transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2"
-                    style={{ backgroundColor: btn.bg, borderColor: btn.bd, color: btn.fg }}
+                    className="p-3 border text-center min-h-[48px] transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2"
+                    style={{
+                      backgroundColor: btn.bg,
+                      borderColor: btn.bd,
+                      color: btn.fg,
+                      borderRadius: `${tokens.controlRadiusPx}px`,
+                      transitionDuration: `${tokens.motionMs(150)}ms`,
+                    }}
                   >
                     <div className="text-xs font-black">{btn.label}</div>
                     <div className="text-[0.6875rem] font-bold font-mono tabular-nums opacity-85 mt-0.5">

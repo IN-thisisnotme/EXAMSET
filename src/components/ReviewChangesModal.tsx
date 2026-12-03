@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Edit3, Key, Trash2, X, ArrowRight } from 'lucide-react';
 import { QuestionItem } from '../types/exam';
 import { useTheme } from '../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../theme/colors';
 import { AnswerKeyMatcher } from '../utils/answerKeyMatcher';
 
 export interface ChangedOptionDiff {
@@ -142,7 +143,7 @@ export const ReviewChangesModal: React.FC<ReviewChangesModalProps> = ({
   onDiscard,
   onClose,
 }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const [expanded, setExpanded] = useState<Record<number, boolean>>({});
 
   if (!isOpen) return null;
@@ -154,11 +155,12 @@ export const ReviewChangesModal: React.FC<ReviewChangesModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl max-h-[88vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+        className="w-full max-w-2xl max-h-[88vh] shadow-2xl flex flex-col overflow-hidden"
         style={{
           backgroundColor: colors.surface,
           border: `1px solid ${colors.border}`,
           color: colors.ink,
+          borderRadius: `${tokens.dialogRadiusPx}px`,
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -168,8 +170,12 @@ export const ReviewChangesModal: React.FC<ReviewChangesModalProps> = ({
         >
           <div className="flex items-center gap-2.5">
             <div
-              className="w-9 h-9 rounded-lg flex items-center justify-center"
-              style={{ backgroundColor: colors.tealLight, color: colors.teal }}
+              className="w-9 h-9 flex items-center justify-center"
+              style={{
+                backgroundColor: colors.tealLight,
+                color: colors.teal,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               <Edit3 className="w-4 h-4" />
             </div>
@@ -182,7 +188,12 @@ export const ReviewChangesModal: React.FC<ReviewChangesModalProps> = ({
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg" style={{ color: colors.muted }} aria-label="Close">
+          <button
+            onClick={onClose}
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center"
+            style={{ color: colors.muted, borderRadius: `${tokens.controlRadiusPx}px` }}
+            aria-label="Close"
+          >
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -194,11 +205,11 @@ export const ReviewChangesModal: React.FC<ReviewChangesModalProps> = ({
             return (
               <div
                 key={`${d.questionNum}-${d.isDeleted}`}
-                className="p-4 rounded-xl space-y-3"
-                style={{
-                  backgroundColor: colors.surfaceVariant,
-                  border: `1px solid ${d.answerKeyChanged ? colors.amber : colors.border}`,
-                }}
+                className="p-4 space-y-3"
+                style={resolveCardSurfaceCss(colors, tokens, {
+                  selected: d.answerKeyChanged,
+                  highlightColor: colors.amber,
+                })}
               >
                 <div className="es-scroll-row min-w-0 max-w-full gap-2">
                   <div className="flex items-center gap-2">
@@ -356,8 +367,13 @@ export const ReviewChangesModal: React.FC<ReviewChangesModalProps> = ({
             <button
               type="button"
               onClick={onDiscard}
-              className="flex items-center gap-1 px-3 py-2 rounded-lg text-xs font-bold border"
-              style={{ borderColor: colors.red, color: colors.red, backgroundColor: colors.surface }}
+              className="flex items-center gap-1 px-3 py-2 min-h-[44px] text-xs font-bold border"
+              style={{
+                borderColor: colors.red,
+                color: colors.red,
+                backgroundColor: colors.surface,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               <Trash2 className="w-3.5 h-3.5" />
               Discard Edits
@@ -365,8 +381,8 @@ export const ReviewChangesModal: React.FC<ReviewChangesModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-3 py-2 rounded-lg text-xs font-semibold"
-              style={{ color: colors.muted }}
+              className="px-3 py-2 min-h-[44px] text-xs font-semibold"
+              style={{ color: colors.muted, borderRadius: `${tokens.controlRadiusPx}px` }}
             >
               Keep Editing
             </button>
@@ -374,8 +390,12 @@ export const ReviewChangesModal: React.FC<ReviewChangesModalProps> = ({
           <button
             type="button"
             onClick={onConfirmSave}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold"
-            style={{ backgroundColor: colors.teal, color: colors.onAccentText }}
+            className="flex items-center gap-1.5 px-4 py-2 min-h-[44px] text-xs font-bold"
+            style={{
+              backgroundColor: colors.teal,
+              color: colors.onAccentText,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             <Check className="w-4 h-4" />
             Confirm & Save Changes

@@ -52,10 +52,12 @@ fun ExportDestinationPreviewCard(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = colors.surfaceVariant,
+        shape = RoundedCornerShape(tokens.cardRadius),
+        color = tokens.cardContainerColor(colors),
         border = BorderStroke(1.dp, colors.teal.copy(alpha = 0.45f)),
+        tonalElevation = tokens.cardShadowElevation(colors),
         modifier = modifier
             .fillMaxWidth()
             .testTag("export_destination_preview_card")
@@ -63,15 +65,15 @@ fun ExportDestinationPreviewCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+            verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
         ) {
             if (showHeader) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
@@ -223,8 +225,9 @@ fun SavedExportResultBanner(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(tokens.cardRadius),
         color = colors.greenLight,
         border = BorderStroke(1.dp, colors.green.copy(alpha = 0.5f)),
         modifier = modifier
@@ -234,8 +237,8 @@ fun SavedExportResultBanner(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+            verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -296,10 +299,10 @@ fun SavedExportResultBanner(
                             containerColor = colors.green,
                             contentColor = Color.White
                         ),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = tokens.minTouchTarget)
                             .testTag("open_saved_export_btn")
                     ) {
                         Icon(
@@ -315,10 +318,10 @@ fun SavedExportResultBanner(
                         onClick = onShare,
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         border = BorderStroke(1.dp, colors.green),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = tokens.minTouchTarget)
                             .testTag("share_saved_export_btn")
                     ) {
                         Icon(

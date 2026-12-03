@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { FolderItem } from '../types/exam';
 import { useTheme } from '../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../theme/colors';
 import {
   buildUserFolderSuggestions,
   FolderPathSuggestion,
@@ -36,7 +37,7 @@ export const UserFolderDropdownInput: React.FC<UserFolderDropdownInputProps> = (
   inputClassName = 'w-full px-3 py-1.5 pr-9 rounded-lg border',
   inputStyle,
 }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const [open, setOpen] = useState(false);
   const [showAllOverride, setShowAllOverride] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -83,19 +84,26 @@ export const UserFolderDropdownInput: React.FC<UserFolderDropdownInputProps> = (
             setShowAllOverride(false);
             setOpen((prev) => !prev);
           }}
-          className="absolute right-1.5 p-1 rounded-md transition"
-          style={{ color: open ? colors.teal : colors.muted }}
+          className="absolute right-0.5 min-w-[40px] min-h-[40px] flex items-center justify-center transition"
+          style={{
+            color: open ? colors.teal : colors.muted,
+            borderRadius: `${tokens.controlRadiusPx}px`,
+            transitionDuration: `${tokens.motionMs(160)}ms`,
+          }}
         >
-          <ChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+          <ChevronDown
+            className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`}
+            style={{ transitionDuration: `${tokens.motionMs(160)}ms` }}
+          />
         </button>
       </div>
 
       {open && (
         <div
-          className="absolute z-50 left-0 right-0 mt-1 rounded-xl border shadow-xl max-h-64 overflow-y-auto py-1"
+          className="absolute z-50 left-0 right-0 mt-1 shadow-xl max-h-64 overflow-y-auto py-1"
           style={{
+            ...resolveCardSurfaceCss(colors, tokens),
             backgroundColor: colors.surface,
-            borderColor: colors.border,
           }}
         >
           {allFolders.length === 0 ? (
@@ -110,8 +118,8 @@ export const UserFolderDropdownInput: React.FC<UserFolderDropdownInputProps> = (
               <button
                 type="button"
                 onClick={() => setShowAllOverride(true)}
-                className="w-full text-left px-3 py-1.5 text-[0.6875rem] font-bold hover:opacity-80"
-                style={{ color: colors.teal }}
+                className="w-full min-h-[44px] text-left px-3 py-1.5 text-[0.6875rem] font-bold hover:opacity-80 transition"
+                style={{ color: colors.tealDark, transitionDuration: `${tokens.motionMs(160)}ms` }}
               >
                 Show all folders ({allFolders.length})
               </button>
@@ -122,8 +130,12 @@ export const UserFolderDropdownInput: React.FC<UserFolderDropdownInputProps> = (
                 <button
                   type="button"
                   onClick={() => setShowAllOverride(true)}
-                  className="w-full text-left px-3 py-1.5 text-[0.6875rem] font-bold border-b"
-                  style={{ color: colors.teal, borderColor: colors.borderLight }}
+                  className="w-full min-h-[44px] text-left px-3 py-1.5 text-[0.6875rem] font-bold border-b transition"
+                  style={{
+                    color: colors.tealDark,
+                    borderColor: colors.borderLight,
+                    transitionDuration: `${tokens.motionMs(160)}ms`,
+                  }}
                 >
                   Show all folders ({allFolders.length})
                 </button>
@@ -139,17 +151,19 @@ export const UserFolderDropdownInput: React.FC<UserFolderDropdownInputProps> = (
                       setOpen(false);
                       setShowAllOverride(false);
                     }}
-                    className="w-full text-left px-3 py-2 flex items-start gap-2 transition hover:opacity-85"
+                    className="w-full min-h-[44px] text-left px-3 py-2 flex items-start gap-2 transition hover:opacity-85"
                     style={{
                       paddingLeft: `${12 + indentPx}px`,
                       borderBottom: `1px solid ${colors.borderLight}`,
+                      transitionDuration: `${tokens.motionMs(160)}ms`,
                     }}
                   >
                     <span
-                      className="px-1.5 py-0.5 rounded text-[0.6rem] font-bold shrink-0 mt-0.5"
+                      className="px-1.5 py-0.5 text-[0.6rem] font-bold shrink-0 mt-0.5"
                       style={{
                         backgroundColor: colors.tealLight,
                         color: colors.tealDark,
+                        borderRadius: `${tokens.pillRadiusPx}px`,
                       }}
                     >
                       {entry.levelLabel}

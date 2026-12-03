@@ -53,6 +53,7 @@ fun FontSizeSelectorDialog(
     onDismissRequest: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val scrollState = rememberScrollState()
 
     Dialog(
@@ -62,7 +63,7 @@ fun FontSizeSelectorDialog(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = tokens.spacingMd, vertical = tokens.spacingSm),
             contentAlignment = Alignment.Center
         ) {
             val maxDialogHeight = (maxHeight * 0.92f).coerceAtLeast(300.dp)
@@ -73,15 +74,16 @@ fun FontSizeSelectorDialog(
                     .widthIn(max = 560.dp)
                     .fillMaxWidth()
                     .heightIn(max = maxDialogHeight)
-                    .clip(RoundedCornerShape(24.dp))
-                    .border(1.dp, colors.border, RoundedCornerShape(24.dp))
+                    .clip(RoundedCornerShape(tokens.dialogRadius))
+                    .border(1.dp, colors.border, RoundedCornerShape(tokens.dialogRadius))
                     .testTag("font_size_selector_dialog"),
                 color = colors.surface,
-                tonalElevation = 8.dp
+                shape = RoundedCornerShape(tokens.dialogRadius),
+                tonalElevation = if (colors.isDark) 0.dp else 8.dp
             ) {
                 Column(
                     modifier = Modifier
-                        .padding(20.dp)
+                        .padding(tokens.spacingLg)
                         .verticalScroll(scrollState)
                 ) {
                     // Header
@@ -126,10 +128,10 @@ fun FontSizeSelectorDialog(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(tokens.cardRadius))
                             .background(colors.surfaceElevated)
-                            .border(1.dp, colors.borderLight, RoundedCornerShape(12.dp))
-                            .padding(12.dp)
+                            .border(1.dp, colors.borderLight, RoundedCornerShape(tokens.cardRadius))
+                            .padding(tokens.spacingMd)
                     ) {
                         Row(verticalAlignment = Alignment.Top) {
                             Icon(
@@ -166,21 +168,19 @@ fun FontSizeSelectorDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 4.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(RoundedCornerShape(tokens.cardRadius))
                                 .clickable { onModeSelected(mode) }
                                 .testTag("font_mode_${mode.name.lowercase()}"),
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (isSelected) colors.tealLight.copy(alpha = 0.5f) else colors.surfaceElevated,
-                            border = BorderStroke(
-                                width = if (isSelected) 1.5.dp else 1.dp,
-                                color = if (isSelected) colors.teal else colors.borderLight
-                            )
+                            shape = RoundedCornerShape(tokens.cardRadius),
+                            color = if (isSelected) colors.tealLight.copy(alpha = 0.5f) else tokens.cardContainerColor(colors),
+                            border = tokens.cardBorderStroke(colors, highlighted = isSelected, highlightColor = colors.teal),
+                            tonalElevation = tokens.cardShadowElevation(colors)
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 52.dp)
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    .heightIn(min = tokens.minTouchTarget.coerceAtLeast(52.dp))
+                                    .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box(
@@ -241,16 +241,17 @@ fun FontSizeSelectorDialog(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .border(1.dp, colors.border, RoundedCornerShape(12.dp)),
-                        color = colors.surface,
-                        shape = RoundedCornerShape(12.dp)
+                            .clip(RoundedCornerShape(tokens.cardRadius)),
+                        color = tokens.cardContainerColor(colors),
+                        border = tokens.cardBorderStroke(colors),
+                        tonalElevation = tokens.cardShadowElevation(colors),
+                        shape = RoundedCornerShape(tokens.cardRadius)
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                            verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)
                         ) {
                             Text(
                                 text = "Q1. Find the rate of change for f(x) = 3x² + 5x at x = 2.",
@@ -288,9 +289,9 @@ fun FontSizeSelectorDialog(
                         onClick = onDismissRequest,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = tokens.minTouchTarget)
                             .testTag("close_font_size_dialog_button"),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colors.teal,
                             contentColor = com.example.ui.theme.contrastOn(colors.teal)

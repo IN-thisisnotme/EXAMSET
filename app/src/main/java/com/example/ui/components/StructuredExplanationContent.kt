@@ -369,6 +369,8 @@ fun PedagogicalSectionCard(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
+    val bodyLineHeight = if (tokens.distractionFreeReading) 24.sp else 22.sp
     val style = when (section.type) {
         PedagogicalSectionType.CORE_CONCEPT -> SectionStyle(
             badgeText = section.title.ifEmpty { "CORE CONCEPT" }.uppercase(),
@@ -427,12 +429,12 @@ fun PedagogicalSectionCard(
             color = colors.ink,
             fontSize = 14.5.sp,
             isBold = false,
-            lineHeight = 22.sp,
+            lineHeight = bodyLineHeight,
             modifier = modifier.fillMaxWidth()
         )
     } else {
         Surface(
-            shape = RoundedCornerShape(8.dp),
+            shape = RoundedCornerShape(tokens.controlRadius),
             color = style.cardBg,
             border = BorderStroke(0.8.dp, style.badgeColor.copy(alpha = 0.35f)),
             modifier = modifier.fillMaxWidth()
@@ -440,7 +442,7 @@ fun PedagogicalSectionCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -633,24 +635,26 @@ fun StructuredExplanationContent(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
+    val bodyLineHeight = if (tokens.distractionFreeReading) 24.sp else 22.sp
     val parsed = ExplanationBreakdownParser.parse(rawExplanation, correctLetter)
 
     Surface(
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(tokens.cardRadius),
         color = colors.surfaceVariant.copy(alpha = if (colors.isDark) 0.35f else 0.45f),
-        border = BorderStroke(0.8.dp, colors.border.copy(alpha = 0.7f)),
+        border = tokens.cardBorderStroke(colors) ?: BorderStroke(0.8.dp, colors.border.copy(alpha = 0.7f)),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp)
+                .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)
         ) {
             // 1. Pedagogical Sections (Core Concept, Formula, Key Idea, Memory Anchor cards)
             if (parsed.pedagogicalSections.isNotEmpty()) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                 ) {
                     parsed.pedagogicalSections.forEach { section ->
                         PedagogicalSectionCard(section = section)
@@ -662,7 +666,7 @@ fun StructuredExplanationContent(
                     color = colors.inkBold,
                     fontSize = 15.sp,
                     isBold = false,
-                    lineHeight = 22.sp,
+                    lineHeight = bodyLineHeight,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -678,7 +682,7 @@ fun StructuredExplanationContent(
                         color = colors.ink,
                         fontSize = 14.5.sp,
                         isBold = false,
-                        lineHeight = 22.sp,
+                        lineHeight = bodyLineHeight,
                         modifier = Modifier.fillMaxWidth()
                     )
                 } else {

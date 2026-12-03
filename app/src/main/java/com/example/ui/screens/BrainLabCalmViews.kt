@@ -87,6 +87,7 @@ fun GuidedBreathingPacerView(
     onRecordCalmSession: (activeSeconds: Long) -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val context = LocalContext.current
 
     var protocol by remember { mutableStateOf(BreathingProtocol.CYCLIC_SIGH) }
@@ -122,20 +123,24 @@ fun GuidedBreathingPacerView(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(tokens.spacingMd),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(tokens.spacingMd)
     ) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(1.dp, colors.border),
-            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+            border = tokens.cardBorderStroke(colors),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
+            shape = RoundedCornerShape(tokens.cardRadius),
             modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp)
         ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -154,8 +159,8 @@ fun GuidedBreathingPacerView(
                     OutlinedButton(
                         onClick = onToggleHaptics,
                         border = BorderStroke(1.dp, colors.border),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.heightIn(min = 48.dp).testTag("breathing_haptic_toggle")
+                        shape = RoundedCornerShape(tokens.controlRadius),
+                        modifier = Modifier.heightIn(min = tokens.minTouchTarget).testTag("breathing_haptic_toggle")
                     ) {
                         Icon(
                             Icons.Default.Vibration,
@@ -172,7 +177,7 @@ fun GuidedBreathingPacerView(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs)
                 ) {
                     BreathingProtocol.entries.forEach { p ->
                         FilterChip(
@@ -183,8 +188,9 @@ fun GuidedBreathingPacerView(
                                 lastPhaseIndex = -1
                                 sessionRecorded = false
                             },
+                            shape = RoundedCornerShape(tokens.pillRadius),
                             label = { Text("${p.title} (${p.ratioLabel})", maxLines = 1, softWrap = false) },
-                            modifier = Modifier.heightIn(min = 48.dp),
+                            modifier = Modifier.heightIn(min = tokens.minTouchTarget),
                             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.tealLight, selectedLabelColor = colors.teal)
                         )
                     }
@@ -271,7 +277,7 @@ fun GuidedBreathingPacerView(
 
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm)
         ) {
             Button(
                 onClick = {
@@ -288,7 +294,7 @@ fun GuidedBreathingPacerView(
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(tokens.controlRadius),
                 modifier = Modifier.heightIn(min = 52.dp).testTag("breathing_toggle_btn")
             ) {
                 Icon(if (isRunning) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = null)
@@ -305,7 +311,7 @@ fun GuidedBreathingPacerView(
                         sessionRecorded = false
                     },
                     border = BorderStroke(1.dp, colors.border),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     modifier = Modifier.heightIn(min = 52.dp)
                 ) {
                     Icon(Icons.Default.Refresh, contentDescription = null, tint = colors.inkBold)
@@ -323,6 +329,7 @@ fun VisualSoftResetView(
     onRecordCalmSession: (activeSeconds: Long) -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val steps = BrainLabCalmEngine.SOFT_RESET_STEPS
     var isRunning by remember { mutableStateOf(false) }
     var stepIndex by remember { mutableIntStateOf(0) }
@@ -353,20 +360,21 @@ fun VisualSoftResetView(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(tokens.spacingMd),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(tokens.spacingMd)
     ) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(1.dp, colors.border),
-            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+            border = tokens.cardBorderStroke(colors),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
+            shape = RoundedCornerShape(tokens.cardRadius),
             modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp)
         ) {
             Column(
-                modifier = Modifier.padding(20.dp),
+                modifier = Modifier.padding(tokens.spacingLg),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
             ) {
                 Icon(
                     imageVector = if (completed) Icons.Default.CheckCircle else Icons.Default.SelfImprovement,
@@ -389,7 +397,7 @@ fun VisualSoftResetView(
                     },
                     fontSize = 13.5.sp,
                     color = colors.ink,
-                    lineHeight = 20.sp,
+                    lineHeight = if (tokens.distractionFreeReading) 22.sp else 20.sp,
                     textAlign = TextAlign.Center
                 )
                 if (!completed) {
@@ -428,7 +436,7 @@ fun VisualSoftResetView(
                 }
             },
             colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(tokens.controlRadius),
             modifier = Modifier.fillMaxWidth().widthIn(max = 360.dp).heightIn(min = 52.dp).testTag("soft_reset_btn")
         ) {
             Text(
@@ -449,6 +457,7 @@ fun ZenLogicGridView(
     onRecordZenCompleted: (activeSeconds: Long) -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     var gridSize by remember { mutableIntStateOf(4) }
     var puzzle by remember(gridSize) { mutableStateOf(BrainLabCalmEngine.generateZenLogicPuzzle(size = gridSize)) }
     val board = remember(puzzle) { mutableStateListOf<Int>().apply { addAll(puzzle.givens.toList()) } }
@@ -461,20 +470,24 @@ fun ZenLogicGridView(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(tokens.spacingMd),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
     ) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(1.dp, colors.border),
-            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+            border = tokens.cardBorderStroke(colors),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
+            shape = RoundedCornerShape(tokens.cardRadius),
             modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp)
         ) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -495,20 +508,22 @@ fun ZenLogicGridView(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs)
                 ) {
                     FilterChip(
                         selected = gridSize == 4,
                         onClick = { gridSize = 4 },
+                        shape = RoundedCornerShape(tokens.pillRadius),
                         label = { Text("4×4 Calm Grid", maxLines = 1, softWrap = false) },
-                        modifier = Modifier.heightIn(min = 48.dp),
+                        modifier = Modifier.heightIn(min = tokens.minTouchTarget),
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.tealLight, selectedLabelColor = colors.teal)
                     )
                     FilterChip(
                         selected = gridSize == 6,
                         onClick = { gridSize = 6 },
+                        shape = RoundedCornerShape(tokens.pillRadius),
                         label = { Text("6×6 Calm Grid", maxLines = 1, softWrap = false) },
-                        modifier = Modifier.heightIn(min = 48.dp),
+                        modifier = Modifier.heightIn(min = tokens.minTouchTarget),
                         colors = FilterChipDefaults.filterChipColors(selectedContainerColor = colors.tealLight, selectedLabelColor = colors.teal)
                     )
                 }
@@ -523,7 +538,7 @@ fun ZenLogicGridView(
                 .widthIn(max = 360.dp)
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .background(colors.surface, RoundedCornerShape(16.dp))
+                .background(tokens.cardContainerColor(colors), RoundedCornerShape(tokens.cardRadius))
                 .padding(8.dp)
         ) {
             val cellSideDp = (maxWidth.value - (n - 1) * 4f - 8f) / n
@@ -547,7 +562,7 @@ fun ZenLogicGridView(
                                 else -> colors.surface
                             }
                             Surface(
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(tokens.pillRadius),
                                 color = bg,
                                 border = BorderStroke(
                                     width = if (isSelected) 2.dp else 1.dp,
@@ -610,9 +625,9 @@ fun ZenLogicGridView(
                             }
                         },
                         border = BorderStroke(1.dp, colors.border),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                        modifier = Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp).testTag("zen_num_$num")
+                        modifier = Modifier.widthIn(min = tokens.minTouchTarget).heightIn(min = tokens.minTouchTarget).testTag("zen_num_$num")
                     ) {
                         Text(num.toString(), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = colors.inkBold)
                     }
@@ -624,9 +639,9 @@ fun ZenLogicGridView(
                         }
                     },
                     border = BorderStroke(1.dp, colors.border),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                    modifier = Modifier.heightIn(min = 48.dp)
+                    modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                 ) {
                     Text("Erase", fontSize = 13.sp, color = colors.muted)
                 }
@@ -635,13 +650,13 @@ fun ZenLogicGridView(
             Card(
                 colors = CardDefaults.cardColors(containerColor = colors.tealLight),
                 border = BorderStroke(1.dp, colors.teal.copy(alpha = 0.4f)),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(tokens.cardRadius),
                 modifier = Modifier.fillMaxWidth().widthIn(max = 560.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(14.dp),
+                    modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                 ) {
                     Icon(Icons.Default.CheckCircle, contentDescription = null, tint = colors.teal)
                     Text(
@@ -660,7 +675,7 @@ fun ZenLogicGridView(
 
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm)
         ) {
             if (!isSolved) {
                 OutlinedButton(
@@ -682,8 +697,8 @@ fun ZenLogicGridView(
                         }
                     },
                     border = BorderStroke(1.dp, colors.border),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.heightIn(min = 48.dp)
+                    shape = RoundedCornerShape(tokens.controlRadius),
+                    modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                 ) {
                     Icon(Icons.Default.Lightbulb, contentDescription = null, tint = colors.teal, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
@@ -694,8 +709,8 @@ fun ZenLogicGridView(
             Button(
                 onClick = { puzzle = BrainLabCalmEngine.generateZenLogicPuzzle(size = gridSize) },
                 colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.heightIn(min = 48.dp).testTag("zen_new_grid_btn")
+                shape = RoundedCornerShape(tokens.controlRadius),
+                modifier = Modifier.heightIn(min = tokens.minTouchTarget).testTag("zen_new_grid_btn")
             ) {
                 Icon(Icons.Default.Refresh, contentDescription = null)
                 Spacer(modifier = Modifier.width(6.dp))

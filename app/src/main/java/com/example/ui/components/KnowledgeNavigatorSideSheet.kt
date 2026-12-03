@@ -209,6 +209,7 @@ private fun KnowledgeNavigatorSheetContent(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val layoutDirection = LocalLayoutDirection.current
 
     val nowMillis = remember(isOpen, srsMap) { System.currentTimeMillis() }
@@ -253,9 +254,9 @@ private fun KnowledgeNavigatorSheetContent(
 
     // [DEPRECATED 2026-12-01] Reason: Top/bottom safe padding inside Surface caused the opaque side sheet panel to extend behind and cover the status bar. Moved outside Surface before fillMaxHeight(). Restore if: edge-to-edge full-height sheet Surface is desired.
     Surface(
-        shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp),
+        shape = RoundedCornerShape(topStart = tokens.dialogRadius, bottomStart = tokens.dialogRadius),
         color = colors.surface,
-        border = BorderStroke(1.dp, colors.border),
+        border = BorderStroke(tokens.cardBorderWidth.coerceAtLeast(1.dp), colors.border),
         shadowElevation = 16.dp,
         modifier = modifier
             .padding(top = topSafeInset, bottom = bottomSafeInset, end = endSafeInset)
@@ -330,7 +331,7 @@ private fun KnowledgeNavigatorSheetContent(
                                 IconButton(
                                     onClick = onDismiss,
                                     modifier = Modifier
-                                        .size(48.dp)
+                                        .size(tokens.minTouchTarget)
                                         .testTag("knowledge_navigator_close_button")
                                 ) {
                                     Icon(
@@ -385,7 +386,7 @@ private fun KnowledgeNavigatorSheetContent(
                             LazyRow(
                                 modifier = Modifier.fillMaxWidth(),
                                 contentPadding = PaddingValues(horizontal = 16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs)
                             ) {
                                 items(headings, key = { "nav_hdr_${it.blockIndex}" }) { hdr ->
                                     Surface(
@@ -393,11 +394,11 @@ private fun KnowledgeNavigatorSheetContent(
                                             onJumpToBlock(hdr.blockIndex)
                                             onDismiss()
                                         },
-                                        shape = RoundedCornerShape(8.dp),
+                                        shape = RoundedCornerShape(tokens.pillRadius),
                                         color = colors.tealLight.copy(alpha = 0.55f),
                                         border = BorderStroke(0.8.dp, colors.teal.copy(alpha = 0.4f)),
                                         modifier = Modifier
-                                            .heightIn(min = 36.dp)
+                                            .heightIn(min = tokens.minTouchTarget)
                                             .widthIn(max = 250.dp)
                                     ) {
                                         Box(
@@ -426,12 +427,14 @@ private fun KnowledgeNavigatorSheetContent(
                         LazyRow(
                             modifier = Modifier.fillMaxWidth(),
                             contentPadding = PaddingValues(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs)
                         ) {
                             item {
                                 FilterChip(
                                     selected = filter == KnowledgeNavigatorFilter.ALL,
                                     onClick = { filter = KnowledgeNavigatorFilter.ALL },
+                                    modifier = Modifier.heightIn(min = tokens.minTouchTarget),
+                                    shape = RoundedCornerShape(tokens.pillRadius),
                                     label = { Text("All (${studyUnits.size})", fontSize = 11.sp, maxLines = 1, softWrap = false) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = colors.tealLight,
@@ -443,6 +446,8 @@ private fun KnowledgeNavigatorSheetContent(
                                 FilterChip(
                                     selected = filter == KnowledgeNavigatorFilter.UNMASTERED,
                                     onClick = { filter = KnowledgeNavigatorFilter.UNMASTERED },
+                                    modifier = Modifier.heightIn(min = tokens.minTouchTarget),
+                                    shape = RoundedCornerShape(tokens.pillRadius),
                                     label = { Text("Unmastered ($unmasteredCount)", fontSize = 11.sp, maxLines = 1, softWrap = false) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = colors.blueLight,
@@ -454,6 +459,8 @@ private fun KnowledgeNavigatorSheetContent(
                                 FilterChip(
                                     selected = filter == KnowledgeNavigatorFilter.STARRED,
                                     onClick = { filter = KnowledgeNavigatorFilter.STARRED },
+                                    modifier = Modifier.heightIn(min = tokens.minTouchTarget),
+                                    shape = RoundedCornerShape(tokens.pillRadius),
                                     label = { Text("Starred ($starredCount)", fontSize = 11.sp, maxLines = 1, softWrap = false) },
                                     // [DEPRECATED 2026-12-01] Reason: Replaced amber-on-amberLight with high-contrast badgeWarningBg/badgeWarningText. Restore if: theme token mapping reverts.
                                     colors = FilterChipDefaults.filterChipColors(
@@ -467,6 +474,8 @@ private fun KnowledgeNavigatorSheetContent(
                                     FilterChip(
                                         selected = filter == KnowledgeNavigatorFilter.DUE_SRS,
                                         onClick = { filter = KnowledgeNavigatorFilter.DUE_SRS },
+                                        modifier = Modifier.heightIn(min = tokens.minTouchTarget),
+                                        shape = RoundedCornerShape(tokens.pillRadius),
                                         label = { Text("SRS Due (${dueBlockIndices.size})", fontSize = 11.sp, maxLines = 1, softWrap = false) },
                                         colors = FilterChipDefaults.filterChipColors(
                                             selectedContainerColor = Color(0xFF7C3AED).copy(alpha = 0.16f),
@@ -553,7 +562,7 @@ private fun KnowledgeNavigatorSheetContent(
                                         onJumpToBlock(unit.blockIndex)
                                         onDismiss()
                                     },
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = RoundedCornerShape(tokens.pillRadius),
                                     color = bg,
                                     border = BorderStroke(
                                         width = if (isCurrent) 2.2.dp else 1.dp,
@@ -562,13 +571,13 @@ private fun KnowledgeNavigatorSheetContent(
                                     shadowElevation = if (isCurrent) 3.dp else 0.dp,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .heightIn(min = 48.dp)
+                                        .heightIn(min = tokens.minTouchTarget)
                                         .testTag("knowledge_nav_bubble_${unit.blockIndex}")
                                 ) {
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .heightIn(min = 48.dp),
+                                            .heightIn(min = tokens.minTouchTarget),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
@@ -617,7 +626,7 @@ private fun KnowledgeNavigatorSheetContent(
                                             onScrollToTop()
                                             onDismiss()
                                         },
-                                        modifier = Modifier.heightIn(min = 48.dp)
+                                        modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.KeyboardArrowUp,

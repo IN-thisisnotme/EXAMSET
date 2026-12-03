@@ -8,6 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import { useTheme } from '../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../theme/colors';
 import {
   HeadwordFilterResult,
   HeadwordQueueItem,
@@ -37,7 +38,7 @@ export const HeadwordInboxModal: React.FC<HeadwordInboxModalProps> = ({
   onDismissKey,
   onClose,
 }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const [rawPaste, setRawPaste] = useState<string>('');
   const [defaultLang, setDefaultLang] = useState<string>('English');
   const [defaultLevel, setDefaultLevel] = useState<VocabularyLevelCode>('B2');
@@ -102,15 +103,19 @@ export const HeadwordInboxModal: React.FC<HeadwordInboxModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 overflow-y-auto">
       <div
-        className="w-full max-w-3xl rounded-2xl border shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
-        style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+        className="w-full max-w-3xl border shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        style={{
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
+          borderRadius: `${tokens.dialogRadiusPx}px`,
+        }}
       >
         <div
           className="px-5 py-4 border-b flex items-center justify-between"
           style={{ backgroundColor: colors.navyBanner, borderColor: colors.border }}
         >
           <div className="flex items-center gap-2.5">
-            <Inbox className="w-5 h-5 text-emerald-300" />
+            <Inbox className="w-5 h-5" style={{ color: colors.badgeSuccessText }} />
             <div>
               <h3 className="text-base font-black" style={{ color: colors.navyBannerText }}>
                 Stage-1 Headword Inbox ({inbox.length} queued)
@@ -123,7 +128,9 @@ export const HeadwordInboxModal: React.FC<HeadwordInboxModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white"
+            aria-label="Close headword inbox"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center bg-white/10 hover:bg-white/20 text-white"
+            style={{ borderRadius: `${tokens.controlRadiusPx}px` }}
           >
             <X className="w-5 h-5" />
           </button>
@@ -131,8 +138,11 @@ export const HeadwordInboxModal: React.FC<HeadwordInboxModalProps> = ({
 
         <div className="p-5 overflow-y-auto space-y-4 text-xs flex-1">
           <div
-            className="p-3.5 rounded-xl border space-y-3"
-            style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+            className="border space-y-3"
+            style={{
+              ...resolveCardSurfaceCss(colors, tokens, { includePadding: true }),
+              backgroundColor: colors.surfaceVariant,
+            }}
           >
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -143,8 +153,13 @@ export const HeadwordInboxModal: React.FC<HeadwordInboxModalProps> = ({
                   type="text"
                   value={defaultLang}
                   onChange={(e) => setDefaultLang(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded-lg border"
-                  style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
+                  className="w-full px-3 py-1.5 min-h-[44px] border"
+                  style={{
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                    color: colors.inkBold,
+                    borderRadius: `${tokens.controlRadiusPx}px`,
+                  }}
                 />
               </div>
               <div>
@@ -154,8 +169,13 @@ export const HeadwordInboxModal: React.FC<HeadwordInboxModalProps> = ({
                 <select
                   value={defaultLevel}
                   onChange={(e) => setDefaultLevel(e.target.value as VocabularyLevelCode)}
-                  className="w-full px-2.5 py-1.5 rounded-lg border"
-                  style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
+                  className="w-full px-3 py-1.5 min-h-[44px] border"
+                  style={{
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                    color: colors.inkBold,
+                    borderRadius: `${tokens.controlRadiusPx}px`,
+                  }}
                 >
                   {PROMPT_LEVEL_CODES.map((c) => (
                     <option key={c} value={c}>
@@ -171,8 +191,13 @@ export const HeadwordInboxModal: React.FC<HeadwordInboxModalProps> = ({
               onChange={(e) => setRawPaste(e.target.value)}
               rows={4}
               placeholder="Paste Stage-1 Headword JSON array or word-per-line list..."
-              className="w-full p-2.5 rounded-lg border font-mono text-xs min-h-[6.5rem] resize-y"
-              style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
+              className="w-full p-2.5 border font-mono text-xs min-h-[6.5rem] resize-y"
+              style={{
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                color: colors.inkBold,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             />
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -190,8 +215,12 @@ export const HeadwordInboxModal: React.FC<HeadwordInboxModalProps> = ({
                 type="button"
                 disabled={!rawPaste.trim()}
                 onClick={handleQueueHeadwords}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold flex-shrink-0 self-start sm:self-auto whitespace-nowrap disabled:opacity-40"
-                style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+                className="flex items-center gap-1.5 px-3.5 py-2 min-h-[44px] font-bold flex-shrink-0 self-start sm:self-auto whitespace-nowrap disabled:opacity-40"
+                style={{
+                  backgroundColor: colors.primaryButtonBg,
+                  color: colors.primaryButtonText,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 <Plus className="w-3.5 h-3.5" />
                 Queue Unique Headwords
@@ -200,17 +229,18 @@ export const HeadwordInboxModal: React.FC<HeadwordInboxModalProps> = ({
           </div>
 
           {/* Pending Queue Header */}
-          <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
+          <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2 items-center">
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setFilterLang('ALL')}
-                className="px-2.5 py-1 rounded-lg border font-bold"
-                style={
-                  filterLang === 'ALL'
+                className="px-3 py-1.5 min-h-[44px] border font-bold"
+                style={{
+                  borderRadius: `${tokens.pillRadiusPx}px`,
+                  ...(filterLang === 'ALL'
                     ? { backgroundColor: colors.teal, color: colors.onAccentText, borderColor: colors.teal }
-                    : { backgroundColor: colors.surfaceVariant, color: colors.ink, borderColor: colors.border }
-                }
+                    : { backgroundColor: colors.surfaceVariant, color: colors.ink, borderColor: colors.border }),
+                }}
               >
                 All ({inbox.length})
               </button>
@@ -219,12 +249,13 @@ export const HeadwordInboxModal: React.FC<HeadwordInboxModalProps> = ({
                   key={lng}
                   type="button"
                   onClick={() => setFilterLang(lng)}
-                  className="px-2.5 py-1 rounded-lg border font-bold"
-                  style={
-                    filterLang === lng
+                  className="px-3 py-1.5 min-h-[44px] border font-bold"
+                  style={{
+                    borderRadius: `${tokens.pillRadiusPx}px`,
+                    ...(filterLang === lng
                       ? { backgroundColor: colors.teal, color: colors.onAccentText, borderColor: colors.teal }
-                      : { backgroundColor: colors.surfaceVariant, color: colors.ink, borderColor: colors.border }
-                  }
+                      : { backgroundColor: colors.surfaceVariant, color: colors.ink, borderColor: colors.border }),
+                  }}
                 >
                   {lng}
                 </button>
@@ -235,8 +266,13 @@ export const HeadwordInboxModal: React.FC<HeadwordInboxModalProps> = ({
               <button
                 type="button"
                 onClick={handleCopyStage2Prompt}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border font-bold"
-                style={{ backgroundColor: colors.tealLight, color: colors.tealDark, borderColor: colors.teal }}
+                className="flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] border font-bold"
+                style={{
+                  backgroundColor: colors.tealLight,
+                  color: colors.tealDark,
+                  borderColor: colors.teal,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 {copiedBatch ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                 {copiedBatch
@@ -249,18 +285,26 @@ export const HeadwordInboxModal: React.FC<HeadwordInboxModalProps> = ({
           {/* List */}
           {visibleItems.length === 0 ? (
             <div
-              className="p-8 rounded-xl border text-center"
-              style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.muted }}
+              className="p-8 border text-center"
+              style={{
+                backgroundColor: colors.surfaceVariant,
+                borderColor: colors.border,
+                color: colors.muted,
+                borderRadius: `${tokens.cardRadiusPx}px`,
+              }}
             >
               Headword inbox is empty. Paste curated headwords above or generate a Stage-1 Index from Prompt Studio.
             </div>
           ) : (
-            <div className="space-y-1.5">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: `${tokens.spacingXsPx}px` }}>
               {visibleItems.map((item) => (
                 <div
                   key={item.id}
-                  className="p-2.5 rounded-lg border flex items-center justify-between gap-2"
-                  style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+                  className="p-3 border flex items-center justify-between gap-2"
+                  style={{
+                    ...resolveCardSurfaceCss(colors, tokens),
+                    backgroundColor: colors.surfaceVariant,
+                  }}
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
@@ -268,8 +312,13 @@ export const HeadwordInboxModal: React.FC<HeadwordInboxModalProps> = ({
                         {item.word}
                       </span>
                       <span
-                        className="px-1.5 py-0.5 rounded text-[0.625rem] font-bold border"
-                        style={{ backgroundColor: colors.tealLight, color: colors.tealDark, borderColor: colors.border }}
+                        className="px-1.5 py-0.5 text-[0.625rem] font-bold border"
+                        style={{
+                          backgroundColor: colors.tealLight,
+                          color: colors.tealDark,
+                          borderColor: colors.border,
+                          borderRadius: `${tokens.pillRadiusPx}px`,
+                        }}
                       >
                         {item.language} • {item.levelCode}
                       </span>
@@ -294,9 +343,15 @@ export const HeadwordInboxModal: React.FC<HeadwordInboxModalProps> = ({
                         item.id
                       )
                     }
-                    className="p-1.5 rounded-lg border"
-                    style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.red }}
+                    className="min-w-[44px] min-h-[44px] flex items-center justify-center border focus-visible:outline-none focus-visible:ring-2"
+                    style={{
+                      backgroundColor: colors.surface,
+                      borderColor: colors.border,
+                      color: colors.red,
+                      borderRadius: `${tokens.controlRadiusPx}px`,
+                    }}
                     title="Dismiss from Inbox"
+                    aria-label={`Dismiss ${item.word} from inbox`}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

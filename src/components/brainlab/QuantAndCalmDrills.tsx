@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Eye, Play, RotateCcw, Sparkles } from 'lucide-react';
 import { useTheme } from '../../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../../theme/colors';
 import {
   BREATHING_PROTOCOLS,
   type BrainLabSettings,
@@ -40,7 +41,7 @@ function minPos(a: number, b: number): number {
 // =========================================================================
 
 export const SchulteTrailDrill: React.FC<DrillCommonProps> = ({ stats, settings, onUpdateStats }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const [mode, setMode] = useState<SchulteMode>('SCHULTE_5X5');
   const [board, setBoard] = useState<SchulteBoard>(() => generateSchulteBoard('SCHULTE_5X5'));
   const [dimCompleted, setDimCompleted] = useState<boolean>(true);
@@ -196,7 +197,7 @@ export const SchulteTrailDrill: React.FC<DrillCommonProps> = ({ stats, settings,
 // =========================================================================
 
 export const MentalQuantDrill: React.FC<DrillCommonProps> = ({ stats, settings, onUpdateStats }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const BLITZ_SECS = 60;
   const [phase, setPhase] = useState<'SETUP' | 'RUNNING' | 'SUMMARY'>('SETUP');
   const [timeLeft, setTimeLeft] = useState<number>(BLITZ_SECS);
@@ -262,8 +263,8 @@ export const MentalQuantDrill: React.FC<DrillCommonProps> = ({ stats, settings, 
     <div className="space-y-4">
       {phase === 'SETUP' && (
         <div
-          className="p-5 rounded-2xl border space-y-3"
-          style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+          className="space-y-3"
+          style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
         >
           <p className="text-xs" style={{ color: colors.ink }}>
             60-second sprint covering fraction-to-% conversions, compound shifts, ratio duels &amp; fast approximations.
@@ -289,12 +290,12 @@ export const MentalQuantDrill: React.FC<DrillCommonProps> = ({ stats, settings, 
           </div>
 
           <div
-            className="p-4 rounded-2xl border space-y-2"
-            style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+            className="space-y-2"
+            style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
           >
             <span
-              className="text-[0.625rem] font-black px-2 py-0.5 rounded-full"
-              style={{ backgroundColor: colors.tealLight, color: colors.tealDark }}
+              className="text-[0.625rem] font-black px-2 py-0.5"
+              style={{ backgroundColor: colors.tealLight, color: colors.tealDark, borderRadius: `${tokens.pillRadiusPx}px` }}
             >
               {QUANT_BADGE_MAP[question.type]}
             </span>
@@ -305,8 +306,13 @@ export const MentalQuantDrill: React.FC<DrillCommonProps> = ({ stats, settings, 
 
           {flashErr && (
             <div
-              className="p-2.5 rounded-xl border text-xs font-semibold"
-              style={{ backgroundColor: colors.redLight, borderColor: colors.red, color: colors.red }}
+              className="p-2.5 border text-xs font-semibold"
+              style={{
+                backgroundColor: colors.redLight,
+                borderColor: colors.red,
+                color: colors.red,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               {flashErr}
             </div>
@@ -319,8 +325,13 @@ export const MentalQuantDrill: React.FC<DrillCommonProps> = ({ stats, settings, 
                 type="button"
                 disabled={flashErr !== null}
                 onClick={() => handleAnswer(idx)}
-                className="py-3 px-2 rounded-xl border text-xs font-black"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+                className="min-h-[44px] py-3 px-2 border text-xs font-black"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.border,
+                  color: colors.inkBold,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 {opt}
               </button>
@@ -331,8 +342,12 @@ export const MentalQuantDrill: React.FC<DrillCommonProps> = ({ stats, settings, 
 
       {phase === 'SUMMARY' && (
         <div
-          className="max-w-md mx-auto p-5 rounded-2xl border text-center space-y-3"
-          style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.teal }}
+          className="max-w-md mx-auto text-center space-y-3"
+          style={resolveCardSurfaceCss(colors, tokens, {
+            selected: true,
+            highlightColor: colors.teal,
+            includePadding: true,
+          })}
         >
           <div className="text-2xl font-black" style={{ color: colors.teal }}>
             {score} Correct in 60s
@@ -359,7 +374,7 @@ export const MentalQuantDrill: React.FC<DrillCommonProps> = ({ stats, settings, 
 // =========================================================================
 
 export const GuidedBreathingDrill: React.FC<DrillCommonProps> = ({ settings, onUpdateStats }) => {
-  const { colors, scalePx } = useTheme();
+  const { colors, tokens, scalePx } = useTheme();
   const [protocol, setProtocol] = useState<BreathingProtocol>('BOX_4_4_4_4');
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [elapsedMs, setElapsedMs] = useState<number>(0);
@@ -418,12 +433,12 @@ export const GuidedBreathingDrill: React.FC<DrillCommonProps> = ({ settings, onU
                   lastPhaseRef.current = -1;
                 }
               }}
-              className="p-3 rounded-xl border text-left"
-              style={
-                sel
-                  ? { backgroundColor: colors.tealLight, borderColor: colors.teal, color: colors.inkBold }
-                  : { backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.ink }
-              }
+              className="min-h-[48px] border text-left"
+              style={resolveCardSurfaceCss(colors, tokens, {
+                selected: sel,
+                highlightColor: colors.teal,
+                includePadding: true,
+              })}
             >
               <div className="text-xs font-black">
                 {p.title} ({p.ratioLabel})
@@ -497,7 +512,7 @@ export const GuidedBreathingDrill: React.FC<DrillCommonProps> = ({ settings, onU
 // =========================================================================
 
 export const VisualSoftResetDrill: React.FC<DrillCommonProps> = ({ settings, onUpdateStats }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const [stepIdx, setStepIdx] = useState<number>(0);
   const [secInStep, setSecInStep] = useState<number>(20);
   const [running, setRunning] = useState<boolean>(false);
@@ -531,8 +546,8 @@ export const VisualSoftResetDrill: React.FC<DrillCommonProps> = ({ settings, onU
 
   return (
     <div
-      className="max-w-lg mx-auto p-5 rounded-2xl border text-center space-y-4"
-      style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+      className="max-w-lg mx-auto text-center space-y-4"
+      style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
     >
       <Eye className="w-8 h-8 mx-auto" style={{ color: colors.teal }} />
       {done ? (
@@ -599,7 +614,7 @@ export const VisualSoftResetDrill: React.FC<DrillCommonProps> = ({ settings, onU
 // =========================================================================
 
 export const ZenLogicGridDrill: React.FC<DrillCommonProps> = ({ stats, settings, onUpdateStats }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const [gridSize, setGridSize] = useState<4 | 6>(4);
   const [puzzle, setPuzzle] = useState<ZenLogicPuzzle>(() => generateZenLogicPuzzle(4));
   const [board, setBoard] = useState<number[]>(() => [...puzzle.givens]);
@@ -675,10 +690,11 @@ export const ZenLogicGridDrill: React.FC<DrillCommonProps> = ({ stats, settings,
 
       {/* Grid */}
       <div
-        className="grid gap-1 p-2 rounded-2xl border"
+        className="grid gap-1 p-2 border"
         style={{
           backgroundColor: colors.surfaceVariant,
           borderColor: colors.border,
+          borderRadius: `${tokens.cardRadiusPx}px`,
           gridTemplateColumns: `repeat(${puzzle.size}, minmax(0, 1fr))`,
         }}
       >

@@ -12,6 +12,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useTheme } from '../../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../../theme/colors';
 import {
   FlashcardPromptConfig,
   FlashcardPromptStyle,
@@ -142,7 +143,7 @@ export const PromptGeneratorTab: React.FC<PromptGeneratorTabProps> = ({
   onOpenVocabImport,
   onOpenHeadwordInbox,
 }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const [mode, setMode] = useState<PromptPresetMode>('QUESTION_SET');
   const [activePresetIds, setActivePresetIds] = useState<Record<PromptPresetMode, string | null>>({
     QUESTION_SET: null,
@@ -425,16 +426,20 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
     <div className="space-y-5">
       {/* Header Banner + Mode Switcher */}
       <div
-        className="p-4 sm:p-5 rounded-2xl border space-y-4"
-        style={{ background: colors.heroGradient, borderColor: colors.border, boxShadow: colors.cardShadow }}
+        className="space-y-4"
+        style={{
+          ...resolveCardSurfaceCss(colors, tokens, { includePadding: true }),
+          background: colors.heroGradient,
+          borderRadius: `${tokens.dialogRadiusPx}px`,
+        }}
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="min-w-0">
-            <h3 className="text-base font-black flex items-center gap-2 tracking-tight" style={{ color: colors.inkBold }}>
+            <h3 className="text-base font-black flex items-center gap-2 tracking-tight" style={{ color: colors.navyBannerText }}>
               <Sparkles className="w-5 h-5 flex-shrink-0" style={{ color: colors.amber }} />
               <span className="es-clamp-2">Multi-Mode AI Prompt Architect</span>
             </h3>
-            <p className="text-xs mt-1 es-scroll-x" style={{ color: colors.muted }}>
+            <p className="text-xs mt-1 es-scroll-x" style={{ color: colors.navyBannerText, opacity: 0.85 }}>
               Zero-drift prompt blueprints synced with ExamSet Question Parser, Knowledge Studio, SM-2 Flashcards, and Vocabulary Hub.
             </p>
           </div>
@@ -444,8 +449,14 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
               <button
                 type="button"
                 onClick={() => onSendToCreator(generatedPrompt)}
-                className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg border transition"
-                style={{ backgroundColor: colors.tealLight, color: colors.tealDark, borderColor: colors.teal }}
+                className="min-h-[44px] flex items-center gap-1.5 px-3 py-2 text-xs font-bold border transition flex-shrink-0"
+                style={{
+                  backgroundColor: colors.tealLight,
+                  color: colors.tealDark,
+                  borderColor: colors.teal,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                  transitionDuration: `${tokens.motionMs(180)}ms`,
+                }}
               >
                 <ArrowRight className="w-3.5 h-3.5" />
                 Open in Paper Importer
@@ -455,8 +466,14 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
               <button
                 type="button"
                 onClick={() => onCreateStudyNoteFromPrompt(kCfg.collectionType, kCfg.subject, kCfg.topic)}
-                className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg border transition"
-                style={{ backgroundColor: colors.tealLight, color: colors.tealDark, borderColor: colors.teal }}
+                className="min-h-[44px] flex items-center gap-1.5 px-3 py-2 text-xs font-bold border transition flex-shrink-0"
+                style={{
+                  backgroundColor: colors.tealLight,
+                  color: colors.tealDark,
+                  borderColor: colors.teal,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                  transitionDuration: `${tokens.motionMs(180)}ms`,
+                }}
               >
                 <ArrowRight className="w-3.5 h-3.5" />
                 Create Study Note
@@ -466,8 +483,14 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
               <button
                 type="button"
                 onClick={() => onCreateStudyNoteFromPrompt('FLASHCARDS', fCfg.subject, fCfg.topic)}
-                className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg border transition"
-                style={{ backgroundColor: colors.tealLight, color: colors.tealDark, borderColor: colors.teal }}
+                className="min-h-[44px] flex items-center gap-1.5 px-3 py-2 text-xs font-bold border transition flex-shrink-0"
+                style={{
+                  backgroundColor: colors.tealLight,
+                  color: colors.tealDark,
+                  borderColor: colors.teal,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                  transitionDuration: `${tokens.motionMs(180)}ms`,
+                }}
               >
                 <ArrowRight className="w-3.5 h-3.5" />
                 Create Flashcard Deck
@@ -477,8 +500,14 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
               <button
                 type="button"
                 onClick={() => (vCfg.isHeadwordIndexOnly ? onOpenHeadwordInbox?.() : onOpenVocabImport?.())}
-                className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-lg border transition"
-                style={{ backgroundColor: colors.tealLight, color: colors.tealDark, borderColor: colors.teal }}
+                className="min-h-[44px] flex items-center gap-1.5 px-3 py-2 text-xs font-bold border transition flex-shrink-0"
+                style={{
+                  backgroundColor: colors.tealLight,
+                  color: colors.tealDark,
+                  borderColor: colors.teal,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                  transitionDuration: `${tokens.motionMs(180)}ms`,
+                }}
               >
                 <ArrowRight className="w-3.5 h-3.5" />
                 {vCfg.isHeadwordIndexOnly ? 'Open Headword Inbox' : 'Import Vocabulary JSON'}
@@ -488,8 +517,13 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
             <button
               type="button"
               onClick={handleCopyPrompt}
-              className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-lg shadow-sm transition"
-              style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+              className="min-h-[44px] flex items-center gap-1.5 px-4 py-2 text-xs font-bold shadow-sm transition flex-shrink-0"
+              style={{
+                backgroundColor: colors.primaryButtonBg,
+                color: colors.primaryButtonText,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+                transitionDuration: `${tokens.motionMs(180)}ms`,
+              }}
             >
               {copied ? <Check className="w-4 h-4 text-emerald-300" /> : <Copy className="w-4 h-4" />}
               <span>{copied ? 'Copied!' : 'Copy Prompt'}</span>
@@ -506,18 +540,22 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
                 key={mt.id}
                 type="button"
                 onClick={() => setMode(mt.id)}
-                className="flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition"
+                className="min-h-[48px] flex items-center gap-2.5 p-2.5 border text-left transition"
                 style={
                   active
                     ? {
                         backgroundColor: colors.primaryButtonBg,
                         color: colors.primaryButtonText,
                         borderColor: colors.primaryButtonBg,
+                        borderRadius: `${tokens.controlRadiusPx}px`,
+                        transitionDuration: `${tokens.motionMs(180)}ms`,
                       }
                     : {
                         backgroundColor: colors.surface,
                         color: colors.ink,
                         borderColor: colors.border,
+                        borderRadius: `${tokens.controlRadiusPx}px`,
+                        transitionDuration: `${tokens.motionMs(180)}ms`,
                       }
                 }
               >
@@ -563,8 +601,8 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
         {/* Left Parameters */}
         <div className="lg:col-span-5 space-y-4">
           <div
-            className="rounded-xl border p-5 space-y-4 text-xs"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+            className="space-y-4 text-xs"
+            style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
           >
             <h4 className="font-bold uppercase tracking-wider flex items-center gap-1.5" style={{ color: colors.muted }}>
               <Sliders className="w-3.5 h-3.5" />
@@ -1483,14 +1521,18 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
           </div>
 
           <div
-            className="rounded-xl p-4 border text-xs space-y-1.5"
-            style={{ backgroundColor: colors.tealLight, borderColor: colors.border, color: colors.ink }}
+            className="text-xs space-y-1.5"
+            style={{
+              ...resolveCardSurfaceCss(colors, tokens, { includePadding: true }),
+              backgroundColor: colors.tealLight,
+              color: colors.ink,
+            }}
           >
             <div className="font-bold flex items-center gap-1.5" style={{ color: colors.tealDark }}>
               <BookOpen className="w-4 h-4" />
               Next Step After Running in AI
             </div>
-            <p className="leading-relaxed">
+            <p className="leading-relaxed" style={{ lineHeight: tokens.distractionFreeReading ? 1.7 : 1.55 }}>
               {mode === 'QUESTION_SET' && (
                 <>
                   Paste the AI output into{' '}
@@ -1528,7 +1570,10 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
 
         {/* Right Output Box */}
         <div className="lg:col-span-7 min-w-0">
-          <div className="bg-slate-900 rounded-xl p-4 sm:p-5 shadow-lg border border-slate-800 flex flex-col h-full min-h-[300px] lg:min-h-[500px]">
+          <div
+            className="bg-slate-900 p-4 sm:p-5 shadow-lg border border-slate-800 flex flex-col h-full min-h-[300px] lg:min-h-[500px]"
+            style={{ borderRadius: `${tokens.cardRadiusPx}px` }}
+          >
             <div className="flex items-center justify-between pb-3 border-b border-slate-800 mb-3 text-xs text-slate-400">
               <span className="font-mono text-slate-200 flex items-center gap-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
@@ -1550,7 +1595,8 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
               <button
                 type="button"
                 onClick={handleCopyPrompt}
-                className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold bg-teal-600 hover:bg-teal-500 text-white rounded-lg transition shadow"
+                className="min-h-[44px] flex items-center gap-1.5 px-4 py-2 text-xs font-bold bg-teal-600 hover:bg-teal-500 text-white transition shadow"
+                style={{ borderRadius: `${tokens.controlRadiusPx}px` }}
               >
                 {copied ? <Check className="w-4 h-4 text-emerald-200" /> : <Copy className="w-4 h-4" />}
                 <span>{copied ? 'Copied' : 'Copy Prompt'}</span>

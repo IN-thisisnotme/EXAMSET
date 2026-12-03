@@ -1,5 +1,6 @@
 import React from 'react';
 import { useTheme } from '../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../theme/colors';
 import { DualMatchParts } from '../utils/questionFormatter';
 import { LatexText } from './LatexText';
 
@@ -8,14 +9,14 @@ interface DualMatchCardProps {
 }
 
 export const DualMatchCard: React.FC<DualMatchCardProps> = ({ data }) => {
-  const { colors, scalePx } = useTheme();
+  const { colors, tokens, scalePx } = useTheme();
 
   return (
     <div
-      className="my-2 rounded-xl overflow-hidden"
+      className="my-2 overflow-hidden"
       style={{
-        border: `1px solid ${colors.border}`,
-        backgroundColor: colors.surface,
+        ...resolveCardSurfaceCss(colors, tokens),
+        lineHeight: tokens.distractionFreeReading ? 1.7 : 1.55,
       }}
     >
       <div

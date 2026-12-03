@@ -102,6 +102,7 @@ fun EditMetadataDialog(
     onEnterQuestionEditMode: (() -> Unit)? = null
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
 
@@ -352,18 +353,20 @@ fun EditMetadataDialog(
                                     keyboardController?.hide()
                                     onDismiss()
                                 },
-                                border = BorderStroke(1.dp, colors.border),
+                                shape = RoundedCornerShape(tokens.controlRadius),
+                                border = BorderStroke(tokens.cardBorderWidth, colors.border),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.ink),
                                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .testTag("cancel_metadata_button")
-                                    .heightIn(min = 48.dp)
+                                    .heightIn(min = tokens.minTouchTarget)
                             ) {
                                 Text("Cancel", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                             }
 
                             Button(
                                 onClick = { persistEditsAndClose(enterQuestionEditor = false) },
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = colors.navyBanner,
                                     contentColor = colors.navyBannerText
@@ -371,7 +374,7 @@ fun EditMetadataDialog(
                                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .testTag("save_metadata_button")
-                                    .heightIn(min = 48.dp)
+                                    .heightIn(min = tokens.minTouchTarget)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Check,
@@ -553,16 +556,16 @@ fun EditMetadataDialog(
 
                     // OMR Identification & Question Paper Numbering Section
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(tokens.cardRadius),
                         color = colors.surfaceVariant,
-                        border = BorderStroke(1.dp, colors.border),
+                        border = tokens.cardBorderStroke(colors),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                            verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -703,7 +706,9 @@ fun EditMetadataDialog(
                                         selectedContainerColor = colors.tealLight,
                                         selectedLabelColor = colors.tealDark
                                     ),
-                                    modifier = Modifier.testTag("edit_category_${cat.code.lowercase()}")
+                                    modifier = Modifier
+                                        .heightIn(min = tokens.minTouchTarget)
+                                        .testTag("edit_category_${cat.code.lowercase()}")
                                 )
                             }
                         }
@@ -711,16 +716,16 @@ fun EditMetadataDialog(
 
                     // Examination Duration & Marking Parameters Section
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(tokens.cardRadius),
                         color = colors.surfaceVariant,
-                        border = BorderStroke(1.dp, colors.border),
+                        border = tokens.cardBorderStroke(colors),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                            verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -955,16 +960,16 @@ fun EditMetadataDialog(
                                 listOf(30, 45, 60, 90, 120, 180).forEach { mins ->
                                     val isSelected = durationMinutesStr == mins.toString()
                                     Surface(
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = RoundedCornerShape(tokens.pillRadius),
                                         color = if (isSelected) colors.teal else colors.surface,
-                                        border = BorderStroke(0.8.dp, if (isSelected) colors.teal else colors.border),
+                                        border = BorderStroke(tokens.cardBorderWidth, if (isSelected) colors.teal else colors.border),
                                         modifier = Modifier
-                                            .heightIn(min = 36.dp)
+                                            .heightIn(min = tokens.minTouchTarget)
                                             .clickable { durationMinutesStr = mins.toString() }
                                     ) {
                                         Box(
                                             contentAlignment = Alignment.Center,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                         ) {
                                             Text(
                                                 text = "${mins}m",

@@ -34,28 +34,29 @@ fun AnswerKeyTable(
     if (questions.isEmpty()) return
 
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val pairs = 5
     val total = questions.size
     val rows = Math.ceil(total.toDouble() / pairs).toInt()
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(8.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(0.6.dp, colors.border),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else 1.dp)
+        shape = RoundedCornerShape(tokens.cardRadius),
+        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+        border = tokens.cardBorderStroke(colors),
+        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(8.dp)
+                .padding(tokens.spacingSm)
         ) {
             // Header Row (Teal Light with Navy / Teal Text)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(colors.tealLight, shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
-                    .border(BorderStroke(0.5.dp, colors.border), shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
+                    .background(colors.tealLight, shape = RoundedCornerShape(topStart = tokens.pillRadius, topEnd = tokens.pillRadius))
+                    .border(BorderStroke(0.5.dp, colors.border), shape = RoundedCornerShape(topStart = tokens.pillRadius, topEnd = tokens.pillRadius))
                     .padding(vertical = 5.dp)
             ) {
                 repeat(pairs) {

@@ -66,6 +66,7 @@ fun VoicePracticeResultsSection(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
 
     when (uiState) {
         VoiceAnalysisUiState.Idle,
@@ -73,9 +74,10 @@ fun VoicePracticeResultsSection(
 
         is VoiceAnalysisUiState.RecordedReady -> {
             Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(1.dp, colors.green.copy(alpha = 0.55f)),
+                shape = RoundedCornerShape(tokens.cardRadius),
+                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                border = tokens.cardBorderStroke(colors, highlighted = true, highlightColor = colors.green),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
                 modifier = modifier
                     .fillMaxWidth()
                     .testTag("voice_recorded_ready_card")
@@ -83,9 +85,9 @@ fun VoicePracticeResultsSection(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
+                        .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacingMd)
                 ) {
                     Icon(
                         imageVector = Icons.Default.CheckCircle,
@@ -114,9 +116,10 @@ fun VoicePracticeResultsSection(
 
         VoiceAnalysisUiState.Analyzing -> {
             Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(1.dp, colors.teal.copy(alpha = 0.45f)),
+                shape = RoundedCornerShape(tokens.cardRadius),
+                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                border = tokens.cardBorderStroke(colors, highlighted = true, highlightColor = colors.teal),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
                 modifier = modifier
                     .fillMaxWidth()
                     .testTag("voice_analyzing_card")
@@ -153,9 +156,10 @@ fun VoicePracticeResultsSection(
 
         is VoiceAnalysisUiState.Error -> {
             Card(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(tokens.cardRadius),
                 colors = CardDefaults.cardColors(containerColor = colors.redLight),
-                border = BorderStroke(1.dp, colors.red.copy(alpha = 0.55f)),
+                border = BorderStroke(tokens.cardBorderWidth, colors.red.copy(alpha = 0.55f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
                 modifier = modifier
                     .fillMaxWidth()
                     .testTag("voice_error_card")
@@ -163,8 +167,8 @@ fun VoicePracticeResultsSection(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -194,9 +198,9 @@ fun VoicePracticeResultsSection(
                             containerColor = colors.red,
                             contentColor = Color.White
                         ),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         modifier = Modifier
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = tokens.minTouchTarget)
                             .testTag("voice_retry_analyze_btn")
                     ) {
                         Text(
@@ -226,18 +230,20 @@ private fun VoiceSuccessBreakdownCard(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val metrics = result.metrics
     val comp = metrics.comparison
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(tokens.spacingMd)
     ) {
         // 1. Hero Score & Horizontal-Scroll Diagnostic Metrics Card
         Card(
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(1.dp, colors.border),
+            shape = RoundedCornerShape(tokens.cardRadius),
+            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+            border = tokens.cardBorderStroke(colors),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("voice_metrics_card")
@@ -249,12 +255,12 @@ private fun VoiceSuccessBreakdownCard(
                         Brush.verticalGradient(
                             listOf(
                                 colors.tealLight.copy(alpha = if (colors.isDark) 0.16f else 0.35f),
-                                colors.surface
+                                tokens.cardContainerColor(colors)
                             )
                         )
                     )
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                    .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingMd)
             ) {
                 Row(
                     modifier = Modifier
@@ -315,7 +321,7 @@ private fun VoiceSuccessBreakdownCard(
                     }
                     val animatedProgress by animateFloatAsState(
                         targetValue = (comp.matchPercent / 100f).coerceIn(0f, 1f),
-                        animationSpec = tween(durationMillis = 650),
+                        animationSpec = tween(durationMillis = tokens.motionDurationMs(650)),
                         label = "match_ring_progress"
                     )
 
@@ -454,9 +460,10 @@ private fun VoiceSuccessBreakdownCard(
         // 3. Detailed Mistakes, Near-Matches, Extra Pronounced & Skipped Strips (Horizontally Scrollable)
         if (comp != null && (comp.mistakePairs.isNotEmpty() || comp.nearMatchPairs.isNotEmpty() || comp.extraWords.isNotEmpty() || comp.missedWords.isNotEmpty())) {
             Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(1.dp, colors.border),
+                shape = RoundedCornerShape(tokens.cardRadius),
+                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                border = tokens.cardBorderStroke(colors),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("voice_mistake_breakdown_card")
@@ -464,8 +471,8 @@ private fun VoiceSuccessBreakdownCard(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                 ) {
                     if (comp.nearMatchPairs.isNotEmpty()) {
                         Text(
@@ -645,9 +652,10 @@ private fun VoiceSuccessBreakdownCard(
 
         // 4. What You Spoke (Captured Text)
         Card(
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(1.dp, colors.border),
+            shape = RoundedCornerShape(tokens.cardRadius),
+            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+            border = tokens.cardBorderStroke(colors),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("voice_transcript_card")
@@ -655,8 +663,8 @@ private fun VoiceSuccessBreakdownCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -671,7 +679,7 @@ private fun VoiceSuccessBreakdownCard(
                     )
                     if (comp != null) {
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RoundedCornerShape(tokens.pillRadius),
                             color = colors.tealLight
                         ) {
                             Text(
@@ -686,9 +694,10 @@ private fun VoiceSuccessBreakdownCard(
                         }
                     }
                 }
+                val baseBody = MaterialTheme.typography.bodyLarge
                 Text(
                     text = result.verbatimTranscript.ifBlank { "No words were recognized. Please speak clearly or type your text." },
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = if (tokens.distractionFreeReading) baseBody.copy(lineHeight = baseBody.lineHeight * 1.15f) else baseBody,
                     color = if (result.verbatimTranscript.isBlank()) colors.inkMuted else colors.inkBold
                 )
             }
@@ -697,16 +706,17 @@ private fun VoiceSuccessBreakdownCard(
         // 5. Offline Feedback & Strengths
         if (result.strengths.isNotEmpty() || result.coachingTips.isNotEmpty()) {
             Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(1.dp, colors.border),
+                shape = RoundedCornerShape(tokens.cardRadius),
+                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                border = tokens.cardBorderStroke(colors),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -749,6 +759,7 @@ private fun VoiceSuccessBreakdownCard(
 @Composable
 private fun VoiceAlignmentComparisonCard(comp: VoiceComparisonStats) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
 
     val alignedText = remember(comp.alignmentTokens, colors) {
         buildAnnotatedString {
@@ -820,9 +831,10 @@ private fun VoiceAlignmentComparisonCard(comp: VoiceComparisonStats) {
     }
 
     Card(
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(1.dp, colors.border),
+        shape = RoundedCornerShape(tokens.cardRadius),
+        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+        border = tokens.cardBorderStroke(colors),
+        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("voice_alignment_card")
@@ -830,8 +842,8 @@ private fun VoiceAlignmentComparisonCard(comp: VoiceComparisonStats) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+            verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -870,9 +882,10 @@ private fun VoiceAlignmentComparisonCard(comp: VoiceComparisonStats) {
 
             HorizontalDivider(color = colors.borderLight)
 
+            val baseAlignmentStyle = MaterialTheme.typography.bodyLarge
             Text(
                 text = alignedText,
-                style = MaterialTheme.typography.bodyLarge
+                style = if (tokens.distractionFreeReading) baseAlignmentStyle.copy(lineHeight = baseAlignmentStyle.lineHeight * 1.15f) else baseAlignmentStyle
             )
         }
     }
@@ -908,10 +921,11 @@ private fun VoiceMetricChip(
     fg: Color,
     bg: Color
 ) {
+    val tokens = ExamTheme.tokens
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(tokens.controlRadius),
         color = bg,
-        border = BorderStroke(0.8.dp, fg.copy(alpha = 0.35f))
+        border = BorderStroke(tokens.cardBorderWidth, fg.copy(alpha = 0.35f))
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),

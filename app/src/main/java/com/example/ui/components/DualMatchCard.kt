@@ -119,10 +119,11 @@ fun DualMatchCard(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
     ) {
         // Lead-in statement
         if (!data.leadIn.isNullOrBlank()) {
@@ -130,23 +131,23 @@ fun DualMatchCard(
                 text = data.leadIn,
                 color = colors.inkBold,
                 fontSize = 15.5.sp,
-                lineHeight = 23.sp
+                lineHeight = if (tokens.distractionFreeReading) 26.sp else 23.sp
             )
         }
 
         // List-I Card
         Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = colors.surface,
-            border = BorderStroke(0.8.dp, colors.border),
-            shadowElevation = 0.5.dp,
+            shape = RoundedCornerShape(tokens.cardRadius),
+            color = tokens.cardContainerColor(colors),
+            border = tokens.cardBorderStroke(colors),
+            shadowElevation = tokens.cardShadowElevation(colors),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(modifier = Modifier.padding(12.dp)) {
+            Column(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)) {
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
+                    shape = RoundedCornerShape(tokens.pillRadius),
                     color = colors.tealLight,
-                    border = BorderStroke(0.7.dp, colors.teal.copy(alpha = 0.5f))
+                    border = BorderStroke(tokens.cardBorderWidth, colors.teal.copy(alpha = 0.5f))
                 ) {
                     Text(
                         text = data.list1Title,
@@ -166,9 +167,9 @@ fun DualMatchCard(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(6.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 color = colors.surfaceVariant,
-                                border = BorderStroke(0.6.dp, colors.border),
+                                border = BorderStroke(tokens.cardBorderWidth, colors.border),
                                 modifier = Modifier.width(30.dp)
                             ) {
                                 Text(
@@ -185,7 +186,7 @@ fun DualMatchCard(
                                 text = content,
                                 color = colors.ink,
                                 fontSize = 14.5.sp,
-                                lineHeight = 21.sp,
+                                lineHeight = if (tokens.distractionFreeReading) 24.sp else 21.sp,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -196,17 +197,17 @@ fun DualMatchCard(
 
         // List-II Card
         Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = colors.surface,
-            border = BorderStroke(0.8.dp, colors.border),
-            shadowElevation = 0.5.dp,
+            shape = RoundedCornerShape(tokens.cardRadius),
+            color = tokens.cardContainerColor(colors),
+            border = tokens.cardBorderStroke(colors),
+            shadowElevation = tokens.cardShadowElevation(colors),
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(modifier = Modifier.padding(12.dp)) {
+            Column(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)) {
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
+                    shape = RoundedCornerShape(tokens.pillRadius),
                     color = Color(0xFFFEF3C7).copy(alpha = if (colors.isDark) 0.25f else 1f),
-                    border = BorderStroke(0.7.dp, Color(0xFFD97706).copy(alpha = 0.5f))
+                    border = BorderStroke(tokens.cardBorderWidth, Color(0xFFD97706).copy(alpha = 0.5f))
                 ) {
                     Text(
                         text = data.list2Title,
@@ -226,9 +227,9 @@ fun DualMatchCard(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(6.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 color = Color(0xFFFEF3C7).copy(alpha = if (colors.isDark) 0.15f else 0.5f),
-                                border = BorderStroke(0.6.dp, Color(0xFFD97706).copy(alpha = 0.4f)),
+                                border = BorderStroke(tokens.cardBorderWidth, Color(0xFFD97706).copy(alpha = 0.4f)),
                                 modifier = Modifier.width(30.dp)
                             ) {
                                 Text(
@@ -245,7 +246,7 @@ fun DualMatchCard(
                                 text = content,
                                 color = colors.ink,
                                 fontSize = 14.5.sp,
-                                lineHeight = 21.sp,
+                                lineHeight = if (tokens.distractionFreeReading) 24.sp else 21.sp,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -261,7 +262,7 @@ fun DualMatchCard(
                 color = colors.inkBold,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
-                lineHeight = 22.sp
+                lineHeight = if (tokens.distractionFreeReading) 25.sp else 22.sp
             )
         }
     }

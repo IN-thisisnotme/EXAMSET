@@ -77,6 +77,7 @@ fun AttachmentEditorSection(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val context = LocalContext.current
 
     var isExpanded by remember {
@@ -99,16 +100,18 @@ fun AttachmentEditorSection(
     }
 
     Card(
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(tokens.cardRadius),
         colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant.copy(alpha = 0.4f)),
-        border = BorderStroke(0.8.dp, colors.border),
+        border = tokens.cardBorderStroke(colors),
+        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
         modifier = modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(10.dp)) {
+        Column(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)) {
             // Header Toggle Row
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = tokens.minTouchTarget)
                     .clickable { isExpanded = !isExpanded },
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
@@ -130,7 +133,7 @@ fun AttachmentEditorSection(
                     if (localUrl.isNotBlank() || localFormula.isNotBlank()) {
                         Spacer(modifier = Modifier.width(6.dp))
                         Surface(
-                            shape = RoundedCornerShape(4.dp),
+                            shape = RoundedCornerShape(tokens.pillRadius),
                             color = colors.teal.copy(alpha = 0.15f)
                         ) {
                             Text(
@@ -138,7 +141,7 @@ fun AttachmentEditorSection(
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.teal,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
                     }
@@ -146,7 +149,7 @@ fun AttachmentEditorSection(
 
                 IconButton(
                     onClick = { isExpanded = !isExpanded },
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(tokens.minTouchTarget)
                 ) {
                     Icon(
                         imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
@@ -167,8 +170,8 @@ fun AttachmentEditorSection(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(colors.surface, RoundedCornerShape(8.dp))
-                            .border(0.6.dp, colors.border, RoundedCornerShape(8.dp))
+                            .background(tokens.cardContainerColor(colors), RoundedCornerShape(tokens.controlRadius))
+                            .border(tokens.cardBorderWidth, colors.border, RoundedCornerShape(tokens.controlRadius))
                             .padding(10.dp)
                     ) {
                         Row(
@@ -188,7 +191,7 @@ fun AttachmentEditorSection(
                                         localLabel = ""
                                         onDiagramChanged(null, null)
                                     },
-                                    modifier = Modifier.heightIn(min = 36.dp)
+                                    modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                                 ) {
                                     Text("Remove Image", fontSize = 10.5.sp, color = colors.red)
                                 }
@@ -208,10 +211,10 @@ fun AttachmentEditorSection(
                                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                     )
                                 },
-                                shape = RoundedCornerShape(6.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 40.dp)
+                                    .heightIn(min = tokens.minTouchTarget)
                             ) {
                                 Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(14.dp), tint = colors.teal)
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -243,17 +246,19 @@ fun AttachmentEditorSection(
                                         localLabel = "Figure: $name"
                                         onDiagramChanged(url, localLabel)
                                     },
-                                    shape = RoundedCornerShape(4.dp),
+                                    shape = RoundedCornerShape(tokens.pillRadius),
                                     color = if (localUrl == url) colors.teal.copy(alpha = 0.15f) else colors.surfaceVariant,
-                                    border = BorderStroke(0.6.dp, if (localUrl == url) colors.teal else colors.border)
+                                    border = BorderStroke(tokens.cardBorderWidth, if (localUrl == url) colors.teal else colors.border),
+                                    modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                                 ) {
-                                    Text(
-                                        text = name,
-                                        fontSize = 10.sp,
-                                        fontWeight = if (localUrl == url) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (localUrl == url) colors.teal else colors.ink,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
-                                    )
+                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                                        Text(
+                                            text = name,
+                                            fontSize = 10.sp,
+                                            fontWeight = if (localUrl == url) FontWeight.Bold else FontWeight.Normal,
+                                            color = if (localUrl == url) colors.teal else colors.ink
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -315,8 +320,8 @@ fun AttachmentEditorSection(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(colors.surface, RoundedCornerShape(8.dp))
-                            .border(0.6.dp, colors.border, RoundedCornerShape(8.dp))
+                            .background(tokens.cardContainerColor(colors), RoundedCornerShape(tokens.controlRadius))
+                            .border(tokens.cardBorderWidth, colors.border, RoundedCornerShape(tokens.controlRadius))
                             .padding(10.dp)
                     ) {
                         Row(
@@ -335,7 +340,7 @@ fun AttachmentEditorSection(
                                         localFormula = ""
                                         onFormulaChanged(null)
                                     },
-                                    modifier = Modifier.heightIn(min = 36.dp)
+                                    modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                                 ) {
                                     Text("Clear", fontSize = 10.5.sp, color = colors.red)
                                 }
@@ -364,17 +369,19 @@ fun AttachmentEditorSection(
                                         localFormula += sym
                                         onFormulaChanged(localFormula)
                                     },
-                                    shape = RoundedCornerShape(4.dp),
+                                    shape = RoundedCornerShape(tokens.controlRadius),
                                     color = colors.surfaceVariant,
-                                    border = BorderStroke(0.6.dp, colors.border)
+                                    border = BorderStroke(tokens.cardBorderWidth, colors.border),
+                                    modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                                 ) {
-                                    Text(
-                                        text = sym,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = colors.inkBold,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
-                                    )
+                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) {
+                                        Text(
+                                            text = sym,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = colors.inkBold
+                                        )
+                                    }
                                 }
                             }
                         }

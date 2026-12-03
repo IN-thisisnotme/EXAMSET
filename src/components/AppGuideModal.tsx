@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import { useTheme } from '../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../theme/colors';
 import type {
   AppGuideCategory,
   AppGuideEntry,
@@ -206,7 +207,7 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
   onClose,
   onNavigateDestination,
 }) => {
-  const { colors, scalePx } = useTheme();
+  const { colors, tokens, scalePx } = useTheme();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<AppGuideCategory>('ALL');
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
@@ -235,8 +236,13 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-3xl rounded-2xl shadow-2xl border flex flex-col max-h-[90vh] overflow-hidden"
-        style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
+        className="w-full max-w-3xl shadow-2xl border flex flex-col max-h-[90vh] overflow-hidden"
+        style={{
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
+          borderRadius: `${tokens.dialogRadiusPx}px`,
+          color: colors.ink,
+        }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -246,8 +252,12 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <div
-              className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
-              style={{ backgroundColor: colors.tealLight, color: colors.teal }}
+              className="w-9 h-9 flex items-center justify-center flex-shrink-0"
+              style={{
+                backgroundColor: colors.tealLight,
+                color: colors.teal,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               <HelpCircle className="w-5 h-5" />
             </div>
@@ -264,8 +274,12 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg"
-            style={{ color: colors.muted }}
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center transition"
+            style={{
+              color: colors.muted,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+              transitionDuration: `${tokens.motionMs(160)}ms`,
+            }}
             aria-label="Close App Guide"
           >
             <X className="w-5 h-5" />
@@ -287,10 +301,11 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search OMR, Pomodoro, SM-2, Aiken, N-Back, Syllogism, Backup..."
-              className="w-full pl-9 pr-8 py-2 rounded-xl border text-xs font-medium focus:outline-none"
+              className="w-full min-h-[44px] pl-9 pr-11 py-2 border text-xs font-medium focus:outline-none"
               style={{
                 backgroundColor: colors.surface,
                 borderColor: colors.border,
+                borderRadius: `${tokens.controlRadiusPx}px`,
                 color: colors.inkBold,
               }}
             />
@@ -298,15 +313,16 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold"
+                className="absolute right-0.5 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-xs font-bold"
                 style={{ color: colors.muted }}
+                aria-label="Clear search"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <div className="es-scroll-row min-w-0 max-w-full gap-1.5 pb-0.5">
             {GUIDE_CATEGORIES.map((cat) => {
               const sel = selectedCategory === cat.id;
               return (
@@ -314,18 +330,22 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                   key={cat.id}
                   type="button"
                   onClick={() => setSelectedCategory(cat.id)}
-                  className="px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap border transition"
+                  className="min-h-[44px] px-3 py-1.5 text-xs font-bold whitespace-nowrap border transition flex-shrink-0"
                   style={
                     sel
                       ? {
                           backgroundColor: colors.tealLight,
                           borderColor: colors.teal,
+                          borderRadius: `${tokens.pillRadiusPx}px`,
                           color: colors.tealDark,
+                          transitionDuration: `${tokens.motionMs(160)}ms`,
                         }
                       : {
                           backgroundColor: colors.surface,
                           borderColor: colors.border,
+                          borderRadius: `${tokens.pillRadiusPx}px`,
                           color: colors.ink,
+                          transitionDuration: `${tokens.motionMs(160)}ms`,
                         }
                   }
                 >
@@ -340,8 +360,8 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
           {filteredEntries.length === 0 ? (
             <div
-              className="p-8 rounded-2xl border text-center space-y-2"
-              style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+              className="p-8 text-center space-y-2"
+              style={resolveCardSurfaceCss(colors, tokens)}
             >
               <p className="text-sm font-bold" style={{ color: colors.inkBold }}>
                 No matching features found
@@ -355,8 +375,14 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                   setSearchQuery('');
                   setSelectedCategory('ALL');
                 }}
-                className="px-3 py-1.5 rounded-lg text-xs font-bold border"
-                style={{ borderColor: colors.teal, color: colors.teal }}
+                className="min-h-[44px] px-3.5 py-1.5 text-xs font-bold border transition"
+                style={{
+                  borderColor: colors.teal,
+                  color: colors.tealDark,
+                  backgroundColor: colors.tealLight,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                  transitionDuration: `${tokens.motionMs(160)}ms`,
+                }}
               >
                 Reset Filters
               </button>
@@ -367,15 +393,15 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
               return (
                 <div
                   key={entry.id}
-                  className="p-4 rounded-xl border space-y-2.5"
-                  style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+                  className="space-y-2.5"
+                  style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div>
+                    <div className="min-w-0">
                       <div className="text-sm font-black" style={{ color: colors.inkBold }}>
                         {entry.title}
                       </div>
-                      <div className="text-[0.6875rem] font-bold" style={{ color: colors.teal }}>
+                      <div className="text-[0.6875rem] font-bold" style={{ color: colors.tealDark }}>
                         {GUIDE_CATEGORIES.find((c) => c.id === entry.category)?.label}
                       </div>
                     </div>
@@ -384,11 +410,13 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                       onClick={() =>
                         setExpandedIds((prev) => ({ ...prev, [entry.id]: !prev[entry.id] }))
                       }
-                      className="p-1.5 rounded-lg border"
+                      className="min-w-[44px] min-h-[44px] flex items-center justify-center border transition flex-shrink-0"
                       style={{
-                        backgroundColor: colors.surface,
+                        backgroundColor: colors.surfaceVariant,
                         borderColor: colors.border,
+                        borderRadius: `${tokens.controlRadiusPx}px`,
                         color: colors.muted,
+                        transitionDuration: `${tokens.motionMs(160)}ms`,
                       }}
                       aria-label={expanded ? 'Hide details' : 'Show details'}
                     >
@@ -396,20 +424,36 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                     </button>
                   </div>
 
-                  <p className="text-xs leading-relaxed" style={{ color: colors.ink }}>
+                  <p
+                    className="text-xs"
+                    style={{
+                      color: colors.ink,
+                      lineHeight: tokens.distractionFreeReading ? 1.72 : 1.55,
+                    }}
+                  >
                     {entry.summary}
                   </p>
 
                   <div
-                    className="p-2.5 rounded-lg border flex items-start gap-2 text-[0.6875rem]"
-                    style={{ backgroundColor: colors.surface, borderColor: colors.borderLight }}
+                    className="p-2.5 border flex items-start gap-2 text-[0.6875rem]"
+                    style={{
+                      backgroundColor: colors.surfaceVariant,
+                      borderColor: colors.borderLight,
+                      borderRadius: `${tokens.controlRadiusPx}px`,
+                    }}
                   >
                     <Lightbulb className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: colors.amber }} />
                     <span style={{ color: colors.inkBold }}>{entry.quickTip}</span>
                   </div>
 
                   {expanded && (
-                    <p className="text-xs leading-relaxed pt-1" style={{ color: colors.muted }}>
+                    <p
+                      className="text-xs pt-1"
+                      style={{
+                        color: colors.muted,
+                        lineHeight: tokens.distractionFreeReading ? 1.72 : 1.55,
+                      }}
+                    >
                       {entry.details}
                     </p>
                   )}
@@ -421,8 +465,13 @@ export const AppGuideModal: React.FC<AppGuideModalProps> = ({
                         onClose();
                         onNavigateDestination(entry.destination);
                       }}
-                      className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-black"
-                      style={{ backgroundColor: colors.teal, color: colors.onAccentText }}
+                      className="min-h-[44px] flex items-center gap-1.5 px-3.5 py-2 text-xs font-black transition"
+                      style={{
+                        backgroundColor: colors.teal,
+                        color: colors.onAccentText,
+                        borderRadius: `${tokens.controlRadiusPx}px`,
+                        transitionDuration: `${tokens.motionMs(160)}ms`,
+                      }}
                     >
                       <span>{entry.actionLabel}</span>
                       <ArrowRight className="w-3.5 h-3.5" />

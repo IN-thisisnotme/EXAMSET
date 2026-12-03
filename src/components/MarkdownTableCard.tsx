@@ -1,5 +1,6 @@
 import React from 'react';
 import { useTheme } from '../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../theme/colors';
 import { MarkdownTableData } from '../utils/questionFormatter';
 import { LatexText } from './LatexText';
 
@@ -8,17 +9,14 @@ interface MarkdownTableCardProps {
 }
 
 export const MarkdownTableCard: React.FC<MarkdownTableCardProps> = React.memo(({ table }) => {
-  const { colors, scalePx } = useTheme();
+  const { colors, tokens, scalePx } = useTheme();
 
   if (!table.headers.length) return null;
 
   return (
     <div
-      className="my-2 rounded-xl overflow-x-auto"
-      style={{
-        border: `1px solid ${colors.border}`,
-        backgroundColor: colors.surface,
-      }}
+      className="my-2 overflow-x-auto"
+      style={resolveCardSurfaceCss(colors, tokens)}
     >
       <table className="w-full text-left border-collapse" style={{ fontSize: scalePx(12.5) }}>
         <thead>

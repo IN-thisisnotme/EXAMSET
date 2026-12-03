@@ -76,6 +76,7 @@ import com.example.model.CompiledVocabularyFolderTree
 import com.example.model.VocabularyFolderNodeSummary
 import com.example.model.VocabularyFolderPathHelper
 import com.example.ui.theme.ExamColorPalette
+import com.example.ui.theme.ExamTheme
 import com.example.util.CategorizationQueueStats
 import com.example.util.MicroFolderConsolidationPreview
 
@@ -98,6 +99,7 @@ fun VocabularyTopicFolderSection(
     onRenameFolder: (folderId: String, newName: String, description: String) -> Unit,
     onDeleteFolder: (folderId: String) -> Unit
 ) {
+    val tokens = ExamTheme.tokens
     var sectionExpanded by remember(language) { mutableStateOf(true) }
     val expandedNodeIds = remember(language) { mutableStateMapOf<String, Boolean>() }
     var showAllTags by remember(language) { mutableStateOf(false) }
@@ -123,16 +125,17 @@ fun VocabularyTopicFolderSection(
     } else 0f
 
     Card(
-        shape = RoundedCornerShape(15.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(0.95.dp, colors.teal.copy(alpha = 0.42f)),
+        shape = RoundedCornerShape(tokens.cardRadius),
+        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+        border = tokens.cardBorderStroke(colors, highlighted = true, highlightColor = colors.teal.copy(alpha = 0.45f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("vocab_topic_tree_section")
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+            verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
         ) {
             Row(
                 modifier = Modifier
@@ -225,14 +228,14 @@ fun VocabularyTopicFolderSection(
             ) {
                 Button(
                     onClick = onOpenAiCategorize,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.primaryButtonBg,
                         contentColor = colors.primaryButtonText
                     ),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = tokens.minTouchTarget)
                         .testTag("vocab_ai_categorize_button")
                 ) {
                     Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -252,12 +255,12 @@ fun VocabularyTopicFolderSection(
 
                 OutlinedButton(
                     onClick = { showCreateDialogParentId = null to "" },
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     border = BorderStroke(0.9.dp, colors.border),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.inkBold),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = tokens.minTouchTarget)
                         .testTag("vocab_new_topic_folder_button")
                 ) {
                     Icon(Icons.Default.CreateNewFolder, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -268,7 +271,7 @@ fun VocabularyTopicFolderSection(
                 if (consolidationPreview != null && consolidationPreview.totalFoldersToConsolidate > 0) {
                     OutlinedButton(
                         onClick = { showConsolidateConfirm = true },
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         border = BorderStroke(0.9.dp, colors.teal.copy(alpha = 0.65f)),
                         colors = ButtonDefaults.outlinedButtonColors(
                             containerColor = colors.tealLight.copy(alpha = 0.4f),
@@ -276,7 +279,7 @@ fun VocabularyTopicFolderSection(
                         ),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         modifier = Modifier
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = tokens.minTouchTarget)
                             .testTag("vocab_consolidate_micro_folders_button")
                     ) {
                         Icon(Icons.Default.Layers, contentDescription = null, modifier = Modifier.size(15.dp))
@@ -294,7 +297,7 @@ fun VocabularyTopicFolderSection(
                 if (queueStats.excludedWords > 0) {
                     OutlinedButton(
                         onClick = onOpenDiscardedManager,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         border = BorderStroke(0.9.dp, colors.amber.copy(alpha = 0.65f)),
                         colors = ButtonDefaults.outlinedButtonColors(
                             containerColor = colors.badgeWarningBg.copy(alpha = 0.55f),
@@ -302,7 +305,7 @@ fun VocabularyTopicFolderSection(
                         ),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         modifier = Modifier
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = tokens.minTouchTarget)
                             .testTag("vocab_discarded_words_button")
                     ) {
                         Icon(Icons.Default.Block, contentDescription = null, modifier = Modifier.size(15.dp))
@@ -380,7 +383,7 @@ fun VocabularyTopicFolderSection(
                                     .testTag("vocab_topic_tags_toggle_button")
                             ) {
                                 Surface(
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = RoundedCornerShape(tokens.pillRadius),
                                     color = if (showAllTags) colors.tealLight else colors.surface,
                                     border = BorderStroke(0.9.dp, colors.teal.copy(alpha = 0.6f)),
                                     modifier = Modifier.heightIn(min = 34.dp)
@@ -405,12 +408,12 @@ fun VocabularyTopicFolderSection(
                             Box(
                                 contentAlignment = Alignment.Center,
                                 modifier = Modifier
-                                    .heightIn(min = 48.dp)
+                                    .heightIn(min = tokens.minTouchTarget)
                                     .clickable { onOpenTagFilter(tag) }
                                     .testTag("vocab_topic_tag_chip_${tag.lowercase()}")
                             ) {
                                 Surface(
-                                    shape = RoundedCornerShape(8.dp),
+                                    shape = RoundedCornerShape(tokens.pillRadius),
                                     color = colors.surfaceVariant,
                                     border = BorderStroke(0.75.dp, colors.borderLight),
                                     modifier = Modifier.heightIn(min = 34.dp)
@@ -548,6 +551,7 @@ fun VocabularyTopicFolderSection(
         AlertDialog(
             onDismissRequest = { pendingDeleteNode = null },
             properties = DialogProperties(usePlatformDefaultWidth = false),
+            shape = RoundedCornerShape(tokens.dialogRadius),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)
@@ -581,13 +585,13 @@ fun VocabularyTopicFolderSection(
                         containerColor = colors.badgeDangerBg,
                         contentColor = colors.badgeDangerText
                     ),
-                    modifier = Modifier.heightIn(min = 48.dp)
+                    modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                 ) { Text("Delete Folder", fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
                 TextButton(
                     onClick = { pendingDeleteNode = null },
-                    modifier = Modifier.heightIn(min = 48.dp)
+                    modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                 ) { Text("Cancel", color = colors.inkMuted) }
             }
         )
@@ -597,6 +601,7 @@ fun VocabularyTopicFolderSection(
         AlertDialog(
             onDismissRequest = { showConsolidateConfirm = false },
             properties = DialogProperties(usePlatformDefaultWidth = false),
+            shape = RoundedCornerShape(tokens.dialogRadius),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)
@@ -705,15 +710,16 @@ private fun TopicFolderNodeRow(
     onRename: () -> Unit,
     onDelete: () -> Unit
 ) {
+    val tokens = ExamTheme.tokens
     var menuExpanded by remember { mutableStateOf(false) }
     val indentDp = (node.depth.coerceAtMost(5) * 14).dp
     val canAddChild = node.depth + 1 < VocabularyFolderPathHelper.MAX_FOLDER_DEPTH
 
     Surface(
         onClick = onOpenCumulative,
-        shape = RoundedCornerShape(11.dp),
-        color = if (node.depth == 0) colors.surfaceVariant.copy(alpha = 0.55f) else colors.surface,
-        border = BorderStroke(0.75.dp, colors.borderLight),
+        shape = RoundedCornerShape(tokens.cardRadius),
+        color = if (node.depth == 0) colors.surfaceVariant.copy(alpha = 0.55f) else tokens.cardContainerColor(colors),
+        border = tokens.cardBorderStroke(colors),
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = indentDp)
@@ -861,7 +867,8 @@ private fun TopicFolderNodeRow(
 
 @Composable
 private fun StatBadgeChip(label: String, bg: Color, fg: Color) {
-    Surface(shape = RoundedCornerShape(6.dp), color = bg) {
+    val tokens = ExamTheme.tokens
+    Surface(shape = RoundedCornerShape(tokens.pillRadius), color = bg) {
         Text(
             text = label,
             fontSize = 10.5.sp,
@@ -885,12 +892,14 @@ private fun CreateOrEditVocabFolderDialog(
     onDismiss: () -> Unit,
     onSave: (nameOrPath: String, description: String) -> Unit
 ) {
+    val tokens = ExamTheme.tokens
     var nameInput by remember(initialNameOrPath) { mutableStateOf(initialNameOrPath) }
     var descInput by remember(initialDescription) { mutableStateOf(initialDescription) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
+        shape = RoundedCornerShape(tokens.dialogRadius),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp)

@@ -10,6 +10,7 @@ import {
   QuestionPaper,
 } from '../../types/exam';
 import { useTheme } from '../../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../../theme/colors';
 import { ExamStore } from '../../data/examStore';
 import { AnswerKeyMatcher } from '../../utils/answerKeyMatcher';
 import { QuestionPacingAnalyzer } from '../../utils/psychometricEngine';
@@ -55,7 +56,7 @@ export const StudentPortalTab: React.FC<StudentPortalTabProps> = ({
   onNavigateToVault,
   registerBackHandler,
 }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
 
   const [localAttempts, setLocalAttempts] = useState<AttemptRecord[]>(() =>
     currentPaper ? ExamStore.loadAttempts(currentPaper.metadata.id) : []
@@ -645,8 +646,8 @@ export const StudentPortalTab: React.FC<StudentPortalTabProps> = ({
   if (currentPaper.questions.length === 0) {
     return (
       <div
-        className="text-center py-16 rounded-xl border"
-        style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+        className="text-center py-16"
+        style={resolveCardSurfaceCss(colors, tokens)}
       >
         <AlertTriangle className="w-10 h-10 mx-auto mb-3" style={{ color: colors.amber }} />
         <h3 className="text-base font-bold" style={{ color: colors.inkBold }}>

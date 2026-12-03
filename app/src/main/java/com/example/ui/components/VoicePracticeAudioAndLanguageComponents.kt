@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -94,6 +95,7 @@ fun VoiceLanguageSelectorBar(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     var showPickerDialog by remember { mutableStateOf(false) }
 
     val effectiveLanguage = remember(detectedPromptLanguage, selectedLanguageOverride) {
@@ -132,11 +134,11 @@ fun VoiceLanguageSelectorBar(
         Surface(
             onClick = { if (enabled) showPickerDialog = true },
             enabled = enabled,
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(tokens.controlRadius),
             color = colors.tealLight,
-            border = BorderStroke(1.dp, colors.teal.copy(alpha = 0.45f)),
+            border = BorderStroke(tokens.cardBorderWidth, colors.teal.copy(alpha = 0.45f)),
             modifier = Modifier
-                .heightIn(min = 48.dp)
+                .heightIn(min = tokens.minTouchTarget)
                 .testTag("voice_language_picker_btn")
         ) {
             Row(
@@ -209,6 +211,7 @@ fun VoiceLanguagePickerDialog(
     onDismiss: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     var searchQuery by remember { mutableStateOf("") }
 
     val allChoices = remember(detectedPromptLanguage, libraryLanguages) {
@@ -235,9 +238,10 @@ fun VoiceLanguagePickerDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = colors.surface,
-            border = BorderStroke(1.dp, colors.border),
+            shape = RoundedCornerShape(tokens.dialogRadius),
+            color = tokens.cardContainerColor(colors),
+            border = tokens.cardBorderStroke(colors),
+            shadowElevation = tokens.cardShadowElevation(colors),
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 460.dp)
@@ -307,15 +311,12 @@ fun VoiceLanguagePickerDialog(
                 val autoBadge = VoiceLanguageHelper.formatCompactLanguageBadge(detectedPromptLanguage, englishVariant)
                 Surface(
                     onClick = { onSelectOverride(null) },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     color = if (selectedLanguageOverride == null) colors.tealLight else colors.surfaceVariant,
-                    border = BorderStroke(
-                        1.dp,
-                        if (selectedLanguageOverride == null) colors.teal else colors.border
-                    ),
+                    border = tokens.cardBorderStroke(colors, highlighted = selectedLanguageOverride == null),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = tokens.minTouchTarget)
                         .testTag("voice_language_option_auto")
                 ) {
                     Row(
@@ -405,12 +406,12 @@ fun VoiceLanguagePickerDialog(
                         val tag = VoiceLanguageHelper.resolveBcp47Tag(lang, englishVariant)
                         Surface(
                             onClick = { onSelectOverride(lang) },
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) colors.tealLight else colors.surface,
-                            border = BorderStroke(0.9.dp, if (isSelected) colors.teal else colors.border),
+                            shape = RoundedCornerShape(tokens.controlRadius),
+                            color = if (isSelected) colors.tealLight else tokens.cardContainerColor(colors),
+                            border = tokens.cardBorderStroke(colors, highlighted = isSelected),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = tokens.minTouchTarget)
                         ) {
                             Row(
                                 modifier = Modifier
@@ -483,6 +484,7 @@ fun VoiceLocalTakesPlayerCard(
     onTranscribeClip: ((SavedVoiceClip) -> Unit)? = null
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val fontScale = LocalDensity.current.fontScale
     val isLargeFont = fontScale >= 1.28f
 
@@ -507,9 +509,10 @@ fun VoiceLocalTakesPlayerCard(
     val hasFinalClip = remember(orderedClips) { orderedClips.any { it.isFinal } }
 
     Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(1.dp, colors.border),
+        shape = RoundedCornerShape(tokens.cardRadius),
+        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+        border = tokens.cardBorderStroke(colors),
+        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
         modifier = modifier
             .fillMaxWidth()
             .testTag("voice_local_takes_card")
@@ -520,8 +523,8 @@ fun VoiceLocalTakesPlayerCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingMd)
             ) {
                 // Header: Editorial Version Stack Identity + Take Count + Clear Stack
                 if (useStackedHeader) {
@@ -645,6 +648,7 @@ fun VoiceLocalTakesPlayerCard(
                                     clip.isFinal -> colors.greenLight.copy(alpha = 0.55f)
                                     else -> colors.surfaceVariant
                                 },
+                                animationSpec = tween(durationMillis = tokens.motionDurationMs(180)),
                                 label = "version_tile_bg"
                             )
                             val tileBorder = when {
@@ -667,12 +671,12 @@ fun VoiceLocalTakesPlayerCard(
 
                             Surface(
                                 onClick = { onSelectClip(clip) },
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 color = tileContainer,
-                                border = BorderStroke(if (isSelected || isPlayingThis || clip.isFinal) 1.4.dp else 0.9.dp, tileBorder),
+                                border = BorderStroke(if (isSelected || isPlayingThis || clip.isFinal) 1.4.dp else tokens.cardBorderWidth, tileBorder),
                                 modifier = Modifier
                                     .widthIn(min = 96.dp)
-                                    .heightIn(min = 52.dp)
+                                    .heightIn(min = tokens.minTouchTarget)
                                     .testTag("voice_version_tab_${clip.id}")
                             ) {
                                 Column(
@@ -748,12 +752,9 @@ fun VoiceLocalTakesPlayerCard(
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(tokens.cardRadius),
                         color = colors.surfaceElevated,
-                        border = BorderStroke(
-                            width = if (isSequenceActive) 1.3.dp else 0.9.dp,
-                            color = if (isSequenceActive) colors.teal else colors.border
-                        ),
+                        border = tokens.cardBorderStroke(colors, highlighted = isSequenceActive),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("voice_sequence_playback_controller")
@@ -871,10 +872,10 @@ fun VoiceLocalTakesPlayerCard(
                                         containerColor = if (audioPlayer.isPlaying) colors.amber else colors.primaryButtonBg,
                                         contentColor = colors.primaryButtonText
                                     ),
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(tokens.controlRadius),
                                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                     modifier = Modifier
-                                        .heightIn(min = 48.dp)
+                                        .heightIn(min = tokens.minTouchTarget)
                                         .testTag("voice_sequence_play_all_btn")
                                 ) {
                                     Icon(
@@ -982,16 +983,13 @@ fun VoiceLocalTakesPlayerCard(
                             audioPlayer.activeFilePath == clip.filePath) && audioPlayer.isPlaying
 
                         Surface(
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(tokens.cardRadius),
                             color = if (clip.isFinal) {
                                 colors.greenLight.copy(alpha = if (colors.isDark) 0.2f else 0.42f)
                             } else {
                                 colors.surfaceVariant.copy(alpha = 0.72f)
                             },
-                            border = BorderStroke(
-                                width = if (clip.isFinal) 1.2.dp else 0.9.dp,
-                                color = if (clip.isFinal) colors.green else colors.border
-                            ),
+                            border = tokens.cardBorderStroke(colors, highlighted = clip.isFinal, highlightColor = colors.green),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("voice_clip_card_${clip.id}")
@@ -1307,13 +1305,14 @@ private fun VersionStackHeaderActions(
     onClearAllClips: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     Row(
         modifier = Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
-            shape = RoundedCornerShape(8.dp),
+            shape = RoundedCornerShape(tokens.pillRadius),
             color = if (clipCount >= maxTakesInSet) colors.amberLight else colors.tealLight
         ) {
             Text(
@@ -1333,7 +1332,7 @@ private fun VersionStackHeaderActions(
                 onClick = onClearAllClips,
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                 modifier = Modifier
-                    .heightIn(min = 48.dp)
+                    .heightIn(min = tokens.minTouchTarget)
                     .testTag("voice_clips_clear_all_btn")
             ) {
                 Text(

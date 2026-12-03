@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { BatchImportItem, FolderItem, QuestionPaper } from '../types/exam';
 import { useTheme } from '../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../theme/colors';
 import { BatchExamImporter } from '../utils/batchExamImporter';
 import { ExamNumberGenerator } from '../utils/examNumberGenerator';
 import { buildUserFolderSuggestions } from '../utils/folderPathHelper';
@@ -31,7 +32,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
   onImportBatch,
   onClose,
 }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const [items, setItems] = useState<BatchImportItem[]>([]);
   const [targetFolderId, setTargetFolderId] = useState<string>(defaultFolderId);
   const [assignCohortNumbers, setAssignCohortNumbers] = useState<boolean>(true);
@@ -102,10 +103,11 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-3xl max-h-[90vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+        className="w-full max-w-3xl max-h-[90vh] shadow-2xl flex flex-col overflow-hidden"
         style={{
           backgroundColor: colors.surface,
           border: `1px solid ${colors.border}`,
+          borderRadius: `${tokens.dialogRadiusPx}px`,
           color: colors.ink,
         }}
         onClick={(e) => e.stopPropagation()}
@@ -116,8 +118,12 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
         >
           <div className="flex items-center gap-2.5">
             <div
-              className="w-9 h-9 rounded-lg flex items-center justify-center"
-              style={{ backgroundColor: colors.tealLight, color: colors.teal }}
+              className="w-9 h-9 flex items-center justify-center"
+              style={{
+                backgroundColor: colors.tealLight,
+                color: colors.teal,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               <Layers className="w-5 h-5" />
             </div>
@@ -130,7 +136,17 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg" style={{ color: colors.muted }} aria-label="Close">
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center transition"
+            style={{
+              color: colors.muted,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+              transitionDuration: `${tokens.motionMs(160)}ms`,
+            }}
+            aria-label="Close"
+          >
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -138,8 +154,13 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
           <div className="es-scroll-row min-w-0 max-w-full justify-between gap-3">
             <label
-              className="cursor-pointer inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold shadow-sm"
-              style={{ backgroundColor: colors.teal, color: colors.onAccentText }}
+              className="min-h-[44px] cursor-pointer inline-flex items-center gap-2 px-4 py-2 text-xs font-bold shadow-sm transition"
+              style={{
+                backgroundColor: colors.teal,
+                color: colors.onAccentText,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+                transitionDuration: `${tokens.motionMs(160)}ms`,
+              }}
             >
               <Upload className="w-4 h-4" />
               <span>Select Multiple Files (.json / .txt)</span>
@@ -160,8 +181,13 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                 <select
                   value={targetFolderId}
                   onChange={(e) => setTargetFolderId(e.target.value)}
-                  className="px-2.5 py-1.5 rounded-lg"
-                  style={{ backgroundColor: colors.surfaceVariant, border: `1px solid ${colors.border}`, color: colors.inkBold }}
+                  className="min-h-[44px] px-2.5 py-1.5"
+                  style={{
+                    backgroundColor: colors.surfaceVariant,
+                    border: `1px solid ${colors.border}`,
+                    borderRadius: `${tokens.controlRadiusPx}px`,
+                    color: colors.inkBold,
+                  }}
                 >
                   {folders
                     .filter((f) => f.id === 'default')
@@ -177,7 +203,7 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                   ))}
                 </select>
               </div>
-              <label className="flex items-center gap-1.5 cursor-pointer font-semibold">
+              <label className="min-h-[44px] flex items-center gap-1.5 cursor-pointer font-semibold">
                 <input
                   type="checkbox"
                   checked={assignCohortNumbers}
@@ -195,14 +221,25 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
               value={pastedJson}
               onChange={(e) => setPastedJson(e.target.value)}
               placeholder="Or paste JSON paper / array / bundle and click Queue..."
-              className="flex-1 px-3 py-2 rounded-lg text-xs font-mono focus:outline-none"
-              style={{ backgroundColor: colors.surfaceVariant, border: `1px solid ${colors.border}`, color: colors.inkBold }}
+              className="flex-1 min-h-[44px] px-3 py-2 text-xs font-mono focus:outline-none"
+              style={{
+                backgroundColor: colors.surfaceVariant,
+                border: `1px solid ${colors.border}`,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+                color: colors.inkBold,
+              }}
             />
             <button
               type="button"
               onClick={handleAddPasted}
-              className="px-3.5 py-2 rounded-lg text-xs font-bold border"
-              style={{ borderColor: colors.border, backgroundColor: colors.blueLight, color: colors.teal }}
+              className="min-h-[44px] px-3.5 py-2 text-xs font-bold border transition"
+              style={{
+                borderColor: colors.border,
+                backgroundColor: colors.blueLight,
+                color: colors.tealDark,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+                transitionDuration: `${tokens.motionMs(160)}ms`,
+              }}
             >
               Queue JSON
             </button>
@@ -211,8 +248,12 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
           {/* Summary Bar */}
           {items.length > 0 && (
             <div
-              className="p-3 rounded-xl es-scroll-row min-w-0 max-w-full justify-between gap-2 text-xs font-semibold"
-              style={{ backgroundColor: colors.blueLight, border: `1px solid ${colors.border}` }}
+              className="p-3 es-scroll-row min-w-0 max-w-full justify-between gap-2 text-xs font-semibold"
+              style={{
+                backgroundColor: colors.blueLight,
+                border: `1px solid ${colors.border}`,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               <span>
                 Files: {summary.totalFiles} • Total Qs: {summary.totalQuestions}
@@ -228,8 +269,12 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
           {/* Queue List */}
           {items.length === 0 ? (
             <div
-              className="p-8 rounded-xl text-center space-y-2 border-2 border-dashed"
-              style={{ borderColor: colors.border, backgroundColor: colors.surfaceVariant }}
+              className="p-8 text-center space-y-2 border-2 border-dashed"
+              style={{
+                borderColor: colors.border,
+                backgroundColor: colors.surfaceVariant,
+                borderRadius: `${tokens.cardRadiusPx}px`,
+              }}
             >
               <FileJson className="w-8 h-8 mx-auto" style={{ color: colors.muted }} />
               <div className="text-xs font-bold" style={{ color: colors.inkBold }}>
@@ -249,8 +294,12 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                 return (
                   <div
                     key={item.id}
-                    className="p-3 rounded-xl flex items-start justify-between gap-3"
-                    style={{ backgroundColor: colors.surfaceVariant, border: `1px solid ${colors.border}` }}
+                    className="flex items-start justify-between gap-3"
+                    style={resolveCardSurfaceCss(colors, tokens, {
+                      selected: item.isSelected,
+                      highlightColor: item.isSelected ? colors.teal : undefined,
+                      includePadding: true,
+                    })}
                   >
                     <label className="flex items-start gap-2.5 flex-1 cursor-pointer">
                       <input
@@ -304,8 +353,13 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
 
                     <div className="flex items-center gap-2">
                       <span
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[0.625rem] font-bold"
-                        style={{ backgroundColor: colors.surface, color: statusColor, border: `1px solid ${statusColor}` }}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 text-[0.625rem] font-bold"
+                        style={{
+                          backgroundColor: colors.surface,
+                          color: statusColor,
+                          border: `1px solid ${statusColor}`,
+                          borderRadius: `${tokens.pillRadiusPx}px`,
+                        }}
                       >
                         <StatusIcon className="w-3 h-3" />
                         {item.status}
@@ -313,8 +367,13 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
                       <button
                         type="button"
                         onClick={() => setItems((prev) => prev.filter((x) => x.id !== item.id))}
-                        className="text-xs px-1.5 py-0.5 rounded"
-                        style={{ color: colors.muted }}
+                        className="min-w-[44px] min-h-[44px] flex items-center justify-center text-xs transition"
+                        style={{
+                          color: colors.muted,
+                          borderRadius: `${tokens.controlRadiusPx}px`,
+                          transitionDuration: `${tokens.motionMs(160)}ms`,
+                        }}
+                        aria-label={`Remove ${item.fileName}`}
                       >
                         ✕
                       </button>
@@ -333,21 +392,39 @@ export const BatchImportModal: React.FC<BatchImportModalProps> = ({
           <button
             type="button"
             onClick={() => setItems([])}
-            className="text-xs font-semibold"
-            style={{ color: colors.muted }}
+            className="min-h-[44px] px-2.5 text-xs font-semibold transition"
+            style={{
+              color: colors.muted,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+              transitionDuration: `${tokens.motionMs(160)}ms`,
+            }}
           >
             Clear Queue
           </button>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={onClose} className="px-3 py-2 text-xs font-semibold" style={{ color: colors.muted }}>
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-[44px] px-3 py-2 text-xs font-semibold transition"
+              style={{
+                color: colors.muted,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+                transitionDuration: `${tokens.motionMs(160)}ms`,
+              }}
+            >
               Cancel
             </button>
             <button
               type="button"
               disabled={selectedCount === 0}
               onClick={handleConfirmImport}
-              className="px-4 py-2 rounded-lg text-xs font-bold disabled:opacity-40"
-              style={{ backgroundColor: colors.teal, color: colors.onAccentText }}
+              className="min-h-[44px] px-4 py-2 text-xs font-bold disabled:opacity-40 transition"
+              style={{
+                backgroundColor: colors.teal,
+                color: colors.onAccentText,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+                transitionDuration: `${tokens.motionMs(160)}ms`,
+              }}
             >
               Import {selectedCount} Selected Set{selectedCount === 1 ? '' : 's'}
             </button>

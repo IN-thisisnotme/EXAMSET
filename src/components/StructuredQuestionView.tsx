@@ -7,6 +7,7 @@ import {
   parseStatementQuestion,
 } from '../utils/questionFormatter';
 import { useTheme } from '../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../theme/colors';
 import { LatexText } from './LatexText';
 import { MarkdownTableCard } from './MarkdownTableCard';
 import { DualMatchCard } from './DualMatchCard';
@@ -30,7 +31,8 @@ export const StructuredQuestionView: React.FC<StructuredQuestionViewProps> = Rea
   isNeutralized,
   className = '',
 }) => {
-  const { colors, isDark, scalePx } = useTheme();
+  const { colors, tokens, isDark, scalePx } = useTheme();
+  const readingLineHeight = tokens.distractionFreeReading ? 1.72 : 1.55;
   const readableAccent = isDark ? colors.inkBold : colors.tealDark;
   const arParts = parseAssertionReason(questionText);
   const dualMatch = !arParts ? parseDualMatchData(questionText) : null;
@@ -42,10 +44,11 @@ export const StructuredQuestionView: React.FC<StructuredQuestionViewProps> = Rea
     <>
       {formula && formula.trim().length > 0 && (
         <div
-          className="mt-2.5 p-2.5 rounded-lg flex items-start gap-2"
+          className="mt-2.5 p-2.5 flex items-start gap-2"
           style={{
             backgroundColor: colors.tealLight,
             border: `1px solid ${colors.border}`,
+            borderRadius: `${tokens.controlRadiusPx}px`,
           }}
         >
           <Calculator className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: colors.teal }} />
@@ -62,11 +65,8 @@ export const StructuredQuestionView: React.FC<StructuredQuestionViewProps> = Rea
 
       {(diagramUrl || diagramLabel) && (
         <div
-          className="mt-2.5 p-2.5 rounded-lg space-y-2"
-          style={{
-            backgroundColor: colors.surfaceVariant,
-            border: `1px solid ${colors.border}`,
-          }}
+          className="mt-2.5 space-y-2"
+          style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
         >
           <div className="flex items-center gap-1.5 text-[0.6875rem] font-bold" style={{ color: colors.inkBold }}>
             <ImageIcon className="w-3.5 h-3.5 flex-shrink-0" style={{ color: colors.teal }} />
@@ -118,20 +118,25 @@ export const StructuredQuestionView: React.FC<StructuredQuestionViewProps> = Rea
         )}
 
         <div
-          className="p-3 rounded-xl space-y-2"
+          className="p-3 space-y-2"
           style={{
             backgroundColor: colors.blueLight,
             border: `1px solid ${colors.border}`,
+            borderRadius: `${tokens.cardRadiusPx}px`,
           }}
         >
           <div className="flex items-start gap-2.5">
             <span
-              className="px-2 py-0.5 rounded text-[0.6875rem] font-bold flex-shrink-0 uppercase tracking-wide"
-              style={{ backgroundColor: colors.navyBanner, color: colors.navyBannerText }}
+              className="px-2 py-0.5 text-[0.6875rem] font-bold flex-shrink-0 uppercase tracking-wide"
+              style={{
+                backgroundColor: colors.navyBanner,
+                color: colors.navyBannerText,
+                borderRadius: `${tokens.pillRadiusPx}px`,
+              }}
             >
               Assertion (A)
             </span>
-            <div className="font-medium leading-relaxed" style={{ color: colors.inkBold }}>
+            <div className="font-medium" style={{ color: colors.inkBold, lineHeight: readingLineHeight }}>
               <LatexText text={arParts.assertion} />
             </div>
           </div>
@@ -188,8 +193,8 @@ export const StructuredQuestionView: React.FC<StructuredQuestionViewProps> = Rea
         )}
 
         <div
-          className="p-3 rounded-xl space-y-2"
-          style={{ backgroundColor: colors.surfaceVariant, border: `1px solid ${colors.border}` }}
+          className="space-y-2"
+          style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
         >
           {stParts.statements.map((st, idx) => (
             <div key={idx} className="flex items-start gap-2">

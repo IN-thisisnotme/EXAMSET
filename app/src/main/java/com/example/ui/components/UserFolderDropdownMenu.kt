@@ -47,6 +47,7 @@ fun UserFolderDropdownMenu(
     onFooterActionClick: (() -> Unit)? = null
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     var showFullTreeOverride by remember(expanded, query) { mutableStateOf(false) }
 
     val allFolders = remember(folders) {
@@ -140,13 +141,14 @@ fun UserFolderDropdownMenu(
             displayedEntries.forEach { entry ->
                 val indentDp = ((entry.depth - 1).coerceIn(0, 4) * 12).dp
                 DropdownMenuItem(
+                    modifier = Modifier.heightIn(min = tokens.minTouchTarget),
                     text = {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.padding(start = indentDp)
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(4.dp),
+                                shape = RoundedCornerShape(tokens.pillRadius),
                                 color = colors.teal.copy(alpha = 0.12f)
                             ) {
                                 Text(

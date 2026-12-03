@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { useTheme } from '../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../theme/colors';
 import { MAX_VOCAB_FOLDER_DEPTH } from '../utils/vocabularyFolderUtils';
 import type {
   CompiledVocabularyFolderTree,
@@ -59,7 +60,7 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
   onRenameFolder,
   onDeleteFolder,
 }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const [sectionExpanded, setSectionExpanded] = useState(true);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [createDialog, setCreateDialog] = useState<{
@@ -130,19 +131,27 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
 
   return (
     <div
-      className="rounded-xl border p-4 space-y-3"
-      style={{ backgroundColor: colors.surface, borderColor: colors.teal }}
+      className="border space-y-3"
+      style={resolveCardSurfaceCss(colors, tokens, {
+        selected: false,
+        highlightColor: colors.teal,
+        includePadding: true,
+      })}
     >
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <button
           type="button"
           onClick={() => setSectionExpanded((v) => !v)}
-          className="flex items-center gap-3 text-left min-w-0 flex-1"
+          className="flex items-center gap-3 text-left min-w-0 flex-1 min-h-[44px]"
         >
           <div
-            className="p-2.5 rounded-xl flex-shrink-0"
-            style={{ backgroundColor: colors.tealLight, color: colors.tealDark }}
+            className="p-2.5 flex-shrink-0"
+            style={{
+              backgroundColor: colors.tealLight,
+              color: colors.tealDark,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             <GitBranch className="w-5 h-5" />
           </div>
@@ -166,12 +175,16 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
         </button>
 
         {/* Primary Action Buttons */}
-        <div className="es-scroll-row min-w-0 max-w-full gap-2">
+        <div className="es-scroll-row min-w-0 max-w-full gap-2 items-center">
           <button
             type="button"
             onClick={onOpenAiCategorize}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold min-h-[42px]"
-            style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+            className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold min-h-[44px] focus-visible:outline-none focus-visible:ring-2"
+            style={{
+              backgroundColor: colors.primaryButtonBg,
+              color: colors.primaryButtonText,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             <Sparkles className="w-3.5 h-3.5" />
             {queueStats.remainingEligibleWords > 0
@@ -182,8 +195,13 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
           <button
             type="button"
             onClick={() => openCreateModal(null, '')}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-bold min-h-[42px]"
-            style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+            className="flex items-center gap-1.5 px-3 py-2 border text-xs font-bold min-h-[44px] focus-visible:outline-none focus-visible:ring-2"
+            style={{
+              backgroundColor: colors.surfaceVariant,
+              borderColor: colors.border,
+              color: colors.inkBold,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             <FolderPlus className="w-3.5 h-3.5" />
             New Folder
@@ -193,11 +211,12 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
             <button
               type="button"
               onClick={() => setShowConsolidateConfirm(true)}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-bold min-h-[42px]"
+              className="flex items-center gap-1.5 px-3 py-2 border text-xs font-bold min-h-[44px] focus-visible:outline-none focus-visible:ring-2"
               style={{
                 backgroundColor: colors.tealLight,
                 borderColor: colors.teal,
                 color: colors.tealDark,
+                borderRadius: `${tokens.controlRadiusPx}px`,
               }}
             >
               <Layers className="w-3.5 h-3.5" />
@@ -209,11 +228,12 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
             <button
               type="button"
               onClick={onOpenDiscardedManager}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-lg border text-xs font-bold min-h-[42px]"
+              className="flex items-center gap-1.5 px-3 py-2 border text-xs font-bold min-h-[44px] focus-visible:outline-none focus-visible:ring-2"
               style={{
                 backgroundColor: colors.badgeWarningBg,
                 borderColor: colors.amber,
                 color: colors.badgeWarningText,
+                borderRadius: `${tokens.controlRadiusPx}px`,
               }}
             >
               <Lock className="w-3.5 h-3.5" />
@@ -228,19 +248,44 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
         <div className="space-y-1.5">
           <div className="w-full h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: colors.borderLight }}>
             <div
-              className="h-full transition-all duration-300"
-              style={{ width: `${progressPct}%`, backgroundColor: colors.teal }}
+              className="h-full transition-all"
+              style={{
+                width: `${progressPct}%`,
+                backgroundColor: colors.teal,
+                transitionDuration: `${tokens.motionMs(280)}ms`,
+              }}
             />
           </div>
           <div className="es-scroll-row min-w-0 max-w-full gap-2 text-[0.6875rem] font-bold">
-            <span className="px-2 py-0.5 rounded" style={{ backgroundColor: colors.tealLight, color: colors.tealDark }}>
+            <span
+              className="px-2 py-0.5"
+              style={{
+                backgroundColor: colors.tealLight,
+                color: colors.tealDark,
+                borderRadius: `${tokens.pillRadiusPx}px`,
+              }}
+            >
               {queueStats.categorizedWords} Categorized
             </span>
-            <span className="px-2 py-0.5 rounded" style={{ backgroundColor: colors.surfaceVariant, color: colors.inkBold }}>
+            <span
+              className="px-2 py-0.5"
+              style={{
+                backgroundColor: colors.surfaceVariant,
+                color: colors.inkBold,
+                borderRadius: `${tokens.pillRadiusPx}px`,
+              }}
+            >
               {queueStats.remainingEligibleWords} Remaining
             </span>
             {queueStats.excludedWords > 0 && (
-              <span className="px-2 py-0.5 rounded" style={{ backgroundColor: colors.badgeWarningBg, color: colors.badgeWarningText }}>
+              <span
+                className="px-2 py-0.5"
+                style={{
+                  backgroundColor: colors.badgeWarningBg,
+                  color: colors.badgeWarningText,
+                  borderRadius: `${tokens.pillRadiusPx}px`,
+                }}
+              >
                 {queueStats.excludedWords} Discarded (Locked)
               </span>
             )}
@@ -261,11 +306,12 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                 onChange={(e) => setTagSearchQuery(e.target.value)}
                 placeholder={`Filter ${tagsWithCounts.length} #tags...`}
                 aria-label="Filter topic tags"
-                className="w-full pl-8 pr-9 py-1.5 rounded-lg border text-xs focus-visible:outline-none focus-visible:ring-2"
+                className="w-full pl-8 pr-11 py-1.5 min-h-[44px] border text-xs focus-visible:outline-none focus-visible:ring-2"
                 style={{
                   backgroundColor: colors.surfaceVariant,
                   borderColor: colors.border,
                   color: colors.inkBold,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
                 }}
               />
               {tagSearchQuery && (
@@ -273,7 +319,7 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                   type="button"
                   onClick={() => setTagSearchQuery('')}
                   aria-label="Clear tag filter"
-                  className="absolute right-1 min-w-[32px] min-h-[32px] flex items-center justify-center rounded hover:opacity-80"
+                  className="absolute right-0.5 min-w-[44px] min-h-[44px] flex items-center justify-center rounded hover:opacity-80"
                   style={{ color: colors.muted }}
                 >
                   <X className="w-3.5 h-3.5" />
@@ -289,7 +335,7 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                 : 'es-scroll-row min-w-0 max-w-full gap-1.5 items-center text-xs'
             }
           >
-            <span className="inline-flex items-center gap-1 font-bold text-[0.6875rem] min-h-[36px]" style={{ color: colors.muted }}>
+            <span className="inline-flex items-center gap-1 font-bold text-[0.6875rem] min-h-[44px]" style={{ color: colors.muted }}>
               <Hash className="w-3.5 h-3.5" style={{ color: colors.tealDark }} />
               Tags ({tagsWithCounts.length}):
             </span>
@@ -302,11 +348,13 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                     return !prev;
                   });
                 }}
-                className="px-2.5 py-1.5 rounded-lg border text-[0.6875rem] font-bold min-h-[36px] transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2"
+                className="px-3 py-1.5 border text-[0.6875rem] font-bold min-h-[44px] transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2"
                 style={{
                   backgroundColor: showAllTags ? colors.tealLight : colors.surface,
                   borderColor: colors.teal,
                   color: colors.tealDark,
+                  borderRadius: `${tokens.pillRadiusPx}px`,
+                  transitionDuration: `${tokens.motionMs(160)}ms`,
                 }}
               >
                 {showAllTags ? 'Show fewer' : `All Tags (${tagsWithCounts.length})`}
@@ -317,8 +365,14 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                 key={tag}
                 type="button"
                 onClick={() => onOpenTagFilter(tag)}
-                className="px-2.5 py-1.5 rounded-lg border text-[0.6875rem] font-semibold min-h-[36px] transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.borderLight, color: colors.inkBold }}
+                className="px-3 py-1.5 border text-[0.6875rem] font-semibold min-h-[44px] transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.borderLight,
+                  color: colors.inkBold,
+                  borderRadius: `${tokens.pillRadiusPx}px`,
+                  transitionDuration: `${tokens.motionMs(160)}ms`,
+                }}
               >
                 #{tag} ({count})
               </button>
@@ -368,15 +422,16 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                     marginLeft: `${indentPx}px`,
                     backgroundColor: node.depth === 0 ? colors.surfaceVariant : colors.surface,
                     borderColor: colors.borderLight,
+                    borderRadius: `${tokens.controlRadiusPx}px`,
                   }}
-                  className="rounded-lg border px-2.5 py-2 flex flex-wrap items-center justify-between gap-2"
+                  className="border px-2.5 py-2 flex flex-wrap items-center justify-between gap-2"
                 >
                   <div className="flex items-center gap-1.5 min-w-0 flex-1">
                     {node.childCount > 0 ? (
                       <button
                         type="button"
                         onClick={() => toggleNodeExpand(node.folder.id, node.depth === 0)}
-                        className="p-1.5 rounded hover:opacity-80 min-w-[40px] min-h-[40px] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2"
+                        className="p-1.5 rounded hover:opacity-80 min-w-[44px] min-h-[44px] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2"
                         aria-label={isExpanded ? `Collapse ${node.folder.name}` : `Expand ${node.folder.name}`}
                       >
                         {isExpanded ? (
@@ -386,7 +441,7 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                         )}
                       </button>
                     ) : (
-                      <span className="min-w-[40px] min-h-[40px] flex items-center justify-center">
+                      <span className="min-w-[44px] min-h-[44px] flex items-center justify-center">
                         <Folder className="w-4 h-4" style={{ color: colors.tealDark }} />
                       </span>
                     )}
@@ -394,7 +449,7 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                     <button
                       type="button"
                       onClick={() => onOpenFolder(node.folder.id, true)}
-                      className="text-left min-w-0 flex-1 min-h-[40px] flex flex-col justify-center rounded focus-visible:outline-none focus-visible:ring-2"
+                      className="text-left min-w-0 flex-1 min-h-[44px] flex flex-col justify-center rounded focus-visible:outline-none focus-visible:ring-2"
                     >
                       <div className="flex items-center gap-2 flex-wrap">
                         <span
@@ -405,8 +460,12 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                         </span>
                         {node.dueCount > 0 && (
                           <span
-                            className="px-1.5 py-0.5 rounded text-[0.625rem] font-bold"
-                            style={{ backgroundColor: colors.badgeWarningBg, color: colors.badgeWarningText }}
+                            className="px-1.5 py-0.5 text-[0.625rem] font-bold"
+                            style={{
+                              backgroundColor: colors.badgeWarningBg,
+                              color: colors.badgeWarningText,
+                              borderRadius: `${tokens.pillRadiusPx}px`,
+                            }}
                           >
                             {node.dueCount} Due
                           </span>
@@ -423,8 +482,13 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                     <button
                       type="button"
                       onClick={() => onOpenFolder(node.folder.id, true)}
-                      className="flex items-center gap-1 px-2.5 py-1.5 rounded border text-[0.6875rem] font-bold min-h-[36px] focus-visible:outline-none focus-visible:ring-2"
-                      style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.tealDark }}
+                      className="flex items-center gap-1 px-3 py-1.5 border text-[0.6875rem] font-bold min-h-[44px] focus-visible:outline-none focus-visible:ring-2"
+                      style={{
+                        backgroundColor: colors.surface,
+                        borderColor: colors.border,
+                        color: colors.tealDark,
+                        borderRadius: `${tokens.controlRadiusPx}px`,
+                      }}
                       title="Open words in this branch"
                     >
                       <FolderOpen className="w-3.5 h-3.5" />
@@ -434,8 +498,13 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                       <button
                         type="button"
                         onClick={() => onOpenFolder(node.folder.id, false)}
-                        className="px-2.5 py-1.5 rounded border text-[0.6875rem] font-semibold min-h-[36px] focus-visible:outline-none focus-visible:ring-2"
-                        style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
+                        className="px-3 py-1.5 border text-[0.6875rem] font-semibold min-h-[44px] focus-visible:outline-none focus-visible:ring-2"
+                        style={{
+                          backgroundColor: colors.surface,
+                          borderColor: colors.border,
+                          color: colors.ink,
+                          borderRadius: `${tokens.controlRadiusPx}px`,
+                        }}
                         title="Open direct words only"
                       >
                         Direct ({node.directUniqueWords})
@@ -445,11 +514,12 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                       <button
                         type="button"
                         onClick={() => onOpenAiSubcategorize(node.folder.id)}
-                        className="flex items-center gap-1 px-2.5 py-1.5 rounded border text-[0.6875rem] font-bold min-h-[36px] focus-visible:outline-none focus-visible:ring-2"
+                        className="flex items-center gap-1 px-3 py-1.5 border text-[0.6875rem] font-bold min-h-[44px] focus-visible:outline-none focus-visible:ring-2"
                         style={{
                           backgroundColor: colors.badgeWarningBg,
                           borderColor: colors.amber,
                           color: colors.badgeWarningText,
+                          borderRadius: `${tokens.controlRadiusPx}px`,
                         }}
                         title="AI Sub-categorize into child folders"
                       >
@@ -461,8 +531,13 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                       <button
                         type="button"
                         onClick={() => openCreateModal(node.folder.id, node.breadcrumbDisplay)}
-                        className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded border focus-visible:outline-none focus-visible:ring-2"
-                        style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.teal }}
+                        className="min-w-[44px] min-h-[44px] flex items-center justify-center border focus-visible:outline-none focus-visible:ring-2"
+                        style={{
+                          backgroundColor: colors.surface,
+                          borderColor: colors.border,
+                          color: colors.teal,
+                          borderRadius: `${tokens.controlRadiusPx}px`,
+                        }}
                         title="Add sub-folder"
                         aria-label={`Add sub-folder inside ${node.folder.name}`}
                       >
@@ -472,8 +547,13 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                     <button
                       type="button"
                       onClick={() => openRenameModal(node)}
-                      className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded border focus-visible:outline-none focus-visible:ring-2"
-                      style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
+                      className="min-w-[44px] min-h-[44px] flex items-center justify-center border focus-visible:outline-none focus-visible:ring-2"
+                      style={{
+                        backgroundColor: colors.surface,
+                        borderColor: colors.border,
+                        color: colors.ink,
+                        borderRadius: `${tokens.controlRadiusPx}px`,
+                      }}
                       title="Rename folder"
                       aria-label={`Rename ${node.folder.name}`}
                     >
@@ -482,8 +562,13 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                     <button
                       type="button"
                       onClick={() => setDeleteTarget(node)}
-                      className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded border focus-visible:outline-none focus-visible:ring-2"
-                      style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.red }}
+                      className="min-w-[44px] min-h-[44px] flex items-center justify-center border focus-visible:outline-none focus-visible:ring-2"
+                      style={{
+                        backgroundColor: colors.surface,
+                        borderColor: colors.border,
+                        color: colors.red,
+                        borderRadius: `${tokens.controlRadiusPx}px`,
+                      }}
                       title="Delete folder"
                       aria-label={`Delete ${node.folder.name}`}
                     >
@@ -501,8 +586,12 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
       {createDialog && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <div
-            className="w-full max-w-md rounded-2xl border p-5 space-y-4 shadow-2xl"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+            className="w-full max-w-md border p-5 space-y-4 shadow-2xl"
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderRadius: `${tokens.dialogRadiusPx}px`,
+            }}
           >
             <div>
               <h4 className="text-base font-black" style={{ color: colors.inkBold }}>
@@ -520,24 +609,39 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                 value={formPathOrName}
                 onChange={(e) => setFormPathOrName(e.target.value)}
                 placeholder={createDialog.parentFolderId ? 'e.g. Fruits' : 'e.g. Food & Drink > Fruits'}
-                className="w-full px-3 py-2 rounded-lg border text-xs"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+                className="w-full px-3 py-2 min-h-[44px] border text-xs"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.border,
+                  color: colors.inkBold,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               />
               <input
                 type="text"
                 value={formDesc}
                 onChange={(e) => setFormDesc(e.target.value)}
                 placeholder="Description (optional)"
-                className="w-full px-3 py-2 rounded-lg border text-xs"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+                className="w-full px-3 py-2 min-h-[44px] border text-xs"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.border,
+                  color: colors.inkBold,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               />
             </div>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setCreateDialog(null)}
-                className="px-4 py-2 rounded-lg border text-xs font-bold"
-                style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
+                className="px-4 py-2 min-h-[44px] border text-xs font-bold"
+                style={{
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                  color: colors.ink,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 Cancel
               </button>
@@ -552,8 +656,12 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                   );
                   setCreateDialog(null);
                 }}
-                className="px-4 py-2 rounded-lg text-xs font-bold disabled:opacity-50"
-                style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+                className="px-4 py-2 min-h-[44px] text-xs font-bold disabled:opacity-50"
+                style={{
+                  backgroundColor: colors.primaryButtonBg,
+                  color: colors.primaryButtonText,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 Save Folder
               </button>
@@ -566,8 +674,12 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
       {renameTarget && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <div
-            className="w-full max-w-md rounded-2xl border p-5 space-y-4 shadow-2xl"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+            className="w-full max-w-md border p-5 space-y-4 shadow-2xl"
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderRadius: `${tokens.dialogRadiusPx}px`,
+            }}
           >
             <div>
               <h4 className="text-base font-black" style={{ color: colors.inkBold }}>
@@ -583,24 +695,39 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                 value={formPathOrName}
                 onChange={(e) => setFormPathOrName(e.target.value)}
                 placeholder="Folder name"
-                className="w-full px-3 py-2 rounded-lg border text-xs"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+                className="w-full px-3 py-2 min-h-[44px] border text-xs"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.border,
+                  color: colors.inkBold,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               />
               <input
                 type="text"
                 value={formDesc}
                 onChange={(e) => setFormDesc(e.target.value)}
                 placeholder="Description (optional)"
-                className="w-full px-3 py-2 rounded-lg border text-xs"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+                className="w-full px-3 py-2 min-h-[44px] border text-xs"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.border,
+                  color: colors.inkBold,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               />
             </div>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setRenameTarget(null)}
-                className="px-4 py-2 rounded-lg border text-xs font-bold"
-                style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
+                className="px-4 py-2 min-h-[44px] border text-xs font-bold"
+                style={{
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                  color: colors.ink,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 Cancel
               </button>
@@ -611,8 +738,12 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                   onRenameFolder(renameTarget.folder.id, formPathOrName.trim(), formDesc.trim());
                   setRenameTarget(null);
                 }}
-                className="px-4 py-2 rounded-lg text-xs font-bold disabled:opacity-50"
-                style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+                className="px-4 py-2 min-h-[44px] text-xs font-bold disabled:opacity-50"
+                style={{
+                  backgroundColor: colors.primaryButtonBg,
+                  color: colors.primaryButtonText,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 Update Folder
               </button>
@@ -625,13 +756,20 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
       {deleteTarget && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <div
-            className="w-full max-w-md rounded-2xl border p-5 space-y-4 shadow-2xl"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+            className="w-full max-w-md border p-5 space-y-4 shadow-2xl"
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderRadius: `${tokens.dialogRadiusPx}px`,
+            }}
           >
             <h4 className="text-base font-black" style={{ color: colors.inkBold }}>
               Delete “{deleteTarget.folder.name}”?
             </h4>
-            <p className="text-xs leading-relaxed" style={{ color: colors.ink }}>
+            <p
+              className={`text-xs ${tokens.distractionFreeReading ? 'leading-[1.7]' : 'leading-relaxed'}`}
+              style={{ color: colors.ink }}
+            >
               Removes topic folder “{deleteTarget.breadcrumbDisplay}”
               {deleteTarget.childCount > 0 ? ` and its ${deleteTarget.subFolderIds.length} sub-folder(s)` : ''}.
               All words remain safely stored in their A1–C2 decks with full SM-2 review history.
@@ -640,8 +778,13 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
               <button
                 type="button"
                 onClick={() => setDeleteTarget(null)}
-                className="px-4 py-2 rounded-lg border text-xs font-bold"
-                style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
+                className="px-4 py-2 min-h-[44px] border text-xs font-bold"
+                style={{
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                  color: colors.ink,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 Cancel
               </button>
@@ -651,8 +794,13 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                   onDeleteFolder(deleteTarget.folder.id);
                   setDeleteTarget(null);
                 }}
-                className="px-4 py-2 rounded-lg text-xs font-bold"
-                style={{ backgroundColor: colors.badgeDangerBg, color: colors.badgeDangerText, border: `1px solid ${colors.red}` }}
+                className="px-4 py-2 min-h-[44px] text-xs font-bold"
+                style={{
+                  backgroundColor: colors.badgeDangerBg,
+                  color: colors.badgeDangerText,
+                  border: `1px solid ${colors.red}`,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 Delete Folder
               </button>
@@ -665,13 +813,20 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
       {showConsolidateConfirm && consolidationPreview && consolidationPreview.totalFoldersToConsolidate > 0 && onConsolidateMicroFolders && (
         <div className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4">
           <div
-            className="w-full max-w-lg rounded-2xl border p-5 space-y-4 shadow-2xl"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+            className="w-full max-w-lg border p-5 space-y-4 shadow-2xl"
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderRadius: `${tokens.dialogRadiusPx}px`,
+            }}
           >
             <h4 className="text-base font-black" style={{ color: colors.inkBold }}>
               Consolidate {consolidationPreview.totalFoldersToConsolidate} Micro Sub-folders?
             </h4>
-            <p className="text-xs leading-relaxed" style={{ color: colors.ink }}>
+            <p
+              className={`text-xs ${tokens.distractionFreeReading ? 'leading-[1.7]' : 'leading-relaxed'}`}
+              style={{ color: colors.ink }}
+            >
               Sub-folders with fewer than {consolidationPreview.minWordsThreshold} words will be merged into their parent Topic folder and preserved as searchable <strong>#tags</strong> on{' '}
               <strong>{consolidationPreview.totalWordsToRetag}</strong> word(s). Your A1–C2 proficiency decks and SM-2 history are never modified.
             </p>
@@ -679,8 +834,13 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
               {consolidationPreview.items.map((item) => (
                 <div
                   key={item.folderId}
-                  className="px-3 py-2 rounded-lg border text-xs"
-                  style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.borderLight, color: colors.inkBold }}
+                  className="px-3 py-2 border text-xs"
+                  style={{
+                    backgroundColor: colors.surfaceVariant,
+                    borderColor: colors.borderLight,
+                    color: colors.inkBold,
+                    borderRadius: `${tokens.controlRadiusPx}px`,
+                  }}
                 >
                   {item.breadcrumbDisplay} ({item.wordCount}w) → {item.targetAncestorDisplay} + #{item.tagName}
                 </div>
@@ -690,8 +850,13 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
               <button
                 type="button"
                 onClick={() => setShowConsolidateConfirm(false)}
-                className="px-4 py-2 rounded-lg border text-xs font-bold"
-                style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
+                className="px-4 py-2 min-h-[44px] border text-xs font-bold"
+                style={{
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                  color: colors.ink,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 Cancel
               </button>
@@ -701,8 +866,12 @@ export const VocabularyCategoryBrowser: React.FC<VocabularyCategoryBrowserProps>
                   onConsolidateMicroFolders();
                   setShowConsolidateConfirm(false);
                 }}
-                className="px-4 py-2 rounded-lg text-xs font-bold"
-                style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+                className="px-4 py-2 min-h-[44px] text-xs font-bold"
+                style={{
+                  backgroundColor: colors.primaryButtonBg,
+                  color: colors.primaryButtonText,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 Consolidate &amp; Tag
               </button>

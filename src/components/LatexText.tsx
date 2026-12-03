@@ -57,7 +57,7 @@ export const LatexText: React.FC<LatexTextProps> = React.memo(({
   style,
   defaultBold = false,
 }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   if (!text) return null;
 
   const segments = LatexHelper.segmentLatex(text);
@@ -69,11 +69,12 @@ export const LatexText: React.FC<LatexTextProps> = React.memo(({
           return (
             <span
               key={`disp-${idx}`}
-              className="block my-2 px-3 py-2 rounded-lg font-mono text-[0.95em] text-center overflow-x-auto"
+              className="block my-2 px-3 py-2 font-mono text-[0.95em] text-center overflow-x-auto"
               style={{
                 backgroundColor: colors.blueLight,
                 border: `1px solid ${colors.border}`,
                 color: colors.inkBold,
+                borderRadius: `${tokens.controlRadiusPx}px`,
               }}
             >
               {renderRichTokens(seg.content, defaultBold, colors.surfaceVariant, `dm-${idx}`)}

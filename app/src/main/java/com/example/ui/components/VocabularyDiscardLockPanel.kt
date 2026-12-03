@@ -52,6 +52,7 @@ import com.example.model.VocabularyCategorizationExclusion
 import com.example.model.VocabularyDeck
 import com.example.model.VocabularyEntry
 import com.example.ui.theme.ExamColorPalette
+import com.example.ui.theme.ExamTheme
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -101,15 +102,16 @@ fun VocabularyDiscardLockPanel(
             .toSet()
     }
 
+    val tokens = ExamTheme.tokens
     val dateFormatter = remember { SimpleDateFormat("MMM d, yyyy", Locale.getDefault()) }
 
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
     ) {
         // [DEPRECATED 2026-12-01] Reason: Replaced amberLight/amber banner colors with high-contrast badgeWarningBg/badgeWarningText. Restore if: theme token mapping reverts.
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(tokens.cardRadius),
             color = colors.badgeWarningBg.copy(alpha = 0.65f),
             border = BorderStroke(0.9.dp, colors.amber.copy(alpha = 0.55f)),
             modifier = Modifier.fillMaxWidth()
@@ -187,14 +189,14 @@ fun VocabularyDiscardLockPanel(
                 Button(
                     onClick = { showRecheckPermissionGate = true },
                     enabled = selectedRecheckEntryIds.isNotEmpty(),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.badgeWarningBg,
                         contentColor = colors.badgeWarningText
                     ),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = tokens.minTouchTarget)
                         .testTag("vocab_request_recheck_button")
                 ) {
                     Icon(Icons.Default.VerifiedUser, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -211,18 +213,15 @@ fun VocabularyDiscardLockPanel(
 
             LazyColumn(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
             ) {
                 items(exclusions, key = { it.id }) { ex ->
                     val isChecked = selectedIds[ex.id] == true
                     val hasEntryMatch = resolvedEntryIdByExclusion[ex.id]?.isNotBlank() == true
                     Surface(
-                        shape = RoundedCornerShape(11.dp),
-                        color = if (isChecked) colors.amberLight.copy(alpha = 0.25f) else colors.surface,
-                        border = BorderStroke(
-                            if (isChecked) 1.dp else 0.75.dp,
-                            if (isChecked) colors.amber else colors.borderLight
-                        ),
+                        shape = RoundedCornerShape(tokens.cardRadius),
+                        color = if (isChecked) colors.amberLight.copy(alpha = 0.25f) else tokens.cardContainerColor(colors),
+                        border = tokens.cardBorderStroke(colors, highlighted = isChecked, highlightColor = colors.amber),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { selectedIds[ex.id] = !isChecked }
@@ -257,7 +256,7 @@ fun VocabularyDiscardLockPanel(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     if (ex.recheckCount > 0) {
-                                        Surface(shape = RoundedCornerShape(5.dp), color = colors.surfaceVariant) {
+                                        Surface(shape = RoundedCornerShape(tokens.pillRadius), color = colors.surfaceVariant) {
                                             Text(
                                                 text = "Rechecked ${ex.recheckCount}x",
                                                 fontSize = 9.5.sp,
@@ -311,6 +310,7 @@ fun VocabularyDiscardLockPanel(
         AlertDialog(
             onDismissRequest = { showRecheckPermissionGate = false },
             properties = DialogProperties(usePlatformDefaultWidth = false),
+            shape = RoundedCornerShape(tokens.dialogRadius),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)
@@ -365,6 +365,7 @@ fun VocabularyDiscardLockPanel(
         AlertDialog(
             onDismissRequest = { pendingUnlockExclusion = null },
             properties = DialogProperties(usePlatformDefaultWidth = false),
+            shape = RoundedCornerShape(tokens.dialogRadius),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)
@@ -410,6 +411,7 @@ fun VocabularyDiscardLockPanel(
         AlertDialog(
             onDismissRequest = { showClearAllConfirm = false },
             properties = DialogProperties(usePlatformDefaultWidth = false),
+            shape = RoundedCornerShape(tokens.dialogRadius),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)

@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { ArrowRight, CheckCircle2, Flame, RotateCcw, XCircle } from 'lucide-react';
 import { useTheme } from '../../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../../theme/colors';
 import type { BrainLabSettings, BrainLabStats } from '../../types/phase5';
 import {
   DATA_SUFFICIENCY_LABELS,
@@ -30,7 +31,7 @@ interface DrillCommonProps {
 // =========================================================================
 
 export const SyllogismDrill: React.FC<DrillCommonProps> = ({ stats, settings, onUpdateStats }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const [puzzle, setPuzzle] = useState<SyllogismPuzzle>(() => generateSyllogismPuzzle());
   const [selectedAnswer, setSelectedAnswer] = useState<SyllogismAnswer | null>(null);
   const startMsRef = useRef<number>(Date.now());
@@ -73,8 +74,8 @@ export const SyllogismDrill: React.FC<DrillCommonProps> = ({ stats, settings, on
       </div>
 
       <div
-        className="p-4 rounded-xl border space-y-3"
-        style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+        className="space-y-3"
+        style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
       >
         <div>
           <div className="text-[0.6875rem] font-black uppercase mb-1.5" style={{ color: colors.teal }}>
@@ -170,7 +171,7 @@ export const SyllogismDrill: React.FC<DrillCommonProps> = ({ stats, settings, on
 // =========================================================================
 
 export const SeatingGridDrill: React.FC<DrillCommonProps> = ({ stats, settings, onUpdateStats }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const [seatCount, setSeatCount] = useState<4 | 5>(4);
   const [isCircular, setIsCircular] = useState<boolean>(false);
   const [puzzle, setPuzzle] = useState<SeatingPuzzle>(() => generateSeatingPuzzle(4, false));
@@ -257,13 +258,13 @@ export const SeatingGridDrill: React.FC<DrillCommonProps> = ({ stats, settings, 
 
       {/* Clues Box */}
       <div
-        className="p-4 rounded-xl border space-y-2"
-        style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+        className="space-y-2"
+        style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
       >
         <div className="text-[0.6875rem] font-black uppercase" style={{ color: colors.teal }}>
           Constraints
         </div>
-        <ul className="space-y-1 text-xs font-semibold" style={{ color: colors.inkBold }}>
+        <ul className="space-y-1 text-xs font-semibold" style={{ color: colors.inkBold, lineHeight: tokens.distractionFreeReading ? 1.7 : 1.55 }}>
           {puzzle.clues.map((c, idx) => (
             <li key={idx}>• {c}</li>
           ))}
@@ -272,8 +273,8 @@ export const SeatingGridDrill: React.FC<DrillCommonProps> = ({ stats, settings, 
 
       {/* Interactive Scratchpad */}
       <div
-        className="p-3.5 rounded-xl border space-y-2.5"
-        style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+        className="space-y-2.5"
+        style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
       >
         <div className="flex items-center justify-between text-[0.6875rem]">
           <span className="font-bold" style={{ color: colors.inkBold }}>
@@ -398,7 +399,7 @@ export const SeatingGridDrill: React.FC<DrillCommonProps> = ({ stats, settings, 
 // =========================================================================
 
 export const ArgumentCritiqueDrill: React.FC<DrillCommonProps> = ({ stats, settings, onUpdateStats }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const [bank, setBank] = useState<ArgumentQuestion[]>(() => getShuffledArgumentBank());
   const [idx, setIdx] = useState<number>(0);
   const [chosenIdx, setChosenIdx] = useState<number | null>(null);
@@ -450,10 +451,13 @@ export const ArgumentCritiqueDrill: React.FC<DrillCommonProps> = ({ stats, setti
       </div>
 
       <div
-        className="p-4 rounded-xl border space-y-2"
-        style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+        className="space-y-2"
+        style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
       >
-        <p className="text-xs sm:text-sm leading-relaxed whitespace-pre-line font-medium" style={{ color: colors.inkBold }}>
+        <p
+          className="text-xs sm:text-sm whitespace-pre-line font-medium"
+          style={{ color: colors.inkBold, lineHeight: tokens.distractionFreeReading ? 1.75 : 1.55 }}
+        >
           {current.passage}
         </p>
         <p className="text-xs font-black pt-1" style={{ color: colors.teal }}>
@@ -519,7 +523,7 @@ export const ArgumentCritiqueDrill: React.FC<DrillCommonProps> = ({ stats, setti
 // =========================================================================
 
 export const DataSufficiencyDrill: React.FC<DrillCommonProps> = ({ stats, settings, onUpdateStats }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const [bank, setBank] = useState<DataSufficiencyQuestion[]>(() => getShuffledDataSufficiencyBank());
   const [idx, setIdx] = useState<number>(0);
   const [chosen, setChosen] = useState<DataSufficiencyAnswer | null>(null);
@@ -571,8 +575,8 @@ export const DataSufficiencyDrill: React.FC<DrillCommonProps> = ({ stats, settin
       </div>
 
       <div
-        className="p-4 rounded-xl border space-y-2.5"
-        style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+        className="space-y-2.5"
+        style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
       >
         <div className="text-sm font-black" style={{ color: colors.inkBold }}>
           {current.question}

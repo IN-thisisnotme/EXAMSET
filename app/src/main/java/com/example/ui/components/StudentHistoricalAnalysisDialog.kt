@@ -104,19 +104,26 @@ fun StudentHistoricalAnalysisDialog(
     pacingSummary: AttemptPacingSummary? = null
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val context = LocalContext.current
 
-    // Pulsing indicator for currently active exam session
-    val infiniteTransition = rememberInfiniteTransition(label = "pulse_transition")
-    val pulseAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.4f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulse_alpha"
-    )
+    // Pulsing indicator for currently active exam session (honors reduced motion)
+    val pulseDuration = tokens.motionDurationMs(800)
+    val pulseAlpha = if (pulseDuration == 0) {
+        1f
+    } else {
+        val infiniteTransition = rememberInfiniteTransition(label = "pulse_transition")
+        val animated by infiniteTransition.animateFloat(
+            initialValue = 0.4f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(pulseDuration, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "pulse_alpha"
+        )
+        animated
+    }
 
     val initialTodaySeconds = remember(todayTestSecondsFlow, todayTestSeconds) {
         todayTestSecondsFlow?.value ?: todayTestSeconds
@@ -173,15 +180,15 @@ fun StudentHistoricalAnalysisDialog(
             modifier = modifier
                 .fillMaxWidth(0.95f)
                 .fillMaxHeight(0.92f)
-                .clip(RoundedCornerShape(20.dp)),
-            shape = RoundedCornerShape(20.dp),
+                .clip(RoundedCornerShape(tokens.dialogRadius)),
+            shape = RoundedCornerShape(tokens.dialogRadius),
             color = colors.surface,
             border = BorderStroke(1.2.dp, colors.border)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(16.dp)
+                    .padding(tokens.spacingMd)
             ) {
                 // Header Bar
                 Row(
@@ -194,7 +201,7 @@ fun StudentHistoricalAnalysisDialog(
                         modifier = Modifier.weight(1f)
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             color = colors.tealLight,
                             modifier = Modifier.size(38.dp)
                         ) {
@@ -207,7 +214,7 @@ fun StudentHistoricalAnalysisDialog(
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.width(10.dp))
+                        Spacer(modifier = Modifier.width(tokens.spacingSm))
                         Column {
                             Text(
                                 text = "Study & Test Analytics",
@@ -225,7 +232,9 @@ fun StudentHistoricalAnalysisDialog(
 
                     IconButton(
                         onClick = onDismiss,
-                        modifier = Modifier.testTag("close_analytics_button")
+                        modifier = Modifier
+                            .size(tokens.minTouchTarget)
+                            .testTag("close_analytics_button")
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
@@ -235,13 +244,13 @@ fun StudentHistoricalAnalysisDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(tokens.spacingSm))
 
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacingMd)
                 ) {
                     // --- SECTION 1: TODAY'S LIVE TIMER CARD (Leaf-isolated collector) ---
                     item {
@@ -338,8 +347,9 @@ fun StudentHistoricalAnalysisDialog(
                         },
                         modifier = Modifier
                             .weight(1f)
+                            .heightIn(min = tokens.minTouchTarget)
                             .testTag("copy_study_report_button"),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         border = BorderStroke(1.dp, colors.teal)
                     ) {
                         Icon(
@@ -361,8 +371,9 @@ fun StudentHistoricalAnalysisDialog(
                         onClick = onDismiss,
                         modifier = Modifier
                             .weight(1f)
+                            .heightIn(min = tokens.minTouchTarget)
                             .testTag("dismiss_analytics_button"),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         colors = ButtonDefaults.buttonColors(containerColor = colors.teal)
                     ) {
                         Text(
@@ -393,6 +404,7 @@ private fun TodayLiveTimerCard(
 ) {
     val todaySeconds = todaySecondsFlow?.collectAsStateWithLifecycle()?.value ?: fallbackTodaySeconds
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val goalSeconds = dailyGoalMinutes * 60L
     val progressFraction = if (goalSeconds > 0) {
         (todaySeconds.toFloat() / goalSeconds).coerceIn(0f, 1f)
@@ -401,11 +413,12 @@ private fun TodayLiveTimerCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(tokens.cardRadius),
         colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant),
-        border = BorderStroke(1.2.dp, if (isGoalAchieved) colors.green else colors.teal.copy(alpha = 0.5f))
+        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
+        border = tokens.cardBorderStroke(colors, highlighted = true, highlightColor = if (isGoalAchieved) colors.green else colors.teal.copy(alpha = 0.55f))
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)) {
             // Live Status Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -549,22 +562,30 @@ private fun TodayLiveTimerCard(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 val presets = listOf(15, 30, 45, 60, 90)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs)) {
                     items(presets) { mins ->
                         val isSelected = dailyGoalMinutes == mins
                         Surface(
-                            modifier = Modifier.clickable { onSetDailyGoal(mins) },
-                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .heightIn(min = tokens.minTouchTarget)
+                                .clickable { onSetDailyGoal(mins) },
+                            shape = RoundedCornerShape(tokens.pillRadius),
                             color = if (isSelected) colors.tealLight else colors.surface,
                             border = BorderStroke(1.dp, if (isSelected) colors.teal else colors.border)
                         ) {
-                            Text(
-                                text = "${mins}m",
-                                fontSize = 11.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) colors.teal else colors.inkBold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    text = "${mins}m",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) colors.teal else colors.inkBold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
                     }
                 }
@@ -623,6 +644,7 @@ private fun WeeklyActivityPagerCard(
     trustedNowMillis: Long
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val goalSeconds = dailyGoalMinutes * 60L
     val coroutineScope = rememberCoroutineScope()
 
@@ -684,11 +706,12 @@ private fun WeeklyActivityPagerCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("weekly_activity_pager_card"),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(1.dp, colors.border)
+        shape = RoundedCornerShape(tokens.cardRadius),
+        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
+        border = tokens.cardBorderStroke(colors)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -761,7 +784,7 @@ private fun WeeklyActivityPagerCard(
                         },
                         enabled = pagerState.currentPage > 0,
                         modifier = Modifier
-                            .size(32.dp)
+                            .size(tokens.minTouchTarget)
                             .testTag("previous_week_button")
                     ) {
                         Icon(
@@ -782,7 +805,7 @@ private fun WeeklyActivityPagerCard(
                         },
                         enabled = pagerState.currentPage < currentWeekPage,
                         modifier = Modifier
-                            .size(32.dp)
+                            .size(tokens.minTouchTarget)
                             .testTag("next_week_button")
                     ) {
                         Icon(
@@ -955,28 +978,30 @@ private fun AllTimeSummaryCard(
     activeDaysCount: Int
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val hours = totalSeconds / 3600
     val minutes = (totalSeconds % 3600) / 60
     val formattedLifetime = if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(1.dp, colors.border)
+        shape = RoundedCornerShape(tokens.cardRadius),
+        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
+        border = tokens.cardBorderStroke(colors)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)) {
             Text(
                 text = "Lifetime Study Highlights",
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 color = colors.inkBold
             )
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(tokens.spacingSm))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs)
             ) {
                 LifetimeStatCard(
                     title = "Total Time",
@@ -1009,13 +1034,14 @@ private fun LifetimeStatCard(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(tokens.controlRadius),
         color = colors.surfaceVariant,
-        border = BorderStroke(1.dp, colors.border)
+        border = tokens.cardBorderStroke(colors)
     ) {
-        Column(modifier = Modifier.padding(10.dp)) {
+        Column(modifier = Modifier.padding(tokens.spacingSm)) {
             Text(title, fontSize = 11.sp, color = colors.muted, fontWeight = FontWeight.Medium)
             Spacer(modifier = Modifier.height(2.dp))
             Text(value, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = colors.inkBold)
@@ -1034,20 +1060,22 @@ private fun DailyHistoryRecordItem(
     isToday: Boolean
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val formattedDate = formatHistoryDate(record.dateString, isToday)
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(tokens.cardRadius),
         colors = CardDefaults.cardColors(
-            containerColor = if (isToday) colors.tealLight.copy(alpha = 0.4f) else colors.surface
+            containerColor = if (isToday) colors.tealLight.copy(alpha = 0.4f) else tokens.cardContainerColor(colors)
         ),
-        border = BorderStroke(1.dp, if (isToday) colors.teal else colors.border)
+        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
+        border = tokens.cardBorderStroke(colors, highlighted = isToday)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
+                .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1133,11 +1161,12 @@ private fun MiniMetricTile(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     Surface(
         modifier = modifier.heightIn(min = 60.dp),
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(tokens.controlRadius),
         color = colors.surface,
-        border = BorderStroke(1.dp, colors.border)
+        border = tokens.cardBorderStroke(colors)
     ) {
         Column(
             modifier = Modifier
@@ -1185,6 +1214,7 @@ fun PerQuestionPacingCard(
 ) {
     if (!pacingSummary.hasPacingData) return
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
 
     fun formatSecs(secs: Double): String {
         val rounded = kotlin.math.round(secs).toLong()
@@ -1199,13 +1229,14 @@ fun PerQuestionPacingCard(
         modifier = modifier
             .fillMaxWidth()
             .testTag("per_question_pacing_card"),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(1.dp, colors.border)
+        shape = RoundedCornerShape(tokens.cardRadius),
+        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
+        border = tokens.cardBorderStroke(colors)
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+            verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -209,13 +210,14 @@ fun ReviewChangesDialog(
     onDismiss: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
 
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(tokens.dialogRadius),
             color = colors.surface,
             border = BorderStroke(1.dp, colors.border),
             tonalElevation = 8.dp,
@@ -228,7 +230,7 @@ fun ReviewChangesDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp)
+                    .padding(tokens.spacingMd)
             ) {
                 // Header
                 Row(
@@ -266,39 +268,45 @@ fun ReviewChangesDialog(
                         }
                     }
 
-                    IconButton(onClick = onDismiss) {
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.size(tokens.minTouchTarget)
+                    ) {
                         Icon(Icons.Default.Close, contentDescription = "Close", tint = colors.muted)
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(tokens.spacingSm))
 
                 // List of only changed questions with complete question context
                 LazyColumn(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                 ) {
                     items(diffs, key = { "diff_${it.questionNum}_${it.isDeleted}" }) { diff ->
                         FullContextDiffCard(diff = diff)
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(tokens.spacingSm))
 
                 // Bottom Action Buttons
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     OutlinedButton(
                         onClick = onDiscard,
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.red),
                         border = BorderStroke(1.dp, colors.red.copy(alpha = 0.5f)),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        modifier = Modifier.testTag("discard_edits_button")
+                        modifier = Modifier
+                            .heightIn(min = tokens.minTouchTarget)
+                            .testTag("discard_edits_button")
                     ) {
                         Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(15.dp))
                         Spacer(modifier = Modifier.width(4.dp))
@@ -308,7 +316,9 @@ fun ReviewChangesDialog(
                     TextButton(
                         onClick = onDismiss,
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                        modifier = Modifier.testTag("keep_editing_button")
+                        modifier = Modifier
+                            .heightIn(min = tokens.minTouchTarget)
+                            .testTag("keep_editing_button")
                     ) {
                         Text("Keep Editing", fontSize = 12.sp, color = colors.muted)
                     }
@@ -317,9 +327,12 @@ fun ReviewChangesDialog(
 
                     Button(
                         onClick = onConfirmSave,
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         colors = ButtonDefaults.buttonColors(containerColor = colors.teal),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                        modifier = Modifier.testTag("confirm_save_edits_button")
+                        modifier = Modifier
+                            .heightIn(min = tokens.minTouchTarget)
+                            .testTag("confirm_save_edits_button")
                     ) {
                         Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
@@ -334,15 +347,26 @@ fun ReviewChangesDialog(
 @Composable
 private fun FullContextDiffCard(diff: QuestionDiff) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     var showAllOptions by remember { mutableStateOf(true) }
 
     Card(
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(1.dp, if (diff.answerKeyChanged) colors.amber.copy(alpha = 0.6f) else colors.border),
+        shape = RoundedCornerShape(tokens.cardRadius),
+        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+        border = tokens.cardBorderStroke(
+            colors,
+            highlighted = diff.answerKeyChanged,
+            highlightColor = colors.amber.copy(alpha = 0.6f)
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(
+            modifier = Modifier.padding(
+                horizontal = tokens.cardPaddingHorizontal,
+                vertical = tokens.cardPaddingVertical
+            )
+        ) {
             // Card Top Header: Question Number & Change Badges
             Row(
                 modifier = Modifier.fillMaxWidth(),

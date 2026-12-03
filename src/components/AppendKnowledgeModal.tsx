@@ -8,6 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import { useTheme } from '../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../theme/colors';
 import { StudyNoteRecord } from '../types/phase4';
 import { StudyNoteParser } from '../utils/studyNoteParser';
 
@@ -24,7 +25,7 @@ export const AppendKnowledgeModal: React.FC<AppendKnowledgeModalProps> = ({
   onApplyAppend,
   onClose,
 }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const [sectionHeading, setSectionHeading] = useState<string>('');
   const [incomingText, setIncomingText] = useState<string>('');
   const [skipDuplicates, setSkipDuplicates] = useState<boolean>(true);
@@ -101,8 +102,12 @@ export const AppendKnowledgeModal: React.FC<AppendKnowledgeModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl rounded-2xl border shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]"
-        style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+        className="w-full max-w-2xl border shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]"
+        style={{
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
+          borderRadius: `${tokens.dialogRadiusPx}px`,
+        }}
         onClick={(e) => e.stopPropagation()}
       >
         <div
@@ -121,7 +126,8 @@ export const AppendKnowledgeModal: React.FC<AppendKnowledgeModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center bg-white/10 hover:bg-white/20 text-white"
+            style={{ borderRadius: `${tokens.controlRadiusPx}px` }}
             aria-label="Close Append Modal"
           >
             <X className="w-4 h-4" />
@@ -130,8 +136,11 @@ export const AppendKnowledgeModal: React.FC<AppendKnowledgeModalProps> = ({
 
         <div className="p-4 sm:p-5 overflow-y-auto space-y-3.5 text-xs flex-1">
           <div
-            className="p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-            style={{ backgroundColor: colors.tealLight, borderColor: colors.teal }}
+            className="p-3 border flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+            style={{
+              ...resolveCardSurfaceCss(colors, tokens, { selected: true, highlightColor: colors.teal }),
+              backgroundColor: colors.tealLight,
+            }}
           >
             <div className="text-[0.6875rem] font-semibold leading-relaxed" style={{ color: colors.tealDark }}>
               Non-destructive append keeps all existing stars, mastery checkmarks, and SM-2 flashcard progress intact and continues numbering from #{appendPreview.existingUnitCount + 1}.
@@ -139,8 +148,12 @@ export const AppendKnowledgeModal: React.FC<AppendKnowledgeModalProps> = ({
             <button
               type="button"
               onClick={() => void handlePasteFromClipboard()}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-bold flex-shrink-0"
-              style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+              className="flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] font-bold flex-shrink-0"
+              style={{
+                backgroundColor: colors.primaryButtonBg,
+                color: colors.primaryButtonText,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               <ClipboardPaste className="w-3.5 h-3.5" />
               Paste Clipboard
@@ -162,8 +175,13 @@ export const AppendKnowledgeModal: React.FC<AppendKnowledgeModalProps> = ({
               value={sectionHeading}
               onChange={(e) => setSectionHeading(e.target.value)}
               placeholder="e.g., Part II — Exception Rules & Traps"
-              className="w-full px-3 py-2 rounded-lg border"
-              style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+              className="w-full px-3 py-2 min-h-[44px] border"
+              style={{
+                backgroundColor: colors.surfaceVariant,
+                borderColor: colors.border,
+                color: colors.inkBold,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             />
           </div>
 
@@ -176,13 +194,18 @@ export const AppendKnowledgeModal: React.FC<AppendKnowledgeModalProps> = ({
               onChange={(e) => setIncomingText(e.target.value)}
               rows={8}
               placeholder="Paste new numbered facts, Q&A flashcards, Markdown tables, or callouts..."
-              className="w-full min-h-[11rem] p-3 rounded-xl border font-mono text-xs leading-relaxed"
-              style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+              className="w-full min-h-[11rem] p-3 border font-mono text-xs leading-relaxed"
+              style={{
+                backgroundColor: colors.surfaceVariant,
+                borderColor: colors.border,
+                color: colors.inkBold,
+                borderRadius: `${tokens.cardRadiusPx}px`,
+              }}
             />
           </div>
 
           <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
-            <label className="flex items-center gap-2 cursor-pointer font-semibold" style={{ color: colors.ink }}>
+            <label className="flex items-center gap-2 cursor-pointer font-semibold min-h-[44px]" style={{ color: colors.ink }}>
               <input
                 type="checkbox"
                 checked={skipDuplicates}
@@ -195,7 +218,7 @@ export const AppendKnowledgeModal: React.FC<AppendKnowledgeModalProps> = ({
               <button
                 type="button"
                 onClick={() => setShowPreviewSegment((v) => !v)}
-                className="font-bold underline"
+                className="font-bold underline min-h-[44px] px-2"
                 style={{ color: colors.tealDark }}
               >
                 {showPreviewSegment ? 'Hide Appended Segment' : 'Preview Numbered Output'}
@@ -205,8 +228,8 @@ export const AppendKnowledgeModal: React.FC<AppendKnowledgeModalProps> = ({
 
           {combinedInput.trim() && (
             <div
-              className="p-3 rounded-xl border es-scroll-row min-w-0 max-w-full gap-2 text-[0.6875rem] font-bold"
-              style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+              className="p-3 es-scroll-row min-w-0 max-w-full gap-2 text-[0.6875rem] font-bold"
+              style={{ ...resolveCardSurfaceCss(colors, tokens), backgroundColor: colors.surfaceVariant }}
             >
               <Sparkles className="w-3.5 h-3.5" style={{ color: colors.teal }} />
               <span style={{ color: colors.greenDark }}>+{appendPreview.addedUnitCount} Recall Item(s)</span>
@@ -223,8 +246,12 @@ export const AppendKnowledgeModal: React.FC<AppendKnowledgeModalProps> = ({
 
           {showPreviewSegment && appendPreview.appendSegment && (
             <pre
-              className="p-3 rounded-xl border font-mono text-[0.6875rem] whitespace-pre-wrap max-h-48 overflow-y-auto"
-              style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.teal, color: colors.inkBold }}
+              className="p-3 border font-mono text-[0.6875rem] whitespace-pre-wrap max-h-48 overflow-y-auto"
+              style={{
+                ...resolveCardSurfaceCss(colors, tokens, { selected: true, highlightColor: colors.teal }),
+                backgroundColor: colors.surfaceVariant,
+                color: colors.inkBold,
+              }}
             >
               {appendPreview.appendSegment}
             </pre>
@@ -238,8 +265,13 @@ export const AppendKnowledgeModal: React.FC<AppendKnowledgeModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-lg border text-xs font-bold"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
+            className="px-4 py-2 min-h-[44px] border text-xs font-bold"
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              color: colors.ink,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             Cancel
           </button>
@@ -247,8 +279,12 @@ export const AppendKnowledgeModal: React.FC<AppendKnowledgeModalProps> = ({
             type="button"
             disabled={!canApply}
             onClick={handleConfirm}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-black disabled:opacity-50"
-            style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+            className="flex items-center gap-1.5 px-4 py-2 min-h-[44px] text-xs font-black disabled:opacity-50"
+            style={{
+              backgroundColor: colors.primaryButtonBg,
+              color: colors.primaryButtonText,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             <CheckCircle2 className="w-4 h-4" />
             Append {appendPreview.addedUnitCount > 0 ? `${appendPreview.addedUnitCount} Item(s)` : 'Content'}

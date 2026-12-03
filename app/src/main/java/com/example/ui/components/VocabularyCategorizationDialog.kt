@@ -114,6 +114,7 @@ fun VocabularyCategorizationDialog(
     onConsolidateMicroFolders: (() -> Unit)? = null
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val clipboard = LocalClipboardManager.current
 
     var activeTab by remember(initialTab, subcategorizeParentFolderId) {
@@ -349,12 +350,12 @@ fun VocabularyCategorizationDialog(
                                         val selected = activeTab == idx
                                         Surface(
                                             onClick = { activeTab = idx },
-                                            shape = RoundedCornerShape(9.dp),
+                                            shape = RoundedCornerShape(tokens.controlRadius),
                                             color = if (selected) colors.teal else colors.surfaceVariant.copy(alpha = 0.55f),
                                             border = BorderStroke(if (selected) 1.2.dp else 0.7.dp, if (selected) colors.teal else colors.border),
                                             modifier = Modifier
                                                 .weight(1f)
-                                                .heightIn(min = 48.dp)
+                                                .heightIn(min = tokens.minTouchTarget)
                                                 .testTag("vocab_cat_tab_$idx")
                                         ) {
                                             Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
@@ -418,7 +419,7 @@ fun VocabularyCategorizationDialog(
                                     onClick = {
                                         if (enabled) wizardStep = stepIdx
                                     },
-                                    shape = RoundedCornerShape(9.dp),
+                                    shape = RoundedCornerShape(tokens.controlRadius),
                                     color = when {
                                         active && stepIdx == 2 -> colors.badgeSuccessBg
                                         active -> colors.primaryButtonBg
@@ -436,7 +437,7 @@ fun VocabularyCategorizationDialog(
                                     ),
                                     modifier = Modifier
                                         .widthIn(min = 108.dp)
-                                        .heightIn(min = 48.dp)
+                                        .heightIn(min = tokens.minTouchTarget)
                                         .testTag("vocab_cat_step_$stepIdx")
                                 ) {
                                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
@@ -614,6 +615,7 @@ fun VocabularyCategorizationDialog(
         AlertDialog(
             onDismissRequest = { showConsolidateConfirm = false },
             properties = DialogProperties(usePlatformDefaultWidth = false),
+            shape = RoundedCornerShape(tokens.dialogRadius),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)
@@ -688,6 +690,7 @@ private fun OrganizerPromptStep(
     onDone: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tokens = ExamTheme.tokens
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         LazyColumn(
             modifier = Modifier
@@ -696,7 +699,7 @@ private fun OrganizerPromptStep(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
             contentPadding = PaddingValues(top = 12.dp, bottom = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(tokens.spacingMd)
         ) {
         if (!isSubcategorizeMode && generalBatchStats != null) {
             val total = generalBatchStats.totalUniqueWords.coerceAtLeast(1)
@@ -704,11 +707,12 @@ private fun OrganizerPromptStep(
             val allDone = batchEntriesSize == 0 && generalBatchStats.totalUniqueWords > 0
             item {
                 Card(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(tokens.cardRadius),
                     colors = CardDefaults.cardColors(
-                        containerColor = if (allDone) colors.badgeSuccessBg.copy(alpha = 0.35f) else colors.surface
+                        containerColor = if (allDone) colors.badgeSuccessBg.copy(alpha = 0.35f) else tokens.cardContainerColor(colors)
                     ),
-                    border = BorderStroke(0.95.dp, if (allDone) colors.green.copy(alpha = 0.6f) else colors.border)
+                    border = tokens.cardBorderStroke(colors, highlighted = allDone, highlightColor = colors.green.copy(alpha = 0.6f)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
@@ -760,11 +764,12 @@ private fun OrganizerPromptStep(
 
         item {
             Card(
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(0.9.dp, colors.border)
+                shape = RoundedCornerShape(tokens.cardRadius),
+                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                border = tokens.cardBorderStroke(colors),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
             ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical), verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)) {
                     Text(
                         text = "Batch Size",
                         fontSize = 13.sp,
@@ -781,10 +786,10 @@ private fun OrganizerPromptStep(
                             val selected = batchSize == sz
                             Surface(
                                 onClick = { onChangeBatchSize(sz) },
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(tokens.pillRadius),
                                 color = if (selected) colors.primaryButtonBg else colors.surfaceVariant.copy(alpha = 0.55f),
                                 border = BorderStroke(if (selected) 1.2.dp else 0.7.dp, if (selected) colors.primaryButtonBg else colors.border),
-                                modifier = Modifier.heightIn(min = 48.dp)
+                                modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                             ) {
                                 Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
                                     Text(
@@ -921,9 +926,10 @@ private fun OrganizerPromptStep(
         } else {
             item {
                 Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = colors.surface),
-                    border = BorderStroke(0.9.dp, colors.border)
+                    shape = RoundedCornerShape(tokens.cardRadius),
+                    colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                    border = tokens.cardBorderStroke(colors),
+                    elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
                 ) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
@@ -1080,6 +1086,7 @@ private fun OrganizerReviewStep(
     onApplyPlan: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tokens = ExamTheme.tokens
     val selectedAssignedCount = parsePreview?.categorizedItems?.count { acceptedCategorizedMap[it.entry.id] == true } ?: 0
     val selectedDiscardCount = parsePreview?.discardedItems?.count { item ->
         val rescue = rescuedFolderPathByEntryId[item.entry.id]?.trim().orEmpty()
@@ -1089,13 +1096,14 @@ private fun OrganizerReviewStep(
     LazyColumn(
         modifier = modifier.imePadding(),
         contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
     ) {
         item {
             Card(
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(0.9.dp, colors.border)
+                shape = RoundedCornerShape(tokens.cardRadius),
+                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                border = tokens.cardBorderStroke(colors),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
             ) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
@@ -1189,17 +1197,17 @@ private fun OrganizerReviewStep(
                         ) {
                             OutlinedButton(
                                 onClick = { onSetAllCategorized(true) },
-                                shape = RoundedCornerShape(7.dp),
+                                shape = RoundedCornerShape(tokens.pillRadius),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                                modifier = Modifier.heightIn(min = 36.dp)
+                                modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                             ) {
                                 Text("Select All", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.tealDark)
                             }
                             OutlinedButton(
                                 onClick = { onSetAllCategorized(false) },
-                                shape = RoundedCornerShape(7.dp),
+                                shape = RoundedCornerShape(tokens.pillRadius),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
-                                modifier = Modifier.heightIn(min = 36.dp)
+                                modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                             ) {
                                 Text("Deselect All", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.inkMuted)
                             }
@@ -1211,9 +1219,10 @@ private fun OrganizerReviewStep(
                     val isEditing = editingEntryId == item.entry.id
                     val moveParent = moveFromParentByEntryId[item.entry.id] ?: item.moveFromParent
                     Card(
-                        shape = RoundedCornerShape(11.dp),
-                        colors = CardDefaults.cardColors(containerColor = colors.surface),
-                        border = BorderStroke(if (checked) 1.dp else 0.7.dp, if (checked) colors.teal.copy(alpha = 0.6f) else colors.borderLight)
+                        shape = RoundedCornerShape(tokens.cardRadius),
+                        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                        border = tokens.cardBorderStroke(colors, highlighted = checked, highlightColor = colors.teal.copy(alpha = 0.6f)),
+                        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
                     ) {
                         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1417,17 +1426,19 @@ private fun OrganizerDoneStep(
     colors: ExamColorPalette,
     modifier: Modifier = Modifier
 ) {
+    val tokens = ExamTheme.tokens
     val remainingAfterApply = if (isSubcategorizeMode) 0 else generalBatchStats?.remainingEligibleWords ?: 0
     LazyColumn(
         modifier = modifier,
         contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(tokens.spacingMd)
     ) {
         item {
             Card(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(tokens.cardRadius),
                 colors = CardDefaults.cardColors(containerColor = colors.badgeSuccessBg.copy(alpha = 0.45f)),
-                border = BorderStroke(1.dp, colors.green.copy(alpha = 0.65f))
+                border = tokens.cardBorderStroke(colors, highlighted = true, highlightColor = colors.green.copy(alpha = 0.65f)),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1595,8 +1606,9 @@ private fun DoneMetricChip(
     bg: androidx.compose.ui.graphics.Color,
     fg: androidx.compose.ui.graphics.Color
 ) {
+    val tokens = ExamTheme.tokens
     Surface(
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(tokens.pillRadius),
         color = bg
     ) {
         Text(

@@ -6,6 +6,11 @@ import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -157,6 +162,8 @@ fun KnowledgeStudioEditorScreen(
     onClearKnowledgePreset: () -> Unit = {}
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
+    val animMs = tokens.motionDurationMs(200)
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
@@ -530,11 +537,11 @@ fun KnowledgeStudioEditorScreen(
                                     onClick = requestCloseEditor,
                                     colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.inkBold),
                                     border = BorderStroke(1.dp, colors.border),
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(tokens.controlRadius),
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                                     modifier = Modifier
                                         .weight(0.75f)
-                                        .heightIn(min = 48.dp)
+                                        .heightIn(min = tokens.minTouchTarget)
                                         .testTag("cancel_knowledge_sheet_button")
                                 ) {
                                     Text(
@@ -554,11 +561,11 @@ fun KnowledgeStudioEditorScreen(
                                     enabled = rawContent.isNotBlank(),
                                     colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.inkBold),
                                     border = BorderStroke(1.dp, colors.border),
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(tokens.controlRadius),
                                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                                     modifier = Modifier
                                         .weight(0.75f)
-                                        .heightIn(min = 48.dp)
+                                        .heightIn(min = tokens.minTouchTarget)
                                         .testTag("clear_knowledge_text_button")
                                 ) {
                                     Icon(
@@ -579,7 +586,7 @@ fun KnowledgeStudioEditorScreen(
                                 Button(
                                     onClick = performSaveNote,
                                     enabled = rawContent.isNotBlank(),
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(tokens.controlRadius),
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = colors.teal,
@@ -589,7 +596,7 @@ fun KnowledgeStudioEditorScreen(
                                     ),
                                     modifier = Modifier
                                         .weight(1.3f)
-                                        .heightIn(min = 48.dp)
+                                        .heightIn(min = tokens.minTouchTarget)
                                         .testTag("save_knowledge_set_button")
                                 ) {
                                     Icon(
@@ -629,11 +636,11 @@ fun KnowledgeStudioEditorScreen(
                                         containerColor = if (promptCopied) colors.green else colors.navyBanner,
                                         contentColor = colors.navyBannerText
                                     ),
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(tokens.controlRadius),
                                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .heightIn(min = 48.dp)
+                                        .heightIn(min = tokens.minTouchTarget)
                                         .testTag("knowledge_copy_prompt_button")
                                 ) {
                                     Icon(
@@ -658,11 +665,11 @@ fun KnowledgeStudioEditorScreen(
                                         containerColor = colors.surface
                                     ),
                                     border = BorderStroke(1.dp, colors.teal.copy(alpha = 0.5f)),
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(tokens.controlRadius),
                                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .heightIn(min = 48.dp)
+                                        .heightIn(min = tokens.minTouchTarget)
                                         .testTag("knowledge_switch_to_input_tab_button")
                                 ) {
                                     Icon(Icons.Default.EditNote, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.teal)
@@ -809,7 +816,11 @@ fun KnowledgeStudioEditorScreen(
                                     )
                                 }
 
-                                AnimatedVisibility(visible = showMetadataPanel) {
+                                AnimatedVisibility(
+                                    visible = showMetadataPanel,
+                                    enter = expandVertically(tween(animMs)) + fadeIn(tween(animMs)),
+                                    exit = shrinkVertically(tween(animMs)) + fadeOut(tween(animMs))
+                                ) {
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -1023,6 +1034,7 @@ fun KnowledgeStudioEditorScreen(
                                 FilterChip(
                                     selected = !isPreviewMode,
                                     onClick = { isPreviewMode = false },
+                                    shape = RoundedCornerShape(tokens.pillRadius),
                                     label = {
                                         Text(
                                             text = "Write & Paste",
@@ -1036,11 +1048,14 @@ fun KnowledgeStudioEditorScreen(
                                         selectedContainerColor = colors.navyBanner,
                                         selectedLabelColor = colors.navyBannerText
                                     ),
-                                    modifier = Modifier.testTag("knowledge_editor_write_mode_chip")
+                                    modifier = Modifier
+                                        .heightIn(min = tokens.minTouchTarget)
+                                        .testTag("knowledge_editor_write_mode_chip")
                                 )
                                 FilterChip(
                                     selected = isPreviewMode,
                                     onClick = { isPreviewMode = true },
+                                    shape = RoundedCornerShape(tokens.pillRadius),
                                     label = {
                                         Text(
                                             text = "Preview ($previewCount)",
@@ -1054,7 +1069,9 @@ fun KnowledgeStudioEditorScreen(
                                         selectedContainerColor = colors.tealLight,
                                         selectedLabelColor = colors.tealDark
                                     ),
-                                    modifier = Modifier.testTag("knowledge_editor_preview_mode_chip")
+                                    modifier = Modifier
+                                        .heightIn(min = tokens.minTouchTarget)
+                                        .testTag("knowledge_editor_preview_mode_chip")
                                 )
 
                                 if (!isPreviewMode) {
@@ -1064,9 +1081,9 @@ fun KnowledgeStudioEditorScreen(
                                                 rawContent = previousRaw
                                                 previousContentBeforeTransform = null
                                             },
-                                            shape = RoundedCornerShape(8.dp),
+                                            shape = RoundedCornerShape(tokens.pillRadius),
                                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                                            modifier = Modifier.heightIn(min = 38.dp)
+                                            modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                                         ) {
                                             Icon(Icons.Default.Undo, contentDescription = "Undo transform", modifier = Modifier.size(14.dp))
                                             Spacer(modifier = Modifier.width(4.dp))
@@ -1097,10 +1114,10 @@ fun KnowledgeStudioEditorScreen(
                                                     Toast.makeText(context, "Clipboard is empty", Toast.LENGTH_SHORT).show()
                                                 }
                                             },
-                                            shape = RoundedCornerShape(8.dp),
+                                            shape = RoundedCornerShape(tokens.pillRadius),
                                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                             modifier = Modifier
-                                                .heightIn(min = 38.dp)
+                                                .heightIn(min = tokens.minTouchTarget)
                                                 .testTag("knowledge_editor_append_clipboard_button")
                                         ) {
                                             Icon(Icons.Default.PlaylistAdd, contentDescription = "Append from clipboard", modifier = Modifier.size(14.dp), tint = colors.teal)
@@ -1120,10 +1137,10 @@ fun KnowledgeStudioEditorScreen(
                                                 Toast.makeText(context, "Clipboard is empty", Toast.LENGTH_SHORT).show()
                                             }
                                         },
-                                        shape = RoundedCornerShape(8.dp),
+                                        shape = RoundedCornerShape(tokens.pillRadius),
                                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                                         modifier = Modifier
-                                            .heightIn(min = 38.dp)
+                                            .heightIn(min = tokens.minTouchTarget)
                                             .testTag("knowledge_paste_clipboard_button")
                                     ) {
                                         Icon(Icons.Default.ContentPaste, contentDescription = "Paste from clipboard", modifier = Modifier.size(14.dp))
@@ -1133,12 +1150,16 @@ fun KnowledgeStudioEditorScreen(
                                 }
                             }
 
-                            AnimatedVisibility(visible = !isPreviewMode) {
+                            AnimatedVisibility(
+                                visible = !isPreviewMode,
+                                enter = expandVertically(tween(animMs)) + fadeIn(tween(animMs)),
+                                exit = shrinkVertically(tween(animMs)) + fadeOut(tween(animMs))
+                            ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     KnowledgeTransformAction.entries.forEach { action ->
@@ -1150,10 +1171,10 @@ fun KnowledgeStudioEditorScreen(
                                                     Toast.makeText(context, "Applied: ${action.label}", Toast.LENGTH_SHORT).show()
                                                 }
                                             },
-                                            shape = RoundedCornerShape(8.dp),
+                                            shape = RoundedCornerShape(tokens.pillRadius),
                                             color = colors.blueLight,
                                             border = BorderStroke(0.7.dp, colors.teal.copy(alpha = 0.35f)),
-                                            modifier = Modifier.heightIn(min = 36.dp)
+                                            modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                                         ) {
                                             Row(
                                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -1272,13 +1293,13 @@ fun KnowledgeStudioEditorScreen(
                             Card(
                                 colors = CardDefaults.cardColors(containerColor = colors.tealLight.copy(alpha = 0.5f)),
                                 border = BorderStroke(1.dp, colors.teal.copy(alpha = 0.3f)),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(tokens.cardRadius),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(14.dp),
+                                        .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
@@ -1419,7 +1440,8 @@ fun KnowledgeStudioEditorScreen(
                             showFooterButtons = false,
                             showAdvancedSettings = showKnowledgePromptAdvanced,
                             onToggleAdvancedSettings = { showKnowledgePromptAdvanced = !showKnowledgePromptAdvanced },
-                            folders = folders
+                            folders = folders,
+                            tokens = tokens
                         )
                     }
 

@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowLeft, ArrowRight, Bookmark, Check, Clock, Grid, X } from 'lucide-react';
 import { useTheme } from '../../../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../../../theme/colors';
 import { ExamInterfaceMode, ExamTimerMode, QuestionItem, QuestionPaper } from '../../../types/exam';
 import { AnswerKeyMatcher } from '../../../utils/answerKeyMatcher';
 import { shouldStackOptions } from '../../../utils/questionFormatter';
@@ -79,7 +80,7 @@ export const StudentActiveExamScreen: React.FC<StudentActiveExamScreenProps> = (
   onSaveAndNext,
   onFinalSubmit,
 }) => {
-  const { colors, isDark, scalePx } = useTheme();
+  const { colors, tokens, isDark, scalePx } = useTheme();
   const readableAccent = isDark ? colors.inkBold : colors.tealDark;
 
   const answeredCount = Object.keys(answers).length;
@@ -108,9 +109,13 @@ export const StudentActiveExamScreen: React.FC<StudentActiveExamScreenProps> = (
       className={
         isMobileDrawer
           ? 'w-full max-w-sm h-[100dvh] border-l shadow-2xl flex flex-col overflow-hidden'
-          : 'rounded-xl border p-4 space-y-3'
+          : 'p-4 space-y-3'
       }
-      style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+      style={
+        isMobileDrawer
+          ? { backgroundColor: colors.surface, borderColor: colors.border }
+          : resolveCardSurfaceCss(colors, tokens)
+      }
       onClick={isMobileDrawer ? (e) => e.stopPropagation() : undefined}
     >
       <div
@@ -243,11 +248,12 @@ export const StudentActiveExamScreen: React.FC<StudentActiveExamScreenProps> = (
           <button
             type="button"
             onClick={() => onTogglePaletteOpen(false)}
-            className="px-3 py-1.5 rounded-lg border font-bold text-xs min-h-[38px]"
+            className="px-3 py-1.5 border font-bold text-xs min-h-[44px]"
             style={{
               backgroundColor: colors.surface,
               borderColor: colors.border,
               color: readableAccent,
+              borderRadius: `${tokens.controlRadiusPx}px`,
             }}
           >
             Back to Question
@@ -373,8 +379,8 @@ export const StudentActiveExamScreen: React.FC<StudentActiveExamScreenProps> = (
       {interfaceMode === 'TCS_ION_CBT' && currentQuestion && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5">
           <div
-            className="lg:col-span-8 min-w-0 rounded-2xl border p-4 sm:p-6 flex flex-col justify-between min-h-[280px] lg:min-h-[460px] space-y-4 sm:space-y-5"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+            className="lg:col-span-8 min-w-0 p-4 sm:p-6 flex flex-col justify-between min-h-[280px] lg:min-h-[460px] space-y-4 sm:space-y-5"
+            style={resolveCardSurfaceCss(colors, tokens)}
           >
             <div className="space-y-4">
               <div
@@ -592,8 +598,8 @@ export const StudentActiveExamScreen: React.FC<StudentActiveExamScreenProps> = (
                 key={q.id}
                 data-scroll-anchor={`student-active-q-${q.num}`}
                 onClick={() => onSelectIndex(idx)}
-                className="p-5 rounded-2xl border space-y-3"
-                style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+                className="p-5 space-y-3"
+                style={resolveCardSurfaceCss(colors, tokens)}
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
@@ -702,15 +708,24 @@ export const StudentActiveExamScreen: React.FC<StudentActiveExamScreenProps> = (
           style={{ backgroundColor: 'rgba(15, 23, 42, 0.58)' }}
         >
           <div
-            className="w-full max-w-md rounded-2xl p-6 shadow-2xl border space-y-4"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
+            className="w-full max-w-md p-6 shadow-2xl border space-y-4"
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              color: colors.ink,
+              borderRadius: `${tokens.dialogRadiusPx}px`,
+            }}
           >
             <h3 className="text-lg font-bold" style={{ color: colors.inkBold }}>
               Confirm Final Submission
             </h3>
             <div
-              className="p-4 rounded-xl border space-y-2 text-xs"
-              style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+              className="p-4 border space-y-2 text-xs"
+              style={{
+                backgroundColor: colors.surfaceVariant,
+                borderColor: colors.border,
+                borderRadius: `${tokens.cardRadiusPx}px`,
+              }}
             >
               <div className="flex justify-between">
                 <span>Total Questions:</span>
@@ -732,18 +747,20 @@ export const StudentActiveExamScreen: React.FC<StudentActiveExamScreenProps> = (
             <div className="flex justify-end gap-2">
               <button
                 onClick={onCloseSubmitModal}
-                className="px-4 py-2 rounded-lg text-xs font-semibold border"
+                className="px-4 py-2 min-h-[44px] text-xs font-semibold border"
                 style={{
                   backgroundColor: colors.surfaceVariant,
                   color: colors.ink,
                   borderColor: colors.border,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
                 }}
               >
                 Resume Exam
               </button>
               <button
                 onClick={onFinalSubmit}
-                className="px-5 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow"
+                className="px-5 py-2 min-h-[44px] text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow"
+                style={{ borderRadius: `${tokens.controlRadiusPx}px` }}
               >
                 Submit &amp; View Results
               </button>

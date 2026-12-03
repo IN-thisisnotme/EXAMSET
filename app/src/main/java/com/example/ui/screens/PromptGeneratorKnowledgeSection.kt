@@ -79,6 +79,7 @@ import com.example.model.KnowledgeLayerOrder
 import com.example.model.KnowledgePromptConfig
 import com.example.ui.components.UserFolderDropdownMenu
 import com.example.ui.theme.ExamColorPalette
+import com.example.ui.theme.ExamDesignTokens
 import com.example.util.PaperLanguageDetector
 import com.example.util.StudyNoteParser
 import kotlin.math.roundToInt
@@ -210,7 +211,8 @@ fun LazyListScope.knowledgePromptBuilderItems(
     showFooterButtons: Boolean = true,
     showAdvancedSettings: Boolean = true,
     onToggleAdvancedSettings: (() -> Unit)? = null,
-    folders: List<FolderItem> = emptyList()
+    folders: List<FolderItem> = emptyList(),
+    tokens: ExamDesignTokens = ExamDesignTokens()
 ) {
     val countInt = state.itemCount.toInt()
     val compiledPrompt = state.buildPrompt()
@@ -218,13 +220,14 @@ fun LazyListScope.knowledgePromptBuilderItems(
     // 1. Study Scope & Topic
     item(key = "knowledge_scope_params") {
         Card(
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(0.8.dp, colors.border)
+            shape = RoundedCornerShape(tokens.cardRadius),
+            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+            border = tokens.cardBorderStroke(colors),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
         ) {
             Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
             ) {
                 Text(
                     text = "STUDY SCOPE & TOPIC",
@@ -259,7 +262,7 @@ fun LazyListScope.knowledgePromptBuilderItems(
                                 }
                             }
                         } else null,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         colors = fieldColors,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                         modifier = Modifier
@@ -307,7 +310,7 @@ fun LazyListScope.knowledgePromptBuilderItems(
                                 }
                             }
                         } else null,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         colors = fieldColors,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                         modifier = Modifier
@@ -378,19 +381,20 @@ fun LazyListScope.knowledgePromptBuilderItems(
             val summaryChips = state.toConfig().specChips()
             Surface(
                 onClick = onToggleAdvancedSettings,
-                shape = RoundedCornerShape(12.dp),
-                color = colors.surface,
-                border = BorderStroke(0.8.dp, colors.border),
+                shape = RoundedCornerShape(tokens.cardRadius),
+                color = tokens.cardContainerColor(colors),
+                border = tokens.cardBorderStroke(colors),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = tokens.minTouchTarget)
                     .testTag("knowledge_expand_settings_card")
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                        .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Tune,
@@ -439,13 +443,14 @@ fun LazyListScope.knowledgePromptBuilderItems(
     // 2. Collection Format, Item Volume, Depth & Layer Order
     item(key = "knowledge_collection_format") {
         Card(
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(0.8.dp, colors.border)
+            shape = RoundedCornerShape(tokens.cardRadius),
+            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+            border = tokens.cardBorderStroke(colors),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
         ) {
             Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
             ) {
                 Text(
                     text = "COLLECTION FORMAT & DEPTH",
@@ -479,7 +484,7 @@ fun LazyListScope.knowledgePromptBuilderItems(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         KnowledgeCollectionType.entries.forEach { type ->
@@ -496,23 +501,26 @@ fun LazyListScope.knowledgePromptBuilderItems(
                                         state.itemCount = 5f
                                     }
                                 },
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(tokens.pillRadius),
                                 color = if (isSelected) colors.teal else colors.surfaceVariant,
                                 border = BorderStroke(
                                     if (isSelected) 1.2.dp else 0.6.dp,
                                     if (isSelected) colors.tealDark else colors.border
                                 ),
-                                modifier = Modifier.testTag("knowledge_type_${type.code.lowercase()}")
+                                modifier = Modifier
+                                    .heightIn(min = 38.dp)
+                                    .testTag("knowledge_type_${type.code.lowercase()}")
                             ) {
-                                Text(
-                                    text = type.label,
-                                    fontSize = 11.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                    color = if (isSelected) Color.White else colors.inkBold,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                                )
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)) {
+                                    Text(
+                                        text = type.label,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                        color = if (isSelected) Color.White else colors.inkBold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
                             }
                         }
                     }
@@ -531,7 +539,7 @@ fun LazyListScope.knowledgePromptBuilderItems(
                             label = { Text("Custom Format Title", fontSize = 12.sp) },
                             placeholder = { Text("e.g. Case Law & Landmark Amendments", fontSize = 12.sp) },
                             singleLine = true,
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             colors = fieldColors,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -541,7 +549,7 @@ fun LazyListScope.knowledgePromptBuilderItems(
                 HorizontalDivider(color = colors.border.copy(alpha = 0.5f), thickness = 0.6.dp)
 
                 // Item Count Selector & Slider
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)) {
                     val presetCounts = listOf(1, 5, 10, 15, 25, 40, 60)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -555,7 +563,7 @@ fun LazyListScope.knowledgePromptBuilderItems(
                             color = colors.inkBold
                         )
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RoundedCornerShape(tokens.pillRadius),
                             color = colors.tealLight,
                             border = BorderStroke(0.6.dp, colors.teal.copy(alpha = 0.4f))
                         ) {
@@ -573,7 +581,7 @@ fun LazyListScope.knowledgePromptBuilderItems(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         presetCounts.forEach { cnt ->
@@ -583,19 +591,21 @@ fun LazyListScope.knowledgePromptBuilderItems(
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     state.itemCount = cnt.toFloat()
                                 },
-                                shape = RoundedCornerShape(6.dp),
+                                shape = RoundedCornerShape(tokens.pillRadius),
                                 color = if (isSelected) colors.teal else colors.surfaceVariant,
-                                border = BorderStroke(0.6.dp, if (isSelected) colors.teal else colors.border)
+                                border = BorderStroke(0.6.dp, if (isSelected) colors.teal else colors.border),
+                                modifier = Modifier.heightIn(min = 38.dp)
                             ) {
-                                Text(
-                                    text = if (cnt == 1) "1 Item" else "$cnt Items",
-                                    fontSize = 11.sp,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSelected) Color.White else colors.inkBold,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                                    Text(
+                                        text = if (cnt == 1) "1 Item" else "$cnt Items",
+                                        fontSize = 11.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) Color.White else colors.inkBold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
                             }
                         }
                     }
@@ -623,7 +633,7 @@ fun LazyListScope.knowledgePromptBuilderItems(
                 HorizontalDivider(color = colors.border.copy(alpha = 0.5f), thickness = 0.6.dp)
 
                 // Concept Depth Selector
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -646,7 +656,7 @@ fun LazyListScope.knowledgePromptBuilderItems(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         KnowledgeDepth.entries.forEach { d ->
@@ -656,19 +666,21 @@ fun LazyListScope.knowledgePromptBuilderItems(
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     state.depth = d
                                 },
-                                shape = RoundedCornerShape(6.dp),
+                                shape = RoundedCornerShape(tokens.pillRadius),
                                 color = if (isSelected) colors.teal else colors.surfaceVariant,
-                                border = BorderStroke(0.6.dp, if (isSelected) colors.teal else colors.border)
+                                border = BorderStroke(0.6.dp, if (isSelected) colors.teal else colors.border),
+                                modifier = Modifier.heightIn(min = 38.dp)
                             ) {
-                                Text(
-                                    text = d.label,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (isSelected) Color.White else colors.inkBold,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                                    Text(
+                                        text = d.label,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isSelected) Color.White else colors.inkBold,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
                             }
                         }
                     }
@@ -716,11 +728,11 @@ fun LazyListScope.knowledgePromptBuilderItems(
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         state.answerWordTarget = value
                                     },
-                                    shape = RoundedCornerShape(6.dp),
+                                    shape = RoundedCornerShape(tokens.controlRadius),
                                     color = if (isSelected) colors.teal else colors.surfaceVariant,
                                     border = BorderStroke(0.6.dp, if (isSelected) colors.teal else colors.border),
                                     modifier = Modifier
-                                        .heightIn(min = 48.dp)
+                                        .heightIn(min = tokens.minTouchTarget)
                                         .testTag("knowledge_word_target_${value.ifBlank { "auto" }.replace("~", "").replace(" ", "_")}")
                                 ) {
                                     Box(
@@ -745,14 +757,14 @@ fun LazyListScope.knowledgePromptBuilderItems(
                 HorizontalDivider(color = colors.border.copy(alpha = 0.5f), thickness = 0.6.dp)
 
                 // Layer Order Selector
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)) {
                     Text(
                         text = "Layer Order (Prevents Backwards AI Output)",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = colors.inkBold
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)) {
                         KnowledgeLayerOrder.entries.forEach { order ->
                             val isSelected = state.layerOrder == order
                             Surface(
@@ -760,15 +772,17 @@ fun LazyListScope.knowledgePromptBuilderItems(
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     state.layerOrder = order
                                 },
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 color = if (isSelected) colors.tealLight else colors.surfaceVariant.copy(alpha = 0.6f),
                                 border = BorderStroke(
                                     if (isSelected) 1.3.dp else 0.6.dp,
                                     if (isSelected) colors.teal else colors.border
                                 ),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = tokens.minTouchTarget)
                             ) {
-                                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
                                     Text(
                                         text = order.label,
                                         fontSize = 11.5.sp,
@@ -793,13 +807,14 @@ fun LazyListScope.knowledgePromptBuilderItems(
     // 3. Language Settings
     item(key = "knowledge_language_config") {
         Card(
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(0.8.dp, colors.border)
+            shape = RoundedCornerShape(tokens.cardRadius),
+            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+            border = tokens.cardBorderStroke(colors),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
         ) {
             Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
             ) {
                 Text(
                     text = "LANGUAGE SETTINGS",
@@ -835,7 +850,7 @@ fun LazyListScope.knowledgePromptBuilderItems(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     textStyle = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = colors.inkBold),
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     colors = fieldColors
                 )
 
@@ -843,7 +858,7 @@ fun LazyListScope.knowledgePromptBuilderItems(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs)
                 ) {
                     PaperLanguageDetector.PRESET_LANGUAGES.forEach { lang ->
                         val isSelected = state.language.trim().equals(lang, ignoreCase = true)
@@ -852,19 +867,21 @@ fun LazyListScope.knowledgePromptBuilderItems(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 state.language = lang
                             },
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RoundedCornerShape(tokens.pillRadius),
                             color = if (isSelected) colors.teal else colors.surfaceVariant,
-                            border = BorderStroke(0.6.dp, if (isSelected) colors.teal else colors.border)
+                            border = BorderStroke(0.6.dp, if (isSelected) colors.teal else colors.border),
+                            modifier = Modifier.heightIn(min = 38.dp)
                         ) {
-                            Text(
-                                text = lang,
-                                fontSize = 11.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isSelected) Color.White else colors.inkBold,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                            )
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)) {
+                                Text(
+                                    text = lang,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isSelected) Color.White else colors.inkBold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
                     }
                 }
@@ -905,13 +922,14 @@ fun LazyListScope.knowledgePromptBuilderItems(
     // 4. Parser Rules & Format Sample
     item(key = "knowledge_parser_rules") {
         Card(
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(0.8.dp, colors.border)
+            shape = RoundedCornerShape(tokens.cardRadius),
+            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+            border = tokens.cardBorderStroke(colors),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
         ) {
             Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
             ) {
                 Text(
                     text = "PARSER RULES & FORMAT SAMPLE",
@@ -931,10 +949,10 @@ fun LazyListScope.knowledgePromptBuilderItems(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(colors.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
-                        .border(0.8.dp, colors.border, RoundedCornerShape(10.dp))
-                        .padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                        .background(colors.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(tokens.controlRadius))
+                        .border(0.8.dp, colors.border, RoundedCornerShape(tokens.controlRadius))
+                        .padding(tokens.spacingSm),
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -954,9 +972,10 @@ fun LazyListScope.knowledgePromptBuilderItems(
                                 clipboard.setPrimaryClip(ClipData.newPlainText("Knowledge Format Sample", sampleSnippet))
                                 Toast.makeText(context, "Copied sample Knowledge format", Toast.LENGTH_SHORT).show()
                             },
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RoundedCornerShape(tokens.pillRadius),
                             color = colors.surface,
-                            border = BorderStroke(0.6.dp, colors.teal.copy(alpha = 0.5f))
+                            border = BorderStroke(0.6.dp, colors.teal.copy(alpha = 0.5f)),
+                            modifier = Modifier.heightIn(min = 36.dp)
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
@@ -1019,7 +1038,7 @@ fun LazyListScope.knowledgePromptBuilderItems(
                     label = { Text("Custom AI Instruction (Optional)", fontSize = 12.sp) },
                     placeholder = { Text("e.g. Focus on numerical exceptions and NCERT tables", fontSize = 12.sp) },
                     singleLine = true,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     colors = fieldColors,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1031,11 +1050,12 @@ fun LazyListScope.knowledgePromptBuilderItems(
     // 5. Constructed Knowledge Prompt Preview & CTAs
     item(key = "knowledge_constructed_prompt") {
         Card(
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = colors.surface),
-            border = BorderStroke(0.8.dp, colors.border)
+            shape = RoundedCornerShape(tokens.cardRadius),
+            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+            border = tokens.cardBorderStroke(colors),
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
         ) {
-            Column(modifier = Modifier.padding(14.dp)) {
+            Column(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1049,7 +1069,7 @@ fun LazyListScope.knowledgePromptBuilderItems(
                         letterSpacing = 0.5.sp
                     )
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(tokens.pillRadius),
                         color = colors.greenLight,
                         border = BorderStroke(0.5.dp, colors.green.copy(alpha = 0.4f))
                     ) {
@@ -1063,10 +1083,10 @@ fun LazyListScope.knowledgePromptBuilderItems(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(tokens.spacingSm))
 
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     color = colors.surfaceVariant.copy(alpha = 0.45f),
                     border = BorderStroke(0.6.dp, colors.border),
                     modifier = Modifier.fillMaxWidth()
@@ -1076,27 +1096,27 @@ fun LazyListScope.knowledgePromptBuilderItems(
                         fontSize = 11.5.sp,
                         fontFamily = FontFamily.Monospace,
                         color = colors.inkBold,
-                        lineHeight = 17.sp,
-                        modifier = Modifier.padding(12.dp)
+                        lineHeight = if (tokens.distractionFreeReading) 19.sp else 17.sp,
+                        modifier = Modifier.padding(tokens.spacingSm)
                     )
                 }
 
                 if (showFooterButtons) {
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(tokens.spacingMd))
 
                     val stackFooterButtons = LocalDensity.current.fontScale >= 1.35f
                     if (stackFooterButtons) {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)
                         ) {
                             Button(
                                 onClick = onCopyPrompt,
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
+                                    .heightIn(min = tokens.minTouchTarget)
                                     .testTag("knowledge_prompt_footer_copy_button"),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (copied) colors.green else colors.navyBanner,
@@ -1125,11 +1145,11 @@ fun LazyListScope.knowledgePromptBuilderItems(
                                         state.toFormatRule()
                                     )
                                 },
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
+                                    .heightIn(min = tokens.minTouchTarget)
                                     .testTag("knowledge_prompt_open_studio_button"),
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     contentColor = colors.teal,
@@ -1156,16 +1176,16 @@ fun LazyListScope.knowledgePromptBuilderItems(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Button(
                                 onClick = onCopyPrompt,
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .widthIn(min = 156.dp)
-                                    .heightIn(min = 48.dp)
+                                    .heightIn(min = tokens.minTouchTarget)
                                     .testTag("knowledge_prompt_footer_copy_button"),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (copied) colors.green else colors.navyBanner,
@@ -1197,11 +1217,11 @@ fun LazyListScope.knowledgePromptBuilderItems(
                                         state.toFormatRule()
                                     )
                                 },
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .widthIn(min = 156.dp)
-                                    .heightIn(min = 48.dp)
+                                    .heightIn(min = tokens.minTouchTarget)
                                     .testTag("knowledge_prompt_open_studio_button"),
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     contentColor = colors.teal,

@@ -123,6 +123,7 @@ fun PromptPresetBar(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val haptic = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
 
@@ -140,19 +141,21 @@ fun PromptPresetBar(
     val dialogState = externalDialogState ?: localDialogState
 
     Card(
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(
-            width = if (activePreset != null) 1.dp else 0.8.dp,
-            color = if (activePreset != null) colors.teal.copy(alpha = 0.45f) else colors.border
+        shape = RoundedCornerShape(tokens.cardRadius),
+        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+        border = tokens.cardBorderStroke(
+            colors = colors,
+            highlighted = activePreset != null,
+            highlightColor = colors.teal.copy(alpha = 0.45f)
         ),
+        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
         modifier = modifier
             .fillMaxWidth()
             .testTag("prompt_preset_bar")
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+            verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
         ) {
             // Section micro-header
             Row(
@@ -169,7 +172,7 @@ fun PromptPresetBar(
                 )
                 if (activePreset != null) {
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(tokens.pillRadius),
                         color = if (isModified) colors.amberLight else colors.tealLight,
                         border = BorderStroke(
                             0.6.dp,
@@ -202,7 +205,7 @@ fun PromptPresetBar(
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     dialogState.showPickerSheet = true
                 },
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(tokens.controlRadius),
                 color = if (activePreset != null) colors.tealLight.copy(alpha = 0.35f) else colors.surfaceVariant.copy(alpha = 0.45f),
                 border = BorderStroke(
                     width = 0.9.dp,
@@ -210,7 +213,7 @@ fun PromptPresetBar(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 50.dp)
+                    .heightIn(min = tokens.minTouchTarget)
                     .testTag("prompt_preset_dropdown_trigger")
             ) {
                 Row(
@@ -281,7 +284,7 @@ fun PromptPresetBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 val saveLabel = when {
@@ -295,7 +298,7 @@ fun PromptPresetBar(
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         dialogState.showSaveDialog = true
                     },
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     colors = ButtonDefaults.outlinedButtonColors(
                         containerColor = if (isModified) colors.tealLight.copy(alpha = 0.55f) else colors.surface,
                         contentColor = colors.tealDark
@@ -307,7 +310,7 @@ fun PromptPresetBar(
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier
                         .widthIn(min = 132.dp)
-                        .heightIn(min = 44.dp)
+                        .heightIn(min = tokens.minTouchTarget)
                         .testTag("prompt_preset_save_button")
                 ) {
                     Icon(
@@ -331,7 +334,7 @@ fun PromptPresetBar(
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onClearForm()
                     },
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     colors = ButtonDefaults.outlinedButtonColors(
                         containerColor = colors.surface,
                         contentColor = colors.inkBold
@@ -339,7 +342,7 @@ fun PromptPresetBar(
                     border = BorderStroke(0.8.dp, colors.border),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     modifier = Modifier
-                        .heightIn(min = 44.dp)
+                        .heightIn(min = tokens.minTouchTarget)
                         .testTag("prompt_preset_clear_button")
                 ) {
                     Icon(
@@ -364,7 +367,7 @@ fun PromptPresetBar(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onToggleAdvancedSettings()
                         },
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         colors = ButtonDefaults.outlinedButtonColors(
                             containerColor = colors.surfaceVariant.copy(alpha = 0.45f),
                             contentColor = colors.inkBold
@@ -372,7 +375,7 @@ fun PromptPresetBar(
                         border = BorderStroke(0.8.dp, colors.border),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                         modifier = Modifier
-                            .heightIn(min = 44.dp)
+                            .heightIn(min = tokens.minTouchTarget)
                             .testTag("prompt_preset_collapse_toggle")
                     ) {
                         Icon(
@@ -396,7 +399,7 @@ fun PromptPresetBar(
             // Inline Undo banner immediately after Clear so users never fear losing inputs
             AnimatedVisibility(visible = canUndoClear) {
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     color = colors.surfaceVariant.copy(alpha = 0.7f),
                     border = BorderStroke(0.7.dp, colors.border),
                     modifier = Modifier
@@ -488,6 +491,7 @@ fun PromptPresetOverlays(
     onQuickCopyPreset: ((PromptPreset) -> Unit)? = null
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val modePresets = remember(presets, mode) {
         presets
             .filter { it.mode == mode }
@@ -580,6 +584,7 @@ fun PromptPresetOverlays(
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)
                 .widthIn(max = 460.dp),
+            shape = RoundedCornerShape(tokens.dialogRadius),
             containerColor = colors.surface,
             titleContentColor = colors.inkBold,
             textContentColor = colors.ink,
@@ -607,14 +612,19 @@ fun PromptPresetOverlays(
                         containerColor = colors.red,
                         contentColor = Color.White
                     ),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.testTag("prompt_preset_confirm_delete_button")
+                    shape = RoundedCornerShape(tokens.controlRadius),
+                    modifier = Modifier
+                        .heightIn(min = tokens.minTouchTarget)
+                        .testTag("prompt_preset_confirm_delete_button")
                 ) {
                     Text("Delete", fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { dialogState.deleteTarget = null }) {
+                TextButton(
+                    onClick = { dialogState.deleteTarget = null },
+                    modifier = Modifier.heightIn(min = tokens.minTouchTarget)
+                ) {
                     Text("Cancel", color = colors.inkMuted)
                 }
             }
@@ -838,16 +848,14 @@ private fun PresetListCard(
     onDelete: () -> Unit,
     onQuickCopy: (() -> Unit)?
 ) {
+    val tokens = ExamTheme.tokens
     var menuExpanded by remember { mutableStateOf(false) }
 
     Surface(
         onClick = onSelect,
-        shape = RoundedCornerShape(12.dp),
-        color = if (isActive) colors.tealLight.copy(alpha = 0.42f) else colors.surfaceVariant.copy(alpha = 0.3f),
-        border = BorderStroke(
-            width = if (isActive) 1.3.dp else 0.75.dp,
-            color = if (isActive) colors.teal else colors.border
-        ),
+        shape = RoundedCornerShape(tokens.cardRadius),
+        color = if (isActive) colors.tealLight.copy(alpha = 0.42f) else tokens.cardContainerColor(colors),
+        border = tokens.cardBorderStroke(colors, highlighted = isActive, highlightColor = colors.teal),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("prompt_preset_item_${preset.id}")
@@ -855,8 +863,8 @@ private fun PresetListCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .padding(start = tokens.cardPaddingHorizontal, end = 4.dp, top = tokens.spacingSm, bottom = tokens.spacingSm),
+            verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1063,6 +1071,7 @@ private fun SavePromptPresetDialog(
     onSaveNew: (name: String) -> Unit,
     onUpdateExisting: (presetId: String, newName: String?) -> Unit
 ) {
+    val tokens = ExamTheme.tokens
     val canOfferUpdate = activePreset != null && isModified
     var updateCurrent by remember(activePreset?.id, isModified) { mutableStateOf(canOfferUpdate) }
     val initialNewName = remember(suggestedName, existingPresetsForMode) {
@@ -1095,6 +1104,7 @@ private fun SavePromptPresetDialog(
             .fillMaxWidth()
             .padding(horizontal = 24.dp)
             .widthIn(max = 460.dp),
+        shape = RoundedCornerShape(tokens.dialogRadius),
         containerColor = colors.surface,
         titleContentColor = colors.inkBold,
         textContentColor = colors.ink,
@@ -1286,6 +1296,7 @@ private fun RenamePromptPresetDialog(
     onDismiss: () -> Unit,
     onConfirmRename: (String) -> Unit
 ) {
+    val tokens = ExamTheme.tokens
     var nameInput by remember(preset.id) { mutableStateOf(preset.name) }
     val trimmed = nameInput.trim()
     val hasConflict = remember(trimmed, existingPresetsForMode, preset.id) {
@@ -1301,6 +1312,7 @@ private fun RenamePromptPresetDialog(
             .fillMaxWidth()
             .padding(horizontal = 24.dp)
             .widthIn(max = 460.dp),
+        shape = RoundedCornerShape(tokens.dialogRadius),
         containerColor = colors.surface,
         titleContentColor = colors.inkBold,
         textContentColor = colors.ink,

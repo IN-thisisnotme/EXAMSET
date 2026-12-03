@@ -111,6 +111,7 @@ fun PromptGeneratorTab(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
 
@@ -253,6 +254,7 @@ fun PromptGeneratorTab(
     if (showConfirmResetDialog) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showConfirmResetDialog = false },
+            shape = RoundedCornerShape(tokens.dialogRadius),
             containerColor = colors.surface,
             titleContentColor = colors.inkBold,
             textContentColor = colors.ink,
@@ -268,8 +270,9 @@ fun PromptGeneratorTab(
                         showConfirmResetDialog = false
                         clearCurrentMode()
                     },
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.red, contentColor = androidx.compose.ui.graphics.Color.White),
-                    modifier = Modifier.heightIn(min = 48.dp)
+                    modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                 ) {
                     Text("Reset Form", fontWeight = FontWeight.Bold)
                 }
@@ -277,7 +280,8 @@ fun PromptGeneratorTab(
             dismissButton = {
                 OutlinedButton(
                     onClick = { showConfirmResetDialog = false },
-                    modifier = Modifier.heightIn(min = 48.dp)
+                    shape = RoundedCornerShape(tokens.controlRadius),
+                    modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                 ) {
                     Text("Cancel", color = colors.inkBold)
                 }
@@ -748,29 +752,30 @@ fun PromptGeneratorTab(
         state = promptListState,
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = tokens.spacingMd)
             .testTag("prompt_lazy_column"),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
     ) {
-        item(key = "top_spacer") { Spacer(modifier = Modifier.height(4.dp)) }
+        item(key = "top_spacer") { Spacer(modifier = Modifier.height(tokens.spacingXs)) }
 
         // 1. Top Header Card (Full-width title so it never wraps/squeezes awkwardly)
         item(key = "header") {
             Card(
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(0.8.dp, colors.border)
+                shape = RoundedCornerShape(tokens.cardRadius),
+                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                border = tokens.cardBorderStroke(colors),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
             ) {
                 Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             color = colors.amberLight,
                             modifier = Modifier.size(40.dp)
                         ) {
@@ -804,14 +809,14 @@ fun PromptGeneratorTab(
 
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)
                     ) {
                         PromptBuilderMode.entries.chunked(2).forEach { rowModes ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(IntrinsicSize.Max),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs)
                             ) {
                                 rowModes.forEach { mode ->
                                     val isSelected = activeMode == mode
@@ -824,12 +829,12 @@ fun PromptGeneratorTab(
                                         modifier = Modifier
                                             .weight(1f)
                                             .fillMaxHeight()
-                                            .heightIn(min = 48.dp)
+                                            .heightIn(min = tokens.minTouchTarget)
                                             .testTag(mode.testTag),
-                                        shape = RoundedCornerShape(8.dp),
+                                        shape = RoundedCornerShape(tokens.controlRadius),
                                         color = if (isSelected) colors.tealLight else colors.surfaceVariant.copy(alpha = 0.6f),
                                         border = BorderStroke(
-                                            if (isSelected) 1.4.dp else 0.6.dp,
+                                            if (isSelected) 1.5.dp else tokens.cardBorderWidth.coerceAtLeast(0.6.dp),
                                             if (isSelected) colors.teal else colors.border
                                         )
                                     ) {
@@ -860,11 +865,11 @@ fun PromptGeneratorTab(
                     if (stackTopActions) {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)
                         ) {
                             Button(
                                 onClick = copyAction,
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (copied) colors.green else colors.navyBanner,
                                     contentColor = colors.navyBannerText
@@ -872,7 +877,7 @@ fun PromptGeneratorTab(
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
+                                    .heightIn(min = tokens.minTouchTarget)
                                     .testTag("prompt_header_copy_button")
                             ) {
                                 Icon(
@@ -893,13 +898,13 @@ fun PromptGeneratorTab(
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     requestResetCurrentMode()
                                 },
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.inkBold),
-                                border = BorderStroke(0.8.dp, colors.border),
+                                border = BorderStroke(tokens.cardBorderWidth.coerceAtLeast(0.8.dp), colors.border),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
+                                    .heightIn(min = tokens.minTouchTarget)
                                     .testTag("prompt_reset_button")
                             ) {
                                 Icon(
@@ -920,12 +925,12 @@ fun PromptGeneratorTab(
                     } else {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Button(
                                 onClick = copyAction,
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (copied) colors.green else colors.navyBanner,
                                     contentColor = colors.navyBannerText
@@ -933,7 +938,7 @@ fun PromptGeneratorTab(
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 48.dp)
+                                    .heightIn(min = tokens.minTouchTarget)
                                     .testTag("prompt_header_copy_button")
                             ) {
                                 Icon(
@@ -955,12 +960,12 @@ fun PromptGeneratorTab(
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     requestResetCurrentMode()
                                 },
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.inkBold),
-                                border = BorderStroke(0.8.dp, colors.border),
+                                border = BorderStroke(tokens.cardBorderWidth.coerceAtLeast(0.8.dp), colors.border),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                 modifier = Modifier
-                                    .heightIn(min = 48.dp)
+                                    .heightIn(min = tokens.minTouchTarget)
                                     .testTag("prompt_reset_button")
                             ) {
                                 Icon(
@@ -1095,7 +1100,8 @@ fun PromptGeneratorTab(
                     onOpenKnowledgeStudio = onOpenKnowledgeStudio,
                     showAdvancedSettings = showKnowledgeAdvanced,
                     onToggleAdvancedSettings = { showKnowledgeAdvanced = !showKnowledgeAdvanced },
-                    folders = folders
+                    folders = folders,
+                    tokens = tokens
                 )
             }
             PromptBuilderMode.FLASHCARD_SET -> {
@@ -1110,7 +1116,8 @@ fun PromptGeneratorTab(
                     onOpenFlashcardStudio = onOpenKnowledgeStudio,
                     showAdvancedSettings = showFlashcardAdvanced,
                     onToggleAdvancedSettings = { showFlashcardAdvanced = !showFlashcardAdvanced },
-                    folders = folders
+                    folders = folders,
+                    tokens = tokens
                 )
             }
             PromptBuilderMode.VOCABULARY -> {
@@ -1123,20 +1130,22 @@ fun PromptGeneratorTab(
                     showAdvancedSettings = showVocabAdvanced,
                     onExpandAdvancedSettings = { showVocabAdvanced = true },
                     onCopyPrompt = copyAction,
-                    onOpenVocabularyHub = { onOpenVocabularyHub(vocabState.language) }
+                    onOpenVocabularyHub = { onOpenVocabularyHub(vocabState.language) },
+                    tokens = tokens
                 )
             }
             PromptBuilderMode.QUESTION_SET -> {
         // 2. Card 1: Examination Parameters (Exam & Subject Details)
         item(key = "exam_params") {
             Card(
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(0.8.dp, colors.border)
+                shape = RoundedCornerShape(tokens.cardRadius),
+                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                border = tokens.cardBorderStroke(colors),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
             ) {
                 Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                 ) {
                     Text(
                         text = "EXAMINATION PARAMETERS",
@@ -1160,7 +1169,7 @@ fun PromptGeneratorTab(
                                     IconButton(
                                         onClick = { isExamDropdownOpen = !isExamDropdownOpen },
                                         modifier = Modifier
-                                            .size(48.dp)
+                                            .size(tokens.minTouchTarget)
                                             .testTag("prompt_exam_dropdown_button")
                                     ) {
                                         Icon(
@@ -1171,7 +1180,7 @@ fun PromptGeneratorTab(
                                     }
                                 }
                             } else null,
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             colors = fieldColors,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                             modifier = Modifier
@@ -1208,7 +1217,7 @@ fun PromptGeneratorTab(
                                     IconButton(
                                         onClick = { isSubjectDropdownOpen = !isSubjectDropdownOpen },
                                         modifier = Modifier
-                                            .size(48.dp)
+                                            .size(tokens.minTouchTarget)
                                             .testTag("prompt_subject_dropdown_button")
                                     ) {
                                         Icon(
@@ -1219,7 +1228,7 @@ fun PromptGeneratorTab(
                                     }
                                 }
                             } else null,
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             colors = fieldColors,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                             modifier = Modifier
@@ -1245,7 +1254,7 @@ fun PromptGeneratorTab(
                         label = { Text("Module / Paper Code (Optional)", fontSize = 12.sp) },
                         placeholder = { Text("e.g. Paper I, Course-101, Unit 3", fontSize = 12.sp) },
                         singleLine = true,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         colors = fieldColors,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                         modifier = Modifier
@@ -1263,7 +1272,9 @@ fun PromptGeneratorTab(
                             {
                                 IconButton(
                                     onClick = { qState.topic = "" },
-                                    modifier = Modifier.testTag("prompt_clear_topic_button")
+                                    modifier = Modifier
+                                        .size(tokens.minTouchTarget)
+                                        .testTag("prompt_clear_topic_button")
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Close,
@@ -1274,7 +1285,7 @@ fun PromptGeneratorTab(
                                 }
                             }
                         } else null,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         colors = fieldColors,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         modifier = Modifier
@@ -1290,19 +1301,21 @@ fun PromptGeneratorTab(
                 val summaryChips = qConfig.specChips()
                 Surface(
                     onClick = { showQuestionAdvanced = true },
-                    shape = RoundedCornerShape(12.dp),
-                    color = colors.surface,
-                    border = BorderStroke(0.8.dp, colors.border),
+                    shape = RoundedCornerShape(tokens.cardRadius),
+                    color = tokens.cardContainerColor(colors),
+                    border = tokens.cardBorderStroke(colors),
+                    shadowElevation = tokens.cardShadowElevation(colors),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = tokens.minTouchTarget)
                         .testTag("question_expand_settings_card")
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                            .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Tune,
@@ -1351,13 +1364,14 @@ fun PromptGeneratorTab(
         // 3. Card 2: Question Volume, Difficulty, Format & Option Count
         item(key = "question_volume_format") {
             Card(
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(0.8.dp, colors.border)
+                shape = RoundedCornerShape(tokens.cardRadius),
+                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                border = tokens.cardBorderStroke(colors),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
             ) {
                 Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacingMd)
                 ) {
                     Text(
                         text = "QUESTION VOLUME & PATTERN",
@@ -1394,7 +1408,7 @@ fun PromptGeneratorTab(
                                     color = if (isPreset) colors.teal else colors.muted
                                 )
                                 Surface(
-                                    shape = RoundedCornerShape(6.dp),
+                                    shape = RoundedCornerShape(tokens.pillRadius),
                                     color = colors.tealLight,
                                     border = BorderStroke(0.6.dp, colors.teal.copy(alpha = 0.4f))
                                 ) {
@@ -1413,7 +1427,7 @@ fun PromptGeneratorTab(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             presetCounts.forEach { cnt ->
@@ -1423,19 +1437,24 @@ fun PromptGeneratorTab(
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         qState.questionCount = cnt.toFloat()
                                     },
-                                    shape = RoundedCornerShape(6.dp),
+                                    shape = RoundedCornerShape(tokens.pillRadius),
                                     color = if (isSelected) colors.teal else colors.surfaceVariant,
-                                    border = BorderStroke(0.6.dp, if (isSelected) colors.teal else colors.border)
+                                    border = BorderStroke(0.6.dp, if (isSelected) colors.teal else colors.border),
+                                    modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                                 ) {
-                                    Text(
-                                        text = "$cnt Qs",
-                                        fontSize = 11.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) Color.White else colors.inkBold,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                    )
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    ) {
+                                        Text(
+                                            text = "$cnt Qs",
+                                            fontSize = 11.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSelected) Color.White else colors.inkBold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1482,7 +1501,7 @@ fun PromptGeneratorTab(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             listOf("Easy", "Moderate", "Hard", "Extreme", "Mixed").forEach { diff ->
@@ -1499,19 +1518,24 @@ fun PromptGeneratorTab(
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         qState.difficulty = diff
                                     },
-                                    shape = RoundedCornerShape(6.dp),
+                                    shape = RoundedCornerShape(tokens.pillRadius),
                                     color = if (isSelected) colors.teal else colors.surfaceVariant,
-                                    border = BorderStroke(0.6.dp, if (isSelected) colors.teal else colors.border)
+                                    border = BorderStroke(0.6.dp, if (isSelected) colors.teal else colors.border),
+                                    modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                                 ) {
-                                    Text(
-                                        text = label,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (isSelected) Color.White else colors.inkBold,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                    )
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (isSelected) Color.White else colors.inkBold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1548,7 +1572,7 @@ fun PromptGeneratorTab(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             listOf(
@@ -1566,22 +1590,26 @@ fun PromptGeneratorTab(
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         qState.questionType = qType
                                     },
-                                    shape = RoundedCornerShape(6.dp),
+                                    shape = RoundedCornerShape(tokens.pillRadius),
                                     color = if (isSelected) colors.teal else colors.surfaceVariant,
                                     border = BorderStroke(0.6.dp, if (isSelected) colors.teal else colors.border),
                                     modifier = Modifier
-                                        .heightIn(min = 36.dp)
+                                        .heightIn(min = tokens.minTouchTarget)
                                         .testTag("prompt_pattern_${qType.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')}")
                                 ) {
-                                    Text(
-                                        text = qType,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (isSelected) Color.White else colors.inkBold,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                                    )
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                    ) {
+                                        Text(
+                                            text = qType,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (isSelected) Color.White else colors.inkBold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1613,7 +1641,7 @@ fun PromptGeneratorTab(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(IntrinsicSize.Max),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs)
                         ) {
                             Surface(
                                 onClick = {
@@ -1622,8 +1650,9 @@ fun PromptGeneratorTab(
                                 },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .fillMaxHeight(),
-                                shape = RoundedCornerShape(8.dp),
+                                    .fillMaxHeight()
+                                    .heightIn(min = tokens.minTouchTarget),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 color = if (qState.optionCount == 4) colors.tealLight else colors.surfaceVariant.copy(alpha = 0.6f),
                                 border = BorderStroke(
                                     if (qState.optionCount == 4) 1.5.dp else 0.6.dp,
@@ -1654,8 +1683,9 @@ fun PromptGeneratorTab(
                                 },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .fillMaxHeight(),
-                                shape = RoundedCornerShape(8.dp),
+                                    .fillMaxHeight()
+                                    .heightIn(min = tokens.minTouchTarget),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 color = if (qState.optionCount == 5) colors.tealLight else colors.surfaceVariant.copy(alpha = 0.6f),
                                 border = BorderStroke(
                                     if (qState.optionCount == 5) 1.5.dp else 0.6.dp,
@@ -1687,13 +1717,14 @@ fun PromptGeneratorTab(
         // 4. Card 3: Language Configuration
         item(key = "language_config") {
             Card(
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(0.8.dp, colors.border)
+                shape = RoundedCornerShape(tokens.cardRadius),
+                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                border = tokens.cardBorderStroke(colors),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
             ) {
                 Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                 ) {
                     Text(
                         text = "LANGUAGE SETTINGS",
@@ -1737,7 +1768,7 @@ fun PromptGeneratorTab(
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                             textStyle = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = colors.inkBold),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             colors = fieldColors
                         )
 
@@ -1745,7 +1776,7 @@ fun PromptGeneratorTab(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs)
                         ) {
                             com.example.util.PaperLanguageDetector.PRESET_LANGUAGES.forEach { lang ->
                                 val isSelected = qState.questionLanguage.trim().equals(lang, ignoreCase = true)
@@ -1754,17 +1785,22 @@ fun PromptGeneratorTab(
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         qState.questionLanguage = lang
                                     },
-                                    shape = RoundedCornerShape(6.dp),
+                                    shape = RoundedCornerShape(tokens.pillRadius),
                                     color = if (isSelected) colors.teal else colors.surfaceVariant,
-                                    border = BorderStroke(0.6.dp, if (isSelected) colors.teal else colors.border)
+                                    border = BorderStroke(0.6.dp, if (isSelected) colors.teal else colors.border),
+                                    modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                                 ) {
-                                    Text(
-                                        text = lang,
-                                        fontSize = 11.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) Color.White else colors.inkBold,
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                                    )
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    ) {
+                                        Text(
+                                            text = lang,
+                                            fontSize = 11.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSelected) Color.White else colors.inkBold
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1801,7 +1837,7 @@ fun PromptGeneratorTab(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             val explanationOptions = listOf(
@@ -1818,19 +1854,24 @@ fun PromptGeneratorTab(
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         qState.explanationChoice = key
                                     },
-                                    shape = RoundedCornerShape(6.dp),
+                                    shape = RoundedCornerShape(tokens.pillRadius),
                                     color = if (isSelected) colors.teal else colors.surfaceVariant,
-                                    border = BorderStroke(0.6.dp, if (isSelected) colors.teal else colors.border)
+                                    border = BorderStroke(0.6.dp, if (isSelected) colors.teal else colors.border),
+                                    modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                                 ) {
-                                    Text(
-                                        text = displayLabel,
-                                        fontSize = 11.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) Color.White else colors.inkBold,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
-                                    )
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    ) {
+                                        Text(
+                                            text = displayLabel,
+                                            fontSize = 11.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSelected) Color.White else colors.inkBold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1853,7 +1894,7 @@ fun PromptGeneratorTab(
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                                 textStyle = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, color = colors.inkBold),
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 colors = fieldColors
                             )
                         }
@@ -1865,13 +1906,14 @@ fun PromptGeneratorTab(
         // 5. Card 4: Output Format, Explanation Rules, Phasing & Guard
         item(key = "output_format_reasoning") {
             Card(
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(0.8.dp, colors.border)
+                shape = RoundedCornerShape(tokens.cardRadius),
+                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                border = tokens.cardBorderStroke(colors),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
             ) {
                 Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                 ) {
                     Text(
                         text = "OUTPUT FORMAT & REASONING",
@@ -1885,10 +1927,10 @@ fun PromptGeneratorTab(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(colors.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
-                            .border(0.8.dp, colors.border, RoundedCornerShape(10.dp))
-                            .padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                            .background(colors.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(tokens.controlRadius))
+                            .border(tokens.cardBorderWidth.coerceAtLeast(0.8.dp), colors.border, RoundedCornerShape(tokens.controlRadius))
+                            .padding(tokens.spacingSm),
+                        verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1902,7 +1944,7 @@ fun PromptGeneratorTab(
                                 color = colors.inkBold
                             )
                             Surface(
-                                shape = RoundedCornerShape(6.dp),
+                                shape = RoundedCornerShape(tokens.pillRadius),
                                 color = colors.teal.copy(alpha = 0.15f)
                             ) {
                                 Text(
@@ -1919,7 +1961,7 @@ fun PromptGeneratorTab(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             listOf("Strict JSON", "Standard Text (Aiken)", "Markdown Table").forEach { fmt ->
@@ -1929,29 +1971,34 @@ fun PromptGeneratorTab(
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         qState.targetOutputFormat = fmt
                                     },
-                                    shape = RoundedCornerShape(6.dp),
+                                    shape = RoundedCornerShape(tokens.pillRadius),
                                     color = if (isSelected) colors.teal else colors.surface,
                                     border = BorderStroke(
                                         if (isSelected) 1.2.dp else 0.6.dp,
                                         if (isSelected) colors.teal else colors.border
-                                    )
+                                    ),
+                                    modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                                 ) {
-                                    Text(
-                                        text = fmt,
-                                        fontSize = 11.sp,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (isSelected) Color.White else colors.inkBold,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                    )
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    ) {
+                                        Text(
+                                            text = fmt,
+                                            fontSize = 11.sp,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSelected) Color.White else colors.inkBold,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
                                 }
                             }
                         }
 
                         // Format Specification & Sample Viewer
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             color = colors.surface.copy(alpha = 0.7f),
                             border = BorderStroke(0.6.dp, colors.border),
                             modifier = Modifier.fillMaxWidth()
@@ -2060,12 +2107,13 @@ Q1. Nitrogen accounts for approximately 78% of Earth's atmosphere by volume."""
                                             clipboard.setPrimaryClip(clip)
                                             Toast.makeText(context, "Copied sample ${qState.targetOutputFormat} format", Toast.LENGTH_SHORT).show()
                                         },
-                                        shape = RoundedCornerShape(6.dp),
+                                        shape = RoundedCornerShape(tokens.pillRadius),
                                         color = colors.surfaceVariant,
-                                        border = BorderStroke(0.6.dp, colors.teal.copy(alpha = 0.5f))
+                                        border = BorderStroke(0.6.dp, colors.teal.copy(alpha = 0.5f)),
+                                        modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Icon(
@@ -2114,7 +2162,7 @@ Q1. Nitrogen accounts for approximately 78% of Earth's atmosphere by volume."""
                                 color = colors.inkBold,
                                 modifier = Modifier.weight(1f)
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs)) {
                                 listOf("Concise", "Comprehensive").forEach { density ->
                                     val isSelected = qState.promptDensity == density
                                     Surface(
@@ -2122,17 +2170,22 @@ Q1. Nitrogen accounts for approximately 78% of Earth's atmosphere by volume."""
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                             qState.promptDensity = density
                                         },
-                                        shape = RoundedCornerShape(6.dp),
+                                        shape = RoundedCornerShape(tokens.pillRadius),
                                         color = if (isSelected) colors.teal else colors.surface,
-                                        border = BorderStroke(0.6.dp, if (isSelected) colors.teal else colors.border)
+                                        border = BorderStroke(0.6.dp, if (isSelected) colors.teal else colors.border),
+                                        modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                                     ) {
-                                        Text(
-                                            text = if (density == "Concise") "Concise (Fast)" else "Detailed",
-                                            fontSize = 11.sp,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) Color.White else colors.inkBold,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                        )
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                        ) {
+                                            Text(
+                                                text = if (density == "Concise") "Concise (Fast)" else "Detailed",
+                                                fontSize = 11.sp,
+                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (isSelected) Color.White else colors.inkBold
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -2233,7 +2286,7 @@ Q1. Nitrogen accounts for approximately 78% of Earth's atmosphere by volume."""
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(IntrinsicSize.Max),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs)
                         ) {
                             val isReasoning = qState.promptPhasingStyle == "Reasoning-First"
                             Surface(
@@ -2243,8 +2296,9 @@ Q1. Nitrogen accounts for approximately 78% of Earth's atmosphere by volume."""
                                 },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .fillMaxHeight(),
-                                shape = RoundedCornerShape(8.dp),
+                                    .fillMaxHeight()
+                                    .heightIn(min = tokens.minTouchTarget),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 color = if (isReasoning) colors.greenLight else colors.surfaceVariant.copy(alpha = 0.5f),
                                 border = BorderStroke(
                                     if (isReasoning) 1.5.dp else 0.6.dp,
@@ -2285,8 +2339,9 @@ Q1. Nitrogen accounts for approximately 78% of Earth's atmosphere by volume."""
                                 },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .fillMaxHeight(),
-                                shape = RoundedCornerShape(8.dp),
+                                    .fillMaxHeight()
+                                    .heightIn(min = tokens.minTouchTarget),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 color = if (isStandard) colors.tealLight else colors.surfaceVariant.copy(alpha = 0.5f),
                                 border = BorderStroke(
                                     if (isStandard) 1.5.dp else 0.6.dp,
@@ -2323,7 +2378,7 @@ Q1. Nitrogen accounts for approximately 78% of Earth's atmosphere by volume."""
 
                     // Format & Quantity Truncation Guard Toggle
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         color = if (qState.enableQuantityCorrectionRule) colors.tealLight else colors.surfaceVariant.copy(alpha = 0.5f),
                         border = BorderStroke(0.8.dp, if (qState.enableQuantityCorrectionRule) colors.teal else colors.border),
                         modifier = Modifier.fillMaxWidth()
@@ -2383,11 +2438,12 @@ Q1. Nitrogen accounts for approximately 78% of Earth's atmosphere by volume."""
         // 6. Card 5: Live Generated Prompt Card
         item(key = "constructed_prompt") {
             Card(
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(0.8.dp, colors.border)
+                shape = RoundedCornerShape(tokens.cardRadius),
+                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                border = tokens.cardBorderStroke(colors),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
+                Column(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -2402,7 +2458,7 @@ Q1. Nitrogen accounts for approximately 78% of Earth's atmosphere by volume."""
                         )
 
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RoundedCornerShape(tokens.pillRadius),
                             color = colors.greenLight,
                             border = BorderStroke(0.5.dp, colors.green.copy(alpha = 0.4f))
                         ) {
@@ -2416,10 +2472,10 @@ Q1. Nitrogen accounts for approximately 78% of Earth's atmosphere by volume."""
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(tokens.spacingSm))
 
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         color = colors.surfaceVariant.copy(alpha = 0.45f),
                         border = BorderStroke(0.6.dp, colors.border),
                         modifier = Modifier.fillMaxWidth()
@@ -2429,26 +2485,26 @@ Q1. Nitrogen accounts for approximately 78% of Earth's atmosphere by volume."""
                             fontSize = 11.5.sp,
                             fontFamily = FontFamily.Monospace,
                             color = colors.inkBold,
-                            lineHeight = 17.sp,
-                            modifier = Modifier.padding(12.dp)
+                            lineHeight = if (tokens.distractionFreeReading) 19.sp else 17.sp,
+                            modifier = Modifier.padding(tokens.spacingSm)
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(tokens.spacingSm))
 
                     val stackFooterActions = LocalDensity.current.fontScale >= 1.35f
                     if (stackFooterActions) {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)
                         ) {
                             Button(
                                 onClick = copyAction,
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
+                                    .heightIn(min = tokens.minTouchTarget)
                                     .testTag("prompt_footer_copy_button"),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (copied) colors.green else colors.navyBanner,
@@ -2470,11 +2526,11 @@ Q1. Nitrogen accounts for approximately 78% of Earth's atmosphere by volume."""
 
                             OutlinedButton(
                                 onClick = onNavigateToCreator,
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
+                                    .heightIn(min = tokens.minTouchTarget)
                                     .testTag("prompt_paste_response_button"),
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     contentColor = colors.teal,
@@ -2499,16 +2555,16 @@ Q1. Nitrogen accounts for approximately 78% of Earth's atmosphere by volume."""
                     } else {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Button(
                                 onClick = copyAction,
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 48.dp)
+                                    .heightIn(min = tokens.minTouchTarget)
                                     .testTag("prompt_footer_copy_button"),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = if (copied) colors.green else colors.navyBanner,
@@ -2532,11 +2588,11 @@ Q1. Nitrogen accounts for approximately 78% of Earth's atmosphere by volume."""
 
                             OutlinedButton(
                                 onClick = onNavigateToCreator,
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 48.dp)
+                                    .heightIn(min = tokens.minTouchTarget)
                                     .testTag("prompt_paste_response_button"),
                                 colors = ButtonDefaults.outlinedButtonColors(
                                     contentColor = colors.teal,

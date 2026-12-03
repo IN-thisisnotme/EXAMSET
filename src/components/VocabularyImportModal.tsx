@@ -7,6 +7,7 @@ import {
   X,
 } from 'lucide-react';
 import { useTheme } from '../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../theme/colors';
 import {
   VocabularyDeck,
   VocabularyDuplicateAction,
@@ -47,7 +48,7 @@ export const VocabularyImportModal: React.FC<VocabularyImportModalProps> = ({
   onCompleteImport,
   onClose,
 }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const [rawInput, setRawInput] = useState<string>('');
   const [language, setLanguage] = useState<string>(defaultLanguage);
   const [variant, setVariant] = useState<string>(defaultEnglishVariant);
@@ -198,15 +199,19 @@ export const VocabularyImportModal: React.FC<VocabularyImportModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 overflow-y-auto">
       <div
-        className="w-full max-w-4xl rounded-2xl border shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
-        style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+        className="w-full max-w-4xl border shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+        style={{
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
+          borderRadius: `${tokens.dialogRadiusPx}px`,
+        }}
       >
         <div
           className="px-5 py-4 border-b flex items-center justify-between"
           style={{ backgroundColor: colors.navyBanner, borderColor: colors.border }}
         >
           <div className="flex items-center gap-2.5">
-            <Download className="w-5 h-5 text-emerald-300" />
+            <Download className="w-5 h-5" style={{ color: colors.badgeSuccessText }} />
             <div>
               <h3 className="text-base font-black" style={{ color: colors.navyBannerText }}>
                 Vocabulary Batch Importer &amp; Duplicate Segment Merger
@@ -219,7 +224,9 @@ export const VocabularyImportModal: React.FC<VocabularyImportModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white"
+            aria-label="Close vocabulary importer"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center bg-white/10 hover:bg-white/20 text-white"
+            style={{ borderRadius: `${tokens.controlRadiusPx}px` }}
           >
             <X className="w-5 h-5" />
           </button>
@@ -235,8 +242,13 @@ export const VocabularyImportModal: React.FC<VocabularyImportModalProps> = ({
                 type="text"
                 value={language}
                 onChange={(e) => setLanguage(e.target.value)}
-                className="w-full px-3 py-1.5 rounded-lg border"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+                className="w-full px-3 py-2 min-h-[44px] border"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.border,
+                  color: colors.inkBold,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               />
             </div>
 
@@ -247,8 +259,13 @@ export const VocabularyImportModal: React.FC<VocabularyImportModalProps> = ({
               <select
                 value={variant}
                 onChange={(e) => setVariant(e.target.value)}
-                className="w-full px-3 py-1.5 rounded-lg border"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+                className="w-full px-3 py-2 min-h-[44px] border"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.border,
+                  color: colors.inkBold,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 <option value="UK">UK (British / Oxford)</option>
                 <option value="US">US (American)</option>
@@ -263,8 +280,13 @@ export const VocabularyImportModal: React.FC<VocabularyImportModalProps> = ({
               <select
                 value={levelCode}
                 onChange={(e) => setLevelCode(e.target.value as VocabularyLevelCode)}
-                className="w-full px-3 py-1.5 rounded-lg border"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+                className="w-full px-3 py-2 min-h-[44px] border"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.border,
+                  color: colors.inkBold,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 {PROMPT_LEVEL_CODES.map((c) => (
                   <option key={c} value={c}>
@@ -281,8 +303,13 @@ export const VocabularyImportModal: React.FC<VocabularyImportModalProps> = ({
               <select
                 value={targetDeckId}
                 onChange={(e) => setTargetDeckId(e.target.value)}
-                className="w-full px-3 py-1.5 rounded-lg border"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+                className="w-full px-3 py-2 min-h-[44px] border"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.border,
+                  color: colors.inkBold,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 <option value="__NEW__">+ Create New Deck</option>
                 {matchingDecks.map((d) => (
@@ -305,8 +332,13 @@ export const VocabularyImportModal: React.FC<VocabularyImportModalProps> = ({
                   value={newDeckTitle}
                   onChange={(e) => setNewDeckTitle(e.target.value)}
                   placeholder="e.g., Economist Analytical Lexicon C1"
-                  className="w-full px-3 py-1.5 rounded-lg border"
-                  style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+                  className="w-full px-3 py-2 min-h-[44px] border"
+                  style={{
+                    backgroundColor: colors.surfaceVariant,
+                    borderColor: colors.border,
+                    color: colors.inkBold,
+                    borderRadius: `${tokens.controlRadiusPx}px`,
+                  }}
                 />
               </div>
               <div>
@@ -317,21 +349,31 @@ export const VocabularyImportModal: React.FC<VocabularyImportModalProps> = ({
                   type="text"
                   value={domain}
                   onChange={(e) => setDomain(e.target.value)}
-                  className="w-full px-3 py-1.5 rounded-lg border"
-                  style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+                  className="w-full px-3 py-2 min-h-[44px] border"
+                  style={{
+                    backgroundColor: colors.surfaceVariant,
+                    borderColor: colors.border,
+                    color: colors.inkBold,
+                    borderRadius: `${tokens.controlRadiusPx}px`,
+                  }}
                 />
               </div>
             </div>
           )}
 
           <div>
-            <div className="flex items-center justify-between mb-1.5">
+            <div className="flex items-center justify-between mb-1.5 gap-2">
               <label className="font-bold" style={{ color: colors.inkBold }}>
                 Paste AI JSON Array or Structured Vocabulary Text
               </label>
               <label
-                className="flex items-center gap-1 px-2.5 py-1 rounded-lg border cursor-pointer font-bold"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.tealDark }}
+                className="flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] border cursor-pointer font-bold"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.border,
+                  color: colors.tealDark,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 <Upload className="w-3.5 h-3.5" />
                 Load .json / .txt
@@ -344,16 +386,26 @@ export const VocabularyImportModal: React.FC<VocabularyImportModalProps> = ({
               onChange={(e) => setRawInput(e.target.value)}
               rows={8}
               placeholder='Paste Vocabulary JSON array (e.g. [{"word":"...", "meaning":"...", "level":"C1"}]) or word list...'
-              className="w-full min-h-[10.5rem] resize-y p-3 rounded-xl border font-mono text-xs leading-relaxed"
-              style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+              className="w-full min-h-[10.5rem] resize-y p-3 border font-mono text-xs leading-relaxed"
+              style={{
+                backgroundColor: colors.surfaceVariant,
+                borderColor: colors.border,
+                color: colors.inkBold,
+                borderRadius: `${tokens.cardRadiusPx}px`,
+              }}
             />
           </div>
 
           {/* Analysis Summary */}
           {rawInput.trim() && parsed.warnings.length > 0 && (
             <div
-              className="p-3 rounded-lg border font-semibold"
-              style={{ backgroundColor: colors.redLight, borderColor: colors.red, color: colors.red }}
+              className="p-3 border font-semibold"
+              style={{
+                backgroundColor: colors.badgeDangerBg,
+                borderColor: colors.red,
+                color: colors.badgeDangerText,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               {parsed.warnings.join(' ')}
             </div>
@@ -362,8 +414,12 @@ export const VocabularyImportModal: React.FC<VocabularyImportModalProps> = ({
           {analysis && (
             <div className="space-y-3">
               <div
-                className="p-3 rounded-xl border es-scroll-row min-w-0 max-w-full gap-3"
-                style={{ backgroundColor: colors.tealLight, borderColor: colors.teal }}
+                className="p-3 border es-scroll-row min-w-0 max-w-full gap-3 items-center"
+                style={{
+                  backgroundColor: colors.tealLight,
+                  borderColor: colors.teal,
+                  borderRadius: `${tokens.cardRadiusPx}px`,
+                }}
               >
                 <CheckCircle2 className="w-4 h-4" style={{ color: colors.tealDark }} />
                 <span className="font-bold" style={{ color: colors.inkBold }}>
@@ -373,7 +429,7 @@ export const VocabularyImportModal: React.FC<VocabularyImportModalProps> = ({
                   {analysis.uniqueNewEntries.length} New
                 </span>
                 {analysis.duplicateItems.length > 0 && (
-                  <span className="font-bold" style={{ color: colors.amber }}>
+                  <span className="font-bold" style={{ color: colors.badgeWarningText }}>
                     {analysis.duplicateItems.length} Overlap / Duplicate(s) Detected
                   </span>
                 )}
@@ -381,7 +437,7 @@ export const VocabularyImportModal: React.FC<VocabularyImportModalProps> = ({
 
               {analysis.duplicateItems.length > 0 && (
                 <div className="space-y-2.5">
-                  <div className="font-bold flex items-center gap-1.5" style={{ color: colors.amber }}>
+                  <div className="font-bold flex items-center gap-1.5" style={{ color: colors.badgeWarningText }}>
                     <AlertTriangle className="w-4 h-4" />
                     Configure Duplicate Resolution ({analysis.duplicateItems.length})
                   </div>
@@ -390,8 +446,11 @@ export const VocabularyImportModal: React.FC<VocabularyImportModalProps> = ({
                     return (
                       <div
                         key={dup.id}
-                        className="p-3 rounded-xl border space-y-2"
-                        style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+                        className="border space-y-2"
+                        style={{
+                          ...resolveCardSurfaceCss(colors, tokens, { includePadding: true }),
+                          backgroundColor: colors.surfaceVariant,
+                        }}
                       >
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                           <div className="min-w-0">
@@ -408,8 +467,13 @@ export const VocabularyImportModal: React.FC<VocabularyImportModalProps> = ({
                             onChange={(e) =>
                               updateDecision(dup.id, { action: e.target.value as VocabularyDuplicateAction })
                             }
-                            className="px-2.5 py-1 rounded-lg border font-bold flex-shrink-0 self-start sm:self-auto"
-                            style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
+                            className="px-2.5 py-1.5 min-h-[44px] border font-bold flex-shrink-0 self-start sm:self-auto"
+                            style={{
+                              backgroundColor: colors.surface,
+                              borderColor: colors.border,
+                              color: colors.inkBold,
+                              borderRadius: `${tokens.controlRadiusPx}px`,
+                            }}
                           >
                             <option value="MERGE_SEGMENTS">Merge Selected Segments</option>
                             <option value="SKIP">Skip Duplicate</option>
@@ -426,7 +490,7 @@ export const VocabularyImportModal: React.FC<VocabularyImportModalProps> = ({
                               { k: 'mergeTranslation', label: 'Merge Translation' },
                               { k: 'mergeMeaningAndNote', label: 'Update Meaning/Note' },
                             ].map((opt) => (
-                              <label key={opt.k} className="flex items-center gap-1.5 cursor-pointer">
+                              <label key={opt.k} className="flex items-center gap-1.5 min-h-[36px] cursor-pointer">
                                 <input
                                   type="checkbox"
                                   checked={Boolean((dec as unknown as Record<string, unknown>)[opt.k])}
@@ -453,8 +517,13 @@ export const VocabularyImportModal: React.FC<VocabularyImportModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-lg border text-xs font-bold"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
+            className="px-4 py-2 min-h-[44px] border text-xs font-bold"
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              color: colors.ink,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             Cancel
           </button>
@@ -462,8 +531,12 @@ export const VocabularyImportModal: React.FC<VocabularyImportModalProps> = ({
             type="button"
             disabled={!analysis || analysis.totalParsedCount === 0}
             onClick={handleConfirmImport}
-            className="px-4 py-2 rounded-lg text-xs font-bold disabled:opacity-40"
-            style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+            className="px-4 py-2 min-h-[44px] text-xs font-bold disabled:opacity-40"
+            style={{
+              backgroundColor: colors.primaryButtonBg,
+              color: colors.primaryButtonText,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             Confirm Import ({analysis?.totalParsedCount || 0})
           </button>

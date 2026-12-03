@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Award, Clock, Download, Eye, History, Trash2, X } from 'lucide-react';
 import { AttemptRecord, QuestionPaper } from '../types/exam';
 import { useTheme } from '../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../theme/colors';
 import { AnswerKeyMatcher } from '../utils/answerKeyMatcher';
 import { PsychometricEngine } from '../utils/psychometricEngine';
 import { downloadTextSafely } from '../utils/downloadHelper';
@@ -21,7 +22,7 @@ export const AttemptHistoryModal: React.FC<AttemptHistoryModalProps> = ({
   attempts,
   onDeleteAttempt,
 }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const [selectedAttemptId, setSelectedAttemptId] = useState<string | null>(
     attempts[0]?.id || null
   );
@@ -68,8 +69,13 @@ export const AttemptHistoryModal: React.FC<AttemptHistoryModalProps> = ({
       style={{ backgroundColor: 'rgba(15, 23, 42, 0.58)' }}
     >
       <div
-        className="w-full max-w-4xl max-h-[88vh] rounded-2xl shadow-2xl border flex flex-col overflow-hidden"
-        style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
+        className="w-full max-w-4xl max-h-[88vh] shadow-2xl border flex flex-col overflow-hidden"
+        style={{
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
+          color: colors.ink,
+          borderRadius: `${tokens.dialogRadiusPx}px`,
+        }}
       >
         <div
           className="px-5 py-4 border-b flex items-center justify-between"
@@ -82,7 +88,12 @@ export const AttemptHistoryModal: React.FC<AttemptHistoryModalProps> = ({
               <p className="text-[0.6875rem] opacity-85">{paper.metadata.title}</p>
             </div>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:opacity-80" aria-label="Close history">
+          <button
+            onClick={onClose}
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center hover:opacity-80"
+            style={{ borderRadius: `${tokens.controlRadiusPx}px` }}
+            aria-label="Close history"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -108,10 +119,10 @@ export const AttemptHistoryModal: React.FC<AttemptHistoryModalProps> = ({
                     <div
                       key={att.id}
                       onClick={() => setSelectedAttemptId(att.id)}
-                      className="p-3 rounded-xl border cursor-pointer transition space-y-1.5"
+                      className="p-3 cursor-pointer transition space-y-1.5"
                       style={{
-                        backgroundColor: isSel ? colors.tealLight : colors.surfaceVariant,
-                        borderColor: isSel ? colors.teal : colors.border,
+                        ...resolveCardSurfaceCss(colors, tokens, { selected: isSel }),
+                        transitionDuration: `${tokens.motionMs(150)}ms`,
                       }}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -123,9 +134,10 @@ export const AttemptHistoryModal: React.FC<AttemptHistoryModalProps> = ({
                             e.stopPropagation();
                             onDeleteAttempt(att.id);
                           }}
-                          className="p-1 rounded hover:opacity-80"
-                          style={{ color: colors.red }}
+                          className="min-w-[44px] min-h-[44px] -my-2 -mr-2 flex items-center justify-center hover:opacity-80"
+                          style={{ color: colors.red, borderRadius: `${tokens.controlRadiusPx}px` }}
                           title="Delete attempt record"
+                          aria-label="Delete attempt record"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -146,8 +158,8 @@ export const AttemptHistoryModal: React.FC<AttemptHistoryModalProps> = ({
                           e.stopPropagation();
                           handleDownloadReportCard(att, idx);
                         }}
-                        className="inline-flex items-center gap-1 text-[0.625rem] font-bold pt-1"
-                        style={{ color: colors.teal }}
+                        className="inline-flex items-center gap-1.5 min-h-[44px] text-[0.6875rem] font-bold"
+                        style={{ color: colors.teal, borderRadius: `${tokens.controlRadiusPx}px` }}
                       >
                         <Download className="w-3 h-3" />
                         Export Report Card (.txt)
@@ -160,8 +172,8 @@ export const AttemptHistoryModal: React.FC<AttemptHistoryModalProps> = ({
               {/* Right Audit Detail */}
               {selectedAttempt && (
                 <div
-                  className="md:col-span-7 border rounded-xl p-4 space-y-3 max-h-[60vh] overflow-y-auto"
-                  style={{ borderColor: colors.border, backgroundColor: colors.surfaceVariant }}
+                  className="md:col-span-7 p-4 space-y-3 max-h-[60vh] overflow-y-auto"
+                  style={resolveCardSurfaceCss(colors, tokens)}
                 >
                   <div className="flex items-center justify-between border-b pb-2" style={{ borderColor: colors.border }}>
                     <div className="text-xs font-bold flex items-center gap-1.5" style={{ color: colors.inkBold }}>
@@ -196,8 +208,12 @@ export const AttemptHistoryModal: React.FC<AttemptHistoryModalProps> = ({
                       return (
                         <div
                           key={q.id}
-                          className="px-3 py-2 rounded-lg border flex items-center justify-between text-xs"
-                          style={{ backgroundColor: colors.surface, borderColor: colors.borderLight }}
+                          className="px-3 py-2 border flex items-center justify-between text-xs"
+                          style={{
+                            backgroundColor: colors.surfaceVariant,
+                            borderColor: colors.borderLight,
+                            borderRadius: `${tokens.controlRadiusPx}px`,
+                          }}
                         >
                           <div className="flex items-center gap-2">
                             <span className="font-bold">Q.{q.num}</span>

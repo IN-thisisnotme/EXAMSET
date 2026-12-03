@@ -14,7 +14,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -212,6 +214,7 @@ fun VoicePracticeScreen(
     scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() }
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val view = LocalView.current
@@ -903,19 +906,20 @@ fun VoicePracticeScreen(
                 val isWide = maxWidth >= 720.dp
 
                 val folderAndPromptPane: @Composable () -> Unit = {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(tokens.spacingMd)) {
                         // Folder & Filter Controls Card
                         Card(
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = colors.surface),
-                            border = BorderStroke(0.9.dp, colors.border),
+                            shape = RoundedCornerShape(tokens.cardRadius),
+                            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                            border = tokens.cardBorderStroke(colors),
+                            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                                verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -945,12 +949,12 @@ fun VoicePracticeScreen(
                                 Box(modifier = Modifier.fillMaxWidth()) {
                                     Surface(
                                         onClick = { showFolderDropdown = true },
-                                        shape = RoundedCornerShape(12.dp),
+                                        shape = RoundedCornerShape(tokens.controlRadius),
                                         color = colors.surfaceVariant,
-                                        border = BorderStroke(1.dp, colors.border),
+                                        border = BorderStroke(tokens.cardBorderWidth, colors.border),
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .heightIn(min = 48.dp)
+                                            .heightIn(min = tokens.minTouchTarget)
                                             .testTag("voice_folder_picker_btn")
                                     ) {
                                         Row(
@@ -1091,9 +1095,10 @@ fun VoicePracticeScreen(
                         // Active Prompt & Unambiguous "What to Read / Speak" Card
                         if (isBuildingPrompts) {
                             Card(
-                                shape = RoundedCornerShape(18.dp),
-                                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                                border = BorderStroke(0.9.dp, colors.border),
+                                shape = RoundedCornerShape(tokens.cardRadius),
+                                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                                border = tokens.cardBorderStroke(colors),
+                                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("voice_prompts_loading_card")
@@ -1126,9 +1131,10 @@ fun VoicePracticeScreen(
                             }
                         } else if (currentPrompt == null) {
                             Card(
-                                shape = RoundedCornerShape(18.dp),
-                                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                                border = BorderStroke(0.9.dp, colors.border),
+                                shape = RoundedCornerShape(tokens.cardRadius),
+                                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                                border = tokens.cardBorderStroke(colors),
+                                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(
@@ -1161,9 +1167,10 @@ fun VoicePracticeScreen(
                             }
                         } else {
                             Card(
-                                shape = RoundedCornerShape(20.dp),
-                                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                                border = BorderStroke(1.2.dp, colors.teal.copy(alpha = 0.45f)),
+                                shape = RoundedCornerShape(tokens.cardRadius),
+                                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                                border = tokens.cardBorderStroke(colors, highlighted = true),
+                                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("voice_prompt_card")
@@ -1171,8 +1178,8 @@ fun VoicePracticeScreen(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                        .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                                    verticalArrangement = Arrangement.spacedBy(tokens.spacingMd)
                                 ) {
                                     // Horizontally scrollable prompt metadata strip
                                     Row(
@@ -1264,12 +1271,9 @@ fun VoicePracticeScreen(
                                                 audioPlayer.isSequenceMode
 
                                             Surface(
-                                                shape = RoundedCornerShape(16.dp),
+                                                shape = RoundedCornerShape(tokens.cardRadius),
                                                 color = colors.surfaceElevated,
-                                                border = BorderStroke(
-                                                    width = if (isPlaybackActive) 1.4.dp else 1.dp,
-                                                    color = if (isPlaybackActive) colors.teal else colors.border
-                                                ),
+                                                border = tokens.cardBorderStroke(colors, highlighted = isPlaybackActive),
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .testTag("voice_dictate_text_card")
@@ -1467,9 +1471,9 @@ fun VoicePracticeScreen(
                                         VoicePracticeMode.READ_ALOUD -> {
                                             // Crystal-clear Teleprompter / Script Box matching graded text 1-to-1
                                             Surface(
-                                                shape = RoundedCornerShape(16.dp),
+                                                shape = RoundedCornerShape(tokens.cardRadius),
                                                 color = colors.tealLight.copy(alpha = if (colors.isDark) 0.24f else 0.52f),
-                                                border = BorderStroke(1.2.dp, colors.teal.copy(alpha = 0.6f)),
+                                                border = tokens.cardBorderStroke(colors, highlighted = true),
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .testTag("voice_read_aloud_script_box")
@@ -1828,21 +1832,23 @@ fun VoicePracticeScreen(
                 }
 
                 val checkAndResultsPane: @Composable () -> Unit = {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(tokens.spacingMd)) {
                         val borderColor by animateColorAsState(
                             targetValue = when (speechController.status) {
                                 VoiceMicSessionStatus.LISTENING -> colors.red
                                 VoiceMicSessionStatus.PAUSED_BY_USER -> colors.amber
                                 VoiceMicSessionStatus.IDLE -> colors.border
                             },
+                            animationSpec = tween(durationMillis = tokens.motionDurationMs(180)),
                             label = "mic_card_border"
                         )
 
                         // Pro Microphone & Live Speech-to-Text Studio Card
                         Card(
-                            shape = RoundedCornerShape(20.dp),
-                            colors = CardDefaults.cardColors(containerColor = colors.surface),
+                            shape = RoundedCornerShape(tokens.cardRadius),
+                            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
                             border = BorderStroke(1.3.dp, borderColor),
+                            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("voice_recorder_card")
@@ -1858,13 +1864,13 @@ fun VoicePracticeScreen(
                                                     VoiceMicSessionStatus.PAUSED_BY_USER -> colors.amberLight.copy(alpha = 0.45f)
                                                     VoiceMicSessionStatus.IDLE -> colors.tealLight.copy(alpha = if (colors.isDark) 0.14f else 0.28f)
                                                 },
-                                                colors.surface
+                                                tokens.cardContainerColor(colors)
                                             )
                                         )
                                     )
-                                    .padding(16.dp),
+                                    .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                                verticalArrangement = Arrangement.spacedBy(tokens.spacingMd)
                             ) {
                                 // Status & Active Speaking Timer Bar
                                 Row(
@@ -2402,7 +2408,7 @@ fun VoicePracticeScreen(
                                     VoiceMicSessionStatus.IDLE -> {
                                         val micScale by animateFloatAsState(
                                             targetValue = if (currentPrompt != null && !speechController.isTranscribingWav) 1.0f else 0.96f,
-                                            animationSpec = spring(),
+                                            animationSpec = if (tokens.motionDurationMs(100) == 0) snap() else spring(),
                                             label = "mic_ready_scale"
                                         )
                                         Button(
@@ -2856,13 +2862,14 @@ private fun VoiceAudioLevelBars(
     pausedColor: Color,
     idleColor: Color
 ) {
+    val tokens = ExamTheme.tokens
     val animatedLevel by animateFloatAsState(
         targetValue = when (status) {
             VoiceMicSessionStatus.LISTENING -> level.coerceIn(0.08f, 1f)
             VoiceMicSessionStatus.PAUSED_BY_USER -> 0.25f
             VoiceMicSessionStatus.IDLE -> 0.1f
         },
-        animationSpec = spring(stiffness = 380f, dampingRatio = 0.7f),
+        animationSpec = if (tokens.motionDurationMs(100) == 0) snap() else spring(stiffness = 380f, dampingRatio = 0.7f),
         label = "audio_level_meter"
     )
     val barColor = when (status) {
@@ -2906,19 +2913,20 @@ private fun VoicePromptFormulaAndOptionsBlock(
     showOptions: Boolean = true
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val displayFormulas = showFormulas && prompt.formulaExpressions.isNotEmpty()
     val displayOptions = showOptions && prompt.optionExpressions.isNotEmpty()
     if (!displayFormulas && !displayOptions) return
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
     ) {
         if (displayFormulas) {
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(tokens.controlRadius),
                 color = colors.amberLight.copy(alpha = if (colors.isDark) 0.22f else 0.55f),
-                border = BorderStroke(0.9.dp, colors.amber.copy(alpha = 0.45f)),
+                border = BorderStroke(tokens.cardBorderWidth, colors.amber.copy(alpha = 0.45f)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("voice_formula_box")
@@ -2950,9 +2958,9 @@ private fun VoicePromptFormulaAndOptionsBlock(
 
         if (displayOptions) {
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(tokens.controlRadius),
                 color = colors.surfaceVariant,
-                border = BorderStroke(0.8.dp, colors.border),
+                border = tokens.cardBorderStroke(colors),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("voice_options_box")

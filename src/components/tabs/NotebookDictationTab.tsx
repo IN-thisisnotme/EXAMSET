@@ -14,6 +14,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { useTheme } from '../../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../../theme/colors';
 import {
   DEFAULT_KNOWLEDGE_RULE,
   DictationConfig,
@@ -45,7 +46,7 @@ export const NotebookDictationTab: React.FC<NotebookDictationTabProps> = ({
   dictationConfig,
   onSaveConfig,
 }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const speechAvailable = useMemo(() => isSpeechSupported(), []);
 
   const [sourceMode, setSourceMode] = useState<'NOTE' | 'CUSTOM'>(
@@ -347,26 +348,32 @@ export const NotebookDictationTab: React.FC<NotebookDictationTabProps> = ({
     <div className="space-y-5">
       {/* Header Banner */}
       <div
-        className="p-4 sm:p-5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-        style={{ background: colors.heroGradient, borderColor: colors.border, boxShadow: colors.cardShadow }}
+        className="p-4 sm:p-5 border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        style={{
+          background: colors.heroGradient,
+          borderColor: colors.border,
+          boxShadow: colors.cardShadow,
+          borderRadius: `${tokens.cardRadiusPx}px`,
+        }}
       >
         <div className="min-w-0">
-          <h3 className="text-base font-black flex items-center gap-2 tracking-tight" style={{ color: colors.inkBold }}>
-            <Mic className="w-5 h-5 flex-shrink-0" style={{ color: colors.teal }} />
+          <h3 className="text-base font-black flex items-center gap-2 tracking-tight" style={{ color: colors.navyBannerText }}>
+            <Mic className="w-5 h-5 flex-shrink-0" style={{ color: colors.navyBannerText }} />
             <span className="es-scroll-x">Notebook Dictation Lab (Cadence &amp; WPM Trainer)</span>
           </h3>
-          <p className="text-xs mt-1 es-scroll-x" style={{ color: colors.muted }}>
+          <p className="text-xs mt-1 es-scroll-x opacity-90" style={{ color: colors.navyBannerText }}>
             Dictates structured study notes phrase-by-phrase with adjustable writing WPM, punctuation cues, progressive acceleration, and Blind vs Proofread mode.
           </p>
         </div>
 
         <div className="es-scroll-row gap-2 text-xs">
           <span
-            className="px-2.5 py-1 rounded-full font-bold border whitespace-nowrap"
+            className="min-h-[44px] inline-flex items-center px-3 py-1 font-bold border whitespace-nowrap"
             style={{
               backgroundColor: speechAvailable ? colors.greenLight : colors.amberLight,
               color: speechAvailable ? colors.greenDark : colors.amber,
               borderColor: speechAvailable ? colors.green : colors.amber,
+              borderRadius: `${tokens.pillRadiusPx}px`,
             }}
           >
             {speechAvailable ? 'Web Speech Audio Ready' : 'Visual Cadence Timer Mode'}
@@ -375,12 +382,14 @@ export const NotebookDictationTab: React.FC<NotebookDictationTabProps> = ({
           <button
             type="button"
             onClick={() => setProofreadVisible((v) => !v)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border font-bold whitespace-nowrap"
-            style={
-              proofreadVisible
+            className="min-h-[44px] flex items-center gap-1.5 px-3 py-1.5 border font-bold whitespace-nowrap focus-visible:outline-none focus-visible:ring-2"
+            style={{
+              borderRadius: `${tokens.controlRadiusPx}px`,
+              transitionDuration: `${tokens.motionMs(160)}ms`,
+              ...(proofreadVisible
                 ? { backgroundColor: colors.tealLight, color: colors.tealDark, borderColor: colors.teal }
-                : { backgroundColor: colors.surface, color: colors.inkBold, borderColor: colors.border }
-            }
+                : { backgroundColor: colors.surface, color: colors.inkBold, borderColor: colors.border }),
+            }}
           >
             {proofreadVisible ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
             {proofreadVisible ? 'Proofread Visible' : 'Blind Writing Mode'}
@@ -389,12 +398,12 @@ export const NotebookDictationTab: React.FC<NotebookDictationTabProps> = ({
       </div>
 
       {/* Main Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-12" style={{ gap: `${tokens.spacingMdPx}px` }}>
         {/* Left: Source & Cadence Settings */}
-        <div className="lg:col-span-5 space-y-4 text-xs">
+        <div className="lg:col-span-5 text-xs" style={{ display: 'flex', flexDirection: 'column', gap: `${tokens.spacingMdPx}px` }}>
           <div
-            className="p-4 rounded-xl border space-y-3"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+            className="space-y-3"
+            style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
           >
             <div className="flex items-center justify-between gap-2">
               <span className="font-bold uppercase tracking-wider flex items-center gap-1.5 whitespace-nowrap" style={{ color: colors.muted }}>
@@ -519,8 +528,8 @@ export const NotebookDictationTab: React.FC<NotebookDictationTabProps> = ({
 
           {/* Cadence & Elevation Controls */}
           <div
-            className="p-4 rounded-xl border space-y-3"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+            className="space-y-3"
+            style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
           >
             <h4 className="font-bold uppercase tracking-wider flex items-center gap-1.5" style={{ color: colors.muted }}>
               <Sliders className="w-3.5 h-3.5" />
@@ -580,12 +589,14 @@ export const NotebookDictationTab: React.FC<NotebookDictationTabProps> = ({
                     key={pm.id}
                     type="button"
                     onClick={() => handleUpdateConfig({ punctuationMode: pm.id })}
-                    className="px-3 py-1.5 rounded-lg border font-bold text-xs whitespace-nowrap"
-                    style={
-                      dictationConfig.punctuationMode === pm.id
+                    className="min-h-[44px] px-3 py-1.5 border font-bold text-xs whitespace-nowrap focus-visible:outline-none focus-visible:ring-2"
+                    style={{
+                      borderRadius: `${tokens.pillRadiusPx}px`,
+                      transitionDuration: `${tokens.motionMs(160)}ms`,
+                      ...(dictationConfig.punctuationMode === pm.id
                         ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText, borderColor: colors.primaryButtonBg }
-                        : { backgroundColor: colors.surfaceVariant, color: colors.ink, borderColor: colors.border }
-                    }
+                        : { backgroundColor: colors.surfaceVariant, color: colors.ink, borderColor: colors.border }),
+                    }}
                   >
                     {pm.label}
                   </button>
@@ -683,8 +694,8 @@ export const NotebookDictationTab: React.FC<NotebookDictationTabProps> = ({
         <div className="lg:col-span-7 space-y-4">
           {!activePassage ? (
             <div
-              className="p-10 rounded-xl border text-center space-y-2"
-              style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+              className="p-10 text-center space-y-2"
+              style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
             >
               <Volume2 className="w-8 h-8 mx-auto" style={{ color: colors.muted }} />
               <p className="text-sm font-bold" style={{ color: colors.inkBold }}>
@@ -696,8 +707,8 @@ export const NotebookDictationTab: React.FC<NotebookDictationTabProps> = ({
             </div>
           ) : (
             <div
-              className="rounded-2xl border p-5 space-y-5 shadow-sm"
-              style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+              className="space-y-5"
+              style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
             >
               {/* Passage Switcher Header */}
               <div className="flex items-center justify-between gap-2 pb-3 border-b" style={{ borderColor: colors.borderLight }}>
@@ -926,8 +937,14 @@ export const NotebookDictationTab: React.FC<NotebookDictationTabProps> = ({
                   </div>
 
                   <div
-                    className="p-3.5 rounded-xl border text-sm leading-relaxed"
-                    style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.borderLight, color: colors.inkBold }}
+                    className="p-3.5 border text-sm"
+                    style={{
+                      backgroundColor: colors.surfaceVariant,
+                      borderColor: colors.borderLight,
+                      color: colors.inkBold,
+                      borderRadius: `${tokens.controlRadiusPx}px`,
+                      lineHeight: tokens.distractionFreeReading ? 1.75 : 1.55,
+                    }}
                   >
                     {activePassage.originalProofreadText || activePassage.rawDictationText}
                   </div>

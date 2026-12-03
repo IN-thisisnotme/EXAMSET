@@ -7,6 +7,7 @@ import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -78,6 +79,7 @@ fun BulkAuditPromptDialog(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
 
     var selectedPhase by remember { mutableStateOf(AuditPhase.PHASE_1_KEYS) }
     var auditScope by remember { mutableStateOf("UNVERIFIED") } // "UNVERIFIED" | "ALL" | "PENDING"
@@ -182,7 +184,7 @@ fun BulkAuditPromptDialog(
         }
 
         Card(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(tokens.dialogRadius),
             colors = CardDefaults.cardColors(containerColor = colors.surface),
             border = BorderStroke(1.dp, colors.border),
             modifier = Modifier
@@ -193,7 +195,7 @@ fun BulkAuditPromptDialog(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(16.dp)
+                    .padding(tokens.spacingMd)
             ) {
                 // Top Header Row
                 Row(
@@ -263,7 +265,7 @@ fun BulkAuditPromptDialog(
                         IconButton(
                             onClick = onDismiss,
                             modifier = Modifier
-                                .size(36.dp)
+                                .size(tokens.minTouchTarget)
                                 .testTag("bulk_audit_close_button")
                         ) {
                             Icon(
@@ -321,11 +323,12 @@ fun BulkAuditPromptDialog(
 
                 // Phase Instructions & Scope Bar
                 Card(
-                    shape = RoundedCornerShape(10.dp),
-                    colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant),
-                    border = BorderStroke(0.8.dp, colors.border)
+                    shape = RoundedCornerShape(tokens.cardRadius),
+                    colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                    border = tokens.cardBorderStroke(colors),
+                    elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
                 ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
+                    Column(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 imageVector = Icons.Default.AutoAwesome,
@@ -347,10 +350,13 @@ fun BulkAuditPromptDialog(
                         }
 
                         if (selectedPhase == AuditPhase.PHASE_1_KEYS || selectedPhase == AuditPhase.PHASE_3_EXPLANATIONS) {
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(tokens.spacingSm))
                             Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs)
                             ) {
                                 Text(
                                     text = "Audit Scope:",
@@ -477,7 +483,7 @@ fun BulkAuditPromptDialog(
                 ) {
                     OutlinedButton(
                         onClick = { copyPrompt() },
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         border = BorderStroke(1.dp, if (copiedToClipboard) colors.teal else colors.border),
                         colors = ButtonDefaults.outlinedButtonColors(
                             containerColor = if (copiedToClipboard) colors.tealLight.copy(alpha = 0.3f) else colors.surface,
@@ -486,7 +492,7 @@ fun BulkAuditPromptDialog(
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = tokens.minTouchTarget)
                             .testTag("bulk_audit_copy_button")
                     ) {
                         Icon(
@@ -510,7 +516,7 @@ fun BulkAuditPromptDialog(
                             onDismiss()
                             onOpenResolutionHub(null)
                         },
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colors.primaryButtonBg,
                             contentColor = colors.primaryButtonText
@@ -518,7 +524,7 @@ fun BulkAuditPromptDialog(
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                         modifier = Modifier
                             .weight(1.15f)
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = tokens.minTouchTarget)
                             .testTag("bulk_audit_open_hub_button")
                     ) {
                         Icon(
@@ -551,12 +557,13 @@ private fun AuditPhaseTab(
     colors: com.example.ui.theme.ExamColorPalette,
     modifier: Modifier = Modifier
 ) {
+    val tokens = ExamTheme.tokens
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(tokens.controlRadius),
         color = if (isSelected) colors.primaryButtonBg else colors.surfaceVariant,
         border = BorderStroke(0.8.dp, if (isSelected) colors.primaryButtonBg else colors.border),
-        modifier = modifier.heightIn(min = 48.dp)
+        modifier = modifier.heightIn(min = tokens.minTouchTarget)
     ) {
         Column(
             modifier = Modifier
@@ -596,20 +603,22 @@ private fun ScopeChip(
     onClick: () -> Unit,
     colors: com.example.ui.theme.ExamColorPalette
 ) {
+    val tokens = ExamTheme.tokens
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(tokens.pillRadius),
         color = if (isSelected) colors.teal else colors.surface,
         border = BorderStroke(0.8.dp, if (isSelected) colors.teal else colors.border),
-        modifier = Modifier.heightIn(min = 34.dp)
+        modifier = Modifier.heightIn(min = 36.dp)
     ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
             Text(
                 text = label,
                 fontSize = 10.5.sp,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                 color = if (isSelected) Color.White else colors.inkMuted,
-                maxLines = 1
+                maxLines = 1,
+                softWrap = false
             )
         }
     }

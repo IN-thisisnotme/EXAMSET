@@ -7,6 +7,7 @@ import {
   X,
 } from 'lucide-react';
 import { useTheme } from '../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../theme/colors';
 import {
   VocabularyAuditFinding,
   VocabularyAuditStatus,
@@ -29,7 +30,7 @@ export const VocabularyAuditModal: React.FC<VocabularyAuditModalProps> = ({
   onUpdateDeck,
   onClose,
 }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const [statusFilter, setStatusFilter] = useState<VocabularyAuditStatus | 'ALL' | 'ISSUES_ONLY'>('ISSUES_ONLY');
 
   const findings = useMemo<VocabularyAuditFinding[]>(() => {
@@ -65,15 +66,19 @@ export const VocabularyAuditModal: React.FC<VocabularyAuditModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 overflow-y-auto">
       <div
-        className="w-full max-w-3xl rounded-2xl border shadow-2xl overflow-hidden flex flex-col max-h-[88vh]"
-        style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+        className="w-full max-w-3xl border shadow-2xl overflow-hidden flex flex-col max-h-[88vh]"
+        style={{
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
+          borderRadius: `${tokens.dialogRadiusPx}px`,
+        }}
       >
         <div
           className="px-5 py-4 border-b flex items-center justify-between"
           style={{ backgroundColor: colors.navyBanner, borderColor: colors.border }}
         >
           <div className="flex items-center gap-2.5">
-            <ShieldCheck className="w-5 h-5 text-emerald-300" />
+            <ShieldCheck className="w-5 h-5" style={{ color: colors.badgeSuccessText }} />
             <div>
               <h3 className="text-base font-black" style={{ color: colors.navyBannerText }}>
                 Offline Lexicon Audit — {deck.title}
@@ -86,7 +91,9 @@ export const VocabularyAuditModal: React.FC<VocabularyAuditModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white"
+            aria-label="Close audit modal"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center bg-white/10 hover:bg-white/20 text-white"
+            style={{ borderRadius: `${tokens.controlRadiusPx}px` }}
           >
             <X className="w-5 h-5" />
           </button>
@@ -105,12 +112,13 @@ export const VocabularyAuditModal: React.FC<VocabularyAuditModalProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setStatusFilter(tab.id)}
-                className="px-3 py-1.5 rounded-lg border font-bold"
-                style={
-                  statusFilter === tab.id
+                className="px-3 py-1.5 min-h-[44px] border font-bold focus-visible:outline-none focus-visible:ring-2"
+                style={{
+                  borderRadius: `${tokens.pillRadiusPx}px`,
+                  ...(statusFilter === tab.id
                     ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText, borderColor: colors.primaryButtonBg }
-                    : { backgroundColor: colors.surfaceVariant, color: colors.ink, borderColor: colors.border }
-                }
+                    : { backgroundColor: colors.surfaceVariant, color: colors.ink, borderColor: colors.border }),
+                }}
               >
                 {tab.label}
               </button>
@@ -119,8 +127,12 @@ export const VocabularyAuditModal: React.FC<VocabularyAuditModalProps> = ({
 
           {filtered.length === 0 ? (
             <div
-              className="p-8 rounded-xl border text-center space-y-2"
-              style={{ backgroundColor: colors.greenLight, borderColor: colors.green }}
+              className="p-8 border text-center space-y-2"
+              style={{
+                backgroundColor: colors.greenLight,
+                borderColor: colors.green,
+                borderRadius: `${tokens.cardRadiusPx}px`,
+              }}
             >
               <CheckCircle2 className="w-8 h-8 mx-auto" style={{ color: colors.greenDark }} />
               <p className="font-bold" style={{ color: colors.greenDark }}>
@@ -128,15 +140,18 @@ export const VocabularyAuditModal: React.FC<VocabularyAuditModalProps> = ({
               </p>
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: `${tokens.spacingSmPx}px` }}>
               {filtered.map((f) => {
                 const isOk = f.status === 'VERIFIED';
                 const canAutoFix = Boolean(f.suggestedPartOfSpeech || f.suggestedExamples);
                 return (
                   <div
                     key={f.entryId}
-                    className="p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                    style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+                    className="border flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                    style={{
+                      ...resolveCardSurfaceCss(colors, tokens, { includePadding: true }),
+                      backgroundColor: colors.surfaceVariant,
+                    }}
                   >
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
@@ -149,25 +164,35 @@ export const VocabularyAuditModal: React.FC<VocabularyAuditModalProps> = ({
                           {f.currentEntry.word}
                         </span>
                         <span
-                          className="px-2 py-0.5 rounded text-[0.625rem] font-bold border"
+                          className="px-2 py-0.5 text-[0.625rem] font-bold border"
                           style={{
-                            backgroundColor: isOk ? colors.greenLight : colors.amberLight,
-                            color: isOk ? colors.greenDark : colors.amber,
+                            backgroundColor: isOk ? colors.badgeSuccessBg : colors.badgeWarningBg,
+                            color: isOk ? colors.badgeSuccessText : colors.badgeWarningText,
                             borderColor: isOk ? colors.green : colors.amber,
+                            borderRadius: `${tokens.pillRadiusPx}px`,
                           }}
                         >
                           {f.status.replace('_', ' ')}
                         </span>
                       </div>
-                      <p style={{ color: colors.ink }}>{f.issueSummary}</p>
+                      <p
+                        className={tokens.distractionFreeReading ? 'leading-[1.7]' : 'leading-relaxed'}
+                        style={{ color: colors.ink }}
+                      >
+                        {f.issueSummary}
+                      </p>
                     </div>
 
                     {canAutoFix && (
                       <button
                         type="button"
                         onClick={() => handleApplyFix(f)}
-                        className="flex items-center gap-1 px-3 py-1.5 rounded-lg font-bold self-start sm:self-center flex-shrink-0"
-                        style={{ backgroundColor: colors.teal, color: colors.onAccentText }}
+                        className="flex items-center gap-1 px-3 py-1.5 min-h-[44px] font-bold self-start sm:self-center flex-shrink-0 focus-visible:outline-none focus-visible:ring-2"
+                        style={{
+                          backgroundColor: colors.teal,
+                          color: colors.onAccentText,
+                          borderRadius: `${tokens.controlRadiusPx}px`,
+                        }}
                       >
                         <Wrench className="w-3.5 h-3.5" />
                         Apply Suggested Fix
@@ -187,8 +212,13 @@ export const VocabularyAuditModal: React.FC<VocabularyAuditModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-lg border text-xs font-bold"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
+            className="px-4 py-2 min-h-[44px] border text-xs font-bold focus-visible:outline-none focus-visible:ring-2"
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              color: colors.inkBold,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             Done
           </button>

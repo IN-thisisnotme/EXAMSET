@@ -57,6 +57,7 @@ fun StructuredQuestionContent(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val arParts = QuestionFormatter.parseAssertionReason(question.question)
     val isMsq = AnswerKeyMatcher.isMultiSelect(question)
 
@@ -69,7 +70,7 @@ fun StructuredQuestionContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (showNumber) {
@@ -86,7 +87,7 @@ fun StructuredQuestionContent(
 
                 if (isMsq) {
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(tokens.pillRadius),
                         color = colors.amberLight,
                         border = BorderStroke(0.9.dp, colors.amber.copy(alpha = 0.7f)),
                         modifier = Modifier.testTag("structured_msq_badge_${question.num}")
@@ -178,31 +179,33 @@ fun StructuredQuestionContent(
 @Composable
 private fun AssertionReasonView(parts: QuestionFormatter.AssertionReasonParts) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
+    val bodyLineHeight = if (tokens.distractionFreeReading) 26.sp else 24.sp
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)) {
         if (!parts.leadIn.isNullOrBlank()) {
             LatexText(
                 text = parts.leadIn,
                 color = colors.inkBold,
                 fontSize = 16.sp,
                 isBold = false,
-                lineHeight = 24.sp
+                lineHeight = bodyLineHeight
             )
         }
 
         // Assertion Box
         Surface(
-            shape = RoundedCornerShape(8.dp),
+            shape = RoundedCornerShape(tokens.controlRadius),
             color = colors.surfaceVariant.copy(alpha = 0.4f),
-            border = BorderStroke(0.8.dp, colors.border),
+            border = tokens.cardBorderStroke(colors) ?: BorderStroke(0.8.dp, colors.border),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
                 verticalAlignment = Alignment.Top
             ) {
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
+                    shape = RoundedCornerShape(tokens.pillRadius),
                     color = colors.teal.copy(alpha = 0.15f),
                     border = BorderStroke(0.8.dp, colors.teal)
                 ) {
@@ -220,7 +223,7 @@ private fun AssertionReasonView(parts: QuestionFormatter.AssertionReasonParts) {
                     color = colors.inkBold,
                     fontSize = 16.sp,
                     isBold = false,
-                    lineHeight = 24.sp,
+                    lineHeight = bodyLineHeight,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -228,9 +231,9 @@ private fun AssertionReasonView(parts: QuestionFormatter.AssertionReasonParts) {
 
         // Reason Box
         Surface(
-            shape = RoundedCornerShape(8.dp),
+            shape = RoundedCornerShape(tokens.controlRadius),
             color = colors.surfaceVariant.copy(alpha = 0.4f),
-            border = BorderStroke(0.8.dp, colors.border),
+            border = tokens.cardBorderStroke(colors) ?: BorderStroke(0.8.dp, colors.border),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -278,6 +281,7 @@ private fun AssertionReasonView(parts: QuestionFormatter.AssertionReasonParts) {
 @Composable
 private fun StandardQuestionBody(questionText: String) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
 
     // 1. Check for Dual List Match (List-I & List-II)
     val dualMatch = DualMatchParserHelper.parse(questionText)
@@ -346,7 +350,7 @@ private fun StandardQuestionBody(questionText: String) {
         color = colors.inkBold,
         fontSize = 16.5.sp,
         isBold = false,
-        lineHeight = 25.sp
+        lineHeight = if (tokens.distractionFreeReading) 27.sp else 25.sp
     )
 }
 
@@ -356,11 +360,13 @@ private fun StackedOptionsList(
     showAnswerIndicator: Boolean
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
+    val optionLineHeight = if (tokens.distractionFreeReading) 26.sp else 24.sp
 
     val allOptions = question.options.asList
     if (allOptions.all { it.second.isBlank() }) return
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)) {
         allOptions.forEach { (letter, text) ->
             val isBlank = text.isBlank()
             if (isBlank) {
@@ -416,7 +422,7 @@ private fun StackedOptionsList(
                     question.correctAnswer.equals(letter, ignoreCase = true)
                 )
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     color = if (isCorrect) colors.greenLight else colors.surfaceVariant.copy(alpha = 0.35f),
                     border = BorderStroke(if (isCorrect) 1.dp else 0.8.dp, if (isCorrect) colors.green else colors.border),
                     modifier = Modifier.fillMaxWidth()
@@ -424,12 +430,12 @@ private fun StackedOptionsList(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
                         verticalAlignment = Alignment.Top
                     ) {
                         // Uniform Option Badge (font-scale safe)
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
+                            shape = RoundedCornerShape(tokens.pillRadius),
                             color = if (isCorrect) colors.greenLight else colors.tealLight,
                             border = BorderStroke(0.8.dp, if (isCorrect) colors.green else colors.teal),
                             modifier = Modifier.widthIn(min = 34.dp).heightIn(min = 28.dp)
@@ -451,7 +457,7 @@ private fun StackedOptionsList(
                             color = if (isCorrect) colors.green else colors.ink,
                             fontSize = 16.sp,
                             isBold = isCorrect,
-                            lineHeight = 24.sp,
+                            lineHeight = optionLineHeight,
                             modifier = Modifier.weight(1f)
                         )
                     }

@@ -21,6 +21,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { useTheme } from '../../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../../theme/colors';
 import type {
   ActiveExamSession,
   ExamCountdownTarget,
@@ -100,7 +101,7 @@ export const StudyPlannerTab: React.FC<StudyPlannerTabProps> = ({
   onJumpToTodoLink,
   onNotify,
 }) => {
-  const { colors, scalePx } = useTheme();
+  const { colors, tokens, scalePx } = useTheme();
 
   // Compute active preset durations
   const activeFocusMinutes =
@@ -446,21 +447,22 @@ export const StudyPlannerTab: React.FC<StudyPlannerTabProps> = ({
     <div className="space-y-6">
       {/* Header Banner */}
       <div
-        className="rounded-2xl p-4 sm:p-5 border flex flex-col md:flex-row md:items-center justify-between gap-4"
+        className="p-4 sm:p-5 border flex flex-col md:flex-row md:items-center justify-between gap-4"
         style={{
           background: colors.heroGradient,
           borderColor: colors.border,
           boxShadow: colors.cardShadow,
+          borderRadius: `${tokens.cardRadiusPx}px`,
         }}
       >
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <Clock className="w-5 h-5 flex-shrink-0" style={{ color: colors.teal }} />
-            <h2 className="font-black es-clamp-2" style={{ fontSize: scalePx(20), color: colors.inkBold }}>
+            <Clock className="w-5 h-5 flex-shrink-0" style={{ color: colors.navyBannerText }} />
+            <h2 className="font-black es-clamp-2" style={{ fontSize: scalePx(20), color: colors.navyBannerText }}>
               Smart Study Planner &amp; Focus Clock
             </h2>
           </div>
-          <p className="text-xs mt-1 es-scroll-x" style={{ color: colors.muted }}>
+          <p className="text-xs mt-1 es-scroll-x opacity-90" style={{ color: colors.navyBannerText }}>
             Timestamp-locked Pomodoro timer paired with SM-2 / Vocab / Exam queues &amp; priority tasks
           </p>
         </div>
@@ -468,8 +470,8 @@ export const StudyPlannerTab: React.FC<StudyPlannerTabProps> = ({
         {/* Analytics Strip */}
         <div className="grid grid-cols-3 gap-2 sm:gap-3 flex-shrink-0">
           <div
-            className="px-3 py-2 rounded-xl border text-center"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+            className="px-3 py-2 border text-center"
+            style={{ backgroundColor: colors.surface, borderColor: colors.border, borderRadius: `${tokens.controlRadiusPx}px` }}
           >
             <div className="text-xs font-black tabular-nums" style={{ color: colors.teal }}>
               {todayMinutes}m
@@ -479,8 +481,8 @@ export const StudyPlannerTab: React.FC<StudyPlannerTabProps> = ({
             </div>
           </div>
           <div
-            className="px-3 py-2 rounded-xl border text-center"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+            className="px-3 py-2 border text-center"
+            style={{ backgroundColor: colors.surface, borderColor: colors.border, borderRadius: `${tokens.controlRadiusPx}px` }}
           >
             <div className="flex items-center justify-center gap-1 text-xs font-black tabular-nums" style={{ color: colors.amber }}>
               <Flame className="w-3.5 h-3.5" />
@@ -491,8 +493,8 @@ export const StudyPlannerTab: React.FC<StudyPlannerTabProps> = ({
             </div>
           </div>
           <div
-            className="px-3 py-2 rounded-xl border text-center"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+            className="px-3 py-2 border text-center"
+            style={{ backgroundColor: colors.surface, borderColor: colors.border, borderRadius: `${tokens.controlRadiusPx}px` }}
           >
             <div className="text-xs font-black tabular-nums" style={{ color: colors.inkBold }}>
               {analyticsSummary.sevenDayMinutes}m
@@ -505,16 +507,21 @@ export const StudyPlannerTab: React.FC<StudyPlannerTabProps> = ({
       </div>
 
       {/* Main Split Grid: Left = Pomodoro Focus Clock + Countdowns | Right = Due Queue + Custom Todos */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12" style={{ gap: `${tokens.spacingMdPx}px` }}>
         {/* LEFT COLUMN (5 cols) */}
-        <div className="lg:col-span-5 space-y-5">
+        <div className="lg:col-span-5" style={{ display: 'flex', flexDirection: 'column', gap: `${tokens.spacingMdPx}px` }}>
           {/* Pomodoro Focus Clock Card */}
           <div
-            className="rounded-2xl border p-5 space-y-4"
+            className="space-y-4"
             style={{
-              backgroundColor: pomodoroConfig.quietModeEnabled ? colors.navyBanner : colors.surface,
-              borderColor: phase === 'FOCUS' ? colors.teal : colors.border,
-              color: pomodoroConfig.quietModeEnabled ? colors.navyBannerText : colors.ink,
+              ...resolveCardSurfaceCss(colors, tokens, {
+                selected: phase === 'FOCUS',
+                highlightColor: colors.teal,
+                includePadding: true,
+              }),
+              ...(pomodoroConfig.quietModeEnabled
+                ? { backgroundColor: colors.navyBanner, color: colors.navyBannerText }
+                : { color: colors.ink }),
             }}
           >
             <div className="flex items-center justify-between">
@@ -805,8 +812,8 @@ export const StudyPlannerTab: React.FC<StudyPlannerTabProps> = ({
 
           {/* Exam Target Countdowns Card */}
           <div
-            className="rounded-2xl border p-4 space-y-3"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+            className="space-y-3"
+            style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -818,11 +825,12 @@ export const StudyPlannerTab: React.FC<StudyPlannerTabProps> = ({
               <button
                 type="button"
                 onClick={onOpenCountdownsModal}
-                className="text-xs font-bold px-2.5 py-1.5 min-h-[36px] rounded-lg border"
+                className="text-xs font-bold px-3 py-1.5 min-h-[44px] border focus-visible:outline-none focus-visible:ring-2"
                 style={{
                   backgroundColor: colors.tealLight,
                   borderColor: colors.border,
                   color: colors.tealDark,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
                 }}
               >
                 Manage
@@ -940,11 +948,11 @@ export const StudyPlannerTab: React.FC<StudyPlannerTabProps> = ({
         </div>
 
         {/* RIGHT COLUMN (7 cols): Auto-Detected Due Queue + Study To-Do Manager */}
-        <div className="lg:col-span-7 space-y-5">
+        <div className="lg:col-span-7" style={{ display: 'flex', flexDirection: 'column', gap: `${tokens.spacingMdPx}px` }}>
           {/* Auto-Detected Due Revision Queue */}
           <div
-            className="rounded-2xl border p-4 space-y-3"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+            className="space-y-3"
+            style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -954,8 +962,8 @@ export const StudyPlannerTab: React.FC<StudyPlannerTabProps> = ({
                 </h3>
               </div>
               <span
-                className="text-[0.6875rem] font-bold px-2 py-0.5 rounded-full"
-                style={{ backgroundColor: colors.tealLight, color: colors.tealDark }}
+                className="text-[0.6875rem] font-bold px-2 py-0.5"
+                style={{ backgroundColor: colors.tealLight, color: colors.tealDark, borderRadius: `${tokens.pillRadiusPx}px` }}
               >
                 {dueSuggestions.length} item(s)
               </span>
@@ -963,8 +971,12 @@ export const StudyPlannerTab: React.FC<StudyPlannerTabProps> = ({
 
             {dueSuggestions.length === 0 ? (
               <div
-                className="p-4 rounded-xl text-xs text-center"
-                style={{ backgroundColor: colors.surfaceVariant, color: colors.muted }}
+                className="p-4 text-xs text-center"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  color: colors.muted,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 All SM-2 flashcards, vocabulary decks, headword inbox items, and paused tests are caught up.
               </div>
@@ -975,16 +987,22 @@ export const StudyPlannerTab: React.FC<StudyPlannerTabProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() => onJumpToSuggestion(item)}
-                    className="p-3 rounded-xl border text-left hover:opacity-95 transition flex flex-col justify-between gap-2"
+                    className="min-h-[44px] p-3 border text-left hover:opacity-95 transition flex flex-col justify-between gap-2 focus-visible:outline-none focus-visible:ring-2"
                     style={{
                       backgroundColor: colors.surfaceVariant,
                       borderColor: colors.border,
+                      borderRadius: `${tokens.controlRadiusPx}px`,
+                      transitionDuration: `${tokens.motionMs(160)}ms`,
                     }}
                   >
                     <div className="flex items-center justify-between gap-2 w-full">
                       <span
-                        className="text-[0.625rem] font-black px-2 py-0.5 rounded-full uppercase"
-                        style={{ backgroundColor: colors.tealLight, color: colors.tealDark }}
+                        className="text-[0.625rem] font-black px-2 py-0.5 uppercase"
+                        style={{
+                          backgroundColor: colors.tealLight,
+                          color: colors.tealDark,
+                          borderRadius: `${tokens.pillRadiusPx}px`,
+                        }}
                       >
                         {item.category.replace('_', ' ')}
                       </span>
@@ -1008,8 +1026,8 @@ export const StudyPlannerTab: React.FC<StudyPlannerTabProps> = ({
 
           {/* Custom Study To-Do List */}
           <div
-            className="rounded-2xl border p-4 sm:p-5 space-y-4"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+            className="space-y-4"
+            style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
           >
             <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
               <h3 className="text-sm font-black flex-shrink-0" style={{ color: colors.inkBold }}>
@@ -1030,12 +1048,14 @@ export const StudyPlannerTab: React.FC<StudyPlannerTabProps> = ({
                       key={f.id}
                       type="button"
                       onClick={() => setTodoFilter(f.id)}
-                      className="px-2.5 py-1 rounded-lg text-xs font-bold border"
-                      style={
-                        sel
+                      className="min-h-[44px] px-3 py-1 text-xs font-bold border focus-visible:outline-none focus-visible:ring-2"
+                      style={{
+                        borderRadius: `${tokens.pillRadiusPx}px`,
+                        transitionDuration: `${tokens.motionMs(160)}ms`,
+                        ...(sel
                           ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText, borderColor: colors.primaryButtonBg }
-                          : { backgroundColor: colors.surfaceVariant, color: colors.ink, borderColor: colors.border }
-                      }
+                          : { backgroundColor: colors.surfaceVariant, color: colors.ink, borderColor: colors.border }),
+                      }}
                     >
                       {f.label}
                     </button>
@@ -1171,10 +1191,11 @@ export const StudyPlannerTab: React.FC<StudyPlannerTabProps> = ({
                   return (
                     <div
                       key={todo.id}
-                      className="p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      className="p-3 border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                       style={{
                         backgroundColor: isLinkedToTimer ? colors.tealLight : colors.surfaceVariant,
                         borderColor: isLinkedToTimer ? colors.teal : colors.border,
+                        borderRadius: `${tokens.controlRadiusPx}px`,
                       }}
                     >
                       <div className="flex items-start gap-2.5 min-w-0">

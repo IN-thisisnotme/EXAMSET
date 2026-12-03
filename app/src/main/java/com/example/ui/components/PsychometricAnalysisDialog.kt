@@ -128,6 +128,7 @@ fun PsychometricAnalysisDialog(
 ) {
     val context = LocalContext.current
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val savedPapers by viewModel.savedPapers.collectAsStateWithLifecycle()
     val allAttempts by viewModel.allAttempts.collectAsStateWithLifecycle()
     val lastOpenedPaper by viewModel.lastOpenedPaper.collectAsStateWithLifecycle()
@@ -657,13 +658,13 @@ fun PsychometricAnalysisDialog(
                                             )
                                             OutlinedButton(
                                                 onClick = onShareCsv,
-                                                shape = RoundedCornerShape(10.dp),
+                                                shape = RoundedCornerShape(tokens.controlRadius),
                                                 border = BorderStroke(1.dp, colors.border),
                                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.inkBold),
                                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                                                 modifier = Modifier
                                                     .weight(1f)
-                                                    .heightIn(min = 44.dp)
+                                                    .heightIn(min = tokens.minTouchTarget)
                                             ) {
                                                 Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(14.dp))
                                                 Spacer(modifier = Modifier.width(4.dp))
@@ -865,10 +866,11 @@ fun PsychometricAnalysisDialog(
             }
         }
 
+        val cardRevealMs = tokens.motionDurationMs(200)
         AnimatedVisibility(
             visible = selectedCandidateForReportCard != null && effectivePaper != null,
-            enter = fadeIn(),
-            exit = fadeOut()
+            enter = fadeIn(animationSpec = androidx.compose.animation.core.tween(cardRevealMs)),
+            exit = fadeOut(animationSpec = androidx.compose.animation.core.tween(cardRevealMs))
         ) {
             val candidate = selectedCandidateForReportCard
             val paperRef = effectivePaper
@@ -1005,8 +1007,9 @@ private fun SegmentedTabSwitcher(
     onSelectTab: (String) -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(tokens.cardRadius),
         color = colors.surfaceVariant,
         border = BorderStroke(0.8.dp, colors.border),
         modifier = Modifier.fillMaxWidth()
@@ -1044,12 +1047,13 @@ private fun TabPillButton(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(9.dp),
+        shape = RoundedCornerShape(tokens.controlRadius),
         color = if (isSelected) Color(0xFF0284C7) else Color.Transparent,
-        shadowElevation = if (isSelected) 2.dp else 0.dp,
-        modifier = modifier.heightIn(min = 42.dp)
+        shadowElevation = if (isSelected && !colors.isDark) 2.dp else 0.dp,
+        modifier = modifier.heightIn(min = tokens.minTouchTarget)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
@@ -1340,6 +1344,7 @@ private fun ItemFilterChipsRow(
     onSelectFilter: (String) -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val filters = listOf(
         "ALL" to "All (${report.items.size})",
         "FLAGGED" to "Flagged (${report.flaggedItemCount})",
@@ -1348,29 +1353,34 @@ private fun ItemFilterChipsRow(
         "DISCRIMINATING" to "Strong r≥0.30"
     )
     LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs),
         modifier = Modifier.fillMaxWidth()
     ) {
         items(filters, key = { it.first }) { (key, label) ->
             val selected = itemFilter == key
             Surface(
                 onClick = { onSelectFilter(key) },
-                shape = RoundedCornerShape(9.dp),
+                shape = RoundedCornerShape(tokens.pillRadius),
                 color = if (selected) Color(0xFF0284C7) else colors.surface,
                 border = BorderStroke(
                     width = if (selected) 0.dp else 0.8.dp,
                     color = if (selected) Color.Transparent else colors.border
-                )
+                ),
+                modifier = Modifier.heightIn(min = tokens.minTouchTarget)
             ) {
-                Text(
-                    text = label,
-                    fontSize = 11.5.sp,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    color = if (selected) Color.White else colors.inkBold,
-                    maxLines = 1,
-                    softWrap = false,
+                Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                )
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 11.5.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (selected) Color.White else colors.inkBold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
             }
         }
     }
@@ -1382,18 +1392,20 @@ private fun EmptyItemFilterCard(
     onShowAll: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     Card(
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(0.8.dp, colors.border),
+        shape = RoundedCornerShape(tokens.cardRadius),
+        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
+        border = tokens.cardBorderStroke(colors),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
+                .padding(tokens.spacingLg),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)
         ) {
             Text(
                 text = "No items match this filter",
@@ -1401,7 +1413,10 @@ private fun EmptyItemFilterCard(
                 fontWeight = FontWeight.Bold,
                 color = colors.inkBold
             )
-            TextButton(onClick = onShowAll) {
+            TextButton(
+                onClick = onShowAll,
+                modifier = Modifier.heightIn(min = tokens.minTouchTarget)
+            ) {
                 Text("Show All $totalCount Items", fontWeight = FontWeight.Bold, color = colors.teal)
             }
         }
@@ -1411,18 +1426,20 @@ private fun EmptyItemFilterCard(
 @Composable
 private fun EmptyStudentRosterCard() {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     Card(
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(0.8.dp, colors.border),
+        shape = RoundedCornerShape(tokens.cardRadius),
+        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
+        border = tokens.cardBorderStroke(colors),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(24.dp),
+                .padding(tokens.spacingLg),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)
         ) {
             Surface(
                 shape = CircleShape,
@@ -1464,15 +1481,16 @@ private fun CompactExportButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tokens = ExamTheme.tokens
     Button(
         onClick = onClick,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(tokens.controlRadius),
         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = Color.White
         ),
-        modifier = modifier.heightIn(min = 44.dp)
+        modifier = modifier.heightIn(min = tokens.minTouchTarget)
     ) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp))
         Spacer(modifier = Modifier.width(4.dp))
@@ -1569,6 +1587,7 @@ private fun PsychometricItemCard(
     candidateCount: Int
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val officialKey = qModel?.correctAnswer?.uppercase()?.firstOrNull()?.toString() ?: ""
     var isExpanded by remember { mutableStateOf(false) }
 
@@ -1579,26 +1598,23 @@ private fun PsychometricItemCard(
     }
 
     Card(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(tokens.cardRadius),
         colors = CardDefaults.cardColors(
             containerColor = if (item.isFlagged) {
                 if (colors.isDark) Color(0xFF3F1D24) else Color(0xFFFEF2F2)
             } else {
-                colors.surface
+                tokens.cardContainerColor(colors)
             }
         ),
-        border = BorderStroke(
-            width = if (item.isFlagged) 1.dp else 0.8.dp,
-            color = if (item.isFlagged) cardAccent.copy(alpha = 0.65f) else colors.border
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (colors.isDark) 0.dp else 1.dp),
+        border = tokens.cardBorderStroke(colors, highlighted = item.isFlagged, highlightColor = cardAccent.copy(alpha = 0.65f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
         modifier = Modifier
             .fillMaxWidth()
             .clickable { isExpanded = !isExpanded }
     ) {
         Column(
-            modifier = Modifier.padding(13.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp)
+            modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+            verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1965,12 +1981,13 @@ private fun StudentScorecardRowCard(
     onSelectCandidate: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = colors.surface,
-        border = BorderStroke(0.8.dp, colors.border),
-        shadowElevation = if (colors.isDark) 0.dp else 1.dp,
+        shape = RoundedCornerShape(tokens.cardRadius),
+        color = tokens.cardContainerColor(colors),
+        border = tokens.cardBorderStroke(colors),
+        shadowElevation = tokens.cardShadowElevation(colors),
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onSelectCandidate() }
@@ -1978,8 +1995,8 @@ private fun StudentScorecardRowCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+            verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),

@@ -88,7 +88,9 @@ fun KnowledgeBlockItemView(
     onToggleMastered: (() -> Unit)?
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val readableAccent = if (colors.isDark) colors.inkBold else colors.tealDark
+    val lineBoost = if (tokens.distractionFreeReading) 2.5f else 0f
 
     when (block) {
         is StudyNoteBlock.Heading -> {
@@ -96,7 +98,7 @@ fun KnowledgeBlockItemView(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp, bottom = 2.dp)
+                    .padding(top = tokens.spacingSm, bottom = 2.dp)
                     .testTag("knowledge_block_${block.blockIndex}")
             ) {
                 Text(
@@ -106,7 +108,7 @@ fun KnowledgeBlockItemView(
                     fontWeight = FontWeight.ExtraBold,
                     color = colors.inkBold,
                     textDecoration = if (trimmedHeading.endsWith(":")) TextDecoration.Underline else null,
-                    lineHeight = 23.sp
+                    lineHeight = (23f + lineBoost).sp
                 )
                 if (block.level <= 2) {
                     Spacer(modifier = Modifier.height(5.dp))
@@ -124,32 +126,35 @@ fun KnowledgeBlockItemView(
             val body = if (effectiveFlip && block.leadTerm.isNotBlank()) block.leadTerm else block.detail
 
             Card(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(tokens.cardRadius),
                 colors = CardDefaults.cardColors(
                     containerColor = when {
                         isMastered -> colors.greenLight.copy(alpha = 0.35f)
                         isStarred -> colors.amberLight.copy(alpha = 0.45f)
-                        else -> colors.surface
+                        else -> tokens.cardContainerColor(colors)
                     }
                 ),
-                border = BorderStroke(
-                    0.9.dp,
-                    when {
-                        isMastered -> colors.green.copy(alpha = 0.55f)
-                        isStarred -> colors.amber
-                        else -> colors.border
-                    }
-                ),
+                border = when {
+                    isMastered -> BorderStroke(1.2.dp, colors.green.copy(alpha = 0.55f))
+                    isStarred -> BorderStroke(1.2.dp, colors.amber)
+                    else -> tokens.cardBorderStroke(colors)
+                },
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("knowledge_block_${block.blockIndex}")
             ) {
                 Row(
-                    modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+                    modifier = Modifier.padding(
+                        start = tokens.cardPaddingHorizontal,
+                        top = tokens.cardPaddingVertical,
+                        bottom = tokens.cardPaddingVertical,
+                        end = 4.dp
+                    ),
                     verticalAlignment = Alignment.Top
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(tokens.pillRadius),
                         color = if (colors.isDark) colors.surfaceVariant else colors.navyBanner.copy(alpha = 0.1f),
                         border = if (colors.isDark) BorderStroke(0.6.dp, colors.border) else null,
                         modifier = Modifier.padding(top = 2.dp)
@@ -190,12 +195,12 @@ fun KnowledgeBlockItemView(
                         if (isHiddenRecall) {
                             Surface(
                                 onClick = onReveal,
-                                shape = RoundedCornerShape(8.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 color = colors.tealLight,
                                 border = BorderStroke(0.9.dp, colors.teal),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 44.dp)
+                                    .heightIn(min = tokens.minTouchTarget)
                                     .padding(top = 2.dp)
                             ) {
                                 Row(
@@ -216,14 +221,15 @@ fun KnowledgeBlockItemView(
                             LatexText(
                                 text = body,
                                 fontSize = 13.5.sp,
-                                color = colors.ink
+                                color = colors.ink,
+                                lineHeight = (19.5f + lineBoost).sp
                             )
                         }
                     }
                     if (onToggleStar != null || onToggleMastered != null) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             if (onToggleStar != null) {
-                                IconButton(onClick = onToggleStar, modifier = Modifier.size(48.dp)) {
+                                IconButton(onClick = onToggleStar, modifier = Modifier.size(tokens.minTouchTarget)) {
                                     Icon(
                                         imageVector = if (isStarred) Icons.Default.Star else Icons.Default.StarBorder,
                                         contentDescription = if (isStarred) "Unstar fact" else "Star fact",
@@ -232,7 +238,7 @@ fun KnowledgeBlockItemView(
                                 }
                             }
                             if (onToggleMastered != null) {
-                                IconButton(onClick = onToggleMastered, modifier = Modifier.size(48.dp)) {
+                                IconButton(onClick = onToggleMastered, modifier = Modifier.size(tokens.minTouchTarget)) {
                                     Icon(
                                         imageVector = if (isMastered) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
                                         contentDescription = if (isMastered) "Mark unmastered" else "Mark mastered",
@@ -262,27 +268,25 @@ fun KnowledgeBlockItemView(
             }
 
             Card(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(tokens.cardRadius),
                 colors = CardDefaults.cardColors(
                     containerColor = when {
                         isMastered -> colors.greenLight.copy(alpha = 0.25f)
                         isStarred -> colors.amberLight.copy(alpha = 0.30f)
-                        else -> colors.surface
+                        else -> tokens.cardContainerColor(colors)
                     }
                 ),
-                border = BorderStroke(
-                    1.dp,
-                    when {
-                        isMastered -> colors.green.copy(alpha = 0.55f)
-                        isStarred -> colors.amber
-                        else -> colors.border
-                    }
-                ),
+                border = when {
+                    isMastered -> BorderStroke(1.2.dp, colors.green.copy(alpha = 0.55f))
+                    isStarred -> BorderStroke(1.2.dp, colors.amber)
+                    else -> tokens.cardBorderStroke(colors)
+                },
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("knowledge_block_${block.blockIndex}")
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
+                Column(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)) {
                     // Card Header: Compact top index + metadata strip, followed by full-width title aligned with body
                     Column(
                         modifier = Modifier
@@ -294,7 +298,7 @@ fun KnowledgeBlockItemView(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(7.dp),
+                                shape = RoundedCornerShape(tokens.pillRadius),
                                 color = if (block.isQuestionCard) colors.navyBanner else colors.surfaceVariant,
                                 border = if (block.isQuestionCard) null else BorderStroke(0.8.dp, colors.teal.copy(alpha = 0.45f))
                             ) {
@@ -385,7 +389,7 @@ fun KnowledgeBlockItemView(
                             }
 
                             if (onToggleExpand != null) {
-                                IconButton(onClick = onToggleExpand, modifier = Modifier.size(48.dp)) {
+                                IconButton(onClick = onToggleExpand, modifier = Modifier.size(tokens.minTouchTarget)) {
                                     Icon(
                                         imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                                         contentDescription = if (isExpanded) "Collapse card" else "Expand card",
@@ -403,7 +407,7 @@ fun KnowledgeBlockItemView(
                                 fontSize = 15.5.sp,
                                 fontWeight = if (block.isQuestionCard) FontWeight.SemiBold else FontWeight.Bold,
                                 color = colors.inkBold,
-                                lineHeight = 22.5.sp,
+                                lineHeight = (22.5f + lineBoost).sp,
                                 modifier = Modifier.fillMaxWidth()
                             )
                         } else {
@@ -588,12 +592,12 @@ fun KnowledgeBlockItemView(
                             }
                             Surface(
                                 onClick = onReveal,
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 color = colors.tealLight.copy(alpha = 0.85f),
                                 border = BorderStroke(1.dp, colors.teal),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
+                                    .heightIn(min = tokens.minTouchTarget)
                                     .testTag("reveal_card_${block.blockIndex}")
                             ) {
                                 Row(
@@ -809,11 +813,11 @@ fun KnowledgeBlockItemView(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 if (recallMode && !isHiddenRecall && onHide != null) {
-                                    TextButton(onClick = onHide, modifier = Modifier.heightIn(min = 48.dp)) {
+                                    TextButton(onClick = onHide, modifier = Modifier.heightIn(min = tokens.minTouchTarget)) {
                                         Icon(Icons.Default.VisibilityOff, contentDescription = null, tint = colors.inkMuted, modifier = Modifier.size(15.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text("Hide Answer", fontSize = 11.5.sp, color = colors.inkMuted, maxLines = 1, softWrap = false)
@@ -821,7 +825,7 @@ fun KnowledgeBlockItemView(
                                 }
 
                                 if (onToggleStar != null) {
-                                    TextButton(onClick = onToggleStar, modifier = Modifier.heightIn(min = 48.dp)) {
+                                    TextButton(onClick = onToggleStar, modifier = Modifier.heightIn(min = tokens.minTouchTarget)) {
                                         Icon(
                                             imageVector = if (isStarred) Icons.Default.Star else Icons.Default.StarBorder,
                                             contentDescription = null,
@@ -839,7 +843,7 @@ fun KnowledgeBlockItemView(
                                     }
                                 }
                                 if (onToggleMastered != null) {
-                                    TextButton(onClick = onToggleMastered, modifier = Modifier.heightIn(min = 48.dp)) {
+                                    TextButton(onClick = onToggleMastered, modifier = Modifier.heightIn(min = tokens.minTouchTarget)) {
                                         Icon(
                                             imageVector = if (isMastered) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
                                             contentDescription = null,
@@ -883,14 +887,15 @@ fun KnowledgeBlockItemView(
 
         is StudyNoteBlock.Paragraph -> {
             Card(
-                shape = RoundedCornerShape(10.dp),
-                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(0.6.dp, colors.border),
+                shape = RoundedCornerShape(tokens.cardRadius),
+                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                border = tokens.cardBorderStroke(colors),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("knowledge_block_${block.blockIndex}")
             ) {
-                Box(modifier = Modifier.padding(12.dp)) {
+                Box(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)) {
                     HierarchyParagraphView(
                         text = block.text,
                         colors = colors,
@@ -943,11 +948,13 @@ private fun HierarchyParagraphView(
     }
     if (lines.isEmpty()) return
 
+    val tokens = ExamTheme.tokens
+    val lineBoost = if (tokens.distractionFreeReading) 2.5f else 0f
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = topPadding),
-        verticalArrangement = Arrangement.spacedBy(5.dp)
+        verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)
     ) {
         lines.forEach { line ->
             val colonSplit = remember(line) {
@@ -976,14 +983,14 @@ private fun HierarchyParagraphView(
                 }
                 Text(
                     text = styledInline,
-                    lineHeight = 22.sp
+                    lineHeight = (22f + lineBoost).sp
                 )
             } else {
                 LatexText(
                     text = line,
                     fontSize = 13.5.sp,
                     color = colors.ink,
-                    lineHeight = 21.sp
+                    lineHeight = (21f + lineBoost).sp
                 )
             }
         }
@@ -1140,6 +1147,7 @@ private fun SemanticCalloutCard(
     colors: ExamColorPalette,
     modifier: Modifier = Modifier
 ) {
+    val tokens = ExamTheme.tokens
     val tone = remember(label) { classifyCalloutTone(label) }
     val containerColor = when (tone) {
         CalloutTone.AMBER -> colors.amberLight.copy(alpha = 0.85f)
@@ -1163,7 +1171,7 @@ private fun SemanticCalloutCard(
     }
 
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(tokens.controlRadius),
         color = containerColor,
         border = BorderStroke(0.9.dp, accentColor.copy(alpha = 0.45f)),
         modifier = modifier.fillMaxWidth()
@@ -1200,7 +1208,7 @@ private fun SemanticCalloutCard(
                     text = body,
                     fontSize = 13.sp,
                     color = colors.inkBold,
-                    lineHeight = 19.5.sp
+                    lineHeight = if (tokens.distractionFreeReading) 22.sp else 19.5.sp
                 )
             }
         }
@@ -1213,9 +1221,10 @@ private fun CardFormulaBox(
     colors: ExamColorPalette,
     showBadge: Boolean
 ) {
+    val tokens = ExamTheme.tokens
     val formulaInk = if (colors.isDark) colors.inkBold else colors.tealDark
     Surface(
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(tokens.controlRadius),
         color = colors.blueLight,
         border = BorderStroke(0.8.dp, colors.teal.copy(alpha = 0.35f)),
         modifier = Modifier.fillMaxWidth()
@@ -1247,10 +1256,12 @@ private fun MarkdownTableBox(
     colors: ExamColorPalette,
     modifier: Modifier = Modifier
 ) {
+    val tokens = ExamTheme.tokens
     Card(
-        shape = RoundedCornerShape(10.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant.copy(alpha = 0.45f)),
-        border = BorderStroke(0.8.dp, colors.border),
+        shape = RoundedCornerShape(tokens.cardRadius),
+        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+        border = tokens.cardBorderStroke(colors),
+        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(

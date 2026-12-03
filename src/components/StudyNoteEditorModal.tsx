@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { useTheme } from '../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../theme/colors';
 import { FolderItem, QuestionPaper } from '../types/exam';
 import { buildUserFolderSuggestions } from '../utils/folderPathHelper';
 import {
@@ -59,7 +60,7 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
   onClose,
   onRegisterCloseRequest,
 }) => {
-  const { colors, isDark, scalePx } = useTheme();
+  const { colors, tokens, isDark, scalePx } = useTheme();
   const readableAccent = isDark ? colors.inkBold : colors.tealDark;
   const [title, setTitle] = useState<string>('');
   const [course, setCourse] = useState<string>('');
@@ -325,8 +326,12 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
       onClick={requestClose}
     >
       <div
-        className="w-full max-w-4xl rounded-2xl border shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
-        style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+        className="w-full max-w-4xl border shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+        style={{
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
+          borderRadius: `${tokens.dialogRadiusPx}px`,
+        }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
@@ -348,7 +353,11 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
           <button
             type="button"
             onClick={requestClose}
-            className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center bg-white/10 hover:bg-white/20 text-white transition"
+            style={{
+              borderRadius: `${tokens.controlRadiusPx}px`,
+              transitionDuration: `${tokens.motionMs(150)}ms`,
+            }}
             aria-label="Close Study Note Editor"
           >
             <X className="w-5 h-5" />
@@ -368,16 +377,24 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmDiscard(false)}
-                className="px-3 py-1 rounded-lg border font-bold"
-                style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
+                className="px-3 py-1.5 min-h-[44px] border font-bold"
+                style={{
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                  color: colors.ink,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 Keep Editing
               </button>
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3 py-1 rounded-lg font-bold text-white"
-                style={{ backgroundColor: colors.red }}
+                className="px-3 py-1.5 min-h-[44px] font-bold text-white"
+                style={{
+                  backgroundColor: colors.red,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 Discard
               </button>
@@ -473,7 +490,7 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
 
           {existingCoursesList.length > 0 && (
             <div className="es-scroll-row min-w-0 max-w-full gap-1.5">
-              <span className="text-[0.625rem] font-bold uppercase" style={{ color: colors.muted }}>
+              <span className="text-[0.625rem] font-bold uppercase flex-shrink-0" style={{ color: colors.muted }}>
                 Quick Courses:
               </span>
               {existingCoursesList.slice(0, 8).map((c) => (
@@ -481,12 +498,13 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
                   key={c}
                   type="button"
                   onClick={() => setCourse(c)}
-                  className="px-2 py-0.5 rounded-full border text-[0.6875rem] font-bold"
-                  style={
-                    course.trim().toLowerCase() === c.toLowerCase()
+                  className="px-2.5 py-1 min-h-[36px] border text-[0.6875rem] font-bold flex-shrink-0 whitespace-nowrap"
+                  style={{
+                    borderRadius: `${tokens.pillRadiusPx}px`,
+                    ...(course.trim().toLowerCase() === c.toLowerCase()
                       ? { backgroundColor: colors.tealLight, borderColor: colors.teal, color: colors.tealDark }
-                      : { backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.ink }
-                  }
+                      : { backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.ink }),
+                  }}
                 >
                   {c}
                 </button>
@@ -505,8 +523,13 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
                 onChange={(e) =>
                   setFormatRule({ ...formatRule, layerOrder: e.target.value as KnowledgeLayerOrder })
                 }
-                className="w-full px-3 py-1.5 rounded-lg border"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+                className="w-full px-3 py-1.5 min-h-[44px] border"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.border,
+                  color: colors.inkBold,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 <option value="AUTO_DETECT">Auto-Detect Order</option>
                 <option value="TERM_FIRST">Term First (**Term** -&gt; Detail)</option>
@@ -522,8 +545,13 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
               <select
                 value={linkedPaperId}
                 onChange={(e) => setLinkedPaperId(e.target.value)}
-                className="w-full px-3 py-1.5 rounded-lg border"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+                className="w-full px-3 py-1.5 min-h-[44px] border"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.border,
+                  color: colors.inkBold,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 <option value="">None (Standalone Note)</option>
                 {papers.map((p) => (
@@ -543,15 +571,25 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
                   type="text"
                   value={sourceAi}
                   onChange={(e) => setSourceAi(e.target.value)}
-                  className="flex-1 px-3 py-1.5 rounded-lg border"
-                  style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+                  className="flex-1 px-3 py-1.5 min-h-[44px] border"
+                  style={{
+                    backgroundColor: colors.surfaceVariant,
+                    borderColor: colors.border,
+                    color: colors.inkBold,
+                    borderRadius: `${tokens.controlRadiusPx}px`,
+                  }}
                 />
                 {folders.length > 0 && (
                   <select
                     value={folderId}
                     onChange={(e) => setFolderId(e.target.value)}
-                    className="px-2 py-1.5 rounded-lg border max-w-[160px]"
-                    style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+                    className="px-2 py-1.5 min-h-[44px] border max-w-[160px]"
+                    style={{
+                      backgroundColor: colors.surfaceVariant,
+                      borderColor: colors.border,
+                      color: colors.inkBold,
+                      borderRadius: `${tokens.controlRadiusPx}px`,
+                    }}
                     title="Folder"
                   >
                     {folders
@@ -582,16 +620,21 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
                 value={customLabel}
                 onChange={(e) => setCustomLabel(e.target.value)}
                 placeholder="e.g., Landmark Judgments"
-                className="w-full px-3 py-1.5 rounded-lg border"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+                className="w-full px-3 py-1.5 min-h-[44px] border"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.border,
+                  color: colors.inkBold,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               />
             </div>
           )}
 
           {/* Normalization & Append Toolbar */}
           <div
-            className="p-3 rounded-xl border space-y-2"
-            style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+            className="p-3 space-y-2"
+            style={{ ...resolveCardSurfaceCss(colors, tokens), backgroundColor: colors.surfaceVariant }}
           >
             <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
               <span className="font-bold flex items-center gap-1.5 flex-shrink-0" style={{ color: colors.inkBold }}>
@@ -602,8 +645,13 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
                 <button
                   type="button"
                   onClick={() => void handleAppendClipboard()}
-                  className="flex items-center gap-1 px-2.5 py-1.5 rounded border font-bold text-[0.6875rem] whitespace-nowrap flex-shrink-0"
-                  style={{ backgroundColor: colors.tealLight, borderColor: colors.teal, color: colors.tealDark }}
+                  className="flex items-center gap-1 px-2.5 py-1.5 min-h-[40px] border font-bold text-[0.6875rem] whitespace-nowrap flex-shrink-0"
+                  style={{
+                    backgroundColor: colors.tealLight,
+                    borderColor: colors.teal,
+                    color: colors.tealDark,
+                    borderRadius: `${tokens.controlRadiusPx}px`,
+                  }}
                 >
                   <ClipboardPaste className="w-3 h-3" />
                   + Append Bottom
@@ -611,8 +659,13 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
                 <select
                   value={formatRule.depth}
                   onChange={(e) => setFormatRule({ ...formatRule, depth: e.target.value as KnowledgeDepth })}
-                  className="px-2 py-1.5 rounded border text-[0.6875rem] flex-shrink-0"
-                  style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
+                  className="px-2 py-1.5 min-h-[40px] border text-[0.6875rem] flex-shrink-0"
+                  style={{
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                    color: colors.inkBold,
+                    borderRadius: `${tokens.controlRadiusPx}px`,
+                  }}
                 >
                   <option value="CRISP">Depth: Crisp</option>
                   <option value="BALANCED">Depth: Balanced</option>
@@ -622,8 +675,13 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
                   <button
                     type="button"
                     onClick={handleUndo}
-                    className="flex items-center gap-1 px-2 py-1.5 rounded border font-bold text-[0.6875rem] whitespace-nowrap flex-shrink-0"
-                    style={{ backgroundColor: colors.surface, borderColor: colors.amber, color: colors.amber }}
+                    className="flex items-center gap-1 px-2.5 py-1.5 min-h-[40px] border font-bold text-[0.6875rem] whitespace-nowrap flex-shrink-0"
+                    style={{
+                      backgroundColor: colors.surface,
+                      borderColor: colors.amber,
+                      color: colors.amber,
+                      borderRadius: `${tokens.controlRadiusPx}px`,
+                    }}
                   >
                     <RotateCcw className="w-3 h-3" />
                     Undo
@@ -639,8 +697,14 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
                   type="button"
                   onClick={() => handleTransform(tr.action)}
                   title={tr.title}
-                  className="px-2.5 py-1.5 rounded-lg border font-semibold transition text-[0.6875rem] whitespace-nowrap flex-shrink-0"
-                  style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
+                  className="px-2.5 py-1.5 min-h-[40px] border font-semibold transition text-[0.6875rem] whitespace-nowrap flex-shrink-0"
+                  style={{
+                    backgroundColor: colors.surface,
+                    borderColor: colors.border,
+                    color: colors.ink,
+                    borderRadius: `${tokens.pillRadiusPx}px`,
+                    transitionDuration: `${tokens.motionMs(150)}ms`,
+                  }}
                 >
                   {tr.label}
                 </button>
@@ -914,16 +978,25 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
           <button
             type="button"
             onClick={requestClose}
-            className="px-4 py-2 rounded-lg border text-xs font-bold"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
+            className="px-4 py-2 min-h-[44px] border text-xs font-bold"
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              color: colors.ink,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={handleSave}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold shadow-sm"
-            style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+            className="flex items-center gap-1.5 px-4 py-2 min-h-[44px] text-xs font-bold shadow-sm"
+            style={{
+              backgroundColor: colors.primaryButtonBg,
+              color: colors.primaryButtonText,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             <Save className="w-4 h-4" />
             Save Study Note

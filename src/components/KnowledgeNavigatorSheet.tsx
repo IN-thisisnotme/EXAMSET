@@ -7,6 +7,7 @@ import {
   X,
 } from 'lucide-react';
 import { useTheme } from '../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../theme/colors';
 import { FlashcardSrsState, StudyNoteBlock } from '../types/phase4';
 import { SpacedRepetitionEngine } from '../utils/spacedRepetitionEngine';
 
@@ -39,7 +40,7 @@ export const KnowledgeNavigatorSheet: React.FC<KnowledgeNavigatorSheetProps> = (
   onScrollToTop,
   onClose,
 }) => {
-  const { colors, isDark } = useTheme();
+  const { colors, tokens, isDark } = useTheme();
   const readableAccent = isDark ? colors.inkBold : colors.tealDark;
   const [filter, setFilter] = useState<NavigatorFilter>('ALL');
 
@@ -126,8 +127,13 @@ export const KnowledgeNavigatorSheet: React.FC<KnowledgeNavigatorSheetProps> = (
           <button
             type="button"
             onClick={onClose}
-            className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg border"
-            style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center border"
+            style={{
+              backgroundColor: colors.surfaceVariant,
+              borderColor: colors.border,
+              color: colors.inkBold,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
             aria-label="Close Navigator"
           >
             <X className="w-4 h-4" />
@@ -143,8 +149,13 @@ export const KnowledgeNavigatorSheet: React.FC<KnowledgeNavigatorSheetProps> = (
                 onScrollToTop();
                 onClose();
               }}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border font-bold text-[0.6875rem]"
-              style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: readableAccent }}
+              className="flex items-center gap-1 px-2.5 py-1.5 border font-bold text-[0.6875rem] min-h-[44px]"
+              style={{
+                backgroundColor: colors.surfaceVariant,
+                borderColor: colors.border,
+                color: readableAccent,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               <ArrowUp className="w-3.5 h-3.5" />
               Scroll to Top
@@ -168,11 +179,12 @@ export const KnowledgeNavigatorSheet: React.FC<KnowledgeNavigatorSheetProps> = (
                       onJumpToBlock(h.blockIndex);
                       onClose();
                     }}
-                    className="px-2.5 py-1 rounded-lg border text-[0.6875rem] font-bold text-left whitespace-nowrap max-w-[240px] truncate flex-shrink-0"
+                    className="px-2.5 py-1.5 border text-[0.6875rem] font-bold text-left whitespace-nowrap max-w-[240px] truncate flex-shrink-0 min-h-[44px]"
                     style={{
                       backgroundColor: colors.tealLight,
                       borderColor: colors.border,
                       color: readableAccent,
+                      borderRadius: `${tokens.pillRadiusPx}px`,
                     }}
                     title={h.text}
                   >
@@ -199,12 +211,13 @@ export const KnowledgeNavigatorSheet: React.FC<KnowledgeNavigatorSheetProps> = (
                 key={chip.id}
                 type="button"
                 onClick={() => setFilter(chip.id)}
-                className="px-2.5 py-1.5 rounded-lg border text-[0.6875rem] font-bold whitespace-nowrap flex-shrink-0 min-h-[36px]"
-                style={
-                  filter === chip.id
+                className="px-2.5 py-1.5 border text-[0.6875rem] font-bold whitespace-nowrap flex-shrink-0 min-h-[44px]"
+                style={{
+                  borderRadius: `${tokens.pillRadiusPx}px`,
+                  ...(filter === chip.id
                     ? { backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText, borderColor: colors.primaryButtonBg }
-                    : { backgroundColor: colors.surfaceVariant, color: colors.ink, borderColor: colors.border }
-                }
+                    : { backgroundColor: colors.surfaceVariant, color: colors.ink, borderColor: colors.border }),
+                }}
               >
                 {chip.label}
               </button>
@@ -214,8 +227,12 @@ export const KnowledgeNavigatorSheet: React.FC<KnowledgeNavigatorSheetProps> = (
           {/* Grid */}
           {filteredUnits.length === 0 ? (
             <div
-              className="p-6 rounded-xl border text-center"
-              style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.muted }}
+              className="p-6 text-center"
+              style={{
+                ...resolveCardSurfaceCss(colors, tokens),
+                backgroundColor: colors.surfaceVariant,
+                color: colors.muted,
+              }}
             >
               No items match this filter.
             </div>
@@ -234,8 +251,10 @@ export const KnowledgeNavigatorSheet: React.FC<KnowledgeNavigatorSheetProps> = (
                       onJumpToBlock(block.blockIndex);
                       onClose();
                     }}
-                    className="relative min-h-[44px] rounded-xl border flex flex-col items-center justify-center font-black transition"
+                    className="relative min-h-[44px] border flex flex-col items-center justify-center font-black transition"
                     style={{
+                      borderRadius: `${tokens.controlRadiusPx}px`,
+                      transitionDuration: `${tokens.motionMs(150)}ms`,
                       backgroundColor: isCurrent
                         ? colors.teal
                         : isMastered
@@ -283,8 +302,13 @@ export const KnowledgeNavigatorSheet: React.FC<KnowledgeNavigatorSheetProps> = (
               onScrollToTop();
               onClose();
             }}
-            className="flex items-center gap-1 px-3 py-1.5 rounded-lg border font-bold text-[0.6875rem] whitespace-nowrap min-h-[36px]"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border, color: readableAccent }}
+            className="flex items-center gap-1 px-3 py-1.5 border font-bold text-[0.6875rem] whitespace-nowrap min-h-[44px]"
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              color: readableAccent,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             <ArrowUp className="w-3.5 h-3.5" />
             Top of Notes

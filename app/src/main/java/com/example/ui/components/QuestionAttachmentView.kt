@@ -63,6 +63,7 @@ fun QuestionAttachmentView(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     var showZoomDialog by remember { mutableStateOf(false) }
 
     val formulaText = question.formula?.trim()?.takeIf { it.isNotEmpty() }
@@ -72,7 +73,7 @@ fun QuestionAttachmentView(
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
     ) {
         // 1. Chemical or Mathematical Formula Box
         if (formulaText != null) {
@@ -81,9 +82,9 @@ fun QuestionAttachmentView(
                     formulaText.contains("+") && Regex("""[A-Z][a-z]?\d*""").containsMatchIn(formulaText)
 
             Surface(
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(tokens.controlRadius),
                 color = colors.surfaceVariant.copy(alpha = 0.55f),
-                border = BorderStroke(1.dp, colors.border.copy(alpha = 0.8f)),
+                border = tokens.cardBorderStroke(colors) ?: BorderStroke(1.dp, colors.border.copy(alpha = 0.8f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(10.dp)) {
@@ -145,7 +146,7 @@ fun QuestionAttachmentView(
                                 color = colors.inkBold,
                                 fontSize = 14.5.sp,
                                 isBold = true,
-                                lineHeight = 22.sp,
+                                lineHeight = if (tokens.distractionFreeReading) 24.sp else 22.sp,
                                 modifier = Modifier.align(Alignment.CenterStart)
                             )
                         }
@@ -159,9 +160,9 @@ fun QuestionAttachmentView(
             val label = question.diagramLabel?.trim()
 
             Surface(
-                shape = RoundedCornerShape(8.dp),
+                shape = RoundedCornerShape(tokens.controlRadius),
                 color = colors.surfaceVariant.copy(alpha = 0.45f),
-                border = BorderStroke(1.dp, colors.border),
+                border = tokens.cardBorderStroke(colors) ?: BorderStroke(1.dp, colors.border),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(10.dp)) {
@@ -189,24 +190,25 @@ fun QuestionAttachmentView(
 
                         Surface(
                             onClick = { showZoomDialog = true },
-                            shape = RoundedCornerShape(4.dp),
+                            shape = RoundedCornerShape(tokens.pillRadius),
                             color = colors.teal.copy(alpha = 0.12f),
-                            border = BorderStroke(0.6.dp, colors.teal.copy(alpha = 0.4f))
+                            border = BorderStroke(0.6.dp, colors.teal.copy(alpha = 0.4f)),
+                            modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.ZoomIn,
                                     contentDescription = "Zoom Diagram",
                                     tint = colors.teal,
-                                    modifier = Modifier.size(13.dp)
+                                    modifier = Modifier.size(14.dp)
                                 )
-                                Spacer(modifier = Modifier.width(3.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = "Tap to Enlarge",
-                                    fontSize = 10.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = colors.teal
                                 )
@@ -221,7 +223,7 @@ fun QuestionAttachmentView(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 120.dp, max = 220.dp)
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(tokens.pillRadius))
                             .background(Color.White)
                             .clickable { showZoomDialog = true },
                         contentAlignment = Alignment.Center
@@ -229,7 +231,7 @@ fun QuestionAttachmentView(
                         AsyncImage(
                             model = ImageRequest.Builder(LocalContext.current)
                                 .data(diagramUrl)
-                                .crossfade(true)
+                                .crossfade(tokens.motionDurationMs(220) > 0)
                                 .build(),
                             contentDescription = label ?: "Question Diagram",
                             contentScale = ContentScale.Fit,
@@ -250,14 +252,14 @@ fun QuestionAttachmentView(
 
         Dialog(onDismissRequest = { showZoomDialog = false }) {
             Card(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(tokens.dialogRadius),
                 colors = CardDefaults.cardColors(containerColor = colors.surface),
                 border = BorderStroke(1.dp, colors.border),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(8.dp)
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
+                Column(modifier = Modifier.padding(tokens.cardPaddingHorizontal, tokens.cardPaddingVertical)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -267,11 +269,12 @@ fun QuestionAttachmentView(
                             text = label ?: "Question ${question.num} Diagram",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
-                            color = colors.inkBold
+                            color = colors.inkBold,
+                            modifier = Modifier.weight(1f)
                         )
                         IconButton(
                             onClick = { showZoomDialog = false },
-                            modifier = Modifier.size(28.dp)
+                            modifier = Modifier.size(tokens.minTouchTarget)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,

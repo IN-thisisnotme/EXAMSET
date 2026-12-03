@@ -35,6 +35,7 @@ import com.example.model.ExamConfig
 import com.example.model.OmrBubblingMode
 import com.example.model.QuestionPaper
 import com.example.util.ExamNumberGenerator
+import com.example.ui.theme.ExamTheme
 import com.example.ui.theme.RobotoMonoFontFamily
 
 private val OMR_MAGENTA = Color(0xFFBE185D)
@@ -52,6 +53,8 @@ fun AuthenticOmrSheetView(
     config: ExamConfig,
     modifier: Modifier = Modifier
 ) {
+    val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val totalQuestions = paper.questions.size.coerceAtLeast(1)
     val rawSet = paper.metadata.setNumber.ifBlank { config.seriesCode.ifBlank { "1" } }
     val setClean = ExamNumberGenerator.extractBookletCode(rawSet)
@@ -80,19 +83,19 @@ fun AuthenticOmrSheetView(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(Color(0xFFE2E8F0)) // Desk surface backdrop
-            .padding(8.dp)
+            .background(colors.surfaceVariant, RoundedCornerShape(tokens.cardRadius))
+            .padding(tokens.spacingSm)
             .testTag("authentic_omr_sheet_container"),
         contentAlignment = Alignment.Center
     ) {
-        // A4 Sheet Container
+        // A4 Sheet Container (physical print geometry preserved intentionally)
         Surface(
             modifier = Modifier
                 .widthIn(max = 760.dp)
                 .fillMaxWidth(),
             color = Color.White,
             shape = RoundedCornerShape(2.dp),
-            shadowElevation = 4.dp,
+            shadowElevation = if (colors.isDark) 2.dp else 4.dp,
             border = BorderStroke(1.5.dp, OMR_MAGENTA)
         ) {
             Box(modifier = Modifier.padding(6.dp)) {

@@ -132,13 +132,17 @@ fun MarkdownTableCard(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val scrollState = rememberScrollState()
+    val headerLineHeight = if (tokens.distractionFreeReading) 22.sp else 20.sp
+    val cellLineHeight = if (tokens.distractionFreeReading) 21.5.sp else 19.sp
+    val cellVertPad = if (tokens.density == com.example.data.ContentDensity.COMPACT) 7.dp else 10.dp
 
     Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = colors.surface,
-        border = BorderStroke(0.8.dp, colors.border),
-        shadowElevation = 0.5.dp,
+        shape = RoundedCornerShape(tokens.cardRadius),
+        color = tokens.cardContainerColor(colors),
+        border = tokens.cardBorderStroke(colors),
+        shadowElevation = tokens.cardShadowElevation(colors),
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -149,7 +153,7 @@ fun MarkdownTableCard(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                        modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = cellVertPad),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
@@ -195,14 +199,14 @@ fun MarkdownTableCard(
                             Box(
                                 modifier = Modifier
                                     .then(cellWidth)
-                                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                                    .padding(horizontal = 14.dp, vertical = cellVertPad)
                             ) {
                                 LatexText(
                                     text = headerText,
                                     color = colors.inkBold,
                                     fontSize = 14.sp,
                                     isBold = true,
-                                    lineHeight = 20.sp
+                                    lineHeight = headerLineHeight
                                 )
                             }
                         }
@@ -231,14 +235,14 @@ fun MarkdownTableCard(
                                 Box(
                                     modifier = Modifier
                                         .then(cellWidth)
-                                        .padding(horizontal = 14.dp, vertical = 9.dp)
+                                        .padding(horizontal = 14.dp, vertical = cellVertPad)
                                 ) {
                                     LatexText(
                                         text = cellText,
                                         color = colors.ink,
                                         fontSize = 13.5.sp,
                                         isBold = false,
-                                        lineHeight = 19.sp
+                                        lineHeight = cellLineHeight
                                     )
                                 }
                             }

@@ -24,6 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import { useTheme } from '../../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../../theme/colors';
 import {
   AUTO_BACKUP_SCHEDULE_OPTIONS,
   type AutoBackupSchedule,
@@ -84,7 +85,7 @@ export const BackupVaultTab: React.FC<BackupVaultTabProps> = ({
   onImportPromptPresets,
   onNotify,
 }) => {
-  const { colors, scalePx } = useTheme();
+  const { colors, tokens, scalePx } = useTheme();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const presetPackInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -541,11 +542,12 @@ export const BackupVaultTab: React.FC<BackupVaultTabProps> = ({
     return (
       <div
         key={status.provider}
-        className="rounded-xl border p-3.5 sm:p-4 space-y-2.5"
-        style={{
-          backgroundColor: colors.surfaceVariant,
-          borderColor: status.isConnected ? accent : colors.border,
-        }}
+        className="space-y-2.5"
+        style={resolveCardSurfaceCss(colors, tokens, {
+          selected: status.isConnected,
+          highlightColor: accent,
+          includePadding: true,
+        })}
       >
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -666,17 +668,22 @@ export const BackupVaultTab: React.FC<BackupVaultTabProps> = ({
     <div className="space-y-6">
       {/* Header Banner */}
       <div
-        className="rounded-2xl border p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
-        style={{ background: colors.heroGradient, borderColor: colors.border, boxShadow: colors.cardShadow }}
+        className="border p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+        style={{
+          background: colors.heroGradient,
+          borderColor: colors.border,
+          boxShadow: colors.cardShadow,
+          borderRadius: `${tokens.cardRadiusPx}px`,
+        }}
       >
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <Archive className="w-5 h-5 flex-shrink-0" style={{ color: colors.teal }} />
-            <h2 className="font-black es-clamp-2" style={{ fontSize: scalePx(20), color: colors.inkBold }}>
+            <Archive className="w-5 h-5 flex-shrink-0" style={{ color: colors.navyBannerText }} />
+            <h2 className="font-black es-clamp-2" style={{ fontSize: scalePx(20), color: colors.navyBannerText }}>
               Backup Vault, Cloud &amp; Disk Sync
             </h2>
           </div>
-          <p className="text-xs mt-1 leading-relaxed es-scroll-x" style={{ color: colors.muted }}>
+          <p className="text-xs mt-1 es-scroll-x opacity-90" style={{ color: colors.navyBannerText, lineHeight: tokens.distractionFreeReading ? 1.7 : 1.55 }}>
             SHA-256 verified recovery across Question Sets, Attempts, Knowledge Notes, SM-2, Vocab, Tasks, Brain Lab stats, and Appearance settings.
           </p>
         </div>
@@ -746,8 +753,8 @@ export const BackupVaultTab: React.FC<BackupVaultTabProps> = ({
         ].map((stat) => (
           <div
             key={stat.label}
-            className="p-3.5 rounded-xl border min-w-0"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+            className="min-w-0"
+            style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
           >
             <div className="text-sm font-black truncate" style={{ color: colors.teal }}>
               {stat.value}
@@ -798,8 +805,8 @@ export const BackupVaultTab: React.FC<BackupVaultTabProps> = ({
 
       {/* Online Cloud & Computer Disk Sync Hub */}
       <div
-        className="rounded-2xl border p-4 sm:p-5 space-y-4"
-        style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+        className="space-y-4"
+        style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
       >
         <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
@@ -1016,8 +1023,8 @@ export const BackupVaultTab: React.FC<BackupVaultTabProps> = ({
 
       {/* Auto-Backup Cadence Selector */}
       <div
-        className="rounded-2xl border p-4 sm:p-5 space-y-3"
-        style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+        className="space-y-3"
+        style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
       >
         <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
           <div>
@@ -1039,10 +1046,12 @@ export const BackupVaultTab: React.FC<BackupVaultTabProps> = ({
                 key={opt.id}
                 type="button"
                 onClick={() => onChangeAutoBackupSchedule(opt.id)}
-                className="min-h-[48px] p-3 rounded-xl border text-left transition"
+                className="min-h-[48px] p-3 border text-left transition focus-visible:outline-none focus-visible:ring-2"
                 style={{
                   backgroundColor: active ? colors.tealLight : colors.surfaceVariant,
                   borderColor: active ? colors.teal : colors.border,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                  transitionDuration: `${tokens.motionMs(160)}ms`,
                 }}
               >
                 <div className="text-xs font-black" style={{ color: colors.inkBold }}>
@@ -1058,12 +1067,12 @@ export const BackupVaultTab: React.FC<BackupVaultTabProps> = ({
       </div>
 
       {/* Two-Column Actions: Left = Local Checkpoint & Paste JSON | Right = Restore Preview or Local Vault History */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-5 space-y-5">
+      <div className="grid grid-cols-1 lg:grid-cols-12" style={{ gap: `${tokens.spacingMdPx}px` }}>
+        <div className="lg:col-span-5" style={{ display: 'flex', flexDirection: 'column', gap: `${tokens.spacingMdPx}px` }}>
           {/* Save Browser Local Vault Snapshot */}
           <div
-            className="rounded-2xl border p-4 sm:p-5 space-y-3"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+            className="space-y-3"
+            style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
           >
             <div className="flex items-center gap-2">
               <HardDrive className="w-4 h-4" style={{ color: colors.teal }} />
@@ -1100,8 +1109,8 @@ export const BackupVaultTab: React.FC<BackupVaultTabProps> = ({
 
           {/* Standalone Prompt Presets Pack Export/Import */}
           <div
-            className="rounded-2xl border p-4 sm:p-5 space-y-3"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+            className="space-y-3"
+            style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -1121,8 +1130,13 @@ export const BackupVaultTab: React.FC<BackupVaultTabProps> = ({
               <button
                 type="button"
                 onClick={handleExportPromptPresets}
-                className="min-h-[40px] flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+                className="min-h-[44px] flex items-center gap-1.5 px-3 py-1.5 border text-xs font-bold"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.border,
+                  color: colors.inkBold,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 <Download className="w-3.5 h-3.5" style={{ color: colors.teal }} />
                 Export Presets Pack
@@ -1132,8 +1146,12 @@ export const BackupVaultTab: React.FC<BackupVaultTabProps> = ({
                   <button
                     type="button"
                     onClick={() => presetPackInputRef.current?.click()}
-                    className="min-h-[40px] flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black"
-                    style={{ backgroundColor: colors.tealLight, color: colors.tealDark }}
+                    className="min-h-[44px] flex items-center gap-1.5 px-3 py-1.5 text-xs font-black"
+                    style={{
+                      backgroundColor: colors.tealLight,
+                      color: colors.tealDark,
+                      borderRadius: `${tokens.controlRadiusPx}px`,
+                    }}
                   >
                     <Upload className="w-3.5 h-3.5" />
                     Import Presets Pack
@@ -1152,8 +1170,8 @@ export const BackupVaultTab: React.FC<BackupVaultTabProps> = ({
 
           {/* Paste JSON Inspector */}
           <div
-            className="rounded-2xl border p-4 sm:p-5 space-y-3"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+            className="space-y-3"
+            style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
@@ -1209,11 +1227,15 @@ export const BackupVaultTab: React.FC<BackupVaultTabProps> = ({
           </div>
         </div>
 
-        <div className="lg:col-span-7 space-y-5">
+        <div className="lg:col-span-7" style={{ display: 'flex', flexDirection: 'column', gap: `${tokens.spacingMdPx}px` }}>
           {restorePreview && (
             <div
-              className="rounded-2xl border-2 p-4 sm:p-5 space-y-4"
-              style={{ backgroundColor: colors.surface, borderColor: colors.teal }}
+              className="space-y-4"
+              style={resolveCardSurfaceCss(colors, tokens, {
+                selected: true,
+                highlightColor: colors.teal,
+                includePadding: true,
+              })}
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -1363,8 +1385,8 @@ export const BackupVaultTab: React.FC<BackupVaultTabProps> = ({
 
           {/* Local Snapshots History */}
           <div
-            className="rounded-2xl border p-4 sm:p-5 space-y-3"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+            className="space-y-3"
+            style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
           >
             <div className="es-scroll-row min-w-0 max-w-full justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -1491,8 +1513,13 @@ export const BackupVaultTab: React.FC<BackupVaultTabProps> = ({
           onClick={() => setConfigProvider(null)}
         >
           <div
-            className="w-full max-w-lg max-h-[90dvh] flex flex-col rounded-2xl shadow-2xl overflow-hidden"
-            style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}`, color: colors.ink }}
+            className="w-full max-w-lg max-h-[90dvh] flex flex-col shadow-2xl overflow-hidden"
+            style={{
+              backgroundColor: colors.surface,
+              border: `1px solid ${colors.border}`,
+              color: colors.ink,
+              borderRadius: `${tokens.dialogRadiusPx}px`,
+            }}
             onClick={(e) => e.stopPropagation()}
           >
             <div

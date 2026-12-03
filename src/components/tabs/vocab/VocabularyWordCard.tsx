@@ -1,6 +1,7 @@
 import React from 'react';
 import { Folder, Hash, Star, Trash2, Volume2, X } from 'lucide-react';
 import { useTheme } from '../../../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../../../theme/colors';
 import { VocabularyEntry } from '../../../types/phase4';
 import { resolveSpeechLocale, speakText } from '../../../utils/browserSpeech';
 import { extractVocabTags } from '../../../utils/vocabularyFolderUtils';
@@ -51,22 +52,26 @@ export const VocabularyWordCard: React.FC<VocabularyWordCardProps> = React.memo(
     onArmDeleteWord,
     onConfirmDeleteWord,
   }) => {
-    const { colors } = useTheme();
+    const { colors, tokens } = useTheme();
     const categoryLabel = (entry.glossaryDetails?.categoryLabel || '').trim();
     const entryTags = extractVocabTags(entry.glossaryDetails);
 
     return (
       <div
         data-scroll-anchor={`vocab-word-${deckId}-${entry.id}`}
-        className="p-4 rounded-xl border space-y-2"
+        className="border space-y-2"
         style={{
-          backgroundColor: entry.isBookmarked ? colors.amberLight : colors.surfaceVariant,
-          borderColor: entry.isBookmarked ? colors.amber : colors.border,
+          ...resolveCardSurfaceCss(colors, tokens, {
+            selected: entry.isBookmarked,
+            highlightColor: colors.amber,
+            includePadding: true,
+          }),
+          ...(entry.isBookmarked ? { backgroundColor: colors.amberLight } : {}),
         }}
       >
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
-            <div className="es-scroll-row min-w-0 max-w-full gap-2">
+            <div className="es-scroll-row min-w-0 max-w-full gap-2 items-center">
               <span className="text-base font-black" style={{ color: colors.inkBold }}>
                 {entry.word}
               </span>
@@ -76,22 +81,24 @@ export const VocabularyWordCard: React.FC<VocabularyWordCardProps> = React.memo(
                 </span>
               )}
               <span
-                className="px-2 py-0.5 rounded text-[0.625rem] font-bold border"
+                className="px-2 py-0.5 text-[0.625rem] font-bold border"
                 style={{
                   backgroundColor: colors.tealLight,
                   color: colors.tealDark,
                   borderColor: colors.teal,
+                  borderRadius: `${tokens.pillRadiusPx}px`,
                 }}
               >
                 {entry.customLevelLabel || entry.levelCode}
               </span>
               {entry.partOfSpeech && (
                 <span
-                  className="px-2 py-0.5 rounded text-[0.625rem] font-semibold border"
+                  className="px-2 py-0.5 text-[0.625rem] font-semibold border"
                   style={{
                     backgroundColor: colors.surface,
                     color: colors.ink,
                     borderColor: colors.border,
+                    borderRadius: `${tokens.pillRadiusPx}px`,
                   }}
                 >
                   {entry.partOfSpeech}
@@ -99,8 +106,12 @@ export const VocabularyWordCard: React.FC<VocabularyWordCardProps> = React.memo(
               )}
               {categoryLabel && (
                 <span
-                  className="px-2 py-0.5 rounded text-[0.625rem] font-bold"
-                  style={{ backgroundColor: colors.tealLight, color: colors.tealDark }}
+                  className="px-2 py-0.5 text-[0.625rem] font-bold"
+                  style={{
+                    backgroundColor: colors.tealLight,
+                    color: colors.tealDark,
+                    borderRadius: `${tokens.pillRadiusPx}px`,
+                  }}
                 >
                   {categoryLabel}
                 </span>
@@ -210,7 +221,10 @@ export const VocabularyWordCard: React.FC<VocabularyWordCardProps> = React.memo(
               </div>
             )}
 
-            <p className="text-xs font-bold mt-1" style={{ color: colors.inkBold }}>
+            <p
+              className={`text-xs font-bold mt-1 ${tokens.distractionFreeReading ? 'leading-[1.7]' : 'leading-relaxed'}`}
+              style={{ color: colors.inkBold }}
+            >
               {entry.meaning}
             </p>
             {entry.translation && (
@@ -228,25 +242,32 @@ export const VocabularyWordCard: React.FC<VocabularyWordCardProps> = React.memo(
                   lang: resolveSpeechLocale(entry.language, entry.languageVariant),
                 })
               }
-              className="p-1.5 rounded-lg border"
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center border focus-visible:outline-none focus-visible:ring-2"
               style={{
                 backgroundColor: colors.surface,
                 borderColor: colors.border,
                 color: colors.tealDark,
+                borderRadius: `${tokens.controlRadiusPx}px`,
               }}
               title="Pronounce word"
+              aria-label={`Pronounce ${entry.word}`}
             >
-              <Volume2 className="w-3.5 h-3.5" />
+              <Volume2 className="w-4 h-4" />
             </button>
             <button
               type="button"
               onClick={() => onToggleBookmark(deckId, entry.id)}
-              className="p-1.5 rounded-lg border"
-              style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center border focus-visible:outline-none focus-visible:ring-2"
+              style={{
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
               title="Star word"
+              aria-label={`Star ${entry.word}`}
             >
               <Star
-                className="w-3.5 h-3.5"
+                className="w-4 h-4"
                 style={{
                   color: entry.isBookmarked ? colors.amber : colors.muted,
                   fill: entry.isBookmarked ? colors.amber : 'none',
@@ -257,11 +278,12 @@ export const VocabularyWordCard: React.FC<VocabularyWordCardProps> = React.memo(
               <button
                 type="button"
                 onClick={() => onConfirmDeleteWord(deckId, entry.id)}
-                className="px-2 py-1 rounded-lg border font-bold text-[0.625rem]"
+                className="px-3 min-h-[44px] border font-bold text-[0.6875rem] focus-visible:outline-none focus-visible:ring-2"
                 style={{
                   backgroundColor: colors.badgeDangerBg,
                   borderColor: colors.red,
                   color: colors.badgeDangerText,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
                 }}
               >
                 Delete
@@ -270,15 +292,17 @@ export const VocabularyWordCard: React.FC<VocabularyWordCardProps> = React.memo(
               <button
                 type="button"
                 onClick={() => onArmDeleteWord(`${deckId}-${entry.id}`)}
-                className="p-1.5 rounded-lg border"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center border focus-visible:outline-none focus-visible:ring-2"
                 style={{
                   backgroundColor: colors.surface,
                   borderColor: colors.border,
                   color: colors.red,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
                 }}
                 title="Remove word"
+                aria-label={`Remove ${entry.word}`}
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="w-4 h-4" />
               </button>
             )}
           </div>
@@ -286,7 +310,7 @@ export const VocabularyWordCard: React.FC<VocabularyWordCardProps> = React.memo(
 
         {entry.examples.length > 0 && (
           <div
-            className="text-xs space-y-0.5 pl-2 border-l-2"
+            className={`text-xs space-y-1 pl-2.5 border-l-2 ${tokens.distractionFreeReading ? 'leading-[1.7]' : 'leading-relaxed'}`}
             style={{ borderColor: colors.teal, color: colors.ink }}
           >
             {entry.examples.map((ex, i) => (
@@ -318,7 +342,7 @@ export const VocabularyWordCard: React.FC<VocabularyWordCardProps> = React.memo(
               </div>
             )}
             {entry.usageNote && (
-              <p className="leading-relaxed">
+              <p className={tokens.distractionFreeReading ? 'leading-[1.7]' : 'leading-relaxed'}>
                 <strong style={{ color: colors.ink }}>Note:</strong> {entry.usageNote}
               </p>
             )}

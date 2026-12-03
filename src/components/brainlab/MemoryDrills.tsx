@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Award, CheckCircle2, Play, RotateCcw } from 'lucide-react';
 import { useTheme } from '../../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../../theme/colors';
 import type { BrainLabSettings, BrainLabStats, NBackMode } from '../../types/phase5';
 import {
   evaluateNBackSession,
@@ -27,7 +28,7 @@ interface DrillCommonProps {
 // =========================================================================
 
 export const NBackDrill: React.FC<DrillCommonProps> = ({ stats, settings, onUpdateStats }) => {
-  const { colors, scalePx } = useTheme();
+  const { colors, tokens, scalePx } = useTheme();
   const [nTier, setNTier] = useState<number>(() => Math.max(1, Math.min(4, stats.bestNBackTier || 2)));
   const [mode, setMode] = useState<NBackMode>('DUAL');
   const [phase, setPhase] = useState<'SETUP' | 'RUNNING' | 'SUMMARY'>('SETUP');
@@ -91,8 +92,8 @@ export const NBackDrill: React.FC<DrillCommonProps> = ({ stats, settings, onUpda
     <div className="space-y-4">
       {phase === 'SETUP' && (
         <div
-          className="p-5 rounded-2xl border space-y-4"
-          style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+          className="space-y-4"
+          style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -105,12 +106,13 @@ export const NBackDrill: React.FC<DrillCommonProps> = ({ stats, settings, onUpda
                     key={tier}
                     type="button"
                     onClick={() => setNTier(tier)}
-                    className="flex-1 py-2 rounded-xl border text-xs font-black"
-                    style={
-                      nTier === tier
+                    className="flex-1 min-h-[44px] py-2 border text-xs font-black"
+                    style={{
+                      borderRadius: `${tokens.controlRadiusPx}px`,
+                      ...(nTier === tier
                         ? { backgroundColor: colors.teal, color: colors.onAccentText, borderColor: colors.teal }
-                        : { backgroundColor: colors.surface, color: colors.inkBold, borderColor: colors.border }
-                    }
+                        : { backgroundColor: colors.surfaceVariant, color: colors.inkBold, borderColor: colors.border }),
+                    }}
                   >
                     {tier}-Back
                   </button>
@@ -134,12 +136,13 @@ export const NBackDrill: React.FC<DrillCommonProps> = ({ stats, settings, onUpda
                     key={m.id}
                     type="button"
                     onClick={() => setMode(m.id)}
-                    className="py-2 rounded-xl border text-xs font-bold"
-                    style={
-                      mode === m.id
+                    className="min-h-[44px] py-2 border text-xs font-bold"
+                    style={{
+                      borderRadius: `${tokens.controlRadiusPx}px`,
+                      ...(mode === m.id
                         ? { backgroundColor: colors.tealLight, borderColor: colors.teal, color: colors.tealDark }
-                        : { backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }
-                    }
+                        : { backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.ink }),
+                    }}
                   >
                     {m.label}
                   </button>
@@ -157,8 +160,12 @@ export const NBackDrill: React.FC<DrillCommonProps> = ({ stats, settings, onUpda
           <button
             type="button"
             onClick={() => startRun(nTier)}
-            className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-sm font-black"
-            style={{ backgroundColor: colors.teal, color: colors.onAccentText }}
+            className="w-full sm:w-auto min-h-[44px] flex items-center justify-center gap-2 px-6 py-2.5 text-sm font-black"
+            style={{
+              backgroundColor: colors.teal,
+              color: colors.onAccentText,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             <Play className="w-4 h-4" />
             Begin {nTier}-Back Session
@@ -263,8 +270,12 @@ export const NBackDrill: React.FC<DrillCommonProps> = ({ stats, settings, onUpda
 
       {phase === 'SUMMARY' && evaluation && (
         <div
-          className="p-5 rounded-2xl border space-y-4 max-w-lg mx-auto text-center"
-          style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.teal }}
+          className="space-y-4 max-w-lg mx-auto text-center"
+          style={resolveCardSurfaceCss(colors, tokens, {
+            selected: true,
+            highlightColor: colors.teal,
+            includePadding: true,
+          })}
         >
           <Award className="w-8 h-8 mx-auto" style={{ color: colors.teal }} />
           <div>
@@ -321,7 +332,7 @@ export const NBackDrill: React.FC<DrillCommonProps> = ({ stats, settings, onUpda
 // =========================================================================
 
 export const CorsiSpanDrill: React.FC<DrillCommonProps> = ({ stats, settings, onUpdateStats }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const [gridSize, setGridSize] = useState<4 | 5>(4);
   const [span, setSpan] = useState<number>(4);
   const [reverseMode, setReverseMode] = useState<boolean>(true);
@@ -404,8 +415,8 @@ export const CorsiSpanDrill: React.FC<DrillCommonProps> = ({ stats, settings, on
   return (
     <div className="space-y-4">
       <div
-        className="p-3.5 rounded-xl border es-scroll-row min-w-0 max-w-full justify-between gap-2 text-xs"
-        style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+        className="es-scroll-row min-w-0 max-w-full justify-between gap-2 text-xs"
+        style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
       >
         <div className="flex items-center gap-2">
           <button
@@ -527,7 +538,7 @@ export const CorsiSpanDrill: React.FC<DrillCommonProps> = ({ stats, settings, on
 // =========================================================================
 
 export const StroopSwitchDrill: React.FC<DrillCommonProps> = ({ stats, settings, onUpdateStats }) => {
-  const { colors, scalePx } = useTheme();
+  const { colors, tokens, scalePx } = useTheme();
   const TOTAL_TRIALS = 15;
   const [phase, setPhase] = useState<'SETUP' | 'RUNNING' | 'SUMMARY'>('SETUP');
   const [allowArrows, setAllowArrows] = useState<boolean>(true);
@@ -596,8 +607,8 @@ export const StroopSwitchDrill: React.FC<DrillCommonProps> = ({ stats, settings,
     <div className="space-y-4">
       {phase === 'SETUP' && (
         <div
-          className="p-5 rounded-2xl border space-y-3"
-          style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+          className="space-y-3"
+          style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
         >
           <p className="text-xs" style={{ color: colors.ink }}>
             15 rapid conflict trials with live rule switches (INK vs WORD meaning, and Arrow vs Opposite direction).
@@ -680,8 +691,12 @@ export const StroopSwitchDrill: React.FC<DrillCommonProps> = ({ stats, settings,
 
       {phase === 'SUMMARY' && (
         <div
-          className="max-w-md mx-auto p-5 rounded-2xl border text-center space-y-3"
-          style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.teal }}
+          className="max-w-md mx-auto text-center space-y-3"
+          style={resolveCardSurfaceCss(colors, tokens, {
+            selected: true,
+            highlightColor: colors.teal,
+            includePadding: true,
+          })}
         >
           <CheckCircle2 className="w-8 h-8 mx-auto" style={{ color: colors.teal }} />
           <div className="text-xl font-black" style={{ color: colors.inkBold }}>

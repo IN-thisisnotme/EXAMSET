@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { ExamCountdownTarget } from '../types/exam';
 import { useTheme } from '../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../theme/colors';
 import { StudyDateUtils } from '../utils/studyPlannerEngine';
 import {
   clampLeadMinutes,
@@ -48,7 +49,7 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
   onSaveCountdowns,
   onClose,
 }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const safeDefaultLead = clampLeadMinutes(defaultLeadMinutes);
 
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -202,10 +203,11 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[88vh]"
+        className="w-full max-w-xl shadow-2xl overflow-hidden flex flex-col max-h-[88vh]"
         style={{
           backgroundColor: colors.surface,
           border: `1px solid ${colors.border}`,
+          borderRadius: `${tokens.dialogRadiusPx}px`,
           color: colors.ink,
         }}
         onClick={(e) => e.stopPropagation()}
@@ -216,8 +218,12 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
         >
           <div className="flex items-center gap-2.5">
             <div
-              className="w-8 h-8 rounded-lg flex items-center justify-center"
-              style={{ backgroundColor: colors.tealLight, color: colors.teal }}
+              className="w-8 h-8 flex items-center justify-center"
+              style={{
+                backgroundColor: colors.tealLight,
+                color: colors.teal,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               <CalendarClock className="w-4 h-4" />
             </div>
@@ -230,7 +236,17 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="p-2 rounded-lg" style={{ color: colors.muted }} aria-label="Close">
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center transition"
+            style={{
+              color: colors.muted,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+              transitionDuration: `${tokens.motionMs(160)}ms`,
+            }}
+            aria-label="Close"
+          >
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -238,7 +254,7 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
         <div className="p-5 overflow-y-auto space-y-4">
           {/* Top-level Web Alert Readiness Banner */}
           <div
-            className="p-3 rounded-xl border space-y-1.5 text-[0.6875rem]"
+            className="p-3 border space-y-1.5 text-[0.6875rem]"
             style={{
               backgroundColor:
                 readiness.blockingIssues.length > 0
@@ -246,6 +262,7 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
                   : colors.tealLight,
               borderColor:
                 readiness.blockingIssues.length > 0 ? colors.red : colors.teal,
+              borderRadius: `${tokens.cardRadiusPx}px`,
               color: colors.ink,
             }}
           >
@@ -276,11 +293,13 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
                       await requestBrowserNotificationPermission();
                       setReadiness(inspectWebAlertReadiness());
                     }}
-                    className="px-2.5 py-1.5 min-h-[36px] rounded-lg font-bold border"
+                    className="px-2.5 py-1.5 min-h-[44px] font-bold border transition"
                     style={{
                       backgroundColor: colors.surface,
                       borderColor: colors.teal,
+                      borderRadius: `${tokens.controlRadiusPx}px`,
                       color: colors.tealDark,
+                      transitionDuration: `${tokens.motionMs(160)}ms`,
                     }}
                   >
                     Allow Browser Alerts
@@ -301,8 +320,8 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
 
           <form
             onSubmit={handleSave}
-            className="p-3.5 rounded-xl space-y-2.5 text-xs"
-            style={{ backgroundColor: colors.surfaceVariant, border: `1px solid ${colors.border}` }}
+            className="space-y-2.5 text-xs"
+            style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
           >
             <div className="flex items-center justify-between">
               <span className="font-bold text-xs" style={{ color: colors.inkBold }}>
@@ -326,8 +345,13 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Target (e.g., Term-End Exam / Finals)"
-              className="w-full px-3 py-2 rounded-lg focus:outline-none"
-              style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}`, color: colors.inkBold }}
+              className="w-full min-h-[44px] px-3 py-2 focus:outline-none"
+              style={{
+                backgroundColor: colors.surface,
+                border: `1px solid ${colors.border}`,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+                color: colors.inkBold,
+              }}
             />
 
             {/* [DEPRECATED 2026-11-25] Reason: Quick date offset chips (+7d/+15d/+30d/+60d/+90d) removed per user request ("no quick thing in it"). Restore if: Quick preset date shortcuts are requested again. */}
@@ -342,8 +366,13 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
                   required
                   value={dateIso}
                   onChange={(e) => setDateIso(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg focus:outline-none"
-                  style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}`, color: colors.inkBold }}
+                  className="w-full min-h-[44px] px-3 py-2 focus:outline-none"
+                  style={{
+                    backgroundColor: colors.surface,
+                    border: `1px solid ${colors.border}`,
+                    borderRadius: `${tokens.controlRadiusPx}px`,
+                    color: colors.inkBold,
+                  }}
                 />
               </label>
 
@@ -357,8 +386,13 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
                   required
                   value={timeStr}
                   onChange={(e) => setTimeStr(e.target.value || '00:00')}
-                  className="w-full px-3 py-2 rounded-lg focus:outline-none"
-                  style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}`, color: colors.inkBold }}
+                  className="w-full min-h-[44px] px-3 py-2 focus:outline-none"
+                  style={{
+                    backgroundColor: colors.surface,
+                    border: `1px solid ${colors.border}`,
+                    borderRadius: `${tokens.controlRadiusPx}px`,
+                    color: colors.inkBold,
+                  }}
                 />
               </label>
             </div>
@@ -371,11 +405,23 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
               <button
                 type="button"
                 onClick={() => setTimezoneMode('LOCAL')}
-                className="px-3 py-1.5 rounded-lg text-[0.6875rem] font-bold border transition"
+                className="min-h-[44px] px-3 py-1.5 text-[0.6875rem] font-bold border transition whitespace-nowrap flex-shrink-0"
                 style={
                   timezoneMode === 'LOCAL'
-                    ? { backgroundColor: colors.tealLight, color: colors.tealDark, borderColor: colors.teal }
-                    : { backgroundColor: colors.surface, color: colors.ink, borderColor: colors.border }
+                    ? {
+                        backgroundColor: colors.tealLight,
+                        color: colors.tealDark,
+                        borderColor: colors.teal,
+                        borderRadius: `${tokens.pillRadiusPx}px`,
+                        transitionDuration: `${tokens.motionMs(160)}ms`,
+                      }
+                    : {
+                        backgroundColor: colors.surface,
+                        color: colors.ink,
+                        borderColor: colors.border,
+                        borderRadius: `${tokens.pillRadiusPx}px`,
+                        transitionDuration: `${tokens.motionMs(160)}ms`,
+                      }
                 }
               >
                 Local ({localTzLabel})
@@ -383,11 +429,23 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
               <button
                 type="button"
                 onClick={() => setTimezoneMode('GMT')}
-                className="px-3 py-1.5 rounded-lg text-[0.6875rem] font-bold border transition"
+                className="min-h-[44px] px-3 py-1.5 text-[0.6875rem] font-bold border transition whitespace-nowrap flex-shrink-0"
                 style={
                   timezoneMode === 'GMT'
-                    ? { backgroundColor: colors.tealLight, color: colors.tealDark, borderColor: colors.teal }
-                    : { backgroundColor: colors.surface, color: colors.ink, borderColor: colors.border }
+                    ? {
+                        backgroundColor: colors.tealLight,
+                        color: colors.tealDark,
+                        borderColor: colors.teal,
+                        borderRadius: `${tokens.pillRadiusPx}px`,
+                        transitionDuration: `${tokens.motionMs(160)}ms`,
+                      }
+                    : {
+                        backgroundColor: colors.surface,
+                        color: colors.ink,
+                        borderColor: colors.border,
+                        borderRadius: `${tokens.pillRadiusPx}px`,
+                        transitionDuration: `${tokens.motionMs(160)}ms`,
+                      }
                 }
               >
                 GMT (UTC)
@@ -447,8 +505,13 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
                         max={720}
                         value={leadHoursStr}
                         onChange={(e) => setLeadHoursStr(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
-                        className="w-full px-2.5 py-2 rounded-lg focus:outline-none"
-                        style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}`, color: colors.inkBold }}
+                        className="w-full min-h-[44px] px-2.5 py-2 focus:outline-none"
+                        style={{
+                          backgroundColor: colors.surface,
+                          border: `1px solid ${colors.border}`,
+                          borderRadius: `${tokens.controlRadiusPx}px`,
+                          color: colors.inkBold,
+                        }}
                       />
                     </label>
                     <label className="block space-y-1">
@@ -461,8 +524,13 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
                         max={59}
                         value={leadMinsStr}
                         onChange={(e) => setLeadMinsStr(e.target.value.replace(/[^0-9]/g, '').slice(0, 2))}
-                        className="w-full px-2.5 py-2 rounded-lg focus:outline-none"
-                        style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}`, color: colors.inkBold }}
+                        className="w-full min-h-[44px] px-2.5 py-2 focus:outline-none"
+                        style={{
+                          backgroundColor: colors.surface,
+                          border: `1px solid ${colors.border}`,
+                          borderRadius: `${tokens.controlRadiusPx}px`,
+                          color: colors.inkBold,
+                        }}
                       />
                     </label>
                     <button
@@ -473,11 +541,13 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
                           onSaveDefaultLeadMinutes(computedLeadMinutes);
                         }
                       }}
-                      className="px-2.5 py-2 rounded-lg text-[0.6875rem] font-bold border transition disabled:opacity-60"
+                      className="min-h-[44px] px-2.5 py-2 text-[0.6875rem] font-bold border transition disabled:opacity-60"
                       style={{
                         backgroundColor: colors.surface,
                         borderColor: computedLeadMinutes === safeDefaultLead ? colors.teal : colors.border,
+                        borderRadius: `${tokens.controlRadiusPx}px`,
                         color: computedLeadMinutes === safeDefaultLead ? colors.teal : colors.inkBold,
+                        transitionDuration: `${tokens.motionMs(160)}ms`,
                       }}
                     >
                       {computedLeadMinutes === safeDefaultLead ? 'Default ✓' : 'Set Default'}
@@ -492,12 +562,13 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
                     previewEarlyTriggerMs !== null &&
                     previewUtcMs !== null && (
                       <div
-                        className="p-2 rounded-lg text-[0.6875rem] flex items-start gap-1.5 border"
+                        className="p-2 text-[0.6875rem] flex items-start gap-1.5 border"
                         style={{
                           backgroundColor:
                             previewEarlyTriggerMs <= nowMs ? colors.redLight : colors.surface,
                           borderColor:
                             previewEarlyTriggerMs <= nowMs ? colors.amber : colors.border,
+                          borderRadius: `${tokens.controlRadiusPx}px`,
                           color:
                             previewEarlyTriggerMs <= nowMs ? colors.inkBold : colors.tealDark,
                         }}
@@ -523,19 +594,36 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
                     value={alertMessage}
                     onChange={(e) => setAlertMessage(e.target.value)}
                     placeholder="What is going to happen (e.g., Hall gate opens — carry admit card)"
-                    className="w-full px-3 py-2 rounded-lg focus:outline-none"
-                    style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}`, color: colors.inkBold }}
+                    className="w-full min-h-[44px] px-3 py-2 focus:outline-none"
+                    style={{
+                      backgroundColor: colors.surface,
+                      border: `1px solid ${colors.border}`,
+                      borderRadius: `${tokens.controlRadiusPx}px`,
+                      color: colors.inkBold,
+                    }}
                   />
 
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => setVibrateOnAlert((v) => !v)}
-                      className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-[0.6875rem] font-bold border transition"
+                      className="min-h-[44px] flex items-center justify-center gap-1.5 px-3 py-2 text-[0.6875rem] font-bold border transition"
                       style={
                         vibrateOnAlert
-                          ? { backgroundColor: colors.tealLight, color: colors.tealDark, borderColor: colors.teal }
-                          : { backgroundColor: colors.surface, color: colors.muted, borderColor: colors.border }
+                          ? {
+                              backgroundColor: colors.tealLight,
+                              color: colors.tealDark,
+                              borderColor: colors.teal,
+                              borderRadius: `${tokens.controlRadiusPx}px`,
+                              transitionDuration: `${tokens.motionMs(160)}ms`,
+                            }
+                          : {
+                              backgroundColor: colors.surface,
+                              color: colors.muted,
+                              borderColor: colors.border,
+                              borderRadius: `${tokens.controlRadiusPx}px`,
+                              transitionDuration: `${tokens.motionMs(160)}ms`,
+                            }
                       }
                     >
                       <Vibrate className="w-3.5 h-3.5" />
@@ -544,11 +632,23 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setAlertSoundEnabled((s) => !s)}
-                      className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-[0.6875rem] font-bold border transition"
+                      className="min-h-[44px] flex items-center justify-center gap-1.5 px-3 py-2 text-[0.6875rem] font-bold border transition"
                       style={
                         alertSoundEnabled
-                          ? { backgroundColor: colors.tealLight, color: colors.tealDark, borderColor: colors.teal }
-                          : { backgroundColor: colors.surface, color: colors.muted, borderColor: colors.border }
+                          ? {
+                              backgroundColor: colors.tealLight,
+                              color: colors.tealDark,
+                              borderColor: colors.teal,
+                              borderRadius: `${tokens.controlRadiusPx}px`,
+                              transitionDuration: `${tokens.motionMs(160)}ms`,
+                            }
+                          : {
+                              backgroundColor: colors.surface,
+                              color: colors.muted,
+                              borderColor: colors.border,
+                              borderRadius: `${tokens.controlRadiusPx}px`,
+                              transitionDuration: `${tokens.motionMs(160)}ms`,
+                            }
                       }
                     >
                       <Volume2 className="w-3.5 h-3.5" />
@@ -556,7 +656,7 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
                     </button>
                   </div>
 
-                  <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                  <label className="min-h-[44px] inline-flex items-center gap-2 cursor-pointer select-none">
                     <input
                       type="checkbox"
                       checked={alertAtZero}
@@ -582,8 +682,14 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
                       setTestStatus(msg);
                       setReadiness(inspectWebAlertReadiness());
                     }}
-                    className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-[0.6875rem] font-bold border transition"
-                    style={{ backgroundColor: colors.surface, borderColor: colors.teal, color: colors.tealDark }}
+                    className="w-full min-h-[44px] flex items-center justify-center gap-1.5 px-3 py-2 text-[0.6875rem] font-bold border transition"
+                    style={{
+                      backgroundColor: colors.surface,
+                      borderColor: colors.teal,
+                      borderRadius: `${tokens.controlRadiusPx}px`,
+                      color: colors.tealDark,
+                      transitionDuration: `${tokens.motionMs(160)}ms`,
+                    }}
                   >
                     <Vibrate className="w-3.5 h-3.5" />
                     Test Vibration & Alert Now
@@ -604,11 +710,16 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
                 value={examType}
                 onChange={(e) => setExamType(e.target.value)}
                 placeholder="Course / Subject Focus (Optional)"
-                className="flex-1 min-w-0 px-3 py-2 rounded-lg focus:outline-none"
-                style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}`, color: colors.inkBold }}
+                className="flex-1 min-w-0 min-h-[44px] px-3 py-2 focus:outline-none"
+                style={{
+                  backgroundColor: colors.surface,
+                  border: `1px solid ${colors.border}`,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                  color: colors.inkBold,
+                }}
               />
               <div className="es-scroll-row gap-2 flex-shrink-0">
-                <label className="inline-flex items-center gap-1.5 px-1 cursor-pointer select-none whitespace-nowrap">
+                <label className="min-h-[44px] inline-flex items-center gap-1.5 px-1 cursor-pointer select-none whitespace-nowrap">
                   <input
                     type="checkbox"
                     checked={isPinned}
@@ -621,8 +732,13 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
                 <button
                   type="submit"
                   disabled={isLeadInvalid}
-                  className="flex items-center justify-center gap-1 px-4 py-2 rounded-lg font-bold whitespace-nowrap disabled:opacity-50"
-                  style={{ backgroundColor: colors.teal, color: colors.onAccentText }}
+                  className="min-h-[44px] flex items-center justify-center gap-1 px-4 py-2 font-bold whitespace-nowrap disabled:opacity-50 transition"
+                  style={{
+                    backgroundColor: colors.teal,
+                    color: colors.onAccentText,
+                    borderRadius: `${tokens.controlRadiusPx}px`,
+                    transitionDuration: `${tokens.motionMs(160)}ms`,
+                  }}
                 >
                   <Plus className="w-3.5 h-3.5" />
                   {editingId ? 'Update' : 'Add'}
@@ -634,8 +750,11 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
           <div className="space-y-2">
             {sortedCountdowns.length === 0 ? (
               <div
-                className="p-5 rounded-xl text-center text-xs"
-                style={{ backgroundColor: colors.surfaceVariant, color: colors.muted }}
+                className="p-5 text-center text-xs"
+                style={{
+                  ...resolveCardSurfaceCss(colors, tokens),
+                  color: colors.muted,
+                }}
               >
                 No exam targets yet. Add one above to track remaining days and hours.
               </div>
@@ -648,21 +767,23 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
                 return (
                   <div
                     key={cd.id}
-                    className="p-3 rounded-xl space-y-1.5"
-                    style={{
-                      backgroundColor: colors.surfaceVariant,
-                      border: `1px solid ${cd.isPinned ? colors.teal : colors.border}`,
-                    }}
+                    className="space-y-1.5"
+                    style={resolveCardSurfaceCss(colors, tokens, {
+                      selected: cd.isPinned,
+                      highlightColor: cd.isPinned ? colors.teal : undefined,
+                      includePadding: true,
+                    })}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="text-xs font-bold line-clamp-2 min-w-0 flex-1" style={{ color: colors.inkBold }}>
                         {cd.title}
                       </div>
                       <span
-                        className="px-2.5 py-0.5 rounded-full text-[0.6875rem] font-black whitespace-nowrap flex-shrink-0"
+                        className="px-2.5 py-0.5 text-[0.6875rem] font-black whitespace-nowrap flex-shrink-0"
                         style={{
                           backgroundColor: isUrgent ? colors.redLight : colors.tealLight,
                           color: isPast ? colors.muted : isUrgent ? colors.red : colors.tealDark,
+                          borderRadius: `${tokens.pillRadiusPx}px`,
                         }}
                       >
                         {StudyDateUtils.formatCountdownDetailed(cd, nowMs)}
@@ -723,11 +844,13 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
                             )
                           }
                           title={cd.isPinned ? 'Unpin' : 'Pin to dashboard'}
-                          className="p-1.5 rounded-lg border"
+                          className="min-w-[44px] min-h-[44px] flex items-center justify-center border transition"
                           style={{
                             borderColor: cd.isPinned ? colors.teal : colors.border,
                             backgroundColor: cd.isPinned ? colors.tealLight : colors.surface,
+                            borderRadius: `${tokens.controlRadiusPx}px`,
                             color: cd.isPinned ? colors.teal : colors.muted,
+                            transitionDuration: `${tokens.motionMs(160)}ms`,
                           }}
                         >
                           <Pin className="w-3.5 h-3.5" />
@@ -753,11 +876,13 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
                             setTestStatus(null);
                           }}
                           title="Edit countdown"
-                          className="p-1.5 rounded-lg border"
+                          className="min-w-[44px] min-h-[44px] flex items-center justify-center border transition"
                           style={{
                             borderColor: colors.border,
                             backgroundColor: colors.surface,
+                            borderRadius: `${tokens.controlRadiusPx}px`,
                             color: colors.inkBold,
+                            transitionDuration: `${tokens.motionMs(160)}ms`,
                           }}
                         >
                           <Pencil className="w-3.5 h-3.5" />
@@ -765,8 +890,12 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
                         <button
                           type="button"
                           onClick={() => onSaveCountdowns(countdowns.filter((x) => x.id !== cd.id))}
-                          className="p-1.5 rounded-lg"
-                          style={{ color: colors.red }}
+                          className="min-w-[44px] min-h-[44px] flex items-center justify-center transition"
+                          style={{
+                            color: colors.red,
+                            borderRadius: `${tokens.controlRadiusPx}px`,
+                            transitionDuration: `${tokens.motionMs(160)}ms`,
+                          }}
                           aria-label="Delete countdown"
                         >
                           <Trash2 className="w-3.5 h-3.5" />

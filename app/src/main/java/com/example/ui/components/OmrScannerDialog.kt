@@ -113,6 +113,7 @@ fun OmrScannerDialog(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
 
     var activePaper by remember(paper) { mutableStateOf(paper) }
     var cachedBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -265,14 +266,14 @@ fun OmrScannerDialog(
                 modifier = modifier
                     .widthIn(max = 760.dp)
                     .fillMaxSize(),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(tokens.dialogRadius),
                 color = colors.surface,
                 border = BorderStroke(1.2.dp, colors.border)
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(20.dp)
+                        .padding(tokens.spacingMd)
                 ) {
                 // Header with Title and Close Button
                 Row(
@@ -285,7 +286,7 @@ fun OmrScannerDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             color = Color(0xFFBE185D).copy(alpha = 0.12f),
                             border = BorderStroke(1.dp, Color(0xFFBE185D).copy(alpha = 0.3f))
                         ) {
@@ -461,21 +462,22 @@ private fun ScannerUploadPromptsView(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
 
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(tokens.spacingMd)
     ) {
         if (errorMessage != null) {
             item {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     color = colors.amberLight,
                     border = BorderStroke(1.dp, colors.amber.copy(alpha = 0.5f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        modifier = Modifier.padding(14.dp),
+                        modifier = Modifier.padding(tokens.spacingMd),
                         verticalAlignment = Alignment.Top
                     ) {
                         Icon(
@@ -484,7 +486,7 @@ private fun ScannerUploadPromptsView(
                             tint = colors.amber,
                             modifier = Modifier.size(20.dp)
                         )
-                        Spacer(modifier = Modifier.width(10.dp))
+                        Spacer(modifier = Modifier.width(tokens.spacingSm))
                         Text(
                             text = errorMessage,
                             fontSize = 12.5.sp,
@@ -499,11 +501,12 @@ private fun ScannerUploadPromptsView(
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(tokens.cardRadius),
                 colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant),
-                border = BorderStroke(1.dp, colors.border)
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
+                border = tokens.cardBorderStroke(colors)
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)) {
                     Text(
                         text = "Step 1: Capture or Upload Filled OMR Sheet",
                         fontSize = 14.5.sp,
@@ -665,11 +668,12 @@ private fun ScannerUploadPromptsView(
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = colors.surface),
-                border = BorderStroke(1.dp, colors.border)
+                shape = RoundedCornerShape(tokens.cardRadius),
+                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
+                border = tokens.cardBorderStroke(colors)
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
+                Column(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Default.AutoAwesome,
@@ -799,6 +803,7 @@ private fun ScannedResultReviewView(
 ) {
     val context = LocalContext.current
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val totalQuestions = result.totalQuestions
     val score = result.exactScore
     val maxScore = result.maxExactScore
@@ -841,11 +846,12 @@ private fun ScannedResultReviewView(
         // Summary & Candidate Header Card
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(tokens.cardRadius),
             colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant),
-            border = BorderStroke(1.dp, colors.border)
+            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
+            border = tokens.cardBorderStroke(colors)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1259,7 +1265,7 @@ private fun ScannedResultReviewView(
         // Questions audit filter tabs
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs)
         ) {
             val filterOptions = listOf(
                 "ALL" to "All (${result.questionResults.size})",
@@ -1270,22 +1276,26 @@ private fun ScannedResultReviewView(
             filterOptions.forEach { (key, label) ->
                 val isSelected = auditFilter == key
                 Surface(
-                    shape = RoundedCornerShape(6.dp),
+                    shape = RoundedCornerShape(tokens.pillRadius),
                     color = if (isSelected) Color(0xFF0284C7) else colors.surfaceVariant,
                     border = BorderStroke(0.8.dp, if (isSelected) Color(0xFF0284C7) else colors.border),
                     modifier = Modifier
                         .weight(1f)
+                        .heightIn(min = tokens.minTouchTarget)
                         .clickable { auditFilter = key }
                 ) {
                     Box(
-                        modifier = Modifier.padding(vertical = 5.dp),
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = label,
                             fontSize = 10.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isSelected) Color.White else colors.inkBold
+                            color = if (isSelected) Color.White else colors.inkBold,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }

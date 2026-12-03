@@ -110,6 +110,7 @@ fun AppendKnowledgeSheet(
     onDismiss: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -255,7 +256,7 @@ fun AppendKnowledgeSheet(
                                     onDismiss()
                                 },
                                 modifier = Modifier
-                                    .size(48.dp)
+                                    .size(tokens.minTouchTarget)
                                     .testTag("append_knowledge_close_button")
                             ) {
                                 Icon(Icons.Default.Close, contentDescription = "Close Append Sheet", tint = colors.inkBold)
@@ -312,11 +313,11 @@ fun AppendKnowledgeSheet(
                                     focusManager.clearFocus(force = true)
                                     onDismiss()
                                 },
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 border = BorderStroke(1.dp, colors.border),
                                 modifier = Modifier
                                     .weight(0.8f)
-                                    .heightIn(min = 48.dp)
+                                    .heightIn(min = tokens.minTouchTarget)
                                     .testTag("append_knowledge_cancel_button")
                             ) {
                                 Text("Cancel", fontWeight = FontWeight.SemiBold, color = colors.inkBold)
@@ -337,7 +338,7 @@ fun AppendKnowledgeSheet(
                                     }
                                 },
                                 enabled = canSubmit,
-                                shape = RoundedCornerShape(10.dp),
+                                shape = RoundedCornerShape(tokens.controlRadius),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = colors.teal,
                                     contentColor = Color.White,
@@ -346,7 +347,7 @@ fun AppendKnowledgeSheet(
                                 ),
                                 modifier = Modifier
                                     .weight(1.4f)
-                                    .heightIn(min = 48.dp)
+                                    .heightIn(min = tokens.minTouchTarget)
                                     .testTag("append_knowledge_submit_button")
                             ) {
                                 Icon(Icons.Default.PlaylistAdd, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -426,7 +427,7 @@ fun AppendKnowledgeSheet(
 
                     // Non-destructive reassurance banner
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         color = colors.tealLight.copy(alpha = 0.45f),
                         border = BorderStroke(0.8.dp, colors.teal.copy(alpha = 0.35f)),
                         modifier = Modifier
@@ -455,7 +456,7 @@ fun AppendKnowledgeSheet(
                             .weight(1f)
                             .fillMaxWidth(),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                     ) {
                         if (activeTab == 0) {
                             item {
@@ -470,13 +471,15 @@ fun AppendKnowledgeSheet(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     QuickKnowledgeItemTemplate.entries.forEach { tpl ->
                                         FilterChip(
                                             selected = selectedTemplate == tpl,
                                             onClick = { selectedTemplate = tpl },
+                                            modifier = Modifier.heightIn(min = tokens.minTouchTarget),
+                                            shape = RoundedCornerShape(tokens.pillRadius),
                                             label = { Text(tpl.label, fontSize = 11.5.sp, maxLines = 1, softWrap = false) },
                                             colors = FilterChipDefaults.filterChipColors(
                                                 selectedContainerColor = colors.tealLight,
@@ -564,11 +567,12 @@ fun AppendKnowledgeSheet(
                             if (formattedSingleSnippet.isNotBlank()) {
                                 item {
                                     Card(
-                                        shape = RoundedCornerShape(10.dp),
-                                        colors = CardDefaults.cardColors(containerColor = colors.surface),
-                                        border = BorderStroke(0.8.dp, colors.border)
+                                        shape = RoundedCornerShape(tokens.cardRadius),
+                                        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+                                        border = tokens.cardBorderStroke(colors),
+                                        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
                                     ) {
-                                        Column(modifier = Modifier.padding(12.dp)) {
+                                        Column(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)) {
                                             Text(
                                                 text = "FORMATTED APPEND PREVIEW",
                                                 fontSize = 10.sp,
@@ -639,7 +643,7 @@ fun AppendKnowledgeSheet(
                             }
 
                             item {
-                                OutlinedTextField(
+                                    OutlinedTextField(
                                     value = pastedBatchText,
                                     onValueChange = { pastedBatchText = it },
                                     placeholder = {
@@ -649,7 +653,7 @@ fun AppendKnowledgeSheet(
                                             color = colors.inkMuted
                                         )
                                     },
-                                    shape = RoundedCornerShape(10.dp),
+                                    shape = RoundedCornerShape(tokens.controlRadius),
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedBorderColor = colors.teal,
                                         unfocusedBorderColor = colors.border,
@@ -666,15 +670,15 @@ fun AppendKnowledgeSheet(
                             if (batchPreview != null) {
                                 item {
                                     Card(
-                                        shape = RoundedCornerShape(10.dp),
+                                        shape = RoundedCornerShape(tokens.cardRadius),
                                         colors = CardDefaults.cardColors(
                                             containerColor = if (batchPreview.addedUnitCount > 0) colors.greenLight.copy(alpha = 0.55f) else colors.amberLight
                                         ),
-                                        border = BorderStroke(0.8.dp, colors.border),
+                                        border = tokens.cardBorderStroke(colors),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Column(
-                                            modifier = Modifier.padding(12.dp),
+                                            modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
                                             verticalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
                                             Text(

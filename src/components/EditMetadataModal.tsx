@@ -3,6 +3,7 @@ import { RefreshCw, Save, Sliders, X } from 'lucide-react';
 import { FolderItem, MsqScoringPolicy, PaperCategory, QuestionPaper } from '../types/exam';
 import { buildUserFolderSuggestions } from '../utils/folderPathHelper';
 import { useTheme } from '../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../theme/colors';
 import { ExamNumberGenerator } from '../utils/examNumberGenerator';
 
 interface EditMetadataModalProps {
@@ -22,7 +23,7 @@ export const EditMetadataModal: React.FC<EditMetadataModalProps> = ({
   onSaveMetadata,
   onClose,
 }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const [title, setTitle] = useState(paper.metadata.title);
   const [subject, setSubject] = useState(paper.metadata.subject);
   const [topic, setTopic] = useState(paper.metadata.topic);
@@ -85,9 +86,10 @@ export const EditMetadataModal: React.FC<EditMetadataModalProps> = ({
     onClose();
   };
 
-  const inputStyle = {
+  const inputStyle: React.CSSProperties = {
     backgroundColor: colors.surfaceVariant,
     border: `1px solid ${colors.border}`,
+    borderRadius: `${tokens.controlRadiusPx}px`,
     color: colors.inkBold,
   };
 
@@ -99,10 +101,11 @@ export const EditMetadataModal: React.FC<EditMetadataModalProps> = ({
     >
       <form
         onSubmit={handleSave}
-        className="w-full max-w-xl max-h-[90vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+        className="w-full max-w-xl max-h-[90vh] shadow-2xl flex flex-col overflow-hidden"
         style={{
           backgroundColor: colors.surface,
           border: `1px solid ${colors.border}`,
+          borderRadius: `${tokens.dialogRadiusPx}px`,
           color: colors.ink,
         }}
         onClick={(e) => e.stopPropagation()}
@@ -113,8 +116,12 @@ export const EditMetadataModal: React.FC<EditMetadataModalProps> = ({
         >
           <div className="flex items-center gap-2.5">
             <div
-              className="w-8 h-8 rounded-lg flex items-center justify-center"
-              style={{ backgroundColor: colors.tealLight, color: colors.teal }}
+              className="w-8 h-8 flex items-center justify-center"
+              style={{
+                backgroundColor: colors.tealLight,
+                color: colors.teal,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               <Sliders className="w-4 h-4" />
             </div>
@@ -127,7 +134,17 @@ export const EditMetadataModal: React.FC<EditMetadataModalProps> = ({
               </p>
             </div>
           </div>
-          <button type="button" onClick={onClose} className="p-1.5 rounded-lg" style={{ color: colors.muted }}>
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center transition"
+            style={{
+              color: colors.muted,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+              transitionDuration: `${tokens.motionMs(160)}ms`,
+            }}
+            aria-label="Close"
+          >
             <X className="w-4 h-4" />
           </button>
         </div>
@@ -142,7 +159,7 @@ export const EditMetadataModal: React.FC<EditMetadataModalProps> = ({
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg focus:outline-none"
+              className="w-full min-h-[44px] px-3 py-2 focus:outline-none"
               style={inputStyle}
             />
           </div>
@@ -156,7 +173,7 @@ export const EditMetadataModal: React.FC<EditMetadataModalProps> = ({
                 type="text"
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg focus:outline-none"
+                className="w-full min-h-[44px] px-3 py-2 focus:outline-none"
                 style={inputStyle}
               />
             </div>
@@ -168,7 +185,7 @@ export const EditMetadataModal: React.FC<EditMetadataModalProps> = ({
                 type="text"
                 value={topic}
                 onChange={(e) => setTopic(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg focus:outline-none"
+                className="w-full min-h-[44px] px-3 py-2 focus:outline-none"
                 style={inputStyle}
               />
             </div>
@@ -183,7 +200,7 @@ export const EditMetadataModal: React.FC<EditMetadataModalProps> = ({
                 type="text"
                 value={targetExam}
                 onChange={(e) => setTargetExam(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg focus:outline-none"
+                className="w-full min-h-[44px] px-3 py-2 focus:outline-none"
                 style={inputStyle}
               />
             </div>
@@ -194,7 +211,7 @@ export const EditMetadataModal: React.FC<EditMetadataModalProps> = ({
               <select
                 value={folderId}
                 onChange={(e) => setFolderId(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg focus:outline-none"
+                className="w-full min-h-[44px] px-3 py-2 focus:outline-none"
                 style={inputStyle}
               >
                 {folders
@@ -222,7 +239,7 @@ export const EditMetadataModal: React.FC<EditMetadataModalProps> = ({
                 type="text"
                 value={setNumber}
                 onChange={(e) => setSetNumber(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg font-mono focus:outline-none"
+                className="w-full min-h-[44px] px-3 py-2 font-mono focus:outline-none"
                 style={inputStyle}
               />
             </div>
@@ -235,7 +252,7 @@ export const EditMetadataModal: React.FC<EditMetadataModalProps> = ({
                   type="text"
                   value={rollNumber}
                   onChange={(e) => setRollNumber(e.target.value)}
-                  className="w-full px-2.5 py-2 rounded-lg font-mono focus:outline-none"
+                  className="w-full min-h-[44px] px-2.5 py-2 font-mono focus:outline-none"
                   style={inputStyle}
                 />
                 <button
@@ -244,8 +261,14 @@ export const EditMetadataModal: React.FC<EditMetadataModalProps> = ({
                   onClick={() =>
                     setRollNumber(ExamNumberGenerator.nextRollNumber(existingPapers.map((p) => p.metadata.rollNumber || '')))
                   }
-                  className="px-2 rounded-lg border"
-                  style={{ borderColor: colors.border, backgroundColor: colors.blueLight, color: colors.teal }}
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center px-2 border transition"
+                  style={{
+                    borderColor: colors.border,
+                    backgroundColor: colors.blueLight,
+                    color: colors.teal,
+                    borderRadius: `${tokens.controlRadiusPx}px`,
+                    transitionDuration: `${tokens.motionMs(160)}ms`,
+                  }}
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                 </button>
@@ -260,7 +283,7 @@ export const EditMetadataModal: React.FC<EditMetadataModalProps> = ({
                   type="text"
                   value={bookletNumber}
                   onChange={(e) => setBookletNumber(e.target.value)}
-                  className="w-full px-2.5 py-2 rounded-lg font-mono focus:outline-none"
+                  className="w-full min-h-[44px] px-2.5 py-2 font-mono focus:outline-none"
                   style={inputStyle}
                 />
                 <button
@@ -271,8 +294,14 @@ export const EditMetadataModal: React.FC<EditMetadataModalProps> = ({
                       ExamNumberGenerator.nextBookletNumber(existingPapers.map((p) => p.metadata.bookletNumber || ''))
                     )
                   }
-                  className="px-2 rounded-lg border"
-                  style={{ borderColor: colors.border, backgroundColor: colors.blueLight, color: colors.teal }}
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center px-2 border transition"
+                  style={{
+                    borderColor: colors.border,
+                    backgroundColor: colors.blueLight,
+                    color: colors.teal,
+                    borderRadius: `${tokens.controlRadiusPx}px`,
+                    transitionDuration: `${tokens.motionMs(160)}ms`,
+                  }}
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                 </button>
@@ -290,7 +319,7 @@ export const EditMetadataModal: React.FC<EditMetadataModalProps> = ({
                 min={1}
                 value={durationMinutes}
                 onChange={(e) => setDurationMinutes(Number(e.target.value) || 60)}
-                className="w-full px-3 py-2 rounded-lg focus:outline-none"
+                className="w-full min-h-[44px] px-3 py-2 focus:outline-none"
                 style={inputStyle}
               />
             </div>
@@ -304,7 +333,7 @@ export const EditMetadataModal: React.FC<EditMetadataModalProps> = ({
                 min={0.25}
                 value={positiveMarks}
                 onChange={(e) => setPositiveMarks(Number(e.target.value) || 1)}
-                className="w-full px-3 py-2 rounded-lg focus:outline-none"
+                className="w-full min-h-[44px] px-3 py-2 focus:outline-none"
                 style={inputStyle}
               />
             </div>
@@ -318,7 +347,7 @@ export const EditMetadataModal: React.FC<EditMetadataModalProps> = ({
                 min={0}
                 value={negativeMarks}
                 onChange={(e) => setNegativeMarks(Math.max(0, Number(e.target.value) || 0))}
-                className="w-full px-3 py-2 rounded-lg focus:outline-none"
+                className="w-full min-h-[44px] px-3 py-2 focus:outline-none"
                 style={inputStyle}
               />
             </div>
@@ -332,15 +361,15 @@ export const EditMetadataModal: React.FC<EditMetadataModalProps> = ({
                 min={0}
                 value={unattendedMarks}
                 onChange={(e) => setUnattendedMarks(Math.max(0, Number(e.target.value) || 0))}
-                className="w-full px-3 py-2 rounded-lg focus:outline-none"
+                className="w-full min-h-[44px] px-3 py-2 focus:outline-none"
                 style={inputStyle}
               />
             </div>
           </div>
 
           <div
-            className="p-2.5 rounded-xl border space-y-1.5"
-            style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+            className="space-y-1.5"
+            style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
           >
             <div className="text-[0.6875rem] font-bold" style={{ color: colors.inkMuted }}>
               Standard Marking Presets (Quick Fill)
@@ -368,11 +397,23 @@ export const EditMetadataModal: React.FC<EditMetadataModalProps> = ({
                       setNegativeMarks(preset.neg);
                       setUnattendedMarks(0);
                     }}
-                    className="px-2.5 py-1 rounded-md text-[0.6875rem] font-semibold border transition"
+                    className="min-h-[44px] px-3 py-1.5 text-[0.6875rem] font-semibold border transition whitespace-nowrap flex-shrink-0"
                     style={
                       active
-                        ? { backgroundColor: colors.teal, color: colors.onAccentText, borderColor: colors.teal }
-                        : { backgroundColor: colors.surface, color: colors.ink, borderColor: colors.border }
+                        ? {
+                            backgroundColor: colors.teal,
+                            color: colors.onAccentText,
+                            borderColor: colors.teal,
+                            borderRadius: `${tokens.pillRadiusPx}px`,
+                            transitionDuration: `${tokens.motionMs(160)}ms`,
+                          }
+                        : {
+                            backgroundColor: colors.surface,
+                            color: colors.ink,
+                            borderColor: colors.border,
+                            borderRadius: `${tokens.pillRadiusPx}px`,
+                            transitionDuration: `${tokens.motionMs(160)}ms`,
+                          }
                     }
                   >
                     {preset.label}
@@ -390,7 +431,7 @@ export const EditMetadataModal: React.FC<EditMetadataModalProps> = ({
               <select
                 value={msqPolicy}
                 onChange={(e) => setMsqPolicy(e.target.value as MsqScoringPolicy)}
-                className="w-full px-3 py-2 rounded-lg focus:outline-none"
+                className="w-full min-h-[44px] px-3 py-2 focus:outline-none"
                 style={inputStyle}
               >
                 <option value="ALL_OR_NOTHING">All-or-Nothing (Standard Strict)</option>
@@ -404,7 +445,7 @@ export const EditMetadataModal: React.FC<EditMetadataModalProps> = ({
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as PaperCategory | '')}
-                className="w-full px-3 py-2 rounded-lg focus:outline-none"
+                className="w-full min-h-[44px] px-3 py-2 focus:outline-none"
                 style={inputStyle}
               >
                 <option value="">Auto-classified</option>
@@ -422,13 +463,27 @@ export const EditMetadataModal: React.FC<EditMetadataModalProps> = ({
           className="px-5 py-3 flex justify-end gap-2"
           style={{ borderTop: `1px solid ${colors.border}`, backgroundColor: colors.surfaceVariant }}
         >
-          <button type="button" onClick={onClose} className="px-3.5 py-2 text-xs font-semibold" style={{ color: colors.muted }}>
+          <button
+            type="button"
+            onClick={onClose}
+            className="min-h-[44px] px-3.5 py-2 text-xs font-semibold transition"
+            style={{
+              color: colors.muted,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+              transitionDuration: `${tokens.motionMs(160)}ms`,
+            }}
+          >
             Cancel
           </button>
           <button
             type="submit"
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold"
-            style={{ backgroundColor: colors.teal, color: colors.onAccentText }}
+            className="min-h-[44px] flex items-center gap-1.5 px-4 py-2 text-xs font-bold transition"
+            style={{
+              backgroundColor: colors.teal,
+              color: colors.onAccentText,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+              transitionDuration: `${tokens.motionMs(160)}ms`,
+            }}
           >
             <Save className="w-3.5 h-3.5" />
             Save Metadata

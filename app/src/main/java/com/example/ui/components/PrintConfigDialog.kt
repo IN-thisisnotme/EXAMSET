@@ -66,6 +66,7 @@ fun PrintConfigDialog(
 ) {
     val context = LocalContext.current
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     var config by remember { mutableStateOf(initialConfig) }
     var isSavingPdf by remember { mutableStateOf(false) }
     var savedResult by remember { mutableStateOf<SavedExamExportResult?>(null) }
@@ -103,7 +104,7 @@ fun PrintConfigDialog(
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(tokens.dialogRadius),
             color = colors.surface,
             border = BorderStroke(1.dp, colors.border),
             tonalElevation = 8.dp,
@@ -114,7 +115,7 @@ fun PrintConfigDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(20.dp)
+                    .padding(tokens.spacingMd)
                     .verticalScroll(rememberScrollState())
             ) {
                 // Dialog Title Bar
@@ -206,10 +207,10 @@ fun PrintConfigDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("institution_input"),
-                    shape = RoundedCornerShape(8.dp)
+                    shape = RoundedCornerShape(tokens.controlRadius)
                 )
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(tokens.spacingSm))
 
                 // Exam Title
                 OutlinedTextField(
@@ -221,15 +222,15 @@ fun PrintConfigDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("exam_title_input"),
-                    shape = RoundedCornerShape(8.dp)
+                    shape = RoundedCornerShape(tokens.controlRadius)
                 )
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(tokens.spacingSm))
 
                 // Series & Time Row
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                 ) {
                     OutlinedTextField(
                         value = config.seriesCode,
@@ -238,7 +239,7 @@ fun PrintConfigDialog(
                         singleLine = true,
                         colors = tfColors,
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(8.dp)
+                        shape = RoundedCornerShape(tokens.controlRadius)
                     )
                     OutlinedTextField(
                         value = config.timeAllowed,
@@ -247,16 +248,16 @@ fun PrintConfigDialog(
                         singleLine = true,
                         colors = tfColors,
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(8.dp)
+                        shape = RoundedCornerShape(tokens.controlRadius)
                     )
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(tokens.spacingSm))
 
                 // Max Marks & Negative Marking Row
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                 ) {
                     OutlinedTextField(
                         value = config.maxMarks,
@@ -265,7 +266,7 @@ fun PrintConfigDialog(
                         singleLine = true,
                         colors = tfColors,
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(8.dp)
+                        shape = RoundedCornerShape(tokens.controlRadius)
                     )
                     OutlinedTextField(
                         value = config.negativeMarking,
@@ -274,7 +275,7 @@ fun PrintConfigDialog(
                         singleLine = true,
                         colors = tfColors,
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(8.dp)
+                        shape = RoundedCornerShape(tokens.controlRadius)
                     )
                 }
 
@@ -386,10 +387,10 @@ fun PrintConfigDialog(
                     onClick = { savePdfPickerLauncher.launch(pdfDestination.fileName) },
                     enabled = !isSavingPdf,
                     border = BorderStroke(1.dp, colors.border),
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = tokens.minTouchTarget)
                         .testTag("choose_folder_dialog_button")
                 ) {
                     Icon(
@@ -407,12 +408,12 @@ fun PrintConfigDialog(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(tokens.spacingSm))
 
                 // Unified Action Buttons: Save PDF to Documents and Print via System Spooler
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                 ) {
                     // Direct Save PDF Button
                     OutlinedButton(
@@ -449,10 +450,10 @@ fun PrintConfigDialog(
                             contentColor = colors.inkBold
                         ),
                         border = BorderStroke(1.2.dp, colors.teal),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = tokens.minTouchTarget)
                             .testTag("save_pdf_dialog_button")
                     ) {
                         Icon(
@@ -481,10 +482,10 @@ fun PrintConfigDialog(
                             containerColor = colors.navyBanner,
                             contentColor = colors.navyBannerText
                         ),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(tokens.controlRadius),
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = tokens.minTouchTarget)
                             .testTag("start_print_button")
                     ) {
                         Icon(
@@ -514,18 +515,20 @@ private fun ModeSelectorPill(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     Surface(
         modifier = modifier
             .heightIn(min = 68.dp)
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(8.dp),
-        color = if (isSelected) colors.tealLight else Color.Transparent,
-        border = BorderStroke(1.2.dp, if (isSelected) colors.teal else colors.border)
+        shape = RoundedCornerShape(tokens.controlRadius),
+        color = if (isSelected) colors.tealLight else tokens.cardContainerColor(colors),
+        border = tokens.cardBorderStroke(colors, highlighted = isSelected, highlightColor = colors.teal),
+        shadowElevation = tokens.cardShadowElevation(colors)
     ) {
         Column(
             modifier = Modifier
                 .wrapContentHeight()
-                .padding(8.dp),
+                .padding(tokens.spacingSm),
             verticalArrangement = Arrangement.Center
         ) {
             Text(

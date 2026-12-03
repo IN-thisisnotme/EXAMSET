@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -57,6 +58,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.ExamColorPalette
+import com.example.ui.theme.ExamTheme
 import com.example.ui.theme.TabularIndexTextStyle
 
 object KnowledgeChromeTokens {
@@ -146,21 +148,22 @@ fun PortraitKnowledgeStudioBar(
     onOpenSetup: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tokens = ExamTheme.tokens
     Row(
         modifier = modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = tokens.spacingSm, vertical = 3.dp),
+        horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
             onClick = onToggleRecall,
-            shape = RoundedCornerShape(KnowledgeChromeTokens.PillRadius),
+            shape = RoundedCornerShape(tokens.pillRadius),
             color = if (recallMode) colors.teal else colors.surfaceVariant,
             border = BorderStroke(1.dp, if (recallMode) colors.teal else colors.border),
             modifier = Modifier
-                .height(KnowledgeChromeTokens.PillHeight)
+                .heightIn(min = KnowledgeChromeTokens.PillHeight)
                 .testTag("active_recall_toggle_button")
         ) {
             Row(
@@ -189,7 +192,7 @@ fun PortraitKnowledgeStudioBar(
         // List | Deck Segmented Switcher
         // [DEPRECATED 2026-12-01] Reason: Outer 36.dp container with 2.dp padding constrained inner pills to 30.dp (< 36.dp minimum pill height). Expanded outer track to 40.dp so List and Deck pills sit at 36.dp cleanly. Restore if: compact 30.dp inner pills are desired.
         Surface(
-            shape = RoundedCornerShape(KnowledgeChromeTokens.PillRadius),
+            shape = RoundedCornerShape(tokens.pillRadius),
             color = colors.surfaceVariant,
             border = BorderStroke(0.9.dp, colors.border),
             modifier = Modifier.height(40.dp)
@@ -200,7 +203,7 @@ fun PortraitKnowledgeStudioBar(
             ) {
                 Surface(
                     onClick = onSelectListMode,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(tokens.pillRadius),
                     color = if (!isDeckMode) colors.surface else Color.Transparent,
                     modifier = Modifier
                         .height(KnowledgeChromeTokens.PillHeight)
@@ -229,7 +232,7 @@ fun PortraitKnowledgeStudioBar(
                 }
                 Surface(
                     onClick = onSelectDeckMode,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(tokens.pillRadius),
                     color = if (isDeckMode) colors.surface else Color.Transparent,
                     modifier = Modifier
                         .height(KnowledgeChromeTokens.PillHeight)
@@ -263,7 +266,7 @@ fun PortraitKnowledgeStudioBar(
         val filterHighlighted = filtersExpanded || activeFilterCount > 0
         Surface(
             onClick = onToggleFilters,
-            shape = RoundedCornerShape(KnowledgeChromeTokens.PillRadius),
+            shape = RoundedCornerShape(tokens.pillRadius),
             color = if (filterHighlighted) colors.tealLight else colors.surfaceVariant,
             border = BorderStroke(1.dp, if (filterHighlighted) colors.teal.copy(alpha = 0.55f) else colors.border),
             modifier = Modifier
@@ -295,7 +298,7 @@ fun PortraitKnowledgeStudioBar(
         // Recall Setup Button
         Surface(
             onClick = onOpenSetup,
-            shape = RoundedCornerShape(KnowledgeChromeTokens.PillRadius),
+            shape = RoundedCornerShape(tokens.pillRadius),
             color = if (hasActiveTypeFilter || recallMode) colors.blueLight else colors.surfaceVariant,
             border = BorderStroke(1.dp, if (hasActiveTypeFilter || recallMode) colors.teal.copy(alpha = 0.5f) else colors.border),
             modifier = Modifier
@@ -342,24 +345,28 @@ fun ReaderCollapsibleFilterRow(
     onOpenTypeSetup: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tokens = ExamTheme.tokens
+    val animMs = tokens.motionDurationMs(200)
     AnimatedVisibility(
         visible = visible,
-        enter = expandVertically() + fadeIn(),
-        exit = shrinkVertically() + fadeOut(),
+        enter = expandVertically(tween(animMs)) + fadeIn(tween(animMs)),
+        exit = shrinkVertically(tween(animMs)) + fadeOut(tween(animMs)),
         modifier = modifier
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 8.dp, vertical = 2.dp)
+                .padding(horizontal = tokens.spacingSm, vertical = 2.dp)
                 .testTag("reader_collapsible_filter_row"),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs),
             verticalAlignment = Alignment.CenterVertically
         ) {
             FilterChip(
                 selected = flipPair,
                 onClick = onToggleFlipPair,
+                modifier = Modifier.heightIn(min = tokens.minTouchTarget),
+                shape = RoundedCornerShape(tokens.pillRadius),
                 leadingIcon = { Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(14.dp)) },
                 label = { Text("Flip Prompt", fontSize = 11.sp, maxLines = 1, softWrap = false) },
                 colors = FilterChipDefaults.filterChipColors(
@@ -370,6 +377,8 @@ fun ReaderCollapsibleFilterRow(
             FilterChip(
                 selected = starredOnly,
                 onClick = onToggleStarredOnly,
+                modifier = Modifier.heightIn(min = tokens.minTouchTarget),
+                shape = RoundedCornerShape(tokens.pillRadius),
                 leadingIcon = { Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(14.dp)) },
                 label = { Text("Starred ($starredCount)", fontSize = 11.sp, maxLines = 1, softWrap = false) },
                 // [DEPRECATED 2026-12-01] Reason: Replaced amber-on-amberLight with high-contrast badgeWarningBg/badgeWarningText. Restore if: theme token mapping reverts.
@@ -381,6 +390,8 @@ fun ReaderCollapsibleFilterRow(
             FilterChip(
                 selected = hideMastered,
                 onClick = onToggleHideMastered,
+                modifier = Modifier.heightIn(min = tokens.minTouchTarget),
+                shape = RoundedCornerShape(tokens.pillRadius),
                 leadingIcon = { Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(14.dp)) },
                 label = { Text("Hide Mastered", fontSize = 11.sp, maxLines = 1, softWrap = false) },
                 colors = FilterChipDefaults.filterChipColors(
@@ -391,6 +402,8 @@ fun ReaderCollapsibleFilterRow(
             FilterChip(
                 selected = isTypeFiltered,
                 onClick = onOpenTypeSetup,
+                modifier = Modifier.heightIn(min = tokens.minTouchTarget),
+                shape = RoundedCornerShape(tokens.pillRadius),
                 leadingIcon = { Icon(Icons.Default.FilterList, contentDescription = null, modifier = Modifier.size(14.dp)) },
                 label = {
                     Text(
@@ -436,6 +449,7 @@ fun CompactLandscapeReaderTopBar(
     overflowMenuSlot: @Composable () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tokens = ExamTheme.tokens
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -445,7 +459,7 @@ fun CompactLandscapeReaderTopBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
+        IconButton(onClick = onDismiss, modifier = Modifier.size(tokens.minTouchTarget)) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = colors.inkBold)
         }
         Text(
@@ -465,7 +479,7 @@ fun CompactLandscapeReaderTopBar(
         ) {
             Surface(
                 onClick = onToggleRecall,
-                shape = RoundedCornerShape(KnowledgeChromeTokens.PillRadius),
+                shape = RoundedCornerShape(tokens.pillRadius),
                 color = if (recallMode) colors.teal else colors.surfaceVariant,
                 border = BorderStroke(1.dp, if (recallMode) colors.teal else colors.border),
                 modifier = Modifier
@@ -496,7 +510,7 @@ fun CompactLandscapeReaderTopBar(
 
             Surface(
                 onClick = onToggleDeckMode,
-                shape = RoundedCornerShape(KnowledgeChromeTokens.PillRadius),
+                shape = RoundedCornerShape(tokens.pillRadius),
                 color = if (isDeckMode) colors.tealLight else colors.surfaceVariant,
                 border = BorderStroke(1.dp, if (isDeckMode) colors.teal else colors.border),
                 modifier = Modifier
@@ -528,7 +542,7 @@ fun CompactLandscapeReaderTopBar(
             val filterActive = filtersExpanded || activeFilterCount > 0
             Surface(
                 onClick = onToggleFilters,
-                shape = RoundedCornerShape(KnowledgeChromeTokens.PillRadius),
+                shape = RoundedCornerShape(tokens.pillRadius),
                 color = if (filterActive) colors.tealLight else colors.surfaceVariant,
                 border = BorderStroke(1.dp, if (filterActive) colors.teal else colors.border),
                 modifier = Modifier
@@ -560,7 +574,7 @@ fun CompactLandscapeReaderTopBar(
             if (hasIndexUnits) {
                 Surface(
                     onClick = onToggleIndex,
-                    shape = RoundedCornerShape(KnowledgeChromeTokens.PillRadius),
+                    shape = RoundedCornerShape(tokens.pillRadius),
                     color = if (indexStripVisible) colors.teal else colors.navyBanner,
                     modifier = Modifier
                         .height(KnowledgeChromeTokens.PillHeight)
@@ -592,7 +606,7 @@ fun CompactLandscapeReaderTopBar(
         IconButton(
             onClick = onToggleSearch,
             modifier = Modifier
-                .size(48.dp)
+                .size(tokens.minTouchTarget)
                 .testTag("reader_search_button")
         ) {
             Icon(

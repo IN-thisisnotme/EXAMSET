@@ -28,6 +28,7 @@ import {
   NAV_LAYOUT_OPTIONS,
   PRESET_METADATA,
   resolveAppearanceDefaults,
+  resolveCardSurfaceCss,
   resolveDesignTokens,
   resolvePalette,
   THEME_CATEGORY_OPTIONS,
@@ -574,9 +575,11 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                         onClick={() => setDraftPreset(item.id)}
                         className="w-full flex items-center justify-between gap-3 p-3 min-h-[56px] text-left transition"
                         style={{
-                          backgroundColor: selected ? colors.tealLight : colors.surfaceVariant,
-                          border: `${selected ? 1.5 : 1}px solid ${selected ? colors.teal : colors.border}`,
-                          borderRadius: `${tokens.cardRadiusPx}px`,
+                          ...resolveCardSurfaceCss(colors, tokens, {
+                            selected,
+                            highlightColor: selected ? colors.teal : undefined,
+                          }),
+                          transitionDuration: `${tokens.motionMs(160)}ms`,
                         }}
                       >
                         <div className="flex items-center gap-3 min-w-0 flex-1">

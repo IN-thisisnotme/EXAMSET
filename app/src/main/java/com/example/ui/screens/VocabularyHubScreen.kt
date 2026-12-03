@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -202,6 +203,7 @@ fun VocabularyHubDialog(
     scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() }
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val ttsSpeaker = rememberVocabularyTtsSpeaker()
 
     fun resolveLevelTierForDeck(
@@ -936,6 +938,7 @@ fun VocabularyHubDialog(
         AlertDialog(
             onDismissRequest = { pendingResetLevel = null },
             properties = DialogProperties(usePlatformDefaultWidth = false),
+            shape = RoundedCornerShape(tokens.dialogRadius),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)
@@ -956,14 +959,15 @@ fun VocabularyHubDialog(
                         onResetLevelSrs(summary.language, summary.levelCode, summary.customLevelLabel)
                         pendingResetLevel = null
                     },
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.amber, contentColor = Color.White),
-                    modifier = Modifier.heightIn(min = 48.dp)
+                    modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                 ) { Text("Reset") }
             },
             dismissButton = {
                 TextButton(
                     onClick = { pendingResetLevel = null },
-                    modifier = Modifier.heightIn(min = 48.dp)
+                    modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                 ) {
                     Text("Cancel", color = colors.inkMuted)
                 }
@@ -975,6 +979,7 @@ fun VocabularyHubDialog(
         AlertDialog(
             onDismissRequest = { pendingDeleteLevel = null },
             properties = DialogProperties(usePlatformDefaultWidth = false),
+            shape = RoundedCornerShape(tokens.dialogRadius),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 24.dp)
@@ -1003,14 +1008,15 @@ fun VocabularyHubDialog(
                         onDeleteLevelFolder(summary.language, summary.levelCode, summary.customLevelLabel)
                         pendingDeleteLevel = null
                     },
+                    shape = RoundedCornerShape(tokens.controlRadius),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.red, contentColor = Color.White),
-                    modifier = Modifier.heightIn(min = 48.dp)
+                    modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                 ) { Text("Delete") }
             },
             dismissButton = {
                 TextButton(
                     onClick = { pendingDeleteLevel = null },
-                    modifier = Modifier.heightIn(min = 48.dp)
+                    modifier = Modifier.heightIn(min = tokens.minTouchTarget)
                 ) {
                     Text("Cancel", color = colors.inkMuted)
                 }

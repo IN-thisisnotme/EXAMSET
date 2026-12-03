@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { useTheme } from '../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../theme/colors';
 import type {
   FlashcardSrsState,
   VocabularyCategorizationExclusion,
@@ -76,7 +77,7 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
   onClearAllLanguageExclusions,
   onConsolidateMicroFolders,
 }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const isSubcategorizeMode = Boolean(subcategorizeParentFolderId);
 
   const [activeTab, setActiveTab] = useState<'ORGANIZER' | 'DISCARDED'>(
@@ -360,8 +361,12 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
   return (
     <div className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-2 sm:p-4">
       <div
-        className="w-full max-w-3xl max-h-[92dvh] rounded-2xl border flex flex-col overflow-hidden shadow-2xl"
-        style={{ backgroundColor: colors.bg, borderColor: colors.border }}
+        className="w-full max-w-3xl max-h-[92dvh] border flex flex-col overflow-hidden shadow-2xl"
+        style={{
+          backgroundColor: colors.bg,
+          borderColor: colors.border,
+          borderRadius: `${tokens.dialogRadiusPx}px`,
+        }}
       >
         {/* Header */}
         <div
@@ -375,8 +380,13 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                 if (wizardStep === 'REVIEW' && activeTab === 'ORGANIZER') setWizardStep('PROMPT');
                 else onClose();
               }}
-              className="p-2 rounded-lg border min-w-[40px] min-h-[40px] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2"
-              style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+              className="p-2 border min-w-[44px] min-h-[44px] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2"
+              style={{
+                backgroundColor: colors.surfaceVariant,
+                borderColor: colors.border,
+                color: colors.inkBold,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
               aria-label="Back"
             >
               <ArrowLeft className="w-4 h-4" />
@@ -398,8 +408,13 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg border min-w-[40px] min-h-[40px] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2"
-            style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+            className="p-2 border min-w-[44px] min-h-[44px] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2"
+            style={{
+              backgroundColor: colors.surfaceVariant,
+              borderColor: colors.border,
+              color: colors.inkBold,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
             aria-label="Close organizer"
           >
             <X className="w-4 h-4" />
@@ -415,24 +430,26 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
             <button
               type="button"
               onClick={() => setActiveTab('ORGANIZER')}
-              className="py-2 px-3 rounded-lg border text-xs font-bold min-h-[36px] focus-visible:outline-none focus-visible:ring-2"
-              style={
-                activeTab === 'ORGANIZER'
+              className="py-2 px-3 border text-xs font-bold min-h-[44px] focus-visible:outline-none focus-visible:ring-2"
+              style={{
+                borderRadius: `${tokens.controlRadiusPx}px`,
+                ...(activeTab === 'ORGANIZER'
                   ? { backgroundColor: colors.tealLight, borderColor: colors.teal, color: colors.tealDark }
-                  : { backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }
-              }
+                  : { backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }),
+              }}
             >
               AI Organizer
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('DISCARDED')}
-              className="py-2 px-3 rounded-lg border text-xs font-bold min-h-[36px] focus-visible:outline-none focus-visible:ring-2"
-              style={
-                activeTab === 'DISCARDED'
+              className="py-2 px-3 border text-xs font-bold min-h-[44px] focus-visible:outline-none focus-visible:ring-2"
+              style={{
+                borderRadius: `${tokens.controlRadiusPx}px`,
+                ...(activeTab === 'DISCARDED'
                   ? { backgroundColor: colors.badgeWarningBg, borderColor: colors.amber, color: colors.badgeWarningText }
-                  : { backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }
-              }
+                  : { backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }),
+              }}
             >
               Discarded ({languageExclusions.length})
             </button>
@@ -483,8 +500,13 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                           for (const ex of languageExclusions) next[ex.id] = !allSelected;
                           setSelectedExclusionIds(next);
                         }}
-                        className="px-3 py-1.5 rounded-lg border text-xs font-bold min-h-[36px] focus-visible:outline-none focus-visible:ring-2"
-                        style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.tealDark }}
+                        className="px-3 py-1.5 border text-xs font-bold min-h-[44px] focus-visible:outline-none focus-visible:ring-2"
+                        style={{
+                          backgroundColor: colors.surface,
+                          borderColor: colors.border,
+                          color: colors.tealDark,
+                          borderRadius: `${tokens.controlRadiusPx}px`,
+                        }}
                       >
                         {languageExclusions.every((ex) => selectedExclusionIds[ex.id])
                           ? 'Deselect All'
@@ -493,8 +515,13 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                       <button
                         type="button"
                         onClick={() => setShowClearAllConfirm(true)}
-                        className="px-3 py-1.5 rounded-lg border text-xs font-bold min-h-[36px] focus-visible:outline-none focus-visible:ring-2"
-                        style={{ backgroundColor: colors.badgeDangerBg, borderColor: colors.red, color: colors.badgeDangerText }}
+                        className="px-3 py-1.5 border text-xs font-bold min-h-[44px] focus-visible:outline-none focus-visible:ring-2"
+                        style={{
+                          backgroundColor: colors.badgeDangerBg,
+                          borderColor: colors.red,
+                          color: colors.badgeDangerText,
+                          borderRadius: `${tokens.controlRadiusPx}px`,
+                        }}
                       >
                         Unlock All
                       </button>
@@ -504,8 +531,13 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                       type="button"
                       disabled={selectedRecheckEntryIds.size === 0}
                       onClick={() => setShowRecheckPermissionGate(true)}
-                      className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg border text-xs font-bold min-h-[36px] disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2"
-                      style={{ backgroundColor: colors.badgeWarningBg, borderColor: colors.amber, color: colors.badgeWarningText }}
+                      className="flex items-center gap-1.5 px-3.5 py-2 border text-xs font-bold min-h-[44px] disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2"
+                      style={{
+                        backgroundColor: colors.badgeWarningBg,
+                        borderColor: colors.amber,
+                        color: colors.badgeWarningText,
+                        borderRadius: `${tokens.controlRadiusPx}px`,
+                      }}
                     >
                       <ShieldCheck className="w-4 h-4" />
                       Recheck Selected ({selectedRecheckEntryIds.size})
@@ -518,8 +550,12 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                       return (
                         <div
                           key={ex.id}
-                          className="p-3 rounded-xl border flex items-center justify-between gap-3"
+                          className="p-3 border flex items-center justify-between gap-3"
                           style={{
+                            ...resolveCardSurfaceCss(colors, tokens, {
+                              selected: checked,
+                              highlightColor: colors.amber,
+                            }),
                             backgroundColor: checked ? colors.amberLight : colors.surface,
                             borderColor: checked ? colors.amber : colors.borderLight,
                           }}
@@ -543,8 +579,12 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                                 </span>
                                 {ex.recheckCount > 0 && (
                                   <span
-                                    className="px-1.5 py-0.5 rounded text-[0.625rem] font-bold"
-                                    style={{ backgroundColor: colors.surfaceVariant, color: colors.muted }}
+                                    className="px-1.5 py-0.5 text-[0.625rem] font-bold"
+                                    style={{
+                                      backgroundColor: colors.surfaceVariant,
+                                      color: colors.muted,
+                                      borderRadius: `${tokens.pillRadiusPx}px`,
+                                    }}
                                   >
                                     Rechecked {ex.recheckCount}x
                                   </span>
@@ -560,8 +600,13 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                           <button
                             type="button"
                             onClick={() => setPendingUnlockExclusion(ex)}
-                            className="p-2 rounded-lg border"
-                            style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.tealDark }}
+                            className="min-w-[44px] min-h-[44px] flex items-center justify-center border"
+                            style={{
+                              backgroundColor: colors.surface,
+                              borderColor: colors.border,
+                              color: colors.tealDark,
+                              borderRadius: `${tokens.controlRadiusPx}px`,
+                            }}
                             title={`Unlock ${ex.word}`}
                             aria-label={`Unlock ${ex.word}`}
                           >
@@ -601,16 +646,17 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                       onClick={() => {
                         if (!disabled) setWizardStep(step.key);
                       }}
-                      className="flex-1 min-w-[116px] py-2 px-3 rounded-lg border text-xs font-bold disabled:opacity-50"
-                      style={
-                        active && step.key === 'DONE'
+                      className="flex-1 min-w-[116px] min-h-[44px] py-2 px-3 border text-xs font-bold disabled:opacity-50"
+                      style={{
+                        borderRadius: `${tokens.controlRadiusPx}px`,
+                        ...(active && step.key === 'DONE'
                           ? { backgroundColor: colors.badgeSuccessBg, borderColor: colors.green, color: colors.badgeSuccessText }
                           : active
                             ? { backgroundColor: colors.primaryButtonBg, borderColor: colors.primaryButtonBg, color: colors.primaryButtonText }
                             : completed
                               ? { backgroundColor: colors.badgeSuccessBg, borderColor: colors.green, color: colors.badgeSuccessText }
-                              : { backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }
-                      }
+                              : { backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }),
+                      }}
                     >
                       {step.label}
                     </button>
@@ -622,8 +668,9 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                 <div className="space-y-3">
                   {!isSubcategorizeMode && generalBatch && (
                     <div
-                      className="p-4 rounded-xl border space-y-2"
+                      className="border space-y-2"
                       style={{
+                        ...resolveCardSurfaceCss(colors, tokens, { includePadding: true }),
                         backgroundColor: allEligibleDone ? colors.badgeSuccessBg : colors.surface,
                         borderColor: allEligibleDone ? colors.green : colors.border,
                       }}
@@ -633,12 +680,13 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                           Broad Topic Progress ({language})
                         </span>
                         <span
-                          className="px-2 py-0.5 rounded text-[0.6875rem] font-black"
-                          style={
-                            allEligibleDone
+                          className="px-2 py-0.5 text-[0.6875rem] font-black"
+                          style={{
+                            borderRadius: `${tokens.pillRadiusPx}px`,
+                            ...(allEligibleDone
                               ? { backgroundColor: colors.surface, color: colors.badgeSuccessText }
-                              : { backgroundColor: colors.tealLight, color: colors.tealDark }
-                          }
+                              : { backgroundColor: colors.tealLight, color: colors.tealDark }),
+                          }}
                         >
                           {allEligibleDone ? '100% Categorized ✓' : `${progressPct}% (${categorizedWords}/${totalUniqueWords})`}
                         </span>
@@ -649,6 +697,7 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                           style={{
                             width: `${progressPct}%`,
                             backgroundColor: allEligibleDone ? colors.green : colors.teal,
+                            transitionDuration: `${tokens.motionMs(240)}ms`,
                           }}
                         />
                       </div>
@@ -659,8 +708,8 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                   )}
 
                   <div
-                    className="p-4 rounded-xl border space-y-3"
-                    style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+                    className="border space-y-3"
+                    style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
                   >
                     <div className="text-xs font-bold" style={{ color: colors.inkBold }}>
                       Batch Size
@@ -671,12 +720,13 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                           key={sz}
                           type="button"
                           onClick={() => setBatchSize(sz)}
-                          className="px-3 py-2 rounded-lg border text-xs font-bold"
-                          style={
-                            batchSize === sz
+                          className="px-3 py-2 min-h-[44px] border text-xs font-bold"
+                          style={{
+                            borderRadius: `${tokens.pillRadiusPx}px`,
+                            ...(batchSize === sz
                               ? { backgroundColor: colors.primaryButtonBg, borderColor: colors.primaryButtonBg, color: colors.primaryButtonText }
-                              : { backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }
-                          }
+                              : { backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }),
+                          }}
                         >
                           {sz === DEFAULT_CATEGORIZATION_BATCH_SIZE ? `${sz} (Default)` : `${sz} words`}
                         </button>
@@ -1216,21 +1266,30 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
       {pendingUnlockExclusion && (
         <div className="fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-4">
           <div
-            className="w-full max-w-md rounded-2xl border p-5 space-y-4 shadow-2xl"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+            className="w-full max-w-md border p-5 space-y-4 shadow-2xl"
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderRadius: `${tokens.dialogRadiusPx}px`,
+            }}
           >
             <h4 className="text-base font-black" style={{ color: colors.inkBold }}>
               Unlock “{pendingUnlockExclusion.word}”?
             </h4>
-            <p className="text-xs leading-relaxed" style={{ color: colors.ink }}>
+            <p className={`text-xs ${tokens.distractionFreeReading ? 'leading-[1.7]' : 'leading-relaxed'}`} style={{ color: colors.ink }}>
               Removing the discard lock allows “{pendingUnlockExclusion.word}” to return to the regular {language} categorization queue.
             </p>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setPendingUnlockExclusion(null)}
-                className="px-4 py-2 rounded-lg border text-xs font-bold"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.ink }}
+                className="px-4 py-2 min-h-[44px] border text-xs font-bold"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.border,
+                  color: colors.ink,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 Keep Locked
               </button>
@@ -1240,8 +1299,13 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                   onRemoveExclusion(pendingUnlockExclusion.id);
                   setPendingUnlockExclusion(null);
                 }}
-                className="px-4 py-2 rounded-lg border text-xs font-bold"
-                style={{ backgroundColor: colors.badgeWarningBg, borderColor: colors.amber, color: colors.badgeWarningText }}
+                className="px-4 py-2 min-h-[44px] border text-xs font-bold"
+                style={{
+                  backgroundColor: colors.badgeWarningBg,
+                  borderColor: colors.amber,
+                  color: colors.badgeWarningText,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 Unlock Word
               </button>
@@ -1254,13 +1318,17 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
       {showConsolidateConfirm && onConsolidateMicroFolders && (
         <div className="fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-4">
           <div
-            className="w-full max-w-md rounded-2xl border p-5 space-y-4 shadow-2xl"
-            style={{ backgroundColor: colors.surface, borderColor: colors.amber }}
+            className="w-full max-w-md border p-5 space-y-4 shadow-2xl"
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.amber,
+              borderRadius: `${tokens.dialogRadiusPx}px`,
+            }}
           >
             <h4 className="text-base font-black" style={{ color: colors.inkBold }}>
               Consolidate {consolidationPreview.totalFoldersToConsolidate} Small Sub-Folders?
             </h4>
-            <p className="text-xs leading-relaxed" style={{ color: colors.ink }}>
+            <p className={`text-xs ${tokens.distractionFreeReading ? 'leading-[1.7]' : 'leading-relaxed'}`} style={{ color: colors.ink }}>
               Sub-folders with fewer than {consolidationPreview.minWordsThreshold} words will merge into their parent Topic folder and convert their folder names into <strong>#tags</strong> on {consolidationPreview.totalWordsToRetag} word(s).
             </p>
             <p className="text-[0.6875rem] leading-relaxed" style={{ color: colors.muted }}>
@@ -1274,8 +1342,13 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
               <button
                 type="button"
                 onClick={() => setShowConsolidateConfirm(false)}
-                className="px-4 py-2 rounded-lg border text-xs font-bold"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.ink }}
+                className="px-4 py-2 min-h-[44px] border text-xs font-bold"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.border,
+                  color: colors.ink,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 Cancel
               </button>
@@ -1285,8 +1358,12 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                   setShowConsolidateConfirm(false);
                   onConsolidateMicroFolders();
                 }}
-                className="px-4 py-2 rounded-lg text-xs font-bold"
-                style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+                className="px-4 py-2 min-h-[44px] text-xs font-bold"
+                style={{
+                  backgroundColor: colors.primaryButtonBg,
+                  color: colors.primaryButtonText,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 Consolidate to #Tags
               </button>
@@ -1299,24 +1376,33 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
       {showRecheckPermissionGate && (
         <div className="fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-4">
           <div
-            className="w-full max-w-md rounded-2xl border p-5 space-y-4 shadow-2xl"
-            style={{ backgroundColor: colors.surface, borderColor: colors.amber }}
+            className="w-full max-w-md border p-5 space-y-4 shadow-2xl"
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.amber,
+              borderRadius: `${tokens.dialogRadiusPx}px`,
+            }}
           >
             <h4 className="text-base font-black" style={{ color: colors.inkBold }}>
               Explicit Recheck Permission Required
             </h4>
-            <p className="text-xs leading-relaxed" style={{ color: colors.ink }}>
+            <p className={`text-xs ${tokens.distractionFreeReading ? 'leading-[1.7]' : 'leading-relaxed'}`} style={{ color: colors.ink }}>
               You previously locked <strong>{selectedRecheckEntryIds.size}</strong> discarded word(s) so AI categorization prompts would skip them.
             </p>
-            <p className="text-xs leading-relaxed" style={{ color: colors.muted }}>
+            <p className={`text-xs ${tokens.distractionFreeReading ? 'leading-[1.7]' : 'leading-relaxed'}`} style={{ color: colors.muted }}>
               Do you explicitly grant one-time permission to include these words in the next AI categorization prompt? Once processed, they will either join a topic folder or re-lock automatically.
             </p>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowRecheckPermissionGate(false)}
-                className="px-4 py-2 rounded-lg border text-xs font-bold"
-                style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.inkBold }}
+                className="px-4 py-2 min-h-[44px] border text-xs font-bold"
+                style={{
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                  color: colors.inkBold,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 Keep Locked
               </button>
@@ -1331,8 +1417,13 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                   clearReviewState();
                   setLastOutcome(null);
                 }}
-                className="px-4 py-2 rounded-lg border text-xs font-bold"
-                style={{ backgroundColor: colors.badgeWarningBg, borderColor: colors.amber, color: colors.badgeWarningText }}
+                className="px-4 py-2 min-h-[44px] border text-xs font-bold"
+                style={{
+                  backgroundColor: colors.badgeWarningBg,
+                  borderColor: colors.amber,
+                  color: colors.badgeWarningText,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 Grant Recheck Permission
               </button>
@@ -1345,21 +1436,30 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
       {showClearAllConfirm && (
         <div className="fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-4">
           <div
-            className="w-full max-w-md rounded-2xl border p-5 space-y-4 shadow-2xl"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+            className="w-full max-w-md border p-5 space-y-4 shadow-2xl"
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderRadius: `${tokens.dialogRadiusPx}px`,
+            }}
           >
             <h4 className="text-base font-black" style={{ color: colors.inkBold }}>
               Unlock All Discarded {language} Words?
             </h4>
-            <p className="text-xs leading-relaxed" style={{ color: colors.ink }}>
+            <p className={`text-xs ${tokens.distractionFreeReading ? 'leading-[1.7]' : 'leading-relaxed'}`} style={{ color: colors.ink }}>
               All {languageExclusions.length} discard lock(s) for {language} will be removed so those words re-enter the standard categorization queue.
             </p>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowClearAllConfirm(false)}
-                className="px-4 py-2 rounded-lg border text-xs font-bold"
-                style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }}
+                className="px-4 py-2 min-h-[44px] border text-xs font-bold"
+                style={{
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                  color: colors.ink,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 Cancel
               </button>
@@ -1369,8 +1469,13 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
                   setShowClearAllConfirm(false);
                   onClearAllLanguageExclusions();
                 }}
-                className="px-4 py-2 rounded-lg border text-xs font-bold"
-                style={{ backgroundColor: colors.badgeDangerBg, borderColor: colors.red, color: colors.badgeDangerText }}
+                className="px-4 py-2 min-h-[44px] border text-xs font-bold"
+                style={{
+                  backgroundColor: colors.badgeDangerBg,
+                  borderColor: colors.red,
+                  color: colors.badgeDangerText,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 Unlock All
               </button>

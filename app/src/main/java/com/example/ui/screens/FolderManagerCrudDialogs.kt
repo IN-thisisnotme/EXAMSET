@@ -71,11 +71,14 @@ internal fun CreateFolderDialog(
     onDismiss: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val colorOptions = listOf("#0284C7", "#16A34A", "#D97706", "#7C3AED", "#DC2626", "#0D9488")
     val isSubFolder = parentFolderForNew != null
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(tokens.dialogRadius),
+        containerColor = tokens.cardContainerColor(colors),
         title = {
             Text(
                 text = if (isSubFolder) "Create Sub-Folder" else "Create New Folder",
@@ -207,20 +210,25 @@ internal fun CreateFolderDialog(
                 Spacer(modifier = Modifier.height(12.dp))
                 Text("Select Color Tag", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.inkMuted)
                 Spacer(modifier = Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     colorOptions.forEach { hex ->
                         val col = parseHexColorSafe(hex)
-                        Surface(
+                        Box(
                             modifier = Modifier
-                                .size(28.dp)
+                                .size(tokens.minTouchTarget)
                                 .clickable { onNewFolderColorChange(hex) },
-                            shape = CircleShape,
-                            color = col,
-                            border = if (newFolderColor == hex) BorderStroke(2.dp, colors.inkBold) else null
+                            contentAlignment = Alignment.Center
                         ) {
-                            if (newFolderColor == hex) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                            Surface(
+                                modifier = Modifier.size(28.dp),
+                                shape = CircleShape,
+                                color = col,
+                                border = if (newFolderColor == hex) BorderStroke(2.dp, colors.inkBold) else null
+                            ) {
+                                if (newFolderColor == hex) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Default.Check, contentDescription = "Selected $hex", tint = Color.White, modifier = Modifier.size(16.dp))
+                                    }
                                 }
                             }
                         }
@@ -234,13 +242,18 @@ internal fun CreateFolderDialog(
                     if (newFolderName.isNotBlank()) {
                         onCreate(newFolderName.trim())
                     }
-                }
+                },
+                shape = RoundedCornerShape(tokens.controlRadius),
+                modifier = Modifier.heightIn(min = tokens.minTouchTarget)
             ) {
                 Text("Create")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = tokens.minTouchTarget)
+            ) {
                 Text("Cancel")
             }
         }
@@ -254,9 +267,11 @@ internal fun DeleteFolderConfirmDialog(
     onDismiss: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = colors.surface,
+        shape = RoundedCornerShape(tokens.dialogRadius),
+        containerColor = tokens.cardContainerColor(colors),
         titleContentColor = colors.inkBold,
         textContentColor = colors.ink,
         title = { Text("Delete Folder?", fontSize = 16.sp, fontWeight = FontWeight.Bold) },
@@ -270,8 +285,9 @@ internal fun DeleteFolderConfirmDialog(
         confirmButton = {
             Button(
                 onClick = onConfirmDelete,
+                shape = RoundedCornerShape(tokens.controlRadius),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.red, contentColor = Color.White),
-                modifier = Modifier.heightIn(min = 48.dp)
+                modifier = Modifier.heightIn(min = tokens.minTouchTarget)
             ) {
                 Text("Delete", fontWeight = FontWeight.Bold)
             }
@@ -279,7 +295,8 @@ internal fun DeleteFolderConfirmDialog(
         dismissButton = {
             OutlinedButton(
                 onClick = onDismiss,
-                modifier = Modifier.heightIn(min = 48.dp)
+                shape = RoundedCornerShape(tokens.controlRadius),
+                modifier = Modifier.heightIn(min = tokens.minTouchTarget)
             ) {
                 Text("Cancel", color = colors.inkBold)
             }
@@ -296,8 +313,11 @@ internal fun RenameFolderDialog(
     onDismiss: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(tokens.dialogRadius),
+        containerColor = tokens.cardContainerColor(colors),
         icon = {
             Icon(Icons.Default.Edit, contentDescription = null, tint = colors.navyBanner)
         },
@@ -328,16 +348,21 @@ internal fun RenameFolderDialog(
                         onConfirmRename(renameFolderName.trim())
                     }
                 },
+                shape = RoundedCornerShape(tokens.controlRadius),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.navyBanner,
                     contentColor = colors.navyBannerText
-                )
+                ),
+                modifier = Modifier.heightIn(min = tokens.minTouchTarget)
             ) {
                 Text("Rename", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = tokens.minTouchTarget)
+            ) {
                 Text("Cancel")
             }
         }
@@ -353,12 +378,15 @@ internal fun RecolorFolderDialog(
     onDismiss: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val colorOptions = listOf(
         "#0284C7", "#16A34A", "#D97706", "#7C3AED", "#DC2626",
         "#0D9488", "#E11D48", "#2563EB", "#059669", "#475569"
     )
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(tokens.dialogRadius),
+        containerColor = tokens.cardContainerColor(colors),
         title = {
             Text("Change Folder Color", fontSize = 16.sp, fontWeight = FontWeight.Bold)
         },
@@ -377,23 +405,28 @@ internal fun RecolorFolderDialog(
                     colorOptions.take(5).forEach { hex ->
                         val col = parseHexColorSafe(hex)
                         val isSelected = recolorFolderHex.equals(hex, ignoreCase = true)
-                        Surface(
+                        Box(
                             modifier = Modifier
-                                .size(34.dp)
+                                .size(tokens.minTouchTarget)
                                 .clickable { onRecolorFolderHexChange(hex) },
-                            shape = CircleShape,
-                            color = col,
-                            border = if (isSelected) BorderStroke(2.5.dp, colors.inkBold) else null
+                            contentAlignment = Alignment.Center
                         ) {
-                            if (isSelected) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                            Surface(
+                                modifier = Modifier.size(34.dp),
+                                shape = CircleShape,
+                                color = col,
+                                border = if (isSelected) BorderStroke(2.5.dp, colors.inkBold) else null
+                            ) {
+                                if (isSelected) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Default.Check, contentDescription = "Selected $hex", tint = Color.White, modifier = Modifier.size(18.dp))
+                                    }
                                 }
                             }
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly
@@ -401,17 +434,22 @@ internal fun RecolorFolderDialog(
                     colorOptions.drop(5).forEach { hex ->
                         val col = parseHexColorSafe(hex)
                         val isSelected = recolorFolderHex.equals(hex, ignoreCase = true)
-                        Surface(
+                        Box(
                             modifier = Modifier
-                                .size(34.dp)
+                                .size(tokens.minTouchTarget)
                                 .clickable { onRecolorFolderHexChange(hex) },
-                            shape = CircleShape,
-                            color = col,
-                            border = if (isSelected) BorderStroke(2.5.dp, colors.inkBold) else null
+                            contentAlignment = Alignment.Center
                         ) {
-                            if (isSelected) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                            Surface(
+                                modifier = Modifier.size(34.dp),
+                                shape = CircleShape,
+                                color = col,
+                                border = if (isSelected) BorderStroke(2.5.dp, colors.inkBold) else null
+                            ) {
+                                if (isSelected) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Default.Check, contentDescription = "Selected $hex", tint = Color.White, modifier = Modifier.size(18.dp))
+                                    }
                                 }
                             }
                         }
@@ -422,16 +460,21 @@ internal fun RecolorFolderDialog(
         confirmButton = {
             Button(
                 onClick = onApplyColor,
+                shape = RoundedCornerShape(tokens.controlRadius),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.navyBanner,
                     contentColor = colors.navyBannerText
-                )
+                ),
+                modifier = Modifier.heightIn(min = tokens.minTouchTarget)
             ) {
                 Text("Apply Color", fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = tokens.minTouchTarget)
+            ) {
                 Text("Cancel")
             }
         }

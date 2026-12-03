@@ -101,6 +101,7 @@ fun AuditResolutionHubDialog(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
 
     var currentPhase by remember { mutableStateOf(AuditPhase.PHASE_1_KEYS) }
     var feedbackInput by remember { mutableStateOf(initialFeedbackText ?: "") }
@@ -587,7 +588,7 @@ fun AuditResolutionHubDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Card(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(tokens.dialogRadius),
             colors = CardDefaults.cardColors(containerColor = colors.surface),
             border = BorderStroke(1.dp, colors.border),
             modifier = Modifier
@@ -599,7 +600,7 @@ fun AuditResolutionHubDialog(
                 modifier = Modifier
                     .fillMaxSize()
                     .imePadding()
-                    .padding(16.dp)
+                    .padding(tokens.spacingMd)
             ) {
                 // Header Bar
                 Row(
@@ -643,7 +644,9 @@ fun AuditResolutionHubDialog(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(
                             onClick = { showResetConfirmDialog = true },
-                            modifier = Modifier.testTag("reset_audit_session_button")
+                            modifier = Modifier
+                                .size(tokens.minTouchTarget)
+                                .testTag("reset_audit_session_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.RestartAlt,
@@ -653,7 +656,9 @@ fun AuditResolutionHubDialog(
                         }
                         IconButton(
                             onClick = onDismiss,
-                            modifier = Modifier.testTag("resolution_hub_close_button")
+                            modifier = Modifier
+                                .size(tokens.minTouchTarget)
+                                .testTag("resolution_hub_close_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
@@ -664,16 +669,16 @@ fun AuditResolutionHubDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(tokens.spacingXs))
                 HorizontalDivider(color = colors.border, thickness = 0.8.dp)
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(tokens.spacingXs))
 
                 // Scrollable Container for Phase Header, Tools, Metrics & Questions
                 LazyColumn(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
                 ) {
                     // 1. Jumpable 3-Phase Stepper Header
                     item(key = "phase_stepper") {
@@ -1199,11 +1204,13 @@ fun AuditResolutionHubDialog(
                         }
                     }
 
-                    // 7. Filter Category Pills
+                    // 7. Filter Category Pills (Single-Level Horizontal Bar)
                     item(key = "filter_category_pills") {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs)
                         ) {
                             CategoryPill(
                                 label = "All (${reports.size})",
@@ -1324,10 +1331,10 @@ fun AuditResolutionHubDialog(
                     ) {
                         OutlinedButton(
                             onClick = { showCertificationDialog = true },
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                             modifier = Modifier
-                                .heightIn(min = 44.dp)
+                                .heightIn(min = tokens.minTouchTarget)
                                 .testTag("hub_bottom_certify_button")
                         ) {
                             Icon(
@@ -1349,14 +1356,14 @@ fun AuditResolutionHubDialog(
 
                         Button(
                             onClick = onDismiss,
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(tokens.controlRadius),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = colors.primaryButtonBg,
                                 contentColor = colors.primaryButtonText
                             ),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                             modifier = Modifier
-                                .heightIn(min = 44.dp)
+                                .heightIn(min = tokens.minTouchTarget)
                                 .testTag("hub_bottom_done_button")
                         ) {
                             Text(
@@ -1748,15 +1755,16 @@ private fun KpiCard(
     modifier: Modifier = Modifier
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     Card(
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(tokens.controlRadius),
         colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant),
-        border = BorderStroke(0.6.dp, colors.border),
-        modifier = modifier.heightIn(min = 48.dp)
+        border = tokens.cardBorderStroke(colors),
+        modifier = modifier.heightIn(min = tokens.minTouchTarget)
     ) {
         Column(
             modifier = Modifier
-                .padding(horizontal = 3.dp, vertical = 4.dp)
+                .padding(horizontal = 4.dp, vertical = 6.dp)
                 .wrapContentHeight(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
@@ -1788,20 +1796,22 @@ private fun CategoryPill(
     onClick: () -> Unit,
     colors: com.example.ui.theme.ExamColorPalette
 ) {
+    val tokens = ExamTheme.tokens
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(tokens.pillRadius),
         color = if (isSelected) colors.primaryButtonBg else colors.surfaceVariant,
         border = BorderStroke(0.6.dp, if (isSelected) colors.primaryButtonBg else colors.border),
-        modifier = Modifier.heightIn(min = 34.dp)
+        modifier = Modifier.heightIn(min = tokens.minTouchTarget)
     ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
             Text(
                 text = label,
-                fontSize = 10.5.sp,
+                fontSize = 11.sp,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                 color = if (isSelected) colors.primaryButtonText else colors.inkMuted,
-                maxLines = 1
+                maxLines = 1,
+                softWrap = false
             )
         }
     }
@@ -1823,6 +1833,7 @@ private fun AuditReportItemCard(
     onEditExplanation: () -> Unit
 ) {
     val colors = ExamTheme.colors
+    val tokens = ExamTheme.tokens
     val originalQ = report.originalQuestion
 
     val isKeyMismatch = !report.suggestedKey.isNullOrBlank() &&
@@ -1865,14 +1876,15 @@ private fun AuditReportItemCard(
             report.flawReason?.contains("diagram", ignoreCase = true) == true
 
     Card(
-        shape = RoundedCornerShape(10.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(1.dp, if (report.isVerified || report.isResolved) colors.teal.copy(alpha = 0.5f) else colors.border),
+        shape = RoundedCornerShape(tokens.cardRadius),
+        colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
+        elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
+        border = tokens.cardBorderStroke(colors, highlighted = report.isVerified || report.isResolved),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("audit_report_item_${report.qNum}")
     ) {
-        Column(modifier = Modifier.padding(10.dp)) {
+        Column(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)) {
             // Card Header
             Row(
                 modifier = Modifier.fillMaxWidth(),

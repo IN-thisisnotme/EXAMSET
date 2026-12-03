@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { QuestionPaper } from '../../types/exam';
 import { useTheme } from '../../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../../theme/colors';
 import { AnswerKeyMatcher } from '../../utils/answerKeyMatcher';
 import { PaperLanguageDetector } from '../../utils/paperLanguageDetector';
 import { getDisplayTypeLabel, shouldStackOptions } from '../../utils/questionFormatter';
@@ -46,7 +47,7 @@ export const CreatorTab: React.FC<CreatorTabProps> = ({
   onOpenEditMetadata,
   onOpenAuditModal,
 }) => {
-  const { colors, scalePx } = useTheme();
+  const { colors, tokens, scalePx } = useTheme();
   const [inspectIdx, setInspectIdx] = useState<number>(0);
   const [inspectSearch, setInspectSearch] = useState<string>('');
   const [showAnswersInPreview, setShowAnswersInPreview] = useState<boolean>(false);
@@ -106,8 +107,13 @@ export const CreatorTab: React.FC<CreatorTabProps> = ({
     <div className="space-y-6">
       {/* Protected Active Exam Header Banner */}
       <div
-        className="p-4 sm:p-5 rounded-2xl space-y-4"
-        style={{ background: colors.heroGradient, color: colors.navyBannerText, boxShadow: colors.cardShadow }}
+        className="p-4 sm:p-5 space-y-4"
+        style={{
+          background: colors.heroGradient,
+          color: colors.navyBannerText,
+          boxShadow: colors.cardShadow,
+          borderRadius: `${tokens.dialogRadiusPx}px`,
+        }}
       >
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="space-y-1 min-w-0 flex-1">
@@ -143,8 +149,12 @@ export const CreatorTab: React.FC<CreatorTabProps> = ({
               <button
                 type="button"
                 onClick={onOpenEditMetadata}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold"
-                style={{ backgroundColor: 'rgba(255,255,255,0.16)', color: '#FFFFFF' }}
+                className="min-h-[44px] flex items-center gap-1.5 px-3 py-2 text-xs font-bold flex-shrink-0"
+                style={{
+                  backgroundColor: 'rgba(255,255,255,0.16)',
+                  color: '#FFFFFF',
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
               >
                 <Sliders className="w-3.5 h-3.5" />
                 Edit Metadata
@@ -154,8 +164,13 @@ export const CreatorTab: React.FC<CreatorTabProps> = ({
               <button
                 type="button"
                 onClick={onOpenAuditModal}
-                className="flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] rounded-lg text-xs font-bold shadow-sm transition hover:opacity-95"
-                style={{ backgroundColor: colors.teal, color: colors.onAccentText }}
+                className="min-h-[44px] flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold shadow-sm transition hover:opacity-95 flex-shrink-0"
+                style={{
+                  backgroundColor: colors.teal,
+                  color: colors.onAccentText,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                  transitionDuration: `${tokens.motionMs(180)}ms`,
+                }}
               >
                 <ShieldCheck className="w-4 h-4" />
                 AI Audit Hub
@@ -192,8 +207,11 @@ export const CreatorTab: React.FC<CreatorTabProps> = ({
           <button
             type="button"
             onClick={onOpenCreateModal}
-            className="p-4 rounded-xl text-left transition hover:shadow-md flex flex-col justify-between gap-2"
-            style={{ backgroundColor: colors.tealLight, border: `1.5px solid ${colors.teal}` }}
+            className="text-left transition hover:shadow-md flex flex-col justify-between gap-2 min-h-[96px]"
+            style={{
+              ...resolveCardSurfaceCss(colors, tokens, { selected: true, includePadding: true }),
+              transitionDuration: `${tokens.motionMs(180)}ms`,
+            }}
           >
             <FilePlus2 className="w-5 h-5" style={{ color: colors.teal }} />
             <div>
@@ -211,8 +229,11 @@ export const CreatorTab: React.FC<CreatorTabProps> = ({
           <button
             type="button"
             onClick={onOpenBatchImportModal}
-            className="p-4 rounded-xl text-left transition hover:shadow-md flex flex-col justify-between gap-2"
-            style={{ backgroundColor: colors.surfaceVariant, border: `1px solid ${colors.border}` }}
+            className="text-left transition hover:shadow-md flex flex-col justify-between gap-2 min-h-[96px]"
+            style={{
+              ...resolveCardSurfaceCss(colors, tokens, { includePadding: true }),
+              transitionDuration: `${tokens.motionMs(180)}ms`,
+            }}
           >
             <Layers className="w-5 h-5" style={{ color: colors.teal }} />
             <div>
@@ -229,8 +250,11 @@ export const CreatorTab: React.FC<CreatorTabProps> = ({
         <button
           type="button"
           onClick={onNavigateToMaster}
-          className="p-4 rounded-xl text-left transition hover:shadow-md flex flex-col justify-between gap-2"
-          style={{ backgroundColor: colors.surfaceVariant, border: `1px solid ${colors.border}` }}
+          className="text-left transition hover:shadow-md flex flex-col justify-between gap-2 min-h-[96px]"
+          style={{
+            ...resolveCardSurfaceCss(colors, tokens, { includePadding: true }),
+            transitionDuration: `${tokens.motionMs(180)}ms`,
+          }}
         >
           <Eye className="w-5 h-5" style={{ color: colors.teal }} />
           <div>
@@ -247,8 +271,11 @@ export const CreatorTab: React.FC<CreatorTabProps> = ({
           <button
             type="button"
             onClick={onNavigateToStudentPortal}
-            className="p-4 rounded-xl text-left transition hover:shadow-md flex flex-col justify-between gap-2"
-            style={{ backgroundColor: colors.surfaceVariant, border: `1px solid ${colors.border}` }}
+            className="text-left transition hover:shadow-md flex flex-col justify-between gap-2 min-h-[96px]"
+            style={{
+              ...resolveCardSurfaceCss(colors, tokens, { includePadding: true }),
+              transitionDuration: `${tokens.motionMs(180)}ms`,
+            }}
           >
             <Play className="w-5 h-5" style={{ color: colors.green }} />
             <div>
@@ -266,8 +293,11 @@ export const CreatorTab: React.FC<CreatorTabProps> = ({
           <button
             type="button"
             onClick={onNavigateToPrint}
-            className="p-4 rounded-xl text-left transition hover:shadow-md flex flex-col justify-between gap-2"
-            style={{ backgroundColor: colors.surfaceVariant, border: `1px solid ${colors.border}` }}
+            className="text-left transition hover:shadow-md flex flex-col justify-between gap-2 min-h-[96px]"
+            style={{
+              ...resolveCardSurfaceCss(colors, tokens, { includePadding: true }),
+              transitionDuration: `${tokens.motionMs(180)}ms`,
+            }}
           >
             <Printer className="w-5 h-5" style={{ color: colors.amber }} />
             <div>
@@ -284,8 +314,8 @@ export const CreatorTab: React.FC<CreatorTabProps> = ({
 
       {/* Read-Only Question Carousel & Diagnostics Preview */}
       <div
-        className="rounded-2xl overflow-hidden"
-        style={{ backgroundColor: colors.surface, border: `1px solid ${colors.border}` }}
+        className="overflow-hidden"
+        style={resolveCardSurfaceCss(colors, tokens)}
       >
         <div
           className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
@@ -356,8 +386,13 @@ export const CreatorTab: React.FC<CreatorTabProps> = ({
                   type="button"
                   disabled={safeIdx === 0}
                   onClick={() => setInspectIdx(Math.max(0, safeIdx - 1))}
-                  className="p-1.5 rounded-lg border disabled:opacity-40"
-                  style={{ borderColor: colors.border, backgroundColor: colors.surfaceVariant, color: colors.ink }}
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg border disabled:opacity-40"
+                  style={{
+                    borderColor: colors.border,
+                    backgroundColor: colors.surfaceVariant,
+                    color: colors.ink,
+                    borderRadius: `${tokens.controlRadiusPx}px`,
+                  }}
                   aria-label="Previous question"
                 >
                   <ChevronLeft className="w-4 h-4" />
@@ -369,8 +404,13 @@ export const CreatorTab: React.FC<CreatorTabProps> = ({
                   type="button"
                   disabled={safeIdx >= filteredPreviewQuestions.length - 1}
                   onClick={() => setInspectIdx(Math.min(filteredPreviewQuestions.length - 1, safeIdx + 1))}
-                  className="p-1.5 rounded-lg border disabled:opacity-40"
-                  style={{ borderColor: colors.border, backgroundColor: colors.surfaceVariant, color: colors.ink }}
+                  className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg border disabled:opacity-40"
+                  style={{
+                    borderColor: colors.border,
+                    backgroundColor: colors.surfaceVariant,
+                    color: colors.ink,
+                    borderRadius: `${tokens.controlRadiusPx}px`,
+                  }}
                   aria-label="Next question"
                 >
                   <ChevronRight className="w-4 h-4" />

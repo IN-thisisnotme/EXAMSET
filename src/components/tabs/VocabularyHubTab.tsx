@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTheme } from '../../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../../theme/colors';
 import {
   FlashcardSrsState,
   HeadwordQueueItem,
@@ -123,7 +124,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
   onOpenAuditModal,
   registerBackHandler,
 }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const [view, setView] = useState<HubView>({ kind: 'LANGUAGES' });
   const [deckSubTab, setDeckSubTab] = useState<'WORDS' | 'RECALL'>('WORDS');
   const [globalSearch, setGlobalSearch] = useState<string>('');
@@ -643,13 +644,21 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
       {pendingUnlinkTarget && (
         <div className="fixed inset-0 z-[70] bg-black/55 flex items-center justify-center p-4">
           <div
-            className="w-full max-w-md rounded-2xl border p-5 space-y-4 shadow-2xl"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+            className="w-full max-w-md border space-y-4 shadow-2xl"
+            style={{
+              ...resolveCardSurfaceCss(colors, tokens, { includePadding: true }),
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderRadius: `${tokens.dialogRadiusPx}px`,
+            }}
           >
             <h4 className="text-base font-black" style={{ color: colors.inkBold }}>
               Remove “{pendingUnlinkTarget.word}” from Folder?
             </h4>
-            <p className="text-xs leading-relaxed" style={{ color: colors.ink }}>
+            <p
+              className={`text-xs ${tokens.distractionFreeReading ? 'leading-[1.7]' : 'leading-relaxed'}`}
+              style={{ color: colors.ink }}
+            >
               This unlinks <strong>{pendingUnlinkTarget.word}</strong> from Topic Folder “
               {pendingUnlinkTarget.folderName}”. Your proficiency deck card and SM-2 progress
               remain untouched.
@@ -658,11 +667,12 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
               <button
                 type="button"
                 onClick={() => setPendingUnlinkTarget(null)}
-                className="px-4 py-2 rounded-lg border text-xs font-bold"
+                className="px-4 py-2 min-h-[44px] border text-xs font-bold"
                 style={{
                   backgroundColor: colors.surfaceVariant,
                   borderColor: colors.border,
                   color: colors.ink,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
                 }}
               >
                 Cancel
@@ -676,11 +686,12 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                   );
                   setPendingUnlinkTarget(null);
                 }}
-                className="px-4 py-2 rounded-lg border text-xs font-bold"
+                className="px-4 py-2 min-h-[44px] border text-xs font-bold"
                 style={{
                   backgroundColor: colors.badgeDangerBg,
                   borderColor: colors.red,
                   color: colors.badgeDangerText,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
                 }}
               >
                 Unlink Word
@@ -693,13 +704,21 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
       {pendingRemoveTagTarget && (
         <div className="fixed inset-0 z-[70] bg-black/55 flex items-center justify-center p-4">
           <div
-            className="w-full max-w-md rounded-2xl border p-5 space-y-4 shadow-2xl"
-            style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+            className="w-full max-w-md border space-y-4 shadow-2xl"
+            style={{
+              ...resolveCardSurfaceCss(colors, tokens, { includePadding: true }),
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderRadius: `${tokens.dialogRadiusPx}px`,
+            }}
           >
             <h4 className="text-base font-black" style={{ color: colors.inkBold }}>
               Remove Tag #{pendingRemoveTagTarget.tag}?
             </h4>
-            <p className="text-xs leading-relaxed" style={{ color: colors.ink }}>
+            <p
+              className={`text-xs ${tokens.distractionFreeReading ? 'leading-[1.7]' : 'leading-relaxed'}`}
+              style={{ color: colors.ink }}
+            >
               Confirm removing <strong>#{pendingRemoveTagTarget.tag}</strong> from “
               {pendingRemoveTagTarget.word}”.
             </p>
@@ -707,11 +726,12 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
               <button
                 type="button"
                 onClick={() => setPendingRemoveTagTarget(null)}
-                className="px-4 py-2 rounded-lg border text-xs font-bold"
+                className="px-4 py-2 min-h-[44px] border text-xs font-bold"
                 style={{
                   backgroundColor: colors.surfaceVariant,
                   borderColor: colors.border,
                   color: colors.ink,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
                 }}
               >
                 Cancel
@@ -729,11 +749,12 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                   }
                   setPendingRemoveTagTarget(null);
                 }}
-                className="px-4 py-2 rounded-lg border text-xs font-bold"
+                className="px-4 py-2 min-h-[44px] border text-xs font-bold"
                 style={{
                   backgroundColor: colors.badgeDangerBg,
                   borderColor: colors.red,
                   color: colors.badgeDangerText,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
                 }}
               >
                 Remove Tag

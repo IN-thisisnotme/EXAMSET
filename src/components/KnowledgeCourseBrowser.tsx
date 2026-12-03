@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { useTheme } from '../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../theme/colors';
 import { FolderItem } from '../types/exam';
 import {
   FlashcardSrsState,
@@ -85,7 +86,7 @@ export const KnowledgeCourseBrowser: React.FC<KnowledgeCourseBrowserProps> = ({
   onSendNoteToDictation,
   onDeleteNote,
 }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const [showAddCourse, setShowAddCourse] = useState(false);
   const [newCourseName, setNewCourseName] = useState('');
   const [addSubjectForCourse, setAddSubjectForCourse] = useState<string | null>(null);
@@ -297,8 +298,11 @@ export const KnowledgeCourseBrowser: React.FC<KnowledgeCourseBrowserProps> = ({
       <div
         key={note.id}
         data-scroll-anchor={`k-note-${note.id}`}
-        className="rounded-xl border p-4 flex flex-col justify-between gap-3 transition"
-        style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+        className="p-4 flex flex-col justify-between gap-3 transition"
+        style={{
+          ...resolveCardSurfaceCss(colors, tokens),
+          transitionDuration: `${tokens.motionMs(150)}ms`,
+        }}
       >
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
@@ -368,8 +372,12 @@ export const KnowledgeCourseBrowser: React.FC<KnowledgeCourseBrowserProps> = ({
             <button
               type="button"
               onClick={() => onOpenStudy(note)}
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg font-bold"
-              style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+              className="flex items-center gap-1 px-2.5 py-1.5 min-h-[44px] font-bold flex-shrink-0"
+              style={{
+                backgroundColor: colors.primaryButtonBg,
+                color: colors.primaryButtonText,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               <Play className="w-3 h-3" />
               Study
@@ -377,16 +385,26 @@ export const KnowledgeCourseBrowser: React.FC<KnowledgeCourseBrowserProps> = ({
             <button
               type="button"
               onClick={() => onOpenSm2(note)}
-              className="px-2.5 py-1.5 rounded-lg border font-bold"
-              style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.tealDark }}
+              className="px-2.5 py-1.5 min-h-[44px] border font-bold flex-shrink-0"
+              style={{
+                backgroundColor: colors.surfaceVariant,
+                borderColor: colors.border,
+                color: colors.tealDark,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               SM-2
             </button>
             <button
               type="button"
               onClick={() => onOpenAppend(note)}
-              className="flex items-center gap-1 px-2 py-1.5 rounded-lg border font-bold"
-              style={{ backgroundColor: colors.tealLight, borderColor: colors.teal, color: colors.tealDark }}
+              className="flex items-center gap-1 px-2.5 py-1.5 min-h-[44px] border font-bold flex-shrink-0"
+              style={{
+                backgroundColor: colors.tealLight,
+                borderColor: colors.teal,
+                color: colors.tealDark,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
               title="Append new items non-destructively"
             >
               <FilePlus2 className="w-3 h-3" />
@@ -402,27 +420,45 @@ export const KnowledgeCourseBrowser: React.FC<KnowledgeCourseBrowserProps> = ({
                 setMoveCourseInput((note.course || '').trim());
                 setMoveSubjectInput((note.subject || '').trim());
               }}
-              className="p-1.5 rounded-lg border"
-              style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.ink }}
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center border"
+              style={{
+                backgroundColor: colors.surfaceVariant,
+                borderColor: colors.border,
+                color: colors.ink,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
               title="Move to Course / Subject"
+              aria-label="Move to Course / Subject"
             >
               <FolderInput className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
               onClick={() => onSendNoteToDictation(note.id)}
-              className="p-1.5 rounded-lg border"
-              style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.ink }}
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center border"
+              style={{
+                backgroundColor: colors.surfaceVariant,
+                borderColor: colors.border,
+                color: colors.ink,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
               title="Dictate this note"
+              aria-label="Dictate this note"
             >
               <Mic className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
               onClick={() => onOpenEditor(note)}
-              className="p-1.5 rounded-lg border"
-              style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.ink }}
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center border"
+              style={{
+                backgroundColor: colors.surfaceVariant,
+                borderColor: colors.border,
+                color: colors.ink,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
               title="Edit note"
+              aria-label="Edit note"
             >
               <Edit3 className="w-3.5 h-3.5" />
             </button>
@@ -433,8 +469,8 @@ export const KnowledgeCourseBrowser: React.FC<KnowledgeCourseBrowserProps> = ({
                   onDeleteNote(note.id);
                   setPendingDeleteId(null);
                 }}
-                className="px-2 py-1 rounded-lg font-bold text-white text-[0.625rem]"
-                style={{ backgroundColor: colors.red }}
+                className="px-2.5 py-1.5 min-h-[44px] font-bold text-white text-[0.625rem]"
+                style={{ backgroundColor: colors.red, borderRadius: `${tokens.controlRadiusPx}px` }}
               >
                 Confirm
               </button>
@@ -442,9 +478,15 @@ export const KnowledgeCourseBrowser: React.FC<KnowledgeCourseBrowserProps> = ({
               <button
                 type="button"
                 onClick={() => setPendingDeleteId(note.id)}
-                className="p-1.5 rounded-lg border"
-                style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.red }}
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center border"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.border,
+                  color: colors.red,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
                 title="Delete note"
+                aria-label="Delete note"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -460,8 +502,12 @@ export const KnowledgeCourseBrowser: React.FC<KnowledgeCourseBrowserProps> = ({
       {/* Suggested Next Study Card at Root */}
       {!selectedCourse && !searchQuery.trim() && suggestedNote && (
         <div
-          className="p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-          style={{ backgroundColor: colors.navyBanner, borderColor: colors.teal }}
+          className="p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          style={{
+            backgroundColor: colors.navyBanner,
+            borderColor: colors.teal,
+            borderRadius: `${tokens.cardRadiusPx}px`,
+          }}
         >
           <div className="min-w-0">
             <div className="text-[0.625rem] font-black uppercase tracking-wider opacity-85" style={{ color: colors.navyBannerText }}>
@@ -484,8 +530,12 @@ export const KnowledgeCourseBrowser: React.FC<KnowledgeCourseBrowserProps> = ({
             <button
               type="button"
               onClick={() => onOpenStudy(suggestedNote.note)}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black shadow"
-              style={{ backgroundColor: colors.teal, color: colors.onAccentText }}
+              className="flex items-center gap-1.5 px-4 py-2 min-h-[44px] text-xs font-black shadow"
+              style={{
+                backgroundColor: colors.teal,
+                color: colors.onAccentText,
+                borderRadius: `${tokens.controlRadiusPx}px`,
+              }}
             >
               <Play className="w-3.5 h-3.5" />
               {suggestedNote.m.dueSrsCount > 0 ? 'Study & Review' : 'Open Study'}
@@ -506,14 +556,19 @@ export const KnowledgeCourseBrowser: React.FC<KnowledgeCourseBrowserProps> = ({
             value={searchQuery}
             onChange={(e) => onSearchQueryChange(e.target.value)}
             placeholder="Search courses, subjects, notes, formulas, topics..."
-            className="w-full pl-9 pr-8 py-2 rounded-xl border text-xs"
-            style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+            className="w-full pl-9 pr-10 py-2 min-h-[44px] border text-xs"
+            style={{
+              backgroundColor: colors.surfaceVariant,
+              borderColor: colors.border,
+              color: colors.inkBold,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => onSearchQueryChange('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2"
+              className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[40px] min-h-[40px] flex items-center justify-center"
               style={{ color: colors.muted }}
               aria-label="Clear search"
             >
@@ -525,8 +580,13 @@ export const KnowledgeCourseBrowser: React.FC<KnowledgeCourseBrowserProps> = ({
         <select
           value={filterType}
           onChange={(e) => onFilterTypeChange(e.target.value as KnowledgeCollectionType | 'ALL')}
-          className="px-3 py-2 rounded-xl border text-xs font-bold"
-          style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.inkBold }}
+          className="px-3 py-2 min-h-[44px] border text-xs font-bold"
+          style={{
+            backgroundColor: colors.surfaceVariant,
+            borderColor: colors.border,
+            color: colors.inkBold,
+            borderRadius: `${tokens.controlRadiusPx}px`,
+          }}
         >
           <option value="ALL">All Collection Types ({notes.length})</option>
           {(Object.keys(KNOWLEDGE_COLLECTION_META) as KnowledgeCollectionType[]).map((key) => (
@@ -825,8 +885,11 @@ export const KnowledgeCourseBrowser: React.FC<KnowledgeCourseBrowserProps> = ({
                   key={sub.subjectName}
                   data-scroll-anchor={`k-sub-${sub.courseName}-${sub.subjectName}`}
                   onClick={() => onSelectSubject(sub.subjectName)}
-                  className="p-4 rounded-xl border cursor-pointer transition hover:shadow-sm flex flex-col justify-between gap-2.5"
-                  style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+                  className="p-4 cursor-pointer transition hover:shadow-sm flex flex-col justify-between gap-2.5"
+                  style={{
+                    ...resolveCardSurfaceCss(colors, tokens),
+                    transitionDuration: `${tokens.motionMs(150)}ms`,
+                  }}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -844,9 +907,15 @@ export const KnowledgeCourseBrowser: React.FC<KnowledgeCourseBrowserProps> = ({
                         setRenameSubjectTarget({ course: sub.courseName, subject: sub.subjectName });
                         setRenameSubjectInput(sub.subjectName);
                       }}
-                      className="p-1.5 rounded-lg border"
-                      style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.ink }}
+                      className="min-w-[44px] min-h-[44px] flex items-center justify-center border"
+                      style={{
+                        backgroundColor: colors.surfaceVariant,
+                        borderColor: colors.border,
+                        color: colors.ink,
+                        borderRadius: `${tokens.controlRadiusPx}px`,
+                      }}
                       title="Rename Subject"
+                      aria-label="Rename Subject"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                     </button>
@@ -987,15 +1056,23 @@ export const KnowledgeCourseBrowser: React.FC<KnowledgeCourseBrowserProps> = ({
                     onClick={() => {
                       onSelectCourse(cb.courseName);
                     }}
-                    className="p-4 rounded-xl border cursor-pointer transition hover:shadow-sm flex flex-col justify-between gap-3"
-                    style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+                    className="p-4 cursor-pointer transition hover:shadow-sm flex flex-col justify-between gap-3"
+                    style={{
+                      ...resolveCardSurfaceCss(colors, tokens),
+                      transitionDuration: `${tokens.motionMs(150)}ms`,
+                    }}
                   >
                     <div className="space-y-2">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <span
-                            className="inline-block px-2 py-0.5 rounded-md text-[0.625rem] font-black border mb-1"
-                            style={{ backgroundColor: colors.tealLight, color: colors.tealDark, borderColor: colors.teal }}
+                            className="inline-block px-2 py-0.5 text-[0.625rem] font-black border mb-1"
+                            style={{
+                              backgroundColor: colors.tealLight,
+                              color: colors.tealDark,
+                              borderColor: colors.teal,
+                              borderRadius: `${tokens.pillRadiusPx}px`,
+                            }}
                           >
                             {cb.subjects.length} Subject(s)
                           </span>
@@ -1011,9 +1088,15 @@ export const KnowledgeCourseBrowser: React.FC<KnowledgeCourseBrowserProps> = ({
                               setRenameCourseTarget(cb.courseName);
                               setRenameCourseInput(cb.courseName);
                             }}
-                            className="p-1.5 rounded-lg border"
-                            style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border, color: colors.ink }}
+                            className="min-w-[44px] min-h-[44px] flex items-center justify-center border"
+                            style={{
+                              backgroundColor: colors.surfaceVariant,
+                              borderColor: colors.border,
+                              color: colors.ink,
+                              borderRadius: `${tokens.controlRadiusPx}px`,
+                            }}
                             title="Rename Course"
+                            aria-label="Rename Course"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
                           </button>

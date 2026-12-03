@@ -12,6 +12,7 @@ import {
   Timer,
 } from 'lucide-react';
 import { useTheme } from '../../../theme/ThemeProvider';
+import { resolveCardSurfaceCss } from '../../../theme/colors';
 import {
   ActiveExamSession,
   AttemptRecord,
@@ -74,14 +75,14 @@ export const StudentOverviewScreen: React.FC<StudentOverviewScreenProps> = ({
   onResumeSession,
   onStartNewTest,
 }) => {
-  const { colors } = useTheme();
+  const { colors, tokens } = useTheme();
   const msqCount = currentPaper.questions.filter((q) => AnswerKeyMatcher.isMultiSelect(q)).length;
   const optECount = currentPaper.questions.filter((q) => Boolean(q.options.e?.trim())).length;
 
   return (
     <div
-      className="max-w-4xl mx-auto rounded-2xl border shadow-sm overflow-hidden"
-      style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+      className="max-w-4xl mx-auto overflow-hidden"
+      style={resolveCardSurfaceCss(colors, tokens)}
     >
       {/* Banner Header */}
       <div
@@ -121,14 +122,16 @@ export const StudentOverviewScreen: React.FC<StudentOverviewScreenProps> = ({
         <div className="es-scroll-row min-w-0 max-w-full gap-2">
           <button
             onClick={onOpenHistoryModal}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-white/15 hover:bg-white/25 transition"
+            className="flex items-center gap-1.5 px-3 py-2 min-h-[44px] text-xs font-bold bg-white/15 hover:bg-white/25 transition"
+            style={{ borderRadius: `${tokens.controlRadiusPx}px` }}
           >
             <History className="w-3.5 h-3.5" />
             <span>Attempts ({paperAttempts.length})</span>
           </button>
           <button
             onClick={onOpenPsychometricModal}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold bg-white/15 hover:bg-white/25 transition"
+            className="flex items-center gap-1.5 px-3 py-2 min-h-[44px] text-xs font-bold bg-white/15 hover:bg-white/25 transition"
+            style={{ borderRadius: `${tokens.controlRadiusPx}px` }}
           >
             <Activity className="w-3.5 h-3.5" />
             <span>Psychometrics (CTT)</span>
@@ -225,8 +228,8 @@ export const StudentOverviewScreen: React.FC<StudentOverviewScreenProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Interface Mode */}
           <div
-            className="p-4 rounded-xl border space-y-3"
-            style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+            className="p-4 space-y-3"
+            style={resolveCardSurfaceCss(colors, tokens)}
           >
             <div
               className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5"
@@ -239,12 +242,11 @@ export const StudentOverviewScreen: React.FC<StudentOverviewScreenProps> = ({
               <button
                 type="button"
                 onClick={() => onChangeInterfaceMode('TCS_ION_CBT')}
-                className="p-3 rounded-xl border text-left transition"
-                style={
-                  interfaceMode === 'TCS_ION_CBT'
-                    ? { backgroundColor: colors.tealLight, borderColor: colors.teal, color: colors.inkBold }
-                    : { backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }
-                }
+                className="p-3 min-h-[44px] text-left transition"
+                style={{
+                  ...resolveCardSurfaceCss(colors, tokens, { selected: interfaceMode === 'TCS_ION_CBT' }),
+                  color: interfaceMode === 'TCS_ION_CBT' ? colors.inkBold : colors.ink,
+                }}
               >
                 <div className="flex items-center gap-1.5 text-xs font-bold">
                   <Grid className="w-3.5 h-3.5" />
@@ -258,12 +260,11 @@ export const StudentOverviewScreen: React.FC<StudentOverviewScreenProps> = ({
               <button
                 type="button"
                 onClick={() => onChangeInterfaceMode('SCROLLABLE_PAPER')}
-                className="p-3 rounded-xl border text-left transition"
-                style={
-                  interfaceMode === 'SCROLLABLE_PAPER'
-                    ? { backgroundColor: colors.tealLight, borderColor: colors.teal, color: colors.inkBold }
-                    : { backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }
-                }
+                className="p-3 min-h-[44px] text-left transition"
+                style={{
+                  ...resolveCardSurfaceCss(colors, tokens, { selected: interfaceMode === 'SCROLLABLE_PAPER' }),
+                  color: interfaceMode === 'SCROLLABLE_PAPER' ? colors.inkBold : colors.ink,
+                }}
               >
                 <div className="flex items-center gap-1.5 text-xs font-bold">
                   <List className="w-3.5 h-3.5" />
@@ -293,8 +294,8 @@ export const StudentOverviewScreen: React.FC<StudentOverviewScreenProps> = ({
 
           {/* Timer Mode */}
           <div
-            className="p-4 rounded-xl border space-y-3"
-            style={{ backgroundColor: colors.surfaceVariant, borderColor: colors.border }}
+            className="p-4 space-y-3"
+            style={resolveCardSurfaceCss(colors, tokens)}
           >
             <div
               className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5"
@@ -307,12 +308,11 @@ export const StudentOverviewScreen: React.FC<StudentOverviewScreenProps> = ({
               <button
                 type="button"
                 onClick={() => onChangeTimerMode('COUNTDOWN')}
-                className="p-3 rounded-xl border text-left transition"
-                style={
-                  timerMode === 'COUNTDOWN'
-                    ? { backgroundColor: colors.tealLight, borderColor: colors.teal, color: colors.inkBold }
-                    : { backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }
-                }
+                className="p-3 min-h-[44px] text-left transition"
+                style={{
+                  ...resolveCardSurfaceCss(colors, tokens, { selected: timerMode === 'COUNTDOWN' }),
+                  color: timerMode === 'COUNTDOWN' ? colors.inkBold : colors.ink,
+                }}
               >
                 <div className="text-xs font-bold">Timed Countdown</div>
                 <div className="text-[0.625rem] mt-1" style={{ color: colors.muted }}>
@@ -323,12 +323,11 @@ export const StudentOverviewScreen: React.FC<StudentOverviewScreenProps> = ({
               <button
                 type="button"
                 onClick={() => onChangeTimerMode('OPEN_STOPWATCH')}
-                className="p-3 rounded-xl border text-left transition"
-                style={
-                  timerMode === 'OPEN_STOPWATCH'
-                    ? { backgroundColor: colors.tealLight, borderColor: colors.teal, color: colors.inkBold }
-                    : { backgroundColor: colors.surface, borderColor: colors.border, color: colors.ink }
-                }
+                className="p-3 min-h-[44px] text-left transition"
+                style={{
+                  ...resolveCardSurfaceCss(colors, tokens, { selected: timerMode === 'OPEN_STOPWATCH' }),
+                  color: timerMode === 'OPEN_STOPWATCH' ? colors.inkBold : colors.ink,
+                }}
               >
                 <div className="text-xs font-bold">Open Stopwatch</div>
                 <div className="text-[0.625rem] mt-1" style={{ color: colors.muted }}>
@@ -344,24 +343,26 @@ export const StudentOverviewScreen: React.FC<StudentOverviewScreenProps> = ({
               <span className="font-semibold" style={{ color: colors.ink }}>
                 {timerMode === 'COUNTDOWN' ? 'Duration (Minutes):' : 'Soft Target (Minutes):'}
               </span>
-              <div className="flex items-center gap-1.5">
+              <div className="es-scroll-row min-w-0 gap-1.5">
                 {[15, 30, 60, 120].map((m) => (
                   <button
                     key={m}
                     type="button"
                     onClick={() => onChangeCustomMinutes(m)}
-                    className="px-2 py-0.5 rounded border text-[0.6875rem] font-bold"
+                    className="px-2.5 py-1 min-h-[44px] border text-[0.6875rem] font-bold"
                     style={
                       customMinutes === m
                         ? {
                             backgroundColor: colors.teal,
                             color: colors.onAccentText,
                             borderColor: colors.teal,
+                            borderRadius: `${tokens.pillRadiusPx}px`,
                           }
                         : {
                             backgroundColor: colors.surface,
                             color: colors.ink,
                             borderColor: colors.border,
+                            borderRadius: `${tokens.pillRadiusPx}px`,
                           }
                     }
                   >
@@ -374,11 +375,12 @@ export const StudentOverviewScreen: React.FC<StudentOverviewScreenProps> = ({
                   max={360}
                   value={customMinutes}
                   onChange={(e) => onChangeCustomMinutes(Math.max(1, Number(e.target.value) || 1))}
-                  className="w-16 px-2 py-1 rounded border text-xs font-bold text-center"
+                  className="w-16 px-2 py-1 min-h-[44px] border text-xs font-bold text-center"
                   style={{
                     backgroundColor: colors.surface,
                     borderColor: colors.border,
                     color: colors.inkBold,
+                    borderRadius: `${tokens.controlRadiusPx}px`,
                   }}
                 />
               </div>
@@ -444,8 +446,12 @@ export const StudentOverviewScreen: React.FC<StudentOverviewScreenProps> = ({
           </div>
           <button
             onClick={() => onStartNewTest(null)}
-            className="flex items-center gap-2 px-7 py-3 rounded-xl font-bold text-sm shadow-md transition hover:opacity-95"
-            style={{ backgroundColor: colors.primaryButtonBg, color: colors.primaryButtonText }}
+            className="flex items-center gap-2 px-7 py-3 min-h-[44px] font-bold text-sm shadow-md transition hover:opacity-95"
+            style={{
+              backgroundColor: colors.primaryButtonBg,
+              color: colors.primaryButtonText,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
           >
             <Play className="w-4 h-4" />
             <span>Start Full Assessment ({currentPaper.questions.length} Qs)</span>
