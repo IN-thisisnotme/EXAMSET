@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
   ALL_COLOR_SCHEME_PRESETS,
+  type AdaptiveWebMetrics,
   type AnimationIntensity,
   type AppFontChoice,
   type AppFontScaleMode,
@@ -15,6 +16,7 @@ import {
   FONT_CHOICE_OPTIONS,
   FONT_SCALE_OPTIONS,
   type NavigationLayoutPreference,
+  resolveAdaptiveWebMetrics,
   resolveAppearanceDefaults,
   resolveDesignTokens,
   resolvePalette,
@@ -35,6 +37,7 @@ interface ThemeContextValue {
   colors: ExamColorPalette;
   appearance: AppearanceSettings;
   tokens: DesignTokens;
+  adaptiveMetrics: AdaptiveWebMetrics;
   customizedProfiles: AppearanceProfile[];
   getSavedSettingsForProfile: (profile: AppearanceProfile) => AppearanceSettings;
   applyProfile: (profile: AppearanceProfile, resetToDefaults?: boolean) => void;
@@ -298,6 +301,21 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     measureBrowserDefaultFontPx()
   );
 
+  const [viewportMetrics, setViewportMetrics] = useState<{
+    width: number;
+    height: number;
+    dpr: number;
+  }>(() => {
+    if (typeof window === 'undefined') {
+      return { width: 1280, height: 800, dpr: 1 };
+    }
+    return {
+      width: window.innerWidth,
+      height: window.innerHeight,
+      dpr: window.devicePixelRatio || 1,
+    };
+  });
+
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
     const mql = window.matchMedia('(prefers-color-scheme: dark)');
@@ -308,16 +326,54 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const updateBaseline = () => {
-      setBrowserBaselinePx(measureBrowserDefaultFontPx());
+    let rafId = 0;
+    const updateMetrics = () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(() => {
+        setBrowserBaselinePx(measureBrowserDefaultFontPx());
+        setViewportMetrics({
+          width: window.innerWidth,
+          height: window.innerHeight,
+          dpr: window.devicePixelRatio || 1,
+        });
+      });
     };
-    updateBaseline();
-    window.addEventListener('resize', updateBaseline);
-    window.addEventListener('focus', updateBaseline);
+    updateMetrics();
+    window.addEventListener('resize', updateMetrics, { passive: true });
+    window.addEventListener('focus', updateMetrics, { passive: true });
     return () => {
-      window.removeEventListener('resize', updateBaseline);
-      window.removeEventListener('focus', updateBaseline);
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', updateMetrics);
+      window.removeEventListener('focus', updateMetrics);
     };
+  }, []);
+
+  // Enable Shift-free mouse wheel horizontal scrolling on Linux/desktop overflow strips when scrollable
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof window === 'undefined') return;
+    const finePointer =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (!finePointer) return;
+
+    const handleWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.shiftKey) return;
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || e.deltaY === 0) return;
+      const target = e.target as HTMLElement | null;
+      const scroller = target?.closest?.('.es-scroll-x, .es-scroll-row') as HTMLElement | null;
+      if (!scroller) return;
+      if (scroller.scrollWidth <= scroller.clientWidth + 2) return;
+
+      const atStart = scroller.scrollLeft <= 1;
+      const atEnd = scroller.scrollLeft + scroller.clientWidth >= scroller.scrollWidth - 1;
+      if ((e.deltaY > 0 && !atEnd) || (e.deltaY < 0 && !atStart)) {
+        scroller.scrollLeft += e.deltaY;
+        e.preventDefault();
+      }
+    };
+
+    document.addEventListener('wheel', handleWheel, { passive: false });
+    return () => document.removeEventListener('wheel', handleWheel);
   }, []);
 
   const setThemeMode = useCallback((mode: ThemeMode) => {
@@ -511,9 +567,24 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [fontScale]
   );
 
+  const adaptiveMetrics = useMemo(
+    () =>
+      resolveAdaptiveWebMetrics({
+        viewportWidthPx: viewportMetrics.width,
+        viewportHeightPx: viewportMetrics.height,
+        fontScale,
+        fontWidthFactor: tokens.fontWidthFactor,
+        devicePixelRatio: viewportMetrics.dpr,
+      }),
+    [viewportMetrics, fontScale, tokens.fontWidthFactor]
+  );
+
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const root = document.documentElement;
+    const scaleClamp = (px: number, minPx: number, maxPx: number) =>
+      `clamp(${minPx}px, ${((px / 16) * adaptiveMetrics.compactScaleFactor).toFixed(4)}rem, ${maxPx}px)`;
+
     root.style.setProperty('--es-bg', colors.bg);
     root.style.setProperty('--es-surface', colors.surface);
     root.style.setProperty('--es-surface-variant', colors.surfaceVariant);
@@ -524,19 +595,22 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     root.style.setProperty('--es-teal', colors.teal);
     root.style.setProperty('--es-banner', colors.navyBanner);
     root.style.setProperty('--es-font-scale', String(fontScale));
+    root.style.setProperty('--es-font-width-factor', String(tokens.fontWidthFactor));
+    root.style.setProperty('--es-effective-text-scale', String(adaptiveMetrics.effectiveTextScale));
+    root.style.setProperty('--es-compact-scale', String(adaptiveMetrics.compactScaleFactor));
 
-    // Stage 2E Design Tokens
+    // Stage 2E + Unified DPI/Resolution Adaptive Design Tokens
     root.style.setProperty('--es-font-sans', fontChoiceMeta.cssFontFamily);
     root.style.setProperty('--es-radius-card', `${tokens.cardRadiusPx}px`);
     root.style.setProperty('--es-radius-ctrl', `${tokens.controlRadiusPx}px`);
     root.style.setProperty('--es-radius-pill', `${tokens.pillRadiusPx}px`);
     root.style.setProperty('--es-radius-dialog', `${tokens.dialogRadiusPx}px`);
-    root.style.setProperty('--es-space-xs', `${tokens.spacingXsPx}px`);
-    root.style.setProperty('--es-space-sm', `${tokens.spacingSmPx}px`);
-    root.style.setProperty('--es-space-md', `${tokens.spacingMdPx}px`);
-    root.style.setProperty('--es-space-lg', `${tokens.spacingLgPx}px`);
-    root.style.setProperty('--es-card-pad-x', `${tokens.cardPaddingXPx}px`);
-    root.style.setProperty('--es-card-pad-y', `${tokens.cardPaddingYPx}px`);
+    root.style.setProperty('--es-space-xs', scaleClamp(tokens.spacingXsPx, 3, 12));
+    root.style.setProperty('--es-space-sm', scaleClamp(tokens.spacingSmPx, 6, 16));
+    root.style.setProperty('--es-space-md', scaleClamp(tokens.spacingMdPx, 10, 26));
+    root.style.setProperty('--es-space-lg', scaleClamp(tokens.spacingLgPx, 14, 34));
+    root.style.setProperty('--es-card-pad-x', scaleClamp(tokens.cardPaddingXPx, 10, 28));
+    root.style.setProperty('--es-card-pad-y', scaleClamp(tokens.cardPaddingYPx, 8, 24));
     root.style.setProperty('--es-card-border-w', `${tokens.cardBorderWidthPx}px`);
     root.style.setProperty(
       '--es-card-shadow',
@@ -564,6 +638,10 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     root.setAttribute('data-density', tokens.density);
     root.setAttribute('data-distraction-free', tokens.distractionFreeReading ? 'true' : 'false');
     root.setAttribute('data-motion', tokens.animationIntensity);
+    root.setAttribute('data-window-tier', adaptiveMetrics.windowTier);
+    root.setAttribute('data-mini-window', adaptiveMetrics.isMiniWindow ? 'true' : 'false');
+    root.setAttribute('data-compact-height', adaptiveMetrics.isCompactHeight ? 'true' : 'false');
+    root.setAttribute('data-high-text-scale', adaptiveMetrics.isHighTextScale ? 'true' : 'false');
 
     if (typeof document.head !== 'undefined') {
       let styleEl = document.getElementById('examset-global-theme-css') as HTMLStyleElement | null;
@@ -627,6 +705,32 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         .es-scroll-row > * {
           flex-shrink: 0;
         }
+        @media (hover: hover) and (pointer: fine) {
+          .es-scroll-x,
+          .es-scroll-row {
+            scrollbar-width: thin;
+            scrollbar-color: var(--es-border) transparent;
+            padding-bottom: 4px;
+          }
+          .es-scroll-x::-webkit-scrollbar,
+          .es-scroll-row::-webkit-scrollbar {
+            display: block;
+            height: 6px;
+          }
+          .es-scroll-x::-webkit-scrollbar-track,
+          .es-scroll-row::-webkit-scrollbar-track {
+            background: transparent;
+          }
+          .es-scroll-x::-webkit-scrollbar-thumb,
+          .es-scroll-row::-webkit-scrollbar-thumb {
+            background-color: var(--es-border);
+            border-radius: 999px;
+          }
+          .es-scroll-x::-webkit-scrollbar-thumb:hover,
+          .es-scroll-row::-webkit-scrollbar-thumb:hover {
+            background-color: var(--es-muted);
+          }
+        }
         ${
           tokens.animationIntensity === 'REDUCED'
             ? `
@@ -638,7 +742,16 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
       `;
     }
-  }, [colors, isDark, fontScale, fontScaleMode, browserBaselinePx, tokens, fontChoiceMeta]);
+  }, [
+    colors,
+    isDark,
+    fontScale,
+    fontScaleMode,
+    browserBaselinePx,
+    tokens,
+    fontChoiceMeta,
+    adaptiveMetrics,
+  ]);
 
   const value = useMemo<ThemeContextValue>(
     () => ({
@@ -655,6 +768,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       colors,
       appearance,
       tokens,
+      adaptiveMetrics,
       customizedProfiles,
       getSavedSettingsForProfile,
       applyProfile,
@@ -686,6 +800,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       colors,
       appearance,
       tokens,
+      adaptiveMetrics,
       customizedProfiles,
       getSavedSettingsForProfile,
       applyProfile,
@@ -712,6 +827,13 @@ export function useTheme(): ThemeContextValue {
     const colors = resolvePalette('MINIMAL', false);
     const appearance = resolveAppearanceDefaults('MINIMAL');
     const tokens = resolveDesignTokens(appearance);
+    const adaptiveMetrics = resolveAdaptiveWebMetrics({
+      viewportWidthPx: typeof window !== 'undefined' ? window.innerWidth : 1280,
+      viewportHeightPx: typeof window !== 'undefined' ? window.innerHeight : 800,
+      fontScale: 1.0,
+      fontWidthFactor: tokens.fontWidthFactor,
+      devicePixelRatio: typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1,
+    });
     return {
       themeMode: 'LIGHT',
       setThemeMode: () => {},
@@ -726,6 +848,7 @@ export function useTheme(): ThemeContextValue {
       colors,
       appearance,
       tokens,
+      adaptiveMetrics,
       customizedProfiles: [],
       getSavedSettingsForProfile: (p) => resolveAppearanceDefaults(p),
       applyProfile: () => {},

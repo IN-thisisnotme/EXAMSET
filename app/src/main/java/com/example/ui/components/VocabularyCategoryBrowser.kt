@@ -328,7 +328,12 @@ fun VocabularyTopicFolderSection(
                         OutlinedTextField(
                             value = tagSearchQuery,
                             onValueChange = { tagSearchQuery = it },
-                            placeholder = { Text("Filter ${tagsWithCounts.size} #tags...", fontSize = 12.sp) },
+                            placeholder = {
+                                SingleLineEllipsizedPlaceholder(
+                                    text = "Filter ${tagsWithCounts.size} #tags...",
+                                    fontSizeSp = 12f
+                                )
+                            },
                             leadingIcon = {
                                 Icon(Icons.Default.Search, contentDescription = null, tint = colors.inkMuted, modifier = Modifier.size(17.dp))
                             },
@@ -351,6 +356,7 @@ fun VocabularyTopicFolderSection(
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 56.dp)
                                 .testTag("vocab_topic_tag_search_input")
                         )
                     }

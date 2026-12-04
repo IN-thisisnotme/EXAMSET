@@ -950,9 +950,15 @@ fun ExamCountdownsDialog(
                                         value = subjectInput,
                                         onValueChange = { subjectInput = it },
                                         label = { Text("Course / Subject Focus (Optional)") },
-                                        placeholder = { Text("e.g., Course-101, Paper II, Organic Chemistry") },
+                                        placeholder = {
+                                            SingleLineEllipsizedPlaceholder(
+                                                text = "e.g., Course-101, Paper II, Organic Chemistry"
+                                            )
+                                        },
                                         singleLine = true,
-                                        modifier = Modifier.fillMaxWidth()
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 56.dp)
                                     )
 
                                     HorizontalDivider(color = colors.borderLight)

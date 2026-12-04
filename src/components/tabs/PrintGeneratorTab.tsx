@@ -181,7 +181,7 @@ export const PrintGeneratorTab: React.FC<PrintGeneratorTabProps> = ({
     <div className="space-y-6">
       {/* Header Strip */}
       <div
-        className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-4 sm:p-5 border"
+        className="es-hero-bar p-4 sm:p-5 border"
         style={{
           background: colors.heroGradient,
           borderColor: colors.border,
@@ -189,17 +189,17 @@ export const PrintGeneratorTab: React.FC<PrintGeneratorTabProps> = ({
           borderRadius: `${tokens.cardRadiusPx}px`,
         }}
       >
-        <div className="min-w-0">
-          <h3 className="text-base font-black flex items-center gap-2 tracking-tight" style={{ color: colors.inkBold }}>
-            <Printer className="w-5 h-5 flex-shrink-0" style={{ color: colors.teal }} />
+        <div className="min-w-0 flex-1">
+          <h3 className="text-base font-black flex items-center gap-2 tracking-tight" style={{ color: colors.navyBannerText }}>
+            <Printer className="w-5 h-5 flex-shrink-0" style={{ color: colors.navyBannerText }} />
             <span className="es-clamp-2">Print &amp; OMR Studio • A4 Booklet &amp; CBT Exporter</span>
           </h3>
-          <p className="text-xs mt-1 es-scroll-x" style={{ color: colors.muted }}>
+          <p className="text-xs mt-1 leading-relaxed opacity-85" style={{ color: colors.navyBannerText }}>
             Generates ISO A4 question booklets, drop-out magenta OMR sheets (4 or 5 options, up to 200 items), and offline HTML CBT apps.
           </p>
         </div>
 
-        <div className="es-scroll-row min-w-0 max-w-full gap-2">
+        <div className="es-wrap-actions flex-shrink-0">
           <button
             onClick={handleDownloadInteractiveCbt}
             className="flex items-center gap-1.5 px-3 py-2 min-h-[44px] text-xs font-bold border transition"

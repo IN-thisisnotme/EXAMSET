@@ -114,6 +114,7 @@ internal fun HomeStudioDrawerSheet(
 ) {
     val colors = ExamTheme.colors
     val tokens = ExamTheme.tokens
+    val adaptive = ExamTheme.adaptive
     val drawerTopInset = rememberStableSafeDrawingTopDp()
     val drawerBottomInset = rememberStableSafeDrawingBottomDp()
 
@@ -136,7 +137,7 @@ internal fun HomeStudioDrawerSheet(
         windowInsets = WindowInsets(0, 0, 0, 0),
         modifier = Modifier
             .fillMaxHeight()
-            .widthIn(max = 332.dp)
+            .widthIn(max = adaptive.drawerMaxWidthDp)
     ) {
         Column(
             modifier = Modifier
@@ -187,7 +188,12 @@ internal fun HomeStudioDrawerSheet(
             OutlinedTextField(
                 value = drawerSearchQuery,
                 onValueChange = { drawerSearchQuery = it },
-                placeholder = { Text("Filter tools & studios...", fontSize = 12.5.sp) },
+                placeholder = {
+                    com.example.ui.components.SingleLineEllipsizedPlaceholder(
+                        text = "Filter tools & studios...",
+                        fontSizeSp = 12.5f
+                    )
+                },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Default.Search,
@@ -222,7 +228,7 @@ internal fun HomeStudioDrawerSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 6.dp)
-                    .heightIn(min = tokens.minTouchTarget)
+                    .heightIn(min = 56.dp)
                     .testTag("drawer_search_input")
             )
 
@@ -344,7 +350,14 @@ internal fun HomeStudioDrawerSheet(
                     Column {
                         if (showDark) {
                             NavigationDrawerItem(
-                                label = { Text("Eye-Safe Dark Mode", fontWeight = FontWeight.Medium) },
+                                label = {
+                                    Text(
+                                        text = "Eye-Safe Dark Mode",
+                                        fontWeight = FontWeight.Medium,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
                                 icon = {
                                     Icon(
                                         imageVector = if (colors.isDark) Icons.Default.LightMode else Icons.Default.DarkMode,
@@ -369,25 +382,66 @@ internal fun HomeStudioDrawerSheet(
                             )
                         }
                         if (showAppearance) {
+                            val appearanceBadgeText = "$appearanceProfileTitle • $colorSchemeTitle"
+                            val stackAppearanceBadge = adaptive.shouldStackPairedControls ||
+                                adaptive.drawerMaxWidthDp < 328.dp ||
+                                appearanceBadgeText.length > 15
                             NavigationDrawerItem(
-                                label = { Text("Appearance & Profile", fontWeight = FontWeight.Medium) },
-                                icon = { Icon(Icons.Default.Palette, contentDescription = null, tint = colors.teal) },
-                                badge = {
-                                    Surface(
-                                        shape = RoundedCornerShape(tokens.pillRadius),
-                                        color = colors.tealLight,
-                                        border = BorderStroke(0.6.dp, colors.border)
-                                    ) {
+                                label = {
+                                    if (stackAppearanceBadge) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text(
+                                                text = "Appearance & Profile",
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Surface(
+                                                shape = RoundedCornerShape(tokens.pillRadius),
+                                                color = colors.tealLight,
+                                                border = BorderStroke(0.6.dp, colors.border)
+                                            ) {
+                                                Text(
+                                                    text = appearanceBadgeText,
+                                                    fontSize = 10.5.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = colors.tealDark,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+                                    } else {
                                         Text(
-                                            text = "$appearanceProfileTitle • $colorSchemeTitle",
-                                            fontSize = 10.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = colors.tealDark,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                            text = "Appearance & Profile",
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
+                                },
+                                icon = { Icon(Icons.Default.Palette, contentDescription = null, tint = colors.teal) },
+                                badge = if (!stackAppearanceBadge) {
+                                    {
+                                        Surface(
+                                            shape = RoundedCornerShape(tokens.pillRadius),
+                                            color = colors.tealLight,
+                                            border = BorderStroke(0.6.dp, colors.border)
+                                        ) {
+                                            Text(
+                                                text = appearanceBadgeText,
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = colors.tealDark,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    null
                                 },
                                 selected = false,
                                 onClick = {
@@ -395,20 +449,55 @@ internal fun HomeStudioDrawerSheet(
                                     onOpenThemePalette()
                                 },
                                 colors = drawerItemColors,
-                                modifier = Modifier.padding(horizontal = 12.dp).testTag("drawer_theme_palette")
+                                modifier = Modifier
+                                    .padding(horizontal = 12.dp)
+                                    .heightIn(min = tokens.minTouchTarget)
+                                    .testTag("drawer_theme_palette")
                             )
                         }
                         if (showFont) {
                             NavigationDrawerItem(
-                                label = { Text("Typography & Font Scale", fontWeight = FontWeight.Medium) },
+                                label = {
+                                    if (adaptive.shouldStackPairedControls) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(
+                                                text = "Typography & Font Scale",
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = fontScaleShortTitle,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = colors.inkMuted,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    } else {
+                                        Text(
+                                            text = "Typography & Font Scale",
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                },
                                 icon = { Icon(Icons.Default.FormatSize, contentDescription = null, tint = colors.teal) },
-                                badge = {
-                                    Text(
-                                        text = fontScaleShortTitle,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = colors.inkMuted
-                                    )
+                                badge = if (!adaptive.shouldStackPairedControls) {
+                                    {
+                                        Text(
+                                            text = fontScaleShortTitle,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colors.inkMuted,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                } else {
+                                    null
                                 },
                                 selected = false,
                                 onClick = {

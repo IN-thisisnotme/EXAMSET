@@ -14,7 +14,9 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -143,7 +145,112 @@ fun resolveMaterialShapes(tokens: ExamDesignTokens): Shapes = Shapes(
     extraLarge = RoundedCornerShape(tokens.dialogRadius + 4.dp)
 )
 
+enum class WindowSizeTier {
+    MINI_NARROW,
+    COMPACT,
+    MEDIUM,
+    EXPANDED
+}
+
+fun fontWidthFactorFor(fontChoice: AppFontChoice): Float = when (fontChoice) {
+    AppFontChoice.INTER -> 1.0f
+    AppFontChoice.PLUS_JAKARTA -> 1.08f
+    AppFontChoice.SERIF -> 1.05f
+    AppFontChoice.MONO -> 1.18f
+    AppFontChoice.SYSTEM -> 1.0f
+}
+
+@Immutable
+data class AdaptiveUiMetrics(
+    val windowWidthDp: Float,
+    val windowHeightDp: Float,
+    val density: Float,
+    val fontScale: Float,
+    val fontWidthFactor: Float,
+    val effectiveTextScale: Float,
+    val windowTier: WindowSizeTier,
+    val isMiniWindow: Boolean,
+    val isShortHeight: Boolean,
+    val isHighTextScale: Boolean,
+    val shouldStackPairedControls: Boolean,
+    val drawerMaxWidthDp: Dp,
+    val dialogMaxWidthDp: Dp,
+    val contentHorizontalPaddingDp: Dp,
+    val headlineScaleFactor: Float
+) {
+    fun shouldUseRail(preference: NavigationLayoutPreference): Boolean = when (preference) {
+        NavigationLayoutPreference.BOTTOM_BAR -> false
+        NavigationLayoutPreference.NAVIGATION_RAIL -> windowWidthDp >= 360f
+        NavigationLayoutPreference.AUTO -> windowWidthDp >= 600f && !isShortHeight
+    }
+}
+
+fun resolveAdaptiveUiMetrics(
+    windowWidthDp: Float,
+    windowHeightDp: Float,
+    density: Float,
+    fontScale: Float,
+    fontChoice: AppFontChoice
+): AdaptiveUiMetrics {
+    val safeW = windowWidthDp.coerceAtLeast(240f)
+    val safeH = windowHeightDp.coerceAtLeast(240f)
+    val safeDensity = density.coerceAtLeast(0.75f)
+    val safeFontScale = fontScale.coerceIn(0.75f, 1.8f)
+    val widthFactor = fontWidthFactorFor(fontChoice)
+    val effectiveTextScale = (safeFontScale * widthFactor).coerceIn(0.8f, 2.2f)
+
+    val tier = when {
+        safeW < 360f -> WindowSizeTier.MINI_NARROW
+        safeW < 600f -> WindowSizeTier.COMPACT
+        safeW < 840f -> WindowSizeTier.MEDIUM
+        else -> WindowSizeTier.EXPANDED
+    }
+    val isMini = safeW < 360f
+    val isShort = safeH < 480f
+    val isHighText = effectiveTextScale >= 1.25f
+    val stackPaired = isMini || effectiveTextScale >= 1.25f || (safeW < 410f && effectiveTextScale >= 1.15f)
+    val drawerMaxW = (safeW - 44f).coerceIn(240f, 332f).dp
+    val dialogMaxW = (safeW - 24f).coerceIn(272f, 620f).dp
+    val contentPadH = when {
+        isMini -> 10.dp
+        tier == WindowSizeTier.COMPACT -> 14.dp
+        else -> 20.dp
+    }
+    val headlineScale = when {
+        isMini || effectiveTextScale >= 1.45f -> 0.88f
+        effectiveTextScale >= 1.25f -> 0.94f
+        else -> 1.0f
+    }
+
+    return AdaptiveUiMetrics(
+        windowWidthDp = safeW,
+        windowHeightDp = safeH,
+        density = safeDensity,
+        fontScale = safeFontScale,
+        fontWidthFactor = widthFactor,
+        effectiveTextScale = effectiveTextScale,
+        windowTier = tier,
+        isMiniWindow = isMini,
+        isShortHeight = isShort,
+        isHighTextScale = isHighText,
+        shouldStackPairedControls = stackPaired,
+        drawerMaxWidthDp = drawerMaxW,
+        dialogMaxWidthDp = dialogMaxW,
+        contentHorizontalPaddingDp = contentPadH,
+        headlineScaleFactor = headlineScale
+    )
+}
+
 val LocalExamDesignTokens = staticCompositionLocalOf { resolveExamDesignTokens(AppearanceSettings.defaultsFor(AppearanceProfile.MINIMAL)) }
+val LocalAdaptiveUiMetrics = staticCompositionLocalOf {
+    resolveAdaptiveUiMetrics(
+        windowWidthDp = 390f,
+        windowHeightDp = 844f,
+        density = 3f,
+        fontScale = 1.0f,
+        fontChoice = AppFontChoice.INTER
+    )
+}
 
 object ExamTheme {
     val colors: ExamColorPalette
@@ -155,6 +262,11 @@ object ExamTheme {
         @Composable
         @ReadOnlyComposable
         get() = LocalExamDesignTokens.current
+
+    val adaptive: AdaptiveUiMetrics
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalAdaptiveUiMetrics.current
 }
 
 @Composable
@@ -172,11 +284,34 @@ fun ExamSetTheme(
         resolveExamColorPalette(colorSchemePreset, darkTheme, context)
     }
     val designTokens = remember(appearanceSettings) { resolveExamDesignTokens(appearanceSettings) }
-    val appTypography = remember(appearanceSettings.fontChoice, appearanceSettings.profile, appearanceSettings.distractionFreeReading) {
+    val config = LocalConfiguration.current
+    val currentDensity = LocalDensity.current
+    val adaptiveMetrics = remember(
+        config.screenWidthDp,
+        config.screenHeightDp,
+        currentDensity.density,
+        currentDensity.fontScale,
+        appearanceSettings.fontChoice
+    ) {
+        resolveAdaptiveUiMetrics(
+            windowWidthDp = config.screenWidthDp.toFloat(),
+            windowHeightDp = config.screenHeightDp.toFloat(),
+            density = currentDensity.density,
+            fontScale = currentDensity.fontScale,
+            fontChoice = appearanceSettings.fontChoice
+        )
+    }
+    val appTypography = remember(
+        appearanceSettings.fontChoice,
+        appearanceSettings.profile,
+        appearanceSettings.distractionFreeReading,
+        adaptiveMetrics.headlineScaleFactor
+    ) {
         resolveTypography(
             fontChoice = appearanceSettings.fontChoice,
             profile = appearanceSettings.profile,
-            distractionFreeReading = appearanceSettings.distractionFreeReading
+            distractionFreeReading = appearanceSettings.distractionFreeReading,
+            headlineScaleFactor = adaptiveMetrics.headlineScaleFactor
         )
     }
     val appShapes = remember(designTokens.cardRadius, designTokens.controlRadius, designTokens.pillRadius, designTokens.dialogRadius) {
@@ -198,7 +333,8 @@ fun ExamSetTheme(
 
     CompositionLocalProvider(
         LocalExamColors provides examPalette,
-        LocalExamDesignTokens provides designTokens
+        LocalExamDesignTokens provides designTokens,
+        LocalAdaptiveUiMetrics provides adaptiveMetrics
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

@@ -75,8 +75,11 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
   onOpenCountdowns,
   onToggleMobileMenu,
 }) => {
-  const { colors, isDark, tokens, appearance } = useTheme();
+  const { colors, isDark, tokens, appearance, adaptiveMetrics } = useTheme();
   const navPref = appearance.navigationLayout;
+  const effectiveRailMode =
+    navPref === 'NAVIGATION_RAIL' ||
+    (navPref === 'AUTO' && !adaptiveMetrics.shouldCollapseRail);
   const [menuQuery, setMenuQuery] = useState<string>('');
   const [openGroups, setOpenGroups] = useState<Record<NavGroup, boolean>>({
     exam: true,
@@ -130,7 +133,7 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
                 <span className="hidden sm:inline">Back</span>
               </button>
             )}
-            {navPref !== 'BOTTOM_BAR' && (
+            {navPref !== 'BOTTOM_BAR' && effectiveRailMode && (
               <button
                 type="button"
                 onClick={onToggleRailExpanded}
@@ -277,11 +280,11 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
               <Type className="w-4 h-4" style={{ color: colors.teal }} />
             </button>
 
-            {navPref !== 'NAVIGATION_RAIL' && (
+            {(navPref !== 'NAVIGATION_RAIL' && (!effectiveRailMode || navPref === 'BOTTOM_BAR')) && (
               <button
                 type="button"
                 onClick={onToggleMobileMenu}
-                className={`${navPref === 'BOTTOM_BAR' ? 'flex' : 'lg:hidden flex'} min-w-[44px] min-h-[44px] items-center justify-center border transition`}
+                className="flex min-w-[44px] min-h-[44px] items-center justify-center border transition"
                 style={{
                   backgroundColor: colors.surfaceVariant,
                   borderColor: colors.border,
@@ -297,10 +300,10 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
           </div>
         </div>
 
-        {/* Tablet Portrait (md only) Horizontal Scrollable Navigation Strip */}
-        {navPref === 'AUTO' && (
+        {/* Tablet / Split-Window Horizontal Scrollable Navigation Strip */}
+        {navPref === 'AUTO' && adaptiveMetrics.shouldCollapseRail && !adaptiveMetrics.isMiniWindow && (
           <nav
-            className="hidden md:flex lg:hidden es-scroll-row min-w-0 max-w-full gap-1 pb-2 pt-1 border-t"
+            className="hidden md:flex es-scroll-row min-w-0 max-w-full gap-1 pb-2 pt-1 border-t"
             style={{ borderColor: colors.borderLight }}
           >
             {navItems.map((item, idx) => {
@@ -367,8 +370,12 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
       {/* Mobile / Compact Full Workspace Drawer Menu with Filter, Pinned Shortcuts & Collapsible Groups */}
       {mobileMenuOpen && navPref !== 'NAVIGATION_RAIL' && (
         <div
-          className={`${navPref === 'BOTTOM_BAR' ? 'block' : 'lg:hidden'} border-t px-3 py-3 space-y-2.5 shadow-xl max-h-[75dvh] overflow-y-auto`}
-          style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+          className={`${navPref === 'BOTTOM_BAR' || adaptiveMetrics.shouldCollapseRail ? 'block' : 'lg:hidden'} border-t px-3 pt-3 pb-8 space-y-2.5 shadow-xl max-h-[75dvh] overflow-y-auto overscroll-contain`}
+          style={{
+            backgroundColor: colors.surface,
+            borderColor: colors.border,
+            scrollbarWidth: 'thin',
+          }}
         >
           {/* Destination Search */}
           <div className="relative">
@@ -401,7 +408,13 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
 
           {/* Pinned Shortcuts */}
           {!normalizedMenuQuery && (
-            <div className="grid grid-cols-3 gap-1.5">
+            <div
+              className={`grid gap-1.5 ${
+                adaptiveMetrics.isMiniWindow || adaptiveMetrics.isHighTextScale
+                  ? 'grid-cols-1'
+                  : 'grid-cols-3'
+              }`}
+            >
               <button
                 type="button"
                 onClick={() => {
@@ -558,7 +571,7 @@ export const DesktopNavigationRail: React.FC<DesktopNavigationRailProps> = ({
   onNavigateTab,
   onOpenCountdowns,
 }) => {
-  const { colors, tokens, appearance } = useTheme();
+  const { colors, tokens, appearance, adaptiveMetrics } = useTheme();
   const navPref = appearance.navigationLayout;
   const [railQuery, setRailQuery] = useState<string>('');
   const [openGroups, setOpenGroups] = useState<Record<NavGroup, boolean>>({
@@ -568,6 +581,7 @@ export const DesktopNavigationRail: React.FC<DesktopNavigationRailProps> = ({
   });
 
   if (navPref === 'BOTTOM_BAR') return null;
+  if (navPref === 'AUTO' && adaptiveMetrics.shouldCollapseRail) return null;
 
   const q = railExpanded ? railQuery.trim().toLowerCase() : '';
   const visibleItems = q
@@ -581,12 +595,13 @@ export const DesktopNavigationRail: React.FC<DesktopNavigationRailProps> = ({
     <aside
       className={`${
         navPref === 'NAVIGATION_RAIL' ? 'flex' : 'hidden lg:flex'
-      } flex-col flex-shrink-0 p-2.5 self-start sticky top-[4.5rem] max-h-[calc(100dvh-5.5rem)] overflow-y-auto transition-all ${
-        railExpanded ? 'w-56 sm:w-60' : 'w-[62px] sm:w-[72px]'
+      } flex-col flex-shrink-0 p-2.5 self-start sticky top-[4.5rem] max-h-[calc(100dvh-5.5rem)] overflow-y-auto overscroll-contain transition-all ${
+        railExpanded ? 'w-56 xl:w-60' : 'w-[62px] sm:w-[72px]'
       }`}
       style={{
         ...resolveCardSurfaceCss(colors, tokens),
         transitionDuration: `${tokens.motionMs(200)}ms`,
+        scrollbarWidth: 'thin',
       }}
     >
       <div className="space-y-2.5">

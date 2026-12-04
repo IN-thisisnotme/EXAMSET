@@ -1613,10 +1613,15 @@ private fun AddStudyTodoDialog(
                         value = title,
                         onValueChange = { title = it },
                         label = { Text("Task Title") },
-                        placeholder = { Text("e.g., Revise Polity Articles 12–35") },
+                        placeholder = {
+                            com.example.ui.components.SingleLineEllipsizedPlaceholder(
+                                text = "e.g., Revise Polity Articles 12–35"
+                            )
+                        },
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 56.dp)
                             .testTag("todo_title_input")
                     )
 

@@ -272,7 +272,12 @@ internal fun VocabularyLanguagesRootView(
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = onSearchQueryChange,
-                        placeholder = { Text("Search languages, levels, or any word...", fontSize = 12.5.sp) },
+                        placeholder = {
+                            com.example.ui.components.SingleLineEllipsizedPlaceholder(
+                                text = "Search languages, levels, or any word...",
+                                fontSizeSp = 12.5f
+                            )
+                        },
                         leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = colors.inkMuted, modifier = Modifier.size(18.dp)) },
                         trailingIcon = if (searchQuery.isNotEmpty()) {
                             {
@@ -294,6 +299,7 @@ internal fun VocabularyLanguagesRootView(
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 56.dp)
                             .testTag("vocab_hub_search_input")
                     )
                 }

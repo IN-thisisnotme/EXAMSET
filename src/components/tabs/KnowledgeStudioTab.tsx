@@ -1574,7 +1574,7 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
     <div className="space-y-5">
       {/* Header */}
       <div
-        className="p-4 sm:p-5 border flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        className="p-4 sm:p-5 border es-hero-bar"
         style={{
           background: colors.heroGradient,
           borderColor: colors.border,
@@ -1582,17 +1582,17 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
           borderRadius: `${tokens.cardRadiusPx}px`,
         }}
       >
-        <div className="min-w-0">
-          <h3 className="text-base font-black flex items-center gap-2 tracking-tight" style={{ color: colors.inkBold }}>
-            <BookOpen className="w-5 h-5 flex-shrink-0" style={{ color: colors.teal }} />
+        <div className="min-w-0 flex-1">
+          <h3 className="text-base font-black flex items-center gap-2 tracking-tight" style={{ color: colors.navyBannerText }}>
+            <BookOpen className="w-5 h-5 flex-shrink-0" style={{ color: colors.navyBannerText }} />
             <span className="es-clamp-2">Knowledge Studio &amp; SM-2 Spaced Repetition ({notes.length})</span>
           </h3>
-          <p className="text-xs mt-1 es-scroll-x" style={{ color: colors.muted }}>
+          <p className="text-xs mt-1 leading-relaxed opacity-85" style={{ color: colors.navyBannerText }}>
             Organize Courses → Subjects → Study Sets, master concepts in Reader mode, then practice with SM-2 Flashcards.
           </p>
         </div>
 
-        <div className="es-scroll-row min-w-0 max-w-full gap-2">
+        <div className="es-wrap-actions flex-shrink-0">
           <button
             type="button"
             onClick={() => setShowWeakCompiler((v) => !v)}

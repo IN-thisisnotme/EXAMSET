@@ -998,14 +998,20 @@ fun KnowledgeStudioReaderScreen(
                         OutlinedTextField(
                             value = searchQuery,
                             onValueChange = { searchQuery = it },
-                            placeholder = { Text("Search questions, formulas, answers, or types...", fontSize = 12.sp) },
+                            placeholder = {
+                                com.example.ui.components.SingleLineEllipsizedPlaceholder(
+                                    text = "Search questions, formulas, answers, or types...",
+                                    fontSizeSp = 12f
+                                )
+                            },
                             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp)) },
                             trailingIcon = {
                                 IconButton(
                                     onClick = {
                                         searchQuery = ""
                                         showSearchBar = false
-                                    }
+                                    },
+                                    modifier = Modifier.size(48.dp)
                                 ) {
                                     Icon(Icons.Default.Close, contentDescription = "Close search", modifier = Modifier.size(16.dp))
                                 }
@@ -1015,6 +1021,7 @@ fun KnowledgeStudioReaderScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 8.dp, vertical = 4.dp)
+                                .heightIn(min = 56.dp)
                         )
                     }
                 }

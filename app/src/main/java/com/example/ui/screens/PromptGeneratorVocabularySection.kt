@@ -1240,11 +1240,18 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                         value = state.customInstruction,
                         onValueChange = { state.customInstruction = it },
                         label = { Text("Custom Instruction (Optional)", fontSize = 11.5.sp) },
-                        placeholder = { Text("e.g. Emphasize formal verbs & avoid slang", fontSize = 11.5.sp) },
+                        placeholder = {
+                            com.example.ui.components.SingleLineEllipsizedPlaceholder(
+                                text = "e.g. Emphasize formal verbs & avoid slang",
+                                fontSizeSp = 11.5f
+                            )
+                        },
                         singleLine = true,
                         colors = vocabFieldColors(colors),
                         shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
                     )
                 }
             }
@@ -1269,43 +1276,22 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                 modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
                 verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(tokens.spacingXs),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                com.example.ui.components.AdaptivePromptHeader(
+                    kickerTitle = "CONSTRUCTED VOCABULARY PROMPT",
+                    badgeText = "$fmtLabel · $lvlBadge · ${state.wordCount.toInt()} Words",
+                    badgeContainerColor = colors.tealLight,
+                    badgeContentColor = colors.tealDark,
+                    badgeBorderColor = colors.teal.copy(alpha = 0.35f),
+                    kickerColor = colors.inkBold,
+                    leadingIcon = {
                         Icon(
                             imageVector = Icons.Default.AutoAwesome,
                             contentDescription = null,
                             tint = colors.amber,
                             modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "CONSTRUCTED VOCABULARY PROMPT",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.inkBold,
-                            letterSpacing = 0.4.sp,
-                            maxLines = 1,
-                            softWrap = false
-                        )
                     }
-                    Surface(shape = RoundedCornerShape(tokens.pillRadius), color = colors.tealLight) {
-                        Text(
-                            text = "$fmtLabel · $lvlBadge · ${state.wordCount.toInt()} Words",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.tealDark,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                        )
-                    }
-                }
+                )
 
                 Surface(
                     shape = RoundedCornerShape(tokens.controlRadius),

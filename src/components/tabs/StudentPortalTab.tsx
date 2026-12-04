@@ -217,12 +217,23 @@ export const StudentPortalTab: React.FC<StudentPortalTabProps> = ({
   const currentQuestion = activeQuestions[currentIndex];
 
   const posMarks =
-    (currentPaper?.metadata.positiveMarks ?? 0) > 0 ? currentPaper!.metadata.positiveMarks! : 2.0;
+    currentPaper &&
+    typeof currentPaper.metadata.positiveMarks === 'number' &&
+    currentPaper.metadata.positiveMarks > 0
+      ? currentPaper.metadata.positiveMarks
+      : 2.0;
+  // [DEPRECATED 2026-12-03] Reason: `(currentPaper?.metadata.negativeMarks ?? 0) >= 0` evaluated `0 >= 0` when currentPaper was null and threw TypeError on currentPaper!.metadata. Restore if: strictly non-null paper prop is ever guaranteed before mount.
   const negMarks =
-    (currentPaper?.metadata.negativeMarks ?? 0) >= 0 ? currentPaper!.metadata.negativeMarks! : 0.66;
+    currentPaper &&
+    typeof currentPaper.metadata.negativeMarks === 'number' &&
+    currentPaper.metadata.negativeMarks >= 0
+      ? currentPaper.metadata.negativeMarks
+      : 0.66;
   const unkMarks =
-    (currentPaper?.metadata.unattendedMarks ?? 0) >= 0
-      ? currentPaper!.metadata.unattendedMarks!
+    currentPaper &&
+    typeof currentPaper.metadata.unattendedMarks === 'number' &&
+    currentPaper.metadata.unattendedMarks >= 0
+      ? currentPaper.metadata.unattendedMarks
       : 0.0;
   const msqPolicy: MsqScoringPolicy = currentPaper?.metadata.msqScoringPolicy || 'ALL_OR_NOTHING';
 

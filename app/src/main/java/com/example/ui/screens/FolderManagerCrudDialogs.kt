@@ -118,9 +118,15 @@ internal fun CreateFolderDialog(
                     value = newFolderName,
                     onValueChange = onNewFolderNameChange,
                     label = { Text(if (isSubFolder) "Sub-Folder Name" else "Folder Name") },
-                    placeholder = { Text(if (isSubFolder) "e.g. Child > Sub-Child" else "e.g. Parent > Child > Sub-Child") },
+                    placeholder = {
+                        com.example.ui.components.SingleLineEllipsizedPlaceholder(
+                            text = if (isSubFolder) "e.g. Child > Sub-Child" else "e.g. Parent > Child > Sub-Child"
+                        )
+                    },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
                 )
 
                 val delimiterPlaceholder = "\u0000LITERAL_SLASH\u0000"

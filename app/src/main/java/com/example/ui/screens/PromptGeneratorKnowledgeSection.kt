@@ -1056,32 +1056,12 @@ fun LazyListScope.knowledgePromptBuilderItems(
             elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
         ) {
             Column(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "CONSTRUCTED KNOWLEDGE PROMPT",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.inkMuted,
-                        letterSpacing = 0.5.sp
-                    )
-                    Surface(
-                        shape = RoundedCornerShape(tokens.pillRadius),
-                        color = colors.greenLight,
-                        border = BorderStroke(0.5.dp, colors.green.copy(alpha = 0.4f))
-                    ) {
-                        Text(
-                            text = "${state.collectionType.shortBadge} • $countInt Items",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.green,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                        )
-                    }
-                }
+                com.example.ui.components.AdaptivePromptHeader(
+                    kickerTitle = "CONSTRUCTED KNOWLEDGE PROMPT",
+                    badgeText = "${state.collectionType.shortBadge} • $countInt Items",
+                    badgeContainerColor = colors.greenLight,
+                    badgeContentColor = colors.green
+                )
 
                 Spacer(modifier = Modifier.height(tokens.spacingSm))
 

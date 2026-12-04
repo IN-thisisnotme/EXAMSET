@@ -118,6 +118,75 @@ const TabMountNotifier: React.FC<{
   return null;
 };
 
+interface WorkspaceErrorBoundaryProps {
+  resetKey: string;
+  onRecoverToVault: () => void;
+  children: React.ReactNode;
+}
+
+interface WorkspaceErrorBoundaryState {
+  hasError: boolean;
+  errorMessage: string;
+}
+
+class WorkspaceErrorBoundary extends React.Component<
+  WorkspaceErrorBoundaryProps,
+  WorkspaceErrorBoundaryState
+> {
+  constructor(props: WorkspaceErrorBoundaryProps) {
+    super(props);
+    this.state = { hasError: false, errorMessage: '' };
+  }
+
+  static getDerivedStateFromError(error: Error): WorkspaceErrorBoundaryState {
+    return {
+      hasError: true,
+      errorMessage: error?.message || 'Unexpected workspace rendering error',
+    };
+  }
+
+  componentDidUpdate(prevProps: WorkspaceErrorBoundaryProps) {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
+      this.setState({ hasError: false, errorMessage: '' });
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="p-6 rounded-xl border border-red-300 bg-red-50/70 text-slate-900 space-y-3">
+          <div className="text-sm font-black text-red-700">
+            Workspace Module Recovery
+          </div>
+          <p className="text-xs text-slate-700 break-words">
+            {this.state.errorMessage}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => this.setState({ hasError: false, errorMessage: '' })}
+              className="min-h-[44px] px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-bold"
+            >
+              Retry View
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                this.setState({ hasError: false, errorMessage: '' });
+                this.props.onRecoverToVault();
+              }}
+              className="min-h-[44px] px-4 py-2 rounded-lg border border-slate-300 bg-white text-slate-900 text-xs font-bold"
+            >
+              Open Backup Vault
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 const ExamSetWorkspace: React.FC = () => {
   const {
     themeMode,
@@ -129,6 +198,7 @@ const ExamSetWorkspace: React.FC = () => {
     colors,
     tokens,
     appearance,
+    adaptiveMetrics,
   } = useTheme();
   const [activeTab, setActiveTab] = useState<ActiveTab>('creator');
   const [tabHistory, setTabHistory] = useState<ActiveTab[]>([]);
@@ -1267,9 +1337,9 @@ const ExamSetWorkspace: React.FC = () => {
           onOpenCountdowns={() => setShowCountdownsModal(true)}
         />
 
-        <main className="flex-1 min-w-0">
+        <main className="flex-1 min-w-0 es-main-container">
           <section
-            className="min-h-[calc(100dvh-10rem)] transition-colors"
+            className="min-h-[calc(100dvh-10rem)] transition-colors min-w-0"
             style={{
               backgroundColor:
                 tokens.cardStyle === 'TONAL' ? colors.surfaceVariant : colors.surface,
@@ -1277,17 +1347,21 @@ const ExamSetWorkspace: React.FC = () => {
               borderStyle: 'solid',
               borderWidth: `${tokens.cardBorderWidthPx}px`,
               borderRadius: `${tokens.cardRadiusPx}px`,
-              padding: `${tokens.cardPaddingYPx}px ${tokens.cardPaddingXPx}px`,
+              padding: 'var(--es-card-pad-y) var(--es-card-pad-x)',
               boxShadow: tokens.cardElevationLevel > 0 ? colors.cardShadow : 'none',
             }}
           >
-            <Suspense
-              fallback={
-                <div className="py-12 text-center text-xs font-semibold" style={{ color: colors.muted }}>
-                  Loading workspace module...
-                </div>
-              }
+            <WorkspaceErrorBoundary
+              resetKey={`${activeTab}:${currentPaper?.metadata.id || 'none'}`}
+              onRecoverToVault={() => navigateTab('backup_vault')}
             >
+              <Suspense
+                fallback={
+                  <div className="py-12 text-center text-xs font-semibold" style={{ color: colors.muted }}>
+                    Loading workspace module...
+                  </div>
+                }
+              >
               {activeTab === 'creator' && (
                 <CreatorTab
                   currentPaper={currentPaper}
@@ -1574,6 +1648,7 @@ const ExamSetWorkspace: React.FC = () => {
               )}
               <TabMountNotifier tab={activeTab} onMounted={markTabLoaded} />
             </Suspense>
+            </WorkspaceErrorBoundary>
           </section>
         </main>
       </div>

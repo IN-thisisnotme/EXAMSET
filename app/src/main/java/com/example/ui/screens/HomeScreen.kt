@@ -88,6 +88,7 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -101,6 +102,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -128,6 +130,8 @@ import com.example.ui.components.StudentHistoricalAnalysisDialog
 import com.example.ui.components.SubjectFolderDialog
 import com.example.ui.components.rememberStableSafeDrawingTopDp
 import com.example.ui.theme.ExamTheme
+import com.example.ui.theme.LocalAdaptiveUiMetrics
+import com.example.ui.theme.resolveAdaptiveUiMetrics
 import com.example.util.ExamNumberGenerator
 import com.example.util.FolderPathHelper
 import kotlinx.coroutines.launch
@@ -320,7 +324,24 @@ fun HomeScreen(
     val tokens = ExamTheme.tokens
 
     ExamSetOverlayHost(modifier = modifier.fillMaxSize()) {
-    Box(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    val currentDensity = LocalDensity.current
+    val containerAdaptive = remember(
+        maxWidth,
+        maxHeight,
+        currentDensity.density,
+        currentDensity.fontScale,
+        tokens.fontChoice
+    ) {
+        resolveAdaptiveUiMetrics(
+            windowWidthDp = maxWidth.value,
+            windowHeightDp = maxHeight.value,
+            density = currentDensity.density,
+            fontScale = currentDensity.fontScale,
+            fontChoice = tokens.fontChoice
+        )
+    }
+    CompositionLocalProvider(LocalAdaptiveUiMetrics provides containerAdaptive) {
     ModalNavigationDrawer(
         drawerState = drawerState,
         // [DEPRECATED 2026-12-01] Reason: Allowing edge-swipe opening caused accidental drawer triggers while scrolling or navigating back. Explicit menu button opens drawer; swipe-left closes when open. Restore if: edge-swipe open is requested.
@@ -358,12 +379,7 @@ fun HomeScreen(
             )
         }
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val isRailLayout = when (tokens.navigationLayout) {
-            com.example.data.NavigationLayoutPreference.AUTO -> maxWidth >= 600.dp
-            com.example.data.NavigationLayoutPreference.BOTTOM_BAR -> false
-            com.example.data.NavigationLayoutPreference.NAVIGATION_RAIL -> true
-        }
+        val isRailLayout = containerAdaptive.shouldUseRail(tokens.navigationLayout)
         val isCompactHeightLandscape = maxWidth >= 600.dp && maxHeight < 500.dp
         val stableTopInset = rememberStableSafeDrawingTopDp(isLandscape = maxWidth > maxHeight)
         Scaffold(
@@ -1149,7 +1165,6 @@ fun HomeScreen(
                 )
             }
         }
-        }
     }
 
     selectedSubjectFolder?.let { subjectName ->
@@ -1883,6 +1898,7 @@ fun HomeScreen(
             onDismiss = { viewModel.closeVoicePractice() },
             scrollMemory = viewModel.routeScrollMemory
         )
+    }
     }
     }
     }

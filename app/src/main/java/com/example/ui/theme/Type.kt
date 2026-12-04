@@ -45,15 +45,29 @@ val TabularIndexTextStyle = TextStyle(
     fontFeatureSettings = "tnum"
 )
 
-private val typographyCache = mutableMapOf<Triple<com.example.data.AppFontChoice, Boolean, Boolean>, Typography>()
+private data class TypographyCacheKey(
+    val fontChoice: com.example.data.AppFontChoice,
+    val comfortableLineBoost: Boolean,
+    val distractionFreeReading: Boolean,
+    val headlineScalePct: Int
+)
+
+private val typographyCache = mutableMapOf<TypographyCacheKey, Typography>()
 
 fun resolveTypography(
     fontChoice: com.example.data.AppFontChoice = com.example.data.AppFontChoice.INTER,
     profile: com.example.data.AppearanceProfile = com.example.data.AppearanceProfile.MINIMAL,
-    distractionFreeReading: Boolean = false
+    distractionFreeReading: Boolean = false,
+    headlineScaleFactor: Float = 1.0f
 ): Typography {
     val comfortableLineBoost = distractionFreeReading || profile == com.example.data.AppearanceProfile.COMFORTABLE
-    val cacheKey = Triple(fontChoice, comfortableLineBoost, distractionFreeReading)
+    val safeHeadlineScale = headlineScaleFactor.coerceIn(0.82f, 1.0f)
+    val cacheKey = TypographyCacheKey(
+        fontChoice = fontChoice,
+        comfortableLineBoost = comfortableLineBoost,
+        distractionFreeReading = distractionFreeReading,
+        headlineScalePct = (safeHeadlineScale * 100f).toInt()
+    )
     synchronized(typographyCache) {
         typographyCache[cacheKey]?.let { return it }
     }
@@ -76,22 +90,22 @@ fun resolveTypography(
         headlineLarge = TextStyle(
             fontFamily = headingFamily,
             fontWeight = FontWeight.Bold,
-            fontSize = 27.sp,
-            lineHeight = (33f + lineBoost).sp,
+            fontSize = (27f * safeHeadlineScale).sp,
+            lineHeight = ((33f * safeHeadlineScale) + lineBoost).sp,
             letterSpacing = (-0.3).sp
         ),
         headlineMedium = TextStyle(
             fontFamily = headingFamily,
             fontWeight = FontWeight.Bold,
-            fontSize = 23.sp,
-            lineHeight = (29f + lineBoost).sp,
+            fontSize = (23f * safeHeadlineScale).sp,
+            lineHeight = ((29f * safeHeadlineScale) + lineBoost).sp,
             letterSpacing = (-0.2).sp
         ),
         titleLarge = TextStyle(
             fontFamily = headingFamily,
             fontWeight = FontWeight.SemiBold,
-            fontSize = 19.sp,
-            lineHeight = (25f + lineBoost).sp,
+            fontSize = (19f * safeHeadlineScale).sp,
+            lineHeight = ((25f * safeHeadlineScale) + lineBoost).sp,
             letterSpacing = (-0.15).sp
         ),
         titleMedium = TextStyle(

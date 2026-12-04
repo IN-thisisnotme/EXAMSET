@@ -377,11 +377,19 @@ fun KnowledgeCourseBrowser(
         OutlinedTextField(
             value = searchQuery,
             onValueChange = onSearchQueryChange,
-            placeholder = { Text("Search courses, subjects, or knowledge sets...", fontSize = 12.sp) },
+            placeholder = {
+                com.example.ui.components.SingleLineEllipsizedPlaceholder(
+                    text = "Search courses, subjects, or knowledge sets...",
+                    fontSizeSp = 12f
+                )
+            },
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search", modifier = Modifier.size(16.dp)) },
             trailingIcon = if (searchQuery.isNotBlank()) {
                 {
-                    IconButton(onClick = { onSearchQueryChange("") }) {
+                    IconButton(
+                        onClick = { onSearchQueryChange("") },
+                        modifier = Modifier.size(48.dp)
+                    ) {
                         Icon(Icons.Default.Close, contentDescription = "Clear search", modifier = Modifier.size(16.dp))
                     }
                 }
@@ -396,6 +404,7 @@ fun KnowledgeCourseBrowser(
             ),
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 56.dp)
                 .testTag("knowledge_browser_search_input")
         )
 
@@ -537,21 +546,25 @@ fun KnowledgeCourseBrowser(
                                 onAddKnowledgeSet(activeCourseBucket.courseName, activeSubjectBucket.subjectName)
                             },
                             shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.teal,
+                                contentColor = contrastOn(colors.teal, darkContent = colors.inkBold, lightContent = Color.White)
+                            ),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier
+                                .fillMaxWidth()
                                 .heightIn(min = 48.dp)
                                 .testTag("add_study_note_button")
                         ) {
                             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(5.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "New Knowledge Set in ${activeSubjectBucket.subjectName}",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
                             )
                         }
                     }
@@ -580,8 +593,9 @@ fun KnowledgeCourseBrowser(
                     .testTag("compile_course_active_recall_button")
             ) {
                 Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
                 ) {
                     Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
@@ -594,8 +608,8 @@ fun KnowledgeCourseBrowser(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                 }
             }

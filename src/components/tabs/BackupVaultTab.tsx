@@ -1067,29 +1067,29 @@ export const BackupVaultTab: React.FC<BackupVaultTabProps> = ({
       </div>
 
       {/* Two-Column Actions: Left = Local Checkpoint & Paste JSON | Right = Restore Preview or Local Vault History */}
-      <div className="grid grid-cols-1 lg:grid-cols-12" style={{ gap: `${tokens.spacingMdPx}px` }}>
-        <div className="lg:col-span-5" style={{ display: 'flex', flexDirection: 'column', gap: `${tokens.spacingMdPx}px` }}>
+      <div className="es-adaptive-split-grid">
+        <div className="min-w-0" style={{ display: 'flex', flexDirection: 'column', gap: `${tokens.spacingMdPx}px` }}>
           {/* Save Browser Local Vault Snapshot */}
           <div
-            className="space-y-3"
+            className="space-y-3 min-w-0"
             style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
           >
-            <div className="flex items-center gap-2">
-              <HardDrive className="w-4 h-4" style={{ color: colors.teal }} />
-              <h3 className="text-sm font-black" style={{ color: colors.inkBold }}>
+            <div className="flex items-center gap-2 min-w-0">
+              <HardDrive className="w-4 h-4 flex-shrink-0" style={{ color: colors.teal }} />
+              <h3 className="text-sm font-black min-w-0" style={{ color: colors.inkBold }}>
                 Create Local Vault Checkpoint
               </h3>
             </div>
             <p className="text-xs" style={{ color: colors.muted }}>
               Save a SHA-256 checksummed recovery checkpoint in your browser storage before bulk imports or edits.
             </p>
-            <div className="flex flex-col sm:flex-row gap-2">
+            <div className="flex flex-col sm:flex-row gap-2 min-w-0">
               <input
                 type="text"
                 value={customSnapshotLabel}
                 onChange={(e) => setCustomSnapshotLabel(e.target.value)}
                 placeholder="Optional label (e.g. Before Mock Batch)"
-                className="flex-1 min-h-[42px] px-3 py-2 rounded-lg border text-xs"
+                className="flex-1 min-w-0 w-full min-h-[42px] px-3 py-2 rounded-lg border text-xs"
                 style={{
                   backgroundColor: colors.surfaceVariant,
                   borderColor: colors.border,
@@ -1126,7 +1126,7 @@ export const BackupVaultTab: React.FC<BackupVaultTabProps> = ({
             <p className="text-xs" style={{ color: colors.muted }}>
               Share or transfer your custom AI Prompt Studio presets independently between Android &amp; Web without replacing other library data.
             </p>
-            <div className="es-scroll-row min-w-0 max-w-full gap-2">
+            <div className="es-wrap-actions">
               <button
                 type="button"
                 onClick={handleExportPromptPresets}
@@ -1227,7 +1227,7 @@ export const BackupVaultTab: React.FC<BackupVaultTabProps> = ({
           </div>
         </div>
 
-        <div className="lg:col-span-7" style={{ display: 'flex', flexDirection: 'column', gap: `${tokens.spacingMdPx}px` }}>
+        <div className="min-w-0" style={{ display: 'flex', flexDirection: 'column', gap: `${tokens.spacingMdPx}px` }}>
           {restorePreview && (
             <div
               className="space-y-4"

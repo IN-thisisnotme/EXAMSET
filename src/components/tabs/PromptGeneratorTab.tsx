@@ -1574,12 +1574,12 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
             className="bg-slate-900 p-4 sm:p-5 shadow-lg border border-slate-800 flex flex-col h-full min-h-[300px] lg:min-h-[500px]"
             style={{ borderRadius: `${tokens.cardRadiusPx}px` }}
           >
-            <div className="flex items-center justify-between pb-3 border-b border-slate-800 mb-3 text-xs text-slate-400">
-              <span className="font-mono text-slate-200 flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800 mb-3 text-xs text-slate-400">
+              <span className="font-mono text-slate-200 flex items-center gap-2 min-w-0 break-words">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 flex-shrink-0" />
                 Ready-to-Run LLM Prompt ({mode.replace('_', ' ')})
               </span>
-              <span>{generatedPrompt.length} chars</span>
+              <span className="tabular-nums flex-shrink-0">{generatedPrompt.length} chars</span>
             </div>
 
             <textarea
@@ -1588,7 +1588,7 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
               className="flex-1 w-full bg-transparent text-slate-200 font-mono text-xs leading-relaxed border-0 resize-none focus:outline-none"
             />
 
-            <div className="pt-4 border-t border-slate-800 flex items-center justify-between">
+            <div className="pt-4 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
               <span className="text-[0.6875rem] text-slate-400">
                 Engineered for zero-drift offline parsing
               </span>

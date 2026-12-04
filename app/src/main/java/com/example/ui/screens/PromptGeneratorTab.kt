@@ -2444,33 +2444,12 @@ Q1. Nitrogen accounts for approximately 78% of Earth's atmosphere by volume."""
                 elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors))
             ) {
                 Column(modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "CONSTRUCTED AI PROMPT",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.inkMuted,
-                            letterSpacing = 0.5.sp
-                        )
-
-                        Surface(
-                            shape = RoundedCornerShape(tokens.pillRadius),
-                            color = colors.greenLight,
-                            border = BorderStroke(0.5.dp, colors.green.copy(alpha = 0.4f))
-                        ) {
-                            Text(
-                                text = if (qState.enableQuantityCorrectionRule) "Guard Active" else "Full Stream (Default)",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = colors.green,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
+                    com.example.ui.components.AdaptivePromptHeader(
+                        kickerTitle = "CONSTRUCTED AI PROMPT",
+                        badgeText = if (qState.enableQuantityCorrectionRule) "Guard Active" else "Full Stream (Default)",
+                        badgeContainerColor = colors.greenLight,
+                        badgeContentColor = colors.green
+                    )
 
                     Spacer(modifier = Modifier.height(tokens.spacingSm))
 

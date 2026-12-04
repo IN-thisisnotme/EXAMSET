@@ -83,8 +83,74 @@ export interface DesignTokens {
   dialogRadiusPx: number;
   cardBorderWidthPx: number;
   cardElevationLevel: number;
+  fontWidthFactor: number;
   motionDurationFactor: number;
   motionMs: (standardMs: number) => number;
+}
+
+export type WindowSizeTier = 'MINI_NARROW' | 'COMPACT' | 'MEDIUM' | 'EXPANDED';
+
+export interface AdaptiveWebMetrics {
+  viewportWidthPx: number;
+  viewportHeightPx: number;
+  devicePixelRatio: number;
+  windowTier: WindowSizeTier;
+  fontScale: number;
+  fontWidthFactor: number;
+  effectiveTextScale: number;
+  isMiniWindow: boolean;
+  isCompactHeight: boolean;
+  isHighTextScale: boolean;
+  shouldCollapseRail: boolean;
+  shouldStackTight: boolean;
+  compactScaleFactor: number;
+}
+
+export function resolveAdaptiveWebMetrics(params: {
+  viewportWidthPx: number;
+  viewportHeightPx: number;
+  fontScale: number;
+  fontWidthFactor: number;
+  devicePixelRatio?: number;
+}): AdaptiveWebMetrics {
+  const vw = Math.max(240, Math.round(params.viewportWidthPx || 1280));
+  const vh = Math.max(240, Math.round(params.viewportHeightPx || 800));
+  const dpr = Math.max(0.75, params.devicePixelRatio || 1);
+  const fontScale = Math.max(0.75, Math.min(2.0, params.fontScale || 1));
+  const fontWidthFactor = Math.max(0.9, Math.min(1.4, params.fontWidthFactor || 1));
+  const effectiveTextScale = Math.round(fontScale * fontWidthFactor * 100) / 100;
+
+  const windowTier: WindowSizeTier =
+    vw <= 400
+      ? 'MINI_NARROW'
+      : vw < 768
+      ? 'COMPACT'
+      : vw < 1200
+      ? 'MEDIUM'
+      : 'EXPANDED';
+
+  const isMiniWindow = vw <= 400;
+  const isCompactHeight = vh <= 520;
+  const isHighTextScale = effectiveTextScale >= 1.25;
+  const shouldCollapseRail = vw < 1200 || (vw < 1360 && effectiveTextScale >= 1.22);
+  const shouldStackTight = vw < 540 || effectiveTextScale >= 1.28;
+  const compactScaleFactor = isMiniWindow || isCompactHeight ? 0.78 : vw < 640 ? 0.88 : 1.0;
+
+  return {
+    viewportWidthPx: vw,
+    viewportHeightPx: vh,
+    devicePixelRatio: dpr,
+    windowTier,
+    fontScale,
+    fontWidthFactor,
+    effectiveTextScale,
+    isMiniWindow,
+    isCompactHeight,
+    isHighTextScale,
+    shouldCollapseRail,
+    shouldStackTight,
+    compactScaleFactor,
+  };
 }
 
 export const APPEARANCE_PROFILES: {
@@ -119,36 +185,42 @@ export const FONT_CHOICE_OPTIONS: {
   title: string;
   subtitle: string;
   cssFontFamily: string;
+  fontWidthFactor: number;
 }[] = [
   {
     id: 'INTER',
     title: 'Inter (Default)',
     subtitle: 'Crisp modern sans-serif engineered for screens',
     cssFontFamily: "'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+    fontWidthFactor: 1.0,
   },
   {
     id: 'PLUS_JAKARTA',
     title: 'Plus Jakarta',
     subtitle: 'Warm geometric headings paired with Inter body',
     cssFontFamily: "'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif",
+    fontWidthFactor: 1.08,
   },
   {
     id: 'SERIF',
     title: 'Editorial Serif',
     subtitle: 'Book-like serif rhythm for long-form reading',
     cssFontFamily: "Georgia, 'Times New Roman', Cambria, 'Liberation Serif', serif",
+    fontWidthFactor: 1.05,
   },
   {
     id: 'MONO',
     title: 'JetBrains Mono',
     subtitle: 'Technical tabular cadence for code & formulas',
     cssFontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+    fontWidthFactor: 1.18,
   },
   {
     id: 'SYSTEM',
     title: 'System Default',
     subtitle: 'Device native sans-serif typeface',
     cssFontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+    fontWidthFactor: 1.0,
   },
 ];
 
@@ -265,6 +337,9 @@ export function resolveDesignTokens(settings: AppearanceSettings): DesignTokens 
       ? 0.65
       : 1;
 
+  const fontWidthFactor =
+    FONT_CHOICE_OPTIONS.find((f) => f.id === settings.fontChoice)?.fontWidthFactor ?? 1.0;
+
   return {
     profile: settings.profile,
     fontChoice: settings.fontChoice,
@@ -286,6 +361,7 @@ export function resolveDesignTokens(settings: AppearanceSettings): DesignTokens 
     dialogRadiusPx: cr.dlg,
     cardBorderWidthPx: borderAndElev.borderW,
     cardElevationLevel: borderAndElev.elev,
+    fontWidthFactor,
     motionDurationFactor: factor,
     motionMs: (standardMs: number) => {
       if (settings.animationIntensity === 'REDUCED') return 0;

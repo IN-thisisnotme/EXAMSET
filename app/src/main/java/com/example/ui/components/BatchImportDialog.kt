@@ -463,11 +463,16 @@ fun BatchImportDialog(
                                 OutlinedTextField(
                                     value = customNewFolderText,
                                     onValueChange = { customNewFolderText = it },
-                                    placeholder = { Text("New folder name e.g. Geography Mock Tests", fontSize = 11.5.sp) },
+                                    placeholder = {
+                                        SingleLineEllipsizedPlaceholder(
+                                            text = "New folder name e.g. Geography Mock Tests",
+                                            fontSizeSp = 11.5f
+                                        )
+                                    },
                                     singleLine = true,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .heightIn(min = 48.dp),
+                                        .heightIn(min = 56.dp),
                                     shape = RoundedCornerShape(6.dp),
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedContainerColor = colors.surfaceVariant.copy(alpha = 0.3f),
