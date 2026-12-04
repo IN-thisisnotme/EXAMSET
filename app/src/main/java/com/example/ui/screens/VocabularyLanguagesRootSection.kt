@@ -532,6 +532,12 @@ internal fun VocabularyLanguagesRootView(
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
+                                Icon(
+                                    imageVector = Icons.Default.ChevronRight,
+                                    contentDescription = "Open ${hit.entry.word} detail",
+                                    tint = colors.inkMuted,
+                                    modifier = Modifier.size(20.dp)
+                                )
                             }
                         }
                     }

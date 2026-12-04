@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, Download, GitBranch, Layers, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Download, Folder, GitBranch, Layers, ShieldCheck } from 'lucide-react';
 import { useTheme } from '../../../theme/ThemeProvider';
 import { resolveCardSurfaceCss } from '../../../theme/colors';
 import {
@@ -27,6 +27,8 @@ interface SharedFilterStateProps {
   onChangeDeckSearch: (val: string) => void;
   starredOnly: boolean;
   onToggleStarredOnly: () => void;
+  hideMeanings?: boolean;
+  onToggleHideMeanings?: () => void;
   selectedCategoryFilter: string;
   onChangeCategoryFilter: (cat: string) => void;
   selectedTagFilter: string;
@@ -70,6 +72,8 @@ export const VirtualCollectionView: React.FC<VirtualCollectionViewProps> = ({
   onChangeDeckSearch,
   starredOnly,
   onToggleStarredOnly,
+  hideMeanings,
+  onToggleHideMeanings,
   selectedCategoryFilter,
   onChangeCategoryFilter,
   selectedTagFilter,
@@ -170,6 +174,8 @@ export const VirtualCollectionView: React.FC<VirtualCollectionViewProps> = ({
             onChangeDeckSearch={onChangeDeckSearch}
             starredOnly={starredOnly}
             onToggleStarredOnly={onToggleStarredOnly}
+            hideMeanings={hideMeanings}
+            onToggleHideMeanings={onToggleHideMeanings}
             selectedCategoryFilter={selectedCategoryFilter}
             onChangeCategoryFilter={onChangeCategoryFilter}
             tagOptions={tagOptions}
@@ -210,6 +216,8 @@ export interface FolderDetailViewProps extends SharedCardRendererProps, SharedFi
   compiledCustomFolder: CompiledCustomFolderDeckResult;
   activeFolderTree: CompiledVocabularyFolderTree | null;
   filteredCustomFolderItems: Array<{ entry: VocabularyEntry; deckId: string; deckTitle: string }>;
+  parentFolderName?: string;
+  onOpenSubfolder?: (folderId: string) => void;
   onToggleIncludeSubfolders: () => void;
   onOpenAiSubcategorize: () => void;
   onBack: () => void;
@@ -222,6 +230,8 @@ export const FolderDetailView: React.FC<FolderDetailViewProps> = ({
   compiledCustomFolder,
   activeFolderTree,
   filteredCustomFolderItems,
+  parentFolderName,
+  onOpenSubfolder,
   onToggleIncludeSubfolders,
   onOpenAiSubcategorize,
   onBack,
@@ -236,6 +246,8 @@ export const FolderDetailView: React.FC<FolderDetailViewProps> = ({
   onChangeDeckSearch,
   starredOnly,
   onToggleStarredOnly,
+  hideMeanings,
+  onToggleHideMeanings,
   selectedCategoryFilter,
   onChangeCategoryFilter,
   selectedTagFilter,
@@ -247,6 +259,7 @@ export const FolderDetailView: React.FC<FolderDetailViewProps> = ({
 }) => {
   const { colors, tokens } = useTheme();
   const activeNode = activeFolderTree?.nodeById.get(folderId);
+  const childFolderNodes = activeFolderTree?.childrenByParentId.get(folderId) || [];
   const canSubcategorize = Boolean(
     activeNode &&
       activeNode.cumulativeUniqueWords > 0 &&
@@ -316,7 +329,7 @@ export const FolderDetailView: React.FC<FolderDetailViewProps> = ({
             }}
           >
             <ArrowLeft className="w-4 h-4" />
-            {language}
+            {parentFolderName || 'Topics'}
           </button>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
@@ -329,10 +342,10 @@ export const FolderDetailView: React.FC<FolderDetailViewProps> = ({
                   borderRadius: `${tokens.pillRadiusPx}px`,
                 }}
               >
-                Topic Folder
+                {parentFolderName ? 'Sub-topic Folder' : 'Topic Folder'}
               </span>
               <span className="text-[0.6875rem]" style={{ color: colors.muted }}>
-                {compiledCustomFolder.virtualDeck.domain} •{' '}
+                Topics › {activeNode?.breadcrumbDisplay || compiledCustomFolder.virtualDeck.title} •{' '}
                 {compiledCustomFolder.virtualDeck.entries.length} word(s)
               </span>
             </div>
@@ -430,12 +443,70 @@ export const FolderDetailView: React.FC<FolderDetailViewProps> = ({
         />
       ) : (
         <div className="space-y-3">
+          {/* Child Sub-Folder Drill-Down Cards */}
+          {childFolderNodes.length > 0 && onOpenSubfolder && (
+            <div
+              className="border space-y-2.5"
+              style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-xs font-black uppercase tracking-wider" style={{ color: colors.muted }}>
+                  Child Folders ({childFolderNodes.length})
+                </h4>
+                <span className="text-[0.6875rem]" style={{ color: colors.muted }}>
+                  Tap a child folder to drill in
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                {childFolderNodes.map((child) => (
+                  <button
+                    key={child.folder.id}
+                    type="button"
+                    onClick={() => onOpenSubfolder(child.folder.id)}
+                    className="p-3 border flex items-center justify-between gap-2.5 text-left min-h-[52px] transition focus-visible:outline-none focus-visible:ring-2"
+                    style={{
+                      backgroundColor: colors.surfaceVariant,
+                      borderColor: colors.borderLight,
+                      borderRadius: `${tokens.controlRadiusPx}px`,
+                      transitionDuration: `${tokens.motionMs(160)}ms`,
+                    }}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                      <div
+                        className="p-2 flex-shrink-0"
+                        style={{
+                          backgroundColor: colors.tealLight,
+                          color: colors.tealDark,
+                          borderRadius: `${tokens.controlRadiusPx}px`,
+                        }}
+                      >
+                        <Folder className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-black truncate" style={{ color: colors.inkBold }}>
+                          {child.folder.name}
+                        </div>
+                        <div className="text-[0.6875rem]" style={{ color: colors.muted }}>
+                          {child.cumulativeUniqueWords} word(s)
+                          {child.dueCount > 0 ? ` • ${child.dueCount} due` : ''}
+                        </div>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 flex-shrink-0" style={{ color: colors.muted }} />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <VocabularyFilterToolbar
             searchPlaceholder="Filter words in this topic folder..."
             deckSearch={deckSearch}
             onChangeDeckSearch={onChangeDeckSearch}
             starredOnly={starredOnly}
             onToggleStarredOnly={onToggleStarredOnly}
+            hideMeanings={hideMeanings}
+            onToggleHideMeanings={onToggleHideMeanings}
             categoryOptions={folderCatOptions}
             selectedCategoryFilter={selectedCategoryFilter}
             onChangeCategoryFilter={onChangeCategoryFilter}
@@ -506,6 +577,8 @@ export const DeckDetailView: React.FC<DeckDetailViewProps> = ({
   onChangeDeckSearch,
   starredOnly,
   onToggleStarredOnly,
+  hideMeanings,
+  onToggleHideMeanings,
   selectedCategoryFilter,
   onChangeCategoryFilter,
   selectedTagFilter,
@@ -658,6 +731,8 @@ export const DeckDetailView: React.FC<DeckDetailViewProps> = ({
             onChangeDeckSearch={onChangeDeckSearch}
             starredOnly={starredOnly}
             onToggleStarredOnly={onToggleStarredOnly}
+            hideMeanings={hideMeanings}
+            onToggleHideMeanings={onToggleHideMeanings}
             categoryOptions={deckCategoryOptions}
             selectedCategoryFilter={selectedCategoryFilter}
             onChangeCategoryFilter={onChangeCategoryFilter}

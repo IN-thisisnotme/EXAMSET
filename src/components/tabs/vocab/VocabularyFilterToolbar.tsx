@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, Star } from 'lucide-react';
+import { Eye, EyeOff, Search, Star } from 'lucide-react';
 import { useTheme } from '../../../theme/ThemeProvider';
 
 interface VocabularyFilterToolbarProps {
@@ -8,6 +8,8 @@ interface VocabularyFilterToolbarProps {
   onChangeDeckSearch: (val: string) => void;
   starredOnly: boolean;
   onToggleStarredOnly: () => void;
+  hideMeanings?: boolean;
+  onToggleHideMeanings?: () => void;
   categoryOptions?: string[];
   selectedCategoryFilter: string;
   onChangeCategoryFilter: (cat: string) => void;
@@ -27,6 +29,8 @@ export const VocabularyFilterToolbar: React.FC<VocabularyFilterToolbarProps> = (
   onChangeDeckSearch,
   starredOnly,
   onToggleStarredOnly,
+  hideMeanings = false,
+  onToggleHideMeanings,
   categoryOptions = [],
   selectedCategoryFilter,
   onChangeCategoryFilter,
@@ -88,6 +92,33 @@ export const VocabularyFilterToolbar: React.FC<VocabularyFilterToolbarProps> = (
           <Star className="w-3.5 h-3.5" />
           Starred Only
         </button>
+
+        {onToggleHideMeanings && (
+          <button
+            type="button"
+            onClick={onToggleHideMeanings}
+            className="flex items-center gap-1.5 px-3 py-2 min-h-[44px] border text-xs font-bold focus-visible:outline-none focus-visible:ring-2"
+            style={{
+              borderRadius: `${tokens.controlRadiusPx}px`,
+              transition: `background-color ${tokens.motionMs(160)}ms ease, border-color ${tokens.motionMs(160)}ms ease`,
+              ...(hideMeanings
+                ? {
+                    backgroundColor: colors.amberLight,
+                    borderColor: colors.amber,
+                    color: colors.badgeWarningText,
+                  }
+                : {
+                    backgroundColor: colors.surfaceVariant,
+                    borderColor: colors.border,
+                    color: colors.ink,
+                  }),
+            }}
+            aria-label="Toggle hide meanings for quick recall"
+          >
+            {hideMeanings ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+            {hideMeanings ? 'Hidden' : 'Recall'}
+          </button>
+        )}
       </div>
 
       {categoryOptions.length > 0 && (

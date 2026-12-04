@@ -1,6 +1,9 @@
 package com.example.ui.components
 
+import android.app.Activity
 import android.app.Application
+import android.content.Context
+import android.content.ContextWrapper
 import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import com.example.model.McqQuestion
@@ -34,11 +38,22 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = RobolectricDeviceQualifiers.Pixel8, sdk = [36])
+@Config(qualifiers = RobolectricDeviceQualifiers.Pixel8, sdk = [34])
 class OverlayInsetStabilityTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
+
+    private fun enableEdgeToEdgeForHost(view: View) {
+        var ctx: Context? = view.context
+        while (ctx is ContextWrapper) {
+            if (ctx is Activity) {
+                WindowCompat.setDecorFitsSystemWindows(ctx.window, false)
+                break
+            }
+            ctx = ctx.baseContext
+        }
+    }
 
     @Test
     fun editMetadataDialog_preservesStatusAndNavClearanceAcrossZeroInsetFrames() {
@@ -73,14 +88,19 @@ class OverlayInsetStabilityTest {
         }
         composeTestRule.waitForIdle()
 
-        val rootView = requireNotNull(capturedView).rootView
+        val hostView = requireNotNull(capturedView)
         val nonZeroInsets = WindowInsetsCompat.Builder()
             .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, 40, 0, 0))
             .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, 60))
+            .setVisible(WindowInsetsCompat.Type.systemBars(), true)
             .build()
 
         composeTestRule.runOnUiThread {
-            ViewCompat.dispatchApplyWindowInsets(rootView, nonZeroInsets)
+            enableEdgeToEdgeForHost(hostView)
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.runOnUiThread {
+            ViewCompat.dispatchApplyWindowInsets(hostView, nonZeroInsets)
         }
         composeTestRule.waitForIdle()
 
@@ -108,7 +128,7 @@ class OverlayInsetStabilityTest {
             .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.NONE)
             .build()
         composeTestRule.runOnUiThread {
-            ViewCompat.dispatchApplyWindowInsets(rootView, zeroInsets)
+            ViewCompat.dispatchApplyWindowInsets(hostView, zeroInsets)
         }
         composeTestRule.waitForIdle()
 
@@ -170,14 +190,19 @@ class OverlayInsetStabilityTest {
         }
         composeTestRule.waitForIdle()
 
-        val rootView = requireNotNull(capturedView).rootView
+        val hostView = requireNotNull(capturedView)
         val nonZeroInsets = WindowInsetsCompat.Builder()
             .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, 40, 0, 0))
             .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, 60))
+            .setVisible(WindowInsetsCompat.Type.systemBars(), true)
             .build()
 
         composeTestRule.runOnUiThread {
-            ViewCompat.dispatchApplyWindowInsets(rootView, nonZeroInsets)
+            enableEdgeToEdgeForHost(hostView)
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.runOnUiThread {
+            ViewCompat.dispatchApplyWindowInsets(hostView, nonZeroInsets)
         }
         composeTestRule.waitForIdle()
 
@@ -204,7 +229,7 @@ class OverlayInsetStabilityTest {
             .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.NONE)
             .build()
         composeTestRule.runOnUiThread {
-            ViewCompat.dispatchApplyWindowInsets(rootView, zeroInsets)
+            ViewCompat.dispatchApplyWindowInsets(hostView, zeroInsets)
         }
         composeTestRule.waitForIdle()
 

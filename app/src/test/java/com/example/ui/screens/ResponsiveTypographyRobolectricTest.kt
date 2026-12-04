@@ -45,7 +45,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = RobolectricDeviceQualifiers.Pixel8, sdk = [36])
+@Config(qualifiers = RobolectricDeviceQualifiers.Pixel8, sdk = [34])
 class ResponsiveTypographyRobolectricTest {
 
     @get:Rule
@@ -125,7 +125,7 @@ class ResponsiveTypographyRobolectricTest {
     }
 
     @Test
-    @Config(qualifiers = "w360dp-h640dp-port", sdk = [36])
+    @Config(qualifiers = "w360dp-h640dp-port", sdk = [34])
     fun fontSizeSelectorDialog_rendersFollowSystemAnd48dpDoneAt160PercentScaleOnCompactPortrait() {
         composeTestRule.setContent {
             ExamSetTheme(darkTheme = false) {
@@ -171,7 +171,7 @@ class ResponsiveTypographyRobolectricTest {
     }
 
     @Test
-    @Config(qualifiers = "w720dp-h360dp-land", sdk = [36])
+    @Config(qualifiers = "w720dp-h360dp-land", sdk = [34])
     fun savedPapersDialog_fitsLandscapePhoneWithAccessibleHeaderActions() {
         val sampleEntity = buildSamplePaperEntity()
         composeTestRule.setContent {

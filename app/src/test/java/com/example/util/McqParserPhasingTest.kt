@@ -8,7 +8,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [34])
 class McqParserPhasingTest {
 
     @Test
@@ -290,6 +290,12 @@ class McqParserPhasingTest {
         assertEquals(2, paper.explanationsCount)
     }
 
+    /*
+     * [DEPRECATED 2026-12-04] Reason: External chat-attachment fixtures under /public/assets/aistudio/
+     * (Paste_October_28__2026_-_12_40PM_334c314b and Paste_October_28__2026_-_12_50PM_0a3e01fb) are not present
+     * in the repository, causing JUnit Assume.assumeNotNull(file) to report skipped tests.
+     * Restore condition: Uncomment if those attachment files are added under public/assets/aistudio/.
+     *
     @Test
     fun testAttachment1PracticePaper() {
         val candidates = listOf(
@@ -360,6 +366,7 @@ class McqParserPhasingTest {
         assertNotNull(q100.explanation)
         assert(!q100.explanation!!.contains("Final revision:"))
     }
+     */
 
     @Test
     fun testBulkMergeAnswersAndExplanations() {

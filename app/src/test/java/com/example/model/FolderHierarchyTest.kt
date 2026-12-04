@@ -9,12 +9,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * Unit tests validating folder hierarchy parsing, literal slash escaping (`//` vs `/`),
  * multi-tier nesting, and case-insensitive resolution.
  */
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class FolderHierarchyTest {
 
     private val placeholder = "\u0000LITERAL_SLASH\u0000"

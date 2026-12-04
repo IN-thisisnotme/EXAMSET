@@ -26,25 +26,25 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.FactCheck
 import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SortByAlpha
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -57,7 +57,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogProperties
 import com.example.model.CompiledVocabularyFolderTree
 import com.example.model.FlashcardSrsState
 import com.example.model.FlashcardSrsStatus
@@ -65,6 +64,7 @@ import com.example.model.SrsRating
 import com.example.model.VocabularyCompiledSource
 import com.example.model.VocabularyDeck
 import com.example.model.VocabularyEntry
+import com.example.model.VocabularyFolderNodeSummary
 import com.example.model.VocabularyLanguageVariants
 import com.example.ui.components.RouteScrollMemoryStore
 import com.example.ui.components.rememberRouteLazyListState
@@ -96,11 +96,16 @@ internal fun VocabularyDeckDetailView(
     compiledSources: Map<String, VocabularyCompiledSource> = emptyMap(),
     categoryTree: CompiledVocabularyFolderTree? = null,
     activeCustomFolderId: String? = null,
+    childFolderNodes: List<VocabularyFolderNodeSummary> = emptyList(),
+    folderBreadcrumbPath: String = "",
+    onOpenChildFolder: ((String) -> Unit)? = null,
     includeSubfoldersToggle: Boolean? = null,
     onToggleIncludeSubfolders: ((Boolean) -> Unit)? = null,
     onLaunchAiSubcategorize: (() -> Unit)? = null,
     onUnlinkFromFolder: ((entryId: String, folderId: String) -> Unit)? = null,
     onRemoveEntryTag: ((entryId: String, tag: String) -> Unit)? = null,
+    onRecordRecentLookup: ((deckId: String, entry: VocabularyEntry) -> Unit)? = null,
+    onOpenWordDetail: (deckId: String, entry: VocabularyEntry, sourceTitle: String) -> Unit = { _, _, _ -> },
     onBack: () -> Unit,
     onAddWords: () -> Unit,
     onOpenAudit: () -> Unit,
@@ -123,10 +128,7 @@ internal fun VocabularyDeckDetailView(
     var selectedPosFilter by rememberSaveable(deck.id) { mutableStateOf("") }
     var searchQuery by rememberSaveable(deck.id) { mutableStateOf("") }
     var hideMeanings by rememberSaveable(deck.id) { mutableStateOf(false) }
-    val expandedIds = remember(deck.id) { mutableStateMapOf<String, Boolean>() }
-    var pendingDeleteEntry by remember(deck.id) { mutableStateOf<VocabularyEntry?>(null) }
-    var pendingUnlinkFolder by remember(deck.id) { mutableStateOf<Triple<VocabularyEntry, String, String>?>(null) }
-    var pendingRemoveTag by remember(deck.id) { mutableStateOf<Pair<VocabularyEntry, String>?>(null) }
+    // [DEPRECATED 2026-12-04] Reason: Inline expandedIds & delete/unlink/tag dialogs moved into dedicated VocabularyWordDetailScreen. Restore if: inline row expansion is desired.
 
     val sortedEntries = remember(deck.entries) { deck.sortedEntriesAscending() }
     val categoryOptions = remember(sortedEntries) {
@@ -195,6 +197,16 @@ internal fun VocabularyDeckDetailView(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = colors.inkBold)
                     }
                     Column(modifier = Modifier.weight(1f)) {
+                        if (folderBreadcrumbPath.isNotBlank()) {
+                            Text(
+                                text = "Topics › $folderBreadcrumbPath",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.tealDark,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                         Text(
                             text = deck.title,
                             fontSize = 16.sp,
@@ -305,8 +317,12 @@ internal fun VocabularyDeckDetailView(
                 modifier = Modifier.weight(1f)
             )
         } else {
-            val deckItemKeys = remember(filteredEntries) {
+            val deckItemKeys = remember(filteredEntries, childFolderNodes) {
                 buildList {
+                    if (childFolderNodes.isNotEmpty() && onOpenChildFolder != null) {
+                        add("vocab_child_folders_header")
+                        childFolderNodes.forEach { add("child_${it.folder.id}") }
+                    }
                     add("vocab_list_controls")
                     if (filteredEntries.isEmpty()) add("vocab_list_empty")
                     else filteredEntries.forEach { add(it.id) }
@@ -326,6 +342,85 @@ internal fun VocabularyDeckDetailView(
                 contentPadding = PaddingValues(vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
+                if (childFolderNodes.isNotEmpty() && onOpenChildFolder != null) {
+                    item(key = "vocab_child_folders_header") {
+                        Text(
+                            text = "CHILD FOLDERS (${childFolderNodes.size})",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.inkMuted,
+                            letterSpacing = 0.6.sp
+                        )
+                    }
+                    items(childFolderNodes, key = { "child_${it.folder.id}" }) { childNode ->
+                        val wordUnit = if (childNode.cumulativeUniqueWords == 1) "word" else "words"
+                        Card(
+                            onClick = { onOpenChildFolder(childNode.folder.id) },
+                            shape = RoundedCornerShape(tokens.cardRadius),
+                            colors = CardDefaults.cardColors(containerColor = colors.surface),
+                            border = BorderStroke(tokens.cardBorderWidth, colors.border),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("vocab_child_folder_card_${childNode.folder.id}")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(9.dp),
+                                    color = colors.tealLight.copy(alpha = 0.75f),
+                                    modifier = Modifier.size(38.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = if (childNode.childCount > 0) Icons.Default.FolderOpen else Icons.Default.Folder,
+                                            contentDescription = null,
+                                            tint = colors.tealDark,
+                                            modifier = Modifier.size(19.dp)
+                                        )
+                                    }
+                                }
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = childNode.folder.name,
+                                        fontSize = 14.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colors.inkBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${childNode.cumulativeUniqueWords} $wordUnit",
+                                        fontSize = 11.sp,
+                                        color = colors.inkMuted
+                                    )
+                                }
+                                if (childNode.dueCount > 0) {
+                                    Surface(shape = RoundedCornerShape(6.dp), color = colors.badgeWarningBg) {
+                                        Text(
+                                            text = "${childNode.dueCount} Due",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = colors.badgeWarningText,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                                Icon(
+                                    imageVector = Icons.Default.ChevronRight,
+                                    contentDescription = "Open ${childNode.folder.name}",
+                                    tint = colors.inkMuted,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
                 // Search + Quick Self-Test Hide Meanings bar
                 item(key = "vocab_list_controls") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -543,187 +638,32 @@ internal fun VocabularyDeckDetailView(
                     }
                 } else {
                     items(filteredEntries, key = { it.id }) { entry ->
-                        val isExpanded = expandedIds[entry.id] == true
                         val srsStatus = SpacedRepetitionEngine.statusOf(srsMap[entry.id], nowMillis)
                         val sourceInfo = if (showSourceBadges) compiledSources[entry.id] else null
-                        val assignedFolders = remember(categoryTree, entry.id) {
-                            categoryTree?.entryFolderIdsByEntryId?.get(entry.id)
-                                .orEmpty()
-                                .mapNotNull { fid ->
-                                    categoryTree?.nodeById?.get(fid)?.let { node -> fid to node.breadcrumbDisplay }
-                                }
-                        }
-                        VocabularyWordExpandableCard(
+                        val resolveLookupDeckId = compiledSources[entry.id]?.originDeckId?.takeIf { it.isNotBlank() } ?: deck.id
+                        val resolveSourceTitle = compiledSources[entry.id]?.originDeckTitle ?: deck.title
+                        // [DEPRECATED 2026-12-04] Reason: Replaced inline VocabularyWordExpandableCard with scannable VocabularyWordRowCard + VocabularyWordDetailScreen. Restore if: inline expansion in list is desired.
+                        VocabularyWordRowCard(
                             entry = entry,
                             srsStatus = srsStatus,
                             sourceDeckTitle = sourceInfo?.originDeckTitle,
-                            assignedFolders = assignedFolders,
-                            activeCustomFolderId = activeCustomFolderId,
                             speakLanguage = entry.language.ifBlank { deck.language },
                             preferredEnglishVariant = preferredEnglishVariant,
                             ttsSpeaker = activeSpeaker,
                             hideMeanings = hideMeanings,
-                            isExpanded = isExpanded,
                             colors = colors,
-                            onToggleExpand = { expandedIds[entry.id] = !isExpanded },
+                            onOpenWordDetail = {
+                                onRecordRecentLookup?.invoke(resolveLookupDeckId, entry)
+                                onOpenWordDetail(resolveLookupDeckId, entry, resolveSourceTitle)
+                            },
                             onToggleBookmark = { onToggleBookmark(entry.id) },
-                            onUnlinkFolder = onUnlinkFromFolder?.let {
-                                { fid ->
-                                    val crumb = assignedFolders.firstOrNull { it.first == fid }?.second
-                                        ?: categoryTree?.nodeById?.get(fid)?.breadcrumbDisplay
-                                        ?: "this folder"
-                                    pendingUnlinkFolder = Triple(entry, fid, crumb)
-                                }
-                            },
-                            onTapTag = { tag ->
-                                selectedTagFilter = if (selectedTagFilter.equals(tag, ignoreCase = true)) "" else tag
-                            },
-                            onRemoveTag = onRemoveEntryTag?.let {
-                                { tag -> pendingRemoveTag = entry to tag }
-                            },
-                            onDelete = { pendingDeleteEntry = entry }
+                            onSpeakWord = {
+                                onRecordRecentLookup?.invoke(resolveLookupDeckId, entry)
+                            }
                         )
                     }
                 }
             }
         }
-    }
-
-    pendingDeleteEntry?.let { target ->
-        val originTitle = compiledSources[target.id]?.originDeckTitle ?: deck.title
-        AlertDialog(
-            onDismissRequest = { pendingDeleteEntry = null },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .widthIn(max = 460.dp)
-                .testTag("vocab_delete_word_dialog"),
-            containerColor = colors.surface,
-            titleContentColor = colors.inkBold,
-            textContentColor = colors.ink,
-            title = { Text("Remove \"${target.word}\"?", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
-            text = {
-                Text(
-                    "\"${target.word}\" and its spaced repetition history will be permanently removed from \"$originTitle\".",
-                    fontSize = 13.sp
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        expandedIds.remove(target.id)
-                        onDeleteEntry(target.id)
-                        pendingDeleteEntry = null
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.badgeDangerBg,
-                        contentColor = colors.badgeDangerText
-                    ),
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("vocab_delete_word_confirm_button")
-                ) { Text("Remove", fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { pendingDeleteEntry = null },
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("vocab_delete_word_cancel_button")
-                ) {
-                    Text("Cancel", color = colors.inkMuted)
-                }
-            }
-        )
-    }
-
-    pendingUnlinkFolder?.let { (targetEntry, folderId, folderName) ->
-        AlertDialog(
-            onDismissRequest = { pendingUnlinkFolder = null },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .widthIn(max = 460.dp)
-                .testTag("vocab_unlink_folder_dialog"),
-            containerColor = colors.surface,
-            titleContentColor = colors.inkBold,
-            textContentColor = colors.ink,
-            title = { Text("Unlink \"${targetEntry.word}\"?", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
-            text = {
-                Text(
-                    "Remove \"${targetEntry.word}\" from topic folder \"$folderName\"? The word and its SM-2 review history stay safe in its proficiency deck.",
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onUnlinkFromFolder?.invoke(targetEntry.id, folderId)
-                        pendingUnlinkFolder = null
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.badgeWarningBg,
-                        contentColor = colors.badgeWarningText
-                    ),
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text("Unlink", fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { pendingUnlinkFolder = null },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text("Cancel", color = colors.inkMuted) }
-            }
-        )
-    }
-
-    pendingRemoveTag?.let { (targetEntry, tag) ->
-        AlertDialog(
-            onDismissRequest = { pendingRemoveTag = null },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .widthIn(max = 460.dp)
-                .testTag("vocab_remove_tag_dialog"),
-            containerColor = colors.surface,
-            titleContentColor = colors.inkBold,
-            textContentColor = colors.ink,
-            title = { Text("Remove Tag \"#$tag\"?", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
-            text = {
-                Text(
-                    "Remove the #$tag tag from \"${targetEntry.word}\"? The word and its topic folders remain untouched.",
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onRemoveEntryTag?.invoke(targetEntry.id, tag)
-                        if (selectedTagFilter.equals(tag, ignoreCase = true)) {
-                            selectedTagFilter = ""
-                        }
-                        pendingRemoveTag = null
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.badgeDangerBg,
-                        contentColor = colors.badgeDangerText
-                    ),
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("vocab_remove_tag_confirm_button")
-                ) { Text("Remove Tag", fontWeight = FontWeight.Bold) }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { pendingRemoveTag = null },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text("Cancel", color = colors.inkMuted) }
-            }
-        )
     }
 }

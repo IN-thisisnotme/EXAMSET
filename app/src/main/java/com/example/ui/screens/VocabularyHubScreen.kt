@@ -35,10 +35,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.example.model.FlashcardSrsState
+import com.example.model.FlashcardSrsStatus
 import com.example.model.SrsRating
 import com.example.model.VocabularyCategorizationExclusion
 import com.example.model.VocabularyCompiledSource
 import com.example.model.VocabularyDeck
+import com.example.model.VocabularyEntry
 import com.example.model.VocabularyEntryFolderLink
 import com.example.model.VocabularyFolder
 import com.example.model.VocabularyFolderPathHelper
@@ -54,20 +56,27 @@ import com.example.util.CategorizationApplyOutcome
 import com.example.util.CategorizedAssignmentPreview
 import com.example.util.FeatureToggles
 import com.example.util.MicroFolderConsolidationOutcome
+import com.example.util.RecentVocabularyLookupItem
+import com.example.util.SpacedRepetitionEngine
 import com.example.util.TrustedTimeManager
 import com.example.util.UncategorizableDecisionPreview
 import com.example.util.VocabularyAuditFinding
+import com.example.util.VocabularyCategorizationEngine
 import com.example.util.VocabularyEngine
 import com.example.util.VocabularyImportAnalysis
 import com.example.util.VocabularyMergeDecision
 import com.example.util.VocabularySmartRouteTargetChoice
 import com.example.util.WordOfTheDayUiState
 import com.example.util.rememberVocabularyTtsSpeaker
+import org.json.JSONArray
 import java.util.Locale
 
 private sealed class VocabNavTier {
     data object LanguagesRoot : VocabNavTier()
     data class LanguageFolder(val language: String) : VocabNavTier()
+    data class TopicsRoot(val language: String) : VocabNavTier()
+    data class RecentWords(val language: String) : VocabNavTier()
+    data class FavouriteWords(val language: String) : VocabNavTier()
     data class LevelFolder(
         val language: String,
         val levelCode: String,
@@ -84,6 +93,12 @@ private sealed class VocabNavTier {
         val initialTagFilter: String = ""
     ) : VocabNavTier()
     data class AllDueReview(val initialTab: Int = 1) : VocabNavTier()
+    data class WordDetail(
+        val language: String,
+        val deckId: String,
+        val entryId: String,
+        val sourceTitle: String = ""
+    ) : VocabNavTier()
 }
 
 private val VocabNavTierSaver: Saver<VocabNavTier, Any> = listSaver(
@@ -91,15 +106,22 @@ private val VocabNavTierSaver: Saver<VocabNavTier, Any> = listSaver(
         when (tier) {
             VocabNavTier.LanguagesRoot -> listOf("root")
             is VocabNavTier.LanguageFolder -> listOf("lang", tier.language)
+            is VocabNavTier.TopicsRoot -> listOf("topics", tier.language)
+            is VocabNavTier.RecentWords -> listOf("recent", tier.language)
+            is VocabNavTier.FavouriteWords -> listOf("favourites", tier.language)
             is VocabNavTier.LevelFolder -> listOf("level", tier.language, tier.levelCode, tier.customLevelLabel)
             is VocabNavTier.CustomCategoryFolder -> listOf("custom", tier.language, tier.folderId, tier.includeSubfolders)
             is VocabNavTier.MixedFolder -> listOf("mixed", tier.language, tier.initialTab, tier.initialTagFilter)
             is VocabNavTier.AllDueReview -> listOf("due", tier.initialTab)
+            is VocabNavTier.WordDetail -> listOf("word", tier.language, tier.deckId, tier.entryId, tier.sourceTitle)
         }
     },
     restore = { raw ->
         when (raw.firstOrNull() as? String) {
             "lang" -> VocabNavTier.LanguageFolder(raw.getOrNull(1) as? String ?: "English")
+            "topics" -> VocabNavTier.TopicsRoot(raw.getOrNull(1) as? String ?: "English")
+            "recent" -> VocabNavTier.RecentWords(raw.getOrNull(1) as? String ?: "English")
+            "favourites" -> VocabNavTier.FavouriteWords(raw.getOrNull(1) as? String ?: "English")
             "level" -> VocabNavTier.LevelFolder(
                 language = raw.getOrNull(1) as? String ?: "English",
                 levelCode = raw.getOrNull(2) as? String ?: VocabularyLevel.INTERMEDIATE.code,
@@ -118,9 +140,69 @@ private val VocabNavTierSaver: Saver<VocabNavTier, Any> = listSaver(
             "due" -> VocabNavTier.AllDueReview(
                 initialTab = (raw.getOrNull(1) as? Number)?.toInt() ?: 1
             )
+            "word" -> VocabNavTier.WordDetail(
+                language = raw.getOrNull(1) as? String ?: "English",
+                deckId = raw.getOrNull(2) as? String ?: "",
+                entryId = raw.getOrNull(3) as? String ?: "",
+                sourceTitle = raw.getOrNull(4) as? String ?: ""
+            )
             else -> VocabNavTier.LanguagesRoot
         }
     }
+)
+
+private fun encodeVocabTierJson(tier: VocabNavTier): String = JSONArray().apply {
+    when (tier) {
+        VocabNavTier.LanguagesRoot -> put("root")
+        is VocabNavTier.LanguageFolder -> { put("lang"); put(tier.language) }
+        is VocabNavTier.TopicsRoot -> { put("topics"); put(tier.language) }
+        is VocabNavTier.RecentWords -> { put("recent"); put(tier.language) }
+        is VocabNavTier.FavouriteWords -> { put("favourites"); put(tier.language) }
+        is VocabNavTier.LevelFolder -> { put("level"); put(tier.language); put(tier.levelCode); put(tier.customLevelLabel) }
+        is VocabNavTier.CustomCategoryFolder -> { put("custom"); put(tier.language); put(tier.folderId); put(tier.includeSubfolders) }
+        is VocabNavTier.MixedFolder -> { put("mixed"); put(tier.language); put(tier.initialTab); put(tier.initialTagFilter) }
+        is VocabNavTier.AllDueReview -> { put("due"); put(tier.initialTab) }
+        is VocabNavTier.WordDetail -> { put("word"); put(tier.language); put(tier.deckId); put(tier.entryId); put(tier.sourceTitle) }
+    }
+}.toString()
+
+private fun decodeVocabTierJson(raw: String): VocabNavTier? = runCatching {
+    val arr = JSONArray(raw)
+    when (arr.optString(0)) {
+        "root" -> VocabNavTier.LanguagesRoot
+        "lang" -> VocabNavTier.LanguageFolder(arr.optString(1, "English"))
+        "topics" -> VocabNavTier.TopicsRoot(arr.optString(1, "English"))
+        "recent" -> VocabNavTier.RecentWords(arr.optString(1, "English"))
+        "favourites" -> VocabNavTier.FavouriteWords(arr.optString(1, "English"))
+        "level" -> VocabNavTier.LevelFolder(
+            language = arr.optString(1, "English"),
+            levelCode = arr.optString(2, VocabularyLevel.INTERMEDIATE.code),
+            customLevelLabel = arr.optString(3, "")
+        )
+        "custom" -> VocabNavTier.CustomCategoryFolder(
+            language = arr.optString(1, "English"),
+            folderId = arr.optString(2, ""),
+            includeSubfolders = arr.optBoolean(3, true)
+        )
+        "mixed" -> VocabNavTier.MixedFolder(
+            language = arr.optString(1, "English"),
+            initialTab = arr.optInt(2, 0),
+            initialTagFilter = arr.optString(3, "")
+        )
+        "due" -> VocabNavTier.AllDueReview(arr.optInt(1, 1))
+        "word" -> VocabNavTier.WordDetail(
+            language = arr.optString(1, "English"),
+            deckId = arr.optString(2, ""),
+            entryId = arr.optString(3, ""),
+            sourceTitle = arr.optString(4, "")
+        )
+        else -> null
+    }
+}.getOrNull()
+
+private val VocabNavBackStackSaver: Saver<List<VocabNavTier>, Any> = listSaver(
+    save = { stack -> stack.map(::encodeVocabTierJson) },
+    restore = { raw -> raw.mapNotNull { (it as? String)?.let(::decodeVocabTierJson) } }
 )
 
 /**
@@ -200,6 +282,9 @@ fun VocabularyHubDialog(
         MicroFolderConsolidationOutcome(decks, vocabFolders, vocabEntryFolderLinks, 0, 0, 0)
     },
     onRemoveEntryTag: (deckId: String, entryId: String, tag: String) -> Unit = { _, _, _ -> },
+    recentVocabLookupsByLang: Map<String, List<RecentVocabularyLookupItem>> = emptyMap(),
+    onRecordRecentLookup: (language: String, deckId: String, entry: VocabularyEntry) -> Unit = { _, _, _ -> },
+    onClearRecentLookups: (language: String) -> Unit = {},
     scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() }
 ) {
     val colors = ExamTheme.colors
@@ -260,6 +345,10 @@ fun VocabularyHubDialog(
         )
     }
 
+    var wordOriginStack by rememberSaveable(initialDeckId, initialLanguageFilter, stateSaver = VocabNavBackStackSaver) {
+        mutableStateOf<List<VocabNavTier>>(emptyList())
+    }
+
     var hubSearchQuery by rememberSaveable { mutableStateOf("") }
     var importTargetDeck by remember { mutableStateOf<VocabularyDeck?>(null) }
     var importInitialLanguage by remember { mutableStateOf("English") }
@@ -282,9 +371,13 @@ fun VocabularyHubDialog(
             VocabNavTier.LanguagesRoot -> null
             is VocabNavTier.AllDueReview -> null
             is VocabNavTier.LanguageFolder -> tier.language
+            is VocabNavTier.TopicsRoot -> tier.language
+            is VocabNavTier.RecentWords -> tier.language
+            is VocabNavTier.FavouriteWords -> tier.language
             is VocabNavTier.LevelFolder -> tier.language
             is VocabNavTier.CustomCategoryFolder -> tier.language
             is VocabNavTier.MixedFolder -> tier.language
+            is VocabNavTier.WordDetail -> tier.language
         }
     }
 
@@ -312,10 +405,14 @@ fun VocabularyHubDialog(
         when (tier) {
             VocabNavTier.LanguagesRoot -> "vocab:root"
             is VocabNavTier.LanguageFolder -> "vocab:lang:${tier.language}"
+            is VocabNavTier.TopicsRoot -> "vocab:topics:${tier.language}"
+            is VocabNavTier.RecentWords -> "vocab:recent:${tier.language}"
+            is VocabNavTier.FavouriteWords -> "vocab:fav:${tier.language}"
             is VocabNavTier.LevelFolder -> "vocab:deck:level:${tier.language}:${tier.levelCode}:${tier.customLevelLabel}"
             is VocabNavTier.CustomCategoryFolder -> "vocab:deck:folder:${tier.language}:${tier.folderId}"
             is VocabNavTier.MixedFolder -> "vocab:deck:mixed:${tier.language}:${tier.initialTagFilter}"
             is VocabNavTier.AllDueReview -> "vocab:deck:all_due"
+            is VocabNavTier.WordDetail -> "vocab:word:${tier.deckId}:${tier.entryId}"
         }
     }
 
@@ -324,31 +421,91 @@ fun VocabularyHubDialog(
         navTier = target
     }
 
+    val openWordDetail: (language: String, deckId: String, entryId: String, sourceTitle: String) -> Unit = { lang, dId, eId, srcTitle ->
+        wordOriginStack = wordOriginStack + navTier
+        navigateForwardToTier(
+            VocabNavTier.WordDetail(
+                language = lang.ifBlank { "English" },
+                deckId = dId,
+                entryId = eId,
+                sourceTitle = srcTitle
+            )
+        )
+    }
+
+    val openLinkedTierFromWordDetail: (VocabNavTier) -> Unit = { target ->
+        wordOriginStack = wordOriginStack + navTier
+        navigateForwardToTier(target)
+    }
+
     val stepBackOneTier: () -> Unit = {
-        navTier = when (val tier = navTier) {
-            is VocabNavTier.MixedFolder -> {
-                scrollMemory.markBack("vocab:lang:${tier.language}")
-                VocabNavTier.LanguageFolder(tier.language)
+        val current = navTier
+        if (current is VocabNavTier.WordDetail || wordOriginStack.lastOrNull() is VocabNavTier.WordDetail) {
+            val popped = wordOriginStack.lastOrNull()
+            if (popped != null) {
+                wordOriginStack = wordOriginStack.dropLast(1)
+                scrollMemory.markBack(routeKeyForTier(popped))
+                navTier = popped
+            } else if (current is VocabNavTier.WordDetail) {
+                val host = decks.firstOrNull { it.id == current.deckId }
+                val fallback = resolveLevelTierForDeck(
+                    deck = host,
+                    fallbackLanguage = current.language,
+                    entryId = current.entryId
+                )
+                scrollMemory.markBack(routeKeyForTier(fallback))
+                navTier = fallback
             }
-            is VocabNavTier.AllDueReview -> {
-                scrollMemory.markBack("vocab:root")
-                VocabNavTier.LanguagesRoot
-            }
-            is VocabNavTier.LevelFolder -> {
-                scrollMemory.markBack("vocab:lang:${tier.language}")
-                VocabNavTier.LanguageFolder(tier.language)
-            }
-            is VocabNavTier.CustomCategoryFolder -> {
-                scrollMemory.markBack("vocab:lang:${tier.language}")
-                VocabNavTier.LanguageFolder(tier.language)
-            }
-            is VocabNavTier.LanguageFolder -> {
-                scrollMemory.markBack("vocab:root")
-                VocabNavTier.LanguagesRoot
-            }
-            VocabNavTier.LanguagesRoot -> {
-                onDismiss()
-                VocabNavTier.LanguagesRoot
+        } else {
+            navTier = when (current) {
+                is VocabNavTier.MixedFolder -> {
+                    scrollMemory.markBack("vocab:lang:${current.language}")
+                    VocabNavTier.LanguageFolder(current.language)
+                }
+                is VocabNavTier.AllDueReview -> {
+                    scrollMemory.markBack("vocab:root")
+                    VocabNavTier.LanguagesRoot
+                }
+                is VocabNavTier.LevelFolder -> {
+                    scrollMemory.markBack("vocab:lang:${current.language}")
+                    VocabNavTier.LanguageFolder(current.language)
+                }
+                is VocabNavTier.CustomCategoryFolder -> {
+                    val parentId = vocabFolders
+                        .firstOrNull { it.id == current.folderId }
+                        ?.parentId
+                        ?.trim()
+                        ?.takeIf { it.isNotBlank() }
+                    if (parentId != null) {
+                        val parentTier = VocabNavTier.CustomCategoryFolder(current.language, parentId, includeSubfolders = true)
+                        scrollMemory.markBack(routeKeyForTier(parentTier))
+                        parentTier
+                    } else {
+                        scrollMemory.markBack("vocab:topics:${current.language}")
+                        VocabNavTier.TopicsRoot(current.language)
+                    }
+                }
+                is VocabNavTier.TopicsRoot -> {
+                    scrollMemory.markBack("vocab:lang:${current.language}")
+                    VocabNavTier.LanguageFolder(current.language)
+                }
+                is VocabNavTier.RecentWords -> {
+                    scrollMemory.markBack("vocab:lang:${current.language}")
+                    VocabNavTier.LanguageFolder(current.language)
+                }
+                is VocabNavTier.FavouriteWords -> {
+                    scrollMemory.markBack("vocab:lang:${current.language}")
+                    VocabNavTier.LanguageFolder(current.language)
+                }
+                is VocabNavTier.LanguageFolder -> {
+                    scrollMemory.markBack("vocab:root")
+                    VocabNavTier.LanguagesRoot
+                }
+                is VocabNavTier.WordDetail -> current
+                VocabNavTier.LanguagesRoot -> {
+                    onDismiss()
+                    VocabNavTier.LanguagesRoot
+                }
             }
         }
     }
@@ -408,16 +565,10 @@ fun VocabularyHubDialog(
                             navigateForwardToTier(VocabNavTier.AllDueReview(initialTab = 1))
                         },
                         onOpenWordHit = { deck, entry ->
-                            hubSearchQuery = ""
-                            navigateForwardToTier(
-                                resolveLevelTierForDeck(
-                                    deck = deck,
-                                    fallbackLanguage = deck.language,
-                                    entryId = entry.id,
-                                    levelCodeHint = entry.levelCode,
-                                    customHint = entry.customLevelLabel
-                                )
-                            )
+                            val hitLang = deck.language.ifBlank { "English" }
+                            onRecordRecentLookup(hitLang, deck.id, entry)
+                            // [DEPRECATED 2026-12-04] Reason: Global Search hits now open dedicated Word Detail screen without clearing hubSearchQuery so Back restores search results. Restore if: opening level deck directly is desired.
+                            openWordDetail(hitLang, deck.id, entry.id, deck.title)
                         },
                         onOpenImport = {
                             openImportFromContext(null, "English", VocabularyLevel.INTERMEDIATE.code, "")
@@ -432,6 +583,9 @@ fun VocabularyHubDialog(
                 }
 
                 is VocabNavTier.LanguageFolder -> {
+                    val langRecentLookups = remember(recentVocabLookupsByLang, tier.language) {
+                        recentVocabLookupsByLang[tier.language.trim().lowercase(Locale.ROOT)].orEmpty()
+                    }
                     VocabularyLanguageFolderView(
                         language = tier.language,
                         decks = decks,
@@ -439,6 +593,7 @@ fun VocabularyHubDialog(
                         vocabFolders = vocabFolders,
                         vocabEntryFolderLinks = vocabEntryFolderLinks,
                         categorizationExclusions = categorizationExclusions,
+                        recentLookups = langRecentLookups,
                         preferredEnglishVariant = preferredEnglishVariant,
                         ttsSpeaker = ttsSpeaker,
                         wordOfTheDayState = wordOfTheDayState,
@@ -468,6 +623,23 @@ fun VocabularyHubDialog(
                                     customHint = readyState.entry.customLevelLabel
                                 )
                             )
+                        },
+                        onOpenWotdEntry = { readyState ->
+                            onRecordRecentLookup(readyState.language, readyState.sourceDeckId, readyState.entry)
+                            val hostTitle = decks.firstOrNull { it.id == readyState.sourceDeckId }?.title.orEmpty()
+                            openWordDetail(readyState.language, readyState.sourceDeckId, readyState.entry.id, hostTitle)
+                        },
+                        onRecordRecentLookup = { deckId, entry ->
+                            onRecordRecentLookup(tier.language, deckId, entry)
+                        },
+                        onOpenRecentWords = {
+                            navigateForwardToTier(VocabNavTier.RecentWords(tier.language))
+                        },
+                        onOpenFavouritesWords = {
+                            navigateForwardToTier(VocabNavTier.FavouriteWords(tier.language))
+                        },
+                        onOpenTopicsHub = {
+                            navigateForwardToTier(VocabNavTier.TopicsRoot(tier.language))
                         },
                         onOpenLevelFolder = { summary ->
                             navigateForwardToTier(
@@ -505,7 +677,74 @@ fun VocabularyHubDialog(
                             onDismiss()
                             onOpenAiPromptBuilderForVocab()
                         },
-                        onOpenCategoryFolder = { folderId, includeSubfolders ->
+                        onOpenAiCategorize = {
+                            subcatParentFolderId = null
+                            catDialogInitialTab = 0
+                            catDialogLanguage = tier.language
+                        },
+                        scrollMemory = scrollMemory
+                    )
+                }
+
+                is VocabNavTier.TopicsRoot -> {
+                    val nowMillis = TrustedTimeManager.getTrustedTimeMillis()
+                    val folderTree = remember(tier.language, decks, vocabFolders, vocabEntryFolderLinks, srsByDeck, nowMillis) {
+                        VocabularyEngine.compileVocabularyFolderTree(
+                            language = tier.language,
+                            decks = decks,
+                            folders = vocabFolders,
+                            links = vocabEntryFolderLinks,
+                            srsByDeck = srsByDeck,
+                            nowMillis = nowMillis
+                        )
+                    }
+                    val queueStats = remember(tier.language, decks, vocabFolders, vocabEntryFolderLinks, categorizationExclusions) {
+                        VocabularyCategorizationEngine.computeQueueStats(
+                            language = tier.language,
+                            decks = decks,
+                            folders = vocabFolders,
+                            links = vocabEntryFolderLinks,
+                            exclusions = categorizationExclusions
+                        )
+                    }
+                    val consolidationPreview = remember(tier.language, decks, vocabFolders, vocabEntryFolderLinks) {
+                        VocabularyCategorizationEngine.previewMicroFolderConsolidation(
+                            language = tier.language,
+                            decks = decks,
+                            folders = vocabFolders,
+                            links = vocabEntryFolderLinks
+                        )
+                    }
+                    val compiledMixed = remember(tier.language, decks, srsByDeck) {
+                        VocabularyEngine.compileMixedVocabularyDeck(
+                            language = tier.language,
+                            decks = decks,
+                            srsByDeck = srsByDeck
+                        )
+                    }
+                    val tagsWithCounts = remember(compiledMixed) {
+                        val counts = linkedMapOf<String, Pair<String, Int>>()
+                        compiledMixed.virtualDeck.entries.forEach { entry ->
+                            entry.glossaryDetails.vocabTags().forEach { tag ->
+                                val key = tag.lowercase(Locale.ROOT)
+                                val existing = counts[key]
+                                counts[key] = if (existing == null) tag to 1 else existing.first to (existing.second + 1)
+                            }
+                        }
+                        counts.values
+                            .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first.lowercase(Locale.ROOT) })
+                    }
+                    VocabularyTopicsHubScreen(
+                        language = tier.language,
+                        folderTree = folderTree,
+                        queueStats = queueStats,
+                        consolidationPreview = consolidationPreview,
+                        tagsWithCounts = tagsWithCounts,
+                        onBack = {
+                            scrollMemory.markBack("vocab:lang:${tier.language}")
+                            navTier = VocabNavTier.LanguageFolder(tier.language)
+                        },
+                        onOpenFolder = { folderId, includeSubfolders ->
                             navigateForwardToTier(
                                 VocabNavTier.CustomCategoryFolder(
                                     language = tier.language,
@@ -513,6 +752,18 @@ fun VocabularyHubDialog(
                                     includeSubfolders = includeSubfolders
                                 )
                             )
+                        },
+                        onOpenTagFilter = { tag ->
+                            navigateForwardToTier(
+                                VocabNavTier.MixedFolder(
+                                    language = tier.language,
+                                    initialTab = 0,
+                                    initialTagFilter = tag
+                                )
+                            )
+                        },
+                        onConsolidateMicroFolders = {
+                            onConsolidateSmallSubfolders(tier.language)
                         },
                         onOpenAiCategorize = {
                             subcatParentFolderId = null
@@ -534,17 +785,57 @@ fun VocabularyHubDialog(
                         },
                         onRenameFolder = onRenameFolder,
                         onDeleteFolder = onDeleteFolder,
-                        onOpenTagFilter = { tag ->
-                            navigateForwardToTier(
-                                VocabNavTier.MixedFolder(
-                                    language = tier.language,
-                                    initialTab = 0,
-                                    initialTagFilter = tag
-                                )
-                            )
+                        scrollMemory = scrollMemory
+                    )
+                }
+
+                is VocabNavTier.RecentWords, is VocabNavTier.FavouriteWords -> {
+                    val activeLang = when (tier) {
+                        is VocabNavTier.RecentWords -> tier.language
+                        is VocabNavTier.FavouriteWords -> tier.language
+                        else -> "English"
+                    }
+                    val isFavMode = tier is VocabNavTier.FavouriteWords
+                    val langRecentLookups = remember(recentVocabLookupsByLang, activeLang) {
+                        recentVocabLookupsByLang[activeLang.trim().lowercase(Locale.ROOT)].orEmpty()
+                    }
+                    val folderTree = remember(activeLang, decks, vocabFolders, vocabEntryFolderLinks, srsByDeck) {
+                        VocabularyEngine.compileVocabularyFolderTree(
+                            language = activeLang,
+                            decks = decks,
+                            folders = vocabFolders,
+                            links = vocabEntryFolderLinks,
+                            srsByDeck = srsByDeck
+                        )
+                    }
+                    VocabularyRecentAndFavouritesScreen(
+                        language = activeLang,
+                        isFavouritesMode = isFavMode,
+                        decks = decks,
+                        srsByDeck = srsByDeck,
+                        recentItems = langRecentLookups,
+                        categoryTree = folderTree,
+                        preferredEnglishVariant = preferredEnglishVariant,
+                        ttsSpeaker = ttsSpeaker,
+                        onBack = {
+                            scrollMemory.markBack("vocab:lang:$activeLang")
+                            navTier = VocabNavTier.LanguageFolder(activeLang)
                         },
-                        onConsolidateMicroFolders = {
-                            onConsolidateSmallSubfolders(tier.language)
+                        onSwitchMode = { toFav ->
+                            val targetTier = if (toFav) VocabNavTier.FavouriteWords(activeLang) else VocabNavTier.RecentWords(activeLang)
+                            navigateForwardToTier(targetTier)
+                        },
+                        onToggleBookmark = onToggleEntryBookmark,
+                        onDeleteEntry = onDeleteEntry,
+                        onClearRecent = { onClearRecentLookups(activeLang) },
+                        onRecordRecentLookup = { deckId, entry ->
+                            onRecordRecentLookup(activeLang, deckId, entry)
+                        },
+                        onOpenWordDetail = { deckId, entry, sourceTitle ->
+                            openWordDetail(activeLang, deckId, entry.id, sourceTitle)
+                        },
+                        onPracticeInMixed = {
+                            navigateForwardToTier(VocabNavTier.MixedFolder(activeLang, initialTab = 1))
                         },
                         scrollMemory = scrollMemory
                     )
@@ -617,6 +908,12 @@ fun VocabularyHubDialog(
                                 onRemoveEntryTag(realDeckId, entryId, tag)
                             }
                         },
+                        onRecordRecentLookup = { deckId, entry ->
+                            onRecordRecentLookup(tier.language, deckId, entry)
+                        },
+                        onOpenWordDetail = { deckId, entry, sourceTitle ->
+                            openWordDetail(tier.language, deckId, entry.id, sourceTitle)
+                        },
                         scrollMemory = scrollMemory,
                         routeKey = routeKeyForTier(tier)
                     )
@@ -646,6 +943,7 @@ fun VocabularyHubDialog(
                         )
                     }
                     val activeNode = folderTree.nodeById[tier.folderId]
+                    val childNodes = folderTree.childrenByParentId[tier.folderId].orEmpty()
                     val canSubcategorize = activeNode != null &&
                         activeNode.cumulativeUniqueWords > 0 &&
                         activeNode.depth + 1 < VocabularyFolderPathHelper.MAX_FOLDER_DEPTH
@@ -659,6 +957,17 @@ fun VocabularyHubDialog(
                         compiledSources = compiledFolder.sourceByEntryId,
                         categoryTree = folderTree,
                         activeCustomFolderId = tier.folderId,
+                        childFolderNodes = childNodes,
+                        folderBreadcrumbPath = activeNode?.breadcrumbDisplay.orEmpty(),
+                        onOpenChildFolder = { childId ->
+                            navigateForwardToTier(
+                                VocabNavTier.CustomCategoryFolder(
+                                    language = tier.language,
+                                    folderId = childId,
+                                    includeSubfolders = true
+                                )
+                            )
+                        },
                         includeSubfoldersToggle = if ((activeNode?.childCount ?: 0) > 0) tier.includeSubfolders else null,
                         onToggleIncludeSubfolders = { nextInclude ->
                             navTier = tier.copy(includeSubfolders = nextInclude)
@@ -677,9 +986,14 @@ fun VocabularyHubDialog(
                                 onRemoveEntryTag(realDeckId, entryId, tag)
                             }
                         },
+                        onRecordRecentLookup = { deckId, entry ->
+                            onRecordRecentLookup(tier.language, deckId, entry)
+                        },
+                        onOpenWordDetail = { deckId, entry, sourceTitle ->
+                            openWordDetail(tier.language, deckId, entry.id, sourceTitle)
+                        },
                         onBack = {
-                            scrollMemory.markBack("vocab:lang:${tier.language}")
-                            navTier = VocabNavTier.LanguageFolder(tier.language)
+                            stepBackOneTier()
                         },
                         onAddWords = {
                             openImportFromContext(null, tier.language, VocabularyLevel.INTERMEDIATE.code, "")
@@ -747,9 +1061,14 @@ fun VocabularyHubDialog(
                                 onRemoveEntryTag(realDeckId, entryId, tag)
                             }
                         },
+                        onRecordRecentLookup = { deckId, entry ->
+                            onRecordRecentLookup(tier.language, deckId, entry)
+                        },
+                        onOpenWordDetail = { deckId, entry, sourceTitle ->
+                            openWordDetail(tier.language, deckId, entry.id, sourceTitle)
+                        },
                         onBack = {
-                            scrollMemory.markBack("vocab:lang:${tier.language}")
-                            navTier = VocabNavTier.LanguageFolder(tier.language)
+                            stepBackOneTier()
                         },
                         onAddWords = {
                             openImportFromContext(null, tier.language, VocabularyLevel.INTERMEDIATE.code, "")
@@ -835,9 +1154,120 @@ fun VocabularyHubDialog(
                                 onRemoveEntryTag(realDeckId, entryId, tag)
                             }
                         },
+                        onRecordRecentLookup = { deckId, entry ->
+                            onRecordRecentLookup(entry.language.ifBlank { "English" }, deckId, entry)
+                        },
+                        onOpenWordDetail = { deckId, entry, sourceTitle ->
+                            openWordDetail(entry.language.ifBlank { "English" }, deckId, entry.id, sourceTitle)
+                        },
                         scrollMemory = scrollMemory,
                         routeKey = routeKeyForTier(tier)
                     )
+                }
+
+                is VocabNavTier.WordDetail -> {
+                    val liveDeck = remember(decks, tier.deckId) {
+                        decks.firstOrNull { it.id == tier.deckId }
+                    }
+                    val langRecentFallback = remember(recentVocabLookupsByLang, tier.language, tier.entryId) {
+                        recentVocabLookupsByLang[tier.language.trim().lowercase(Locale.ROOT)]
+                            ?.firstOrNull { it.entryId == tier.entryId }
+                            ?.let { item ->
+                                VocabularyEntry(
+                                    id = item.entryId,
+                                    word = item.word,
+                                    partOfSpeech = item.partOfSpeech,
+                                    levelCode = item.levelCode,
+                                    customLevelLabel = item.customLevelLabel,
+                                    meaning = item.meaning,
+                                    language = item.language
+                                )
+                            }
+                    }
+                    val liveEntry = remember(liveDeck, tier.entryId, langRecentFallback) {
+                        liveDeck?.entries?.firstOrNull { it.id == tier.entryId } ?: langRecentFallback
+                    }
+                    if (liveEntry == null) {
+                        LaunchedEffect(tier) {
+                            stepBackOneTier()
+                        }
+                    } else {
+                        val effectiveLanguage = liveEntry.language
+                            .ifBlank { liveDeck?.language.orEmpty() }
+                            .ifBlank { tier.language }
+                        val srsState = srsByDeck[tier.deckId]?.get(liveEntry.id)
+                        val srsStatus = if (srsState != null) {
+                            SpacedRepetitionEngine.statusOf(srsState, TrustedTimeManager.getTrustedTimeMillis())
+                        } else {
+                            FlashcardSrsStatus.NEW
+                        }
+                        val folderTree = remember(effectiveLanguage, decks, vocabFolders, vocabEntryFolderLinks, srsByDeck) {
+                            VocabularyEngine.compileVocabularyFolderTree(
+                                language = effectiveLanguage,
+                                decks = decks,
+                                folders = vocabFolders,
+                                links = vocabEntryFolderLinks,
+                                srsByDeck = srsByDeck
+                            )
+                        }
+                        val assignedFolders = remember(folderTree, liveEntry.id) {
+                            folderTree.entryFolderIdsByEntryId[liveEntry.id]
+                                .orEmpty()
+                                .mapNotNull { fid ->
+                                    folderTree.nodeById[fid]?.let { node -> fid to node.breadcrumbDisplay }
+                                }
+                        }
+                        val resolvedSourceTitle = liveDeck?.title?.takeIf { it.isNotBlank() } ?: tier.sourceTitle
+                        VocabularyWordDetailScreen(
+                            entry = liveEntry,
+                            sourceTitle = resolvedSourceTitle,
+                            language = effectiveLanguage,
+                            srsState = srsState,
+                            srsStatus = srsStatus,
+                            assignedFolders = assignedFolders,
+                            preferredEnglishVariant = preferredEnglishVariant,
+                            ttsSpeaker = ttsSpeaker,
+                            onBack = stepBackOneTier,
+                            onToggleBookmark = {
+                                if (liveDeck != null) {
+                                    onToggleEntryBookmark(liveDeck.id, liveEntry.id)
+                                }
+                            },
+                            onDeleteEntry = {
+                                if (liveDeck != null) {
+                                    onDeleteEntry(liveDeck.id, liveEntry.id)
+                                }
+                                stepBackOneTier()
+                            },
+                            onRateEntry = if (liveDeck != null) {
+                                { rating -> onRateEntry(liveDeck.id, liveEntry.id, rating) }
+                            } else null,
+                            onOpenFolder = { folderId ->
+                                openLinkedTierFromWordDetail(
+                                    VocabNavTier.CustomCategoryFolder(
+                                        language = effectiveLanguage,
+                                        folderId = folderId,
+                                        includeSubfolders = true
+                                    )
+                                )
+                            },
+                            onUnlinkFolder = if (liveDeck != null) {
+                                { folderId -> onUnlinkEntryFromFolder(liveEntry.id, folderId) }
+                            } else null,
+                            onTapTag = { tag ->
+                                openLinkedTierFromWordDetail(
+                                    VocabNavTier.MixedFolder(
+                                        language = effectiveLanguage,
+                                        initialTab = 0,
+                                        initialTagFilter = tag
+                                    )
+                                )
+                            },
+                            onRemoveTag = if (liveDeck != null) {
+                                { tag -> onRemoveEntryTag(liveDeck.id, liveEntry.id, tag) }
+                            } else null
+                        )
+                    }
                 }
             }
         }
@@ -893,12 +1323,20 @@ fun VocabularyHubDialog(
                 onOpenHistoryItem = { historyItem ->
                     showWotdHistoryForState = null
                     val host = decks.firstOrNull { it.id == historyItem.sourceDeckId }
-                    navTier = resolveLevelTierForDeck(
-                        deck = host,
-                        fallbackLanguage = readyState.language,
-                        levelCodeHint = historyItem.levelCode,
-                        customHint = historyItem.customLevelLabel
-                    )
+                    val matchedEntry = host?.entries?.firstOrNull {
+                        it.normalizedWordKey() == historyItem.wordKey
+                    }
+                    if (host != null && matchedEntry != null) {
+                        onRecordRecentLookup(readyState.language, host.id, matchedEntry)
+                        openWordDetail(readyState.language, host.id, matchedEntry.id, host.title)
+                    } else {
+                        navTier = resolveLevelTierForDeck(
+                            deck = host,
+                            fallbackLanguage = readyState.language,
+                            levelCodeHint = historyItem.levelCode,
+                            customHint = historyItem.customLevelLabel
+                        )
+                    }
                 }
             )
         }

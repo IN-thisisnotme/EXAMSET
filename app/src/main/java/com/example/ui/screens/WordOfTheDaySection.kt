@@ -7,8 +7,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -22,15 +24,16 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
@@ -82,7 +85,9 @@ internal fun WordOfTheDayCard(
     onOpenHistory: () -> Unit,
     onToggleBookmark: () -> Unit,
     onPracticeMixed: () -> Unit,
-    onOpenSourceLevel: () -> Unit
+    onOpenSourceLevel: () -> Unit,
+    onOpenEntryDetail: (() -> Unit)? = null,
+    onRecordLookup: () -> Unit = {}
 ) {
     val tokens = ExamTheme.tokens
     var expanded by remember(state.utcDateKey, state.entry.id) { mutableStateOf(false) }
@@ -100,7 +105,7 @@ internal fun WordOfTheDayCard(
     Card(
         shape = RoundedCornerShape(tokens.cardRadius),
         colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
-        border = tokens.cardBorderStroke(colors, highlighted = true, highlightColor = colors.teal.copy(alpha = 0.5f)),
+        border = tokens.cardBorderStroke(colors, highlighted = true, highlightColor = colors.teal.copy(alpha = 0.45f)),
         elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
         modifier = Modifier
             .fillMaxWidth()
@@ -108,9 +113,9 @@ internal fun WordOfTheDayCard(
     ) {
         Column(
             modifier = Modifier.padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
-            verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
+            verticalArrangement = Arrangement.spacedBy(tokens.spacingXs)
         ) {
-            // Header Row 1: Title badge + Speak, Bookmark, History & Next actions (no clipping)
+            // [DEPRECATED 2026-12-04] Reason: Replaced 4-icon header + full-width countdown strip with slim Oxford-style TODAY header + View All button. Restore if: verbose multi-row WOTD header is desired.
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -125,210 +130,214 @@ internal fun WordOfTheDayCard(
                 ) {
                     Surface(shape = RoundedCornerShape(tokens.pillRadius), color = colors.tealLight) {
                         Text(
-                            text = "WORD OF THE DAY",
+                            text = "TODAY",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = colors.tealDark,
-                            letterSpacing = 0.5.sp,
+                            letterSpacing = 0.6.sp,
                             maxLines = 1,
                             softWrap = false,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = {
-                            ttsSpeaker.speak(
-                                text = entry.word,
-                                language = state.language,
-                                preferredEnglishVariant = preferredEnglishVariant,
-                                utteranceKey = "wotd_${entry.id}"
+                    Surface(shape = RoundedCornerShape(tokens.pillRadius), color = colors.surfaceVariant) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                        ) {
+                            Icon(Icons.Default.Schedule, contentDescription = null, tint = colors.inkMuted, modifier = Modifier.size(11.dp))
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Text(
+                                text = "${state.dateLabel} • $countdownLabel",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.inkBold,
+                                maxLines = 1,
+                                softWrap = false
                             )
-                        },
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("vocab_wotd_speak_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.VolumeUp,
-                            contentDescription = "Pronounce ${entry.word}",
-                            tint = colors.teal,
-                            modifier = Modifier.size(20.dp)
-                        )
+                        }
                     }
-                    IconButton(
-                        onClick = onToggleBookmark,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("vocab_wotd_bookmark_button")
-                    ) {
-                        Icon(
-                            imageVector = if (liveBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                            contentDescription = if (liveBookmarked) "Remove bookmark" else "Bookmark Word of the Day",
-                            tint = if (liveBookmarked) colors.amber else colors.inkMuted,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = onOpenHistory,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("vocab_wotd_history_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.History,
-                            contentDescription = "Word of the Day History",
-                            tint = colors.inkBold,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = onNextWord,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("vocab_wotd_refresh_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = "Next Word of the Day",
-                            tint = colors.teal,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-            }
-
-            // Header Row 2: Full-width horizontalScroll UTC + Countdown + Cycle progress strip
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(shape = RoundedCornerShape(tokens.pillRadius), color = colors.surfaceVariant) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                    ) {
-                        Icon(Icons.Default.Schedule, contentDescription = null, tint = colors.inkMuted, modifier = Modifier.size(12.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
+                    Surface(shape = RoundedCornerShape(tokens.pillRadius), color = colors.amberLight) {
                         Text(
-                            text = "UTC • ${state.dateLabel} • $countdownLabel",
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colors.inkBold,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                }
-                Surface(shape = RoundedCornerShape(tokens.pillRadius), color = colors.amberLight) {
-                    Text(
-                        text = "Cycle ${state.cycleNumber} • ${state.seenInCycleCount}/${state.uniqueWordCount}",
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.amber,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                    )
-                }
-            }
-
-            // Headword + phonetic + POS + level badge
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = entry.word,
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = colors.inkBold,
-                    maxLines = 1,
-                    softWrap = false
-                )
-                if (entry.pronunciation.isNotBlank()) {
-                    Text(
-                        text = entry.pronunciation,
-                        fontSize = 12.5.sp,
-                        color = colors.teal,
-                        fontStyle = FontStyle.Italic,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-                if (entry.partOfSpeech.isNotBlank()) {
-                    Surface(shape = RoundedCornerShape(5.dp), color = colors.surfaceVariant) {
-                        Text(
-                            text = entry.partOfSpeech,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colors.inkMuted,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
-                }
-                if (state.variant.isNotBlank()) {
-                    Surface(shape = RoundedCornerShape(5.dp), color = colors.amberLight) {
-                        Text(
-                            text = state.variant,
+                            text = "C${state.cycleNumber} • ${state.seenInCycleCount}/${state.uniqueWordCount}",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = colors.amber,
                             maxLines = 1,
                             softWrap = false,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                         )
                     }
                 }
-                if (entry.levelCode.isNotBlank()) {
-                    Surface(shape = RoundedCornerShape(5.dp), color = colors.tealLight) {
+
+                TextButton(
+                    onClick = onOpenHistory,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("vocab_wotd_history_button")
+                ) {
+                    Text(
+                        text = "View All (${state.history.size})",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.tealDark,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+
+            // Headword + prominent circular speaker button + compact metadata
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .then(
+                            if (onOpenEntryDetail != null) {
+                                Modifier.clickable {
+                                    onRecordLookup()
+                                    onOpenEntryDetail()
+                                }
+                            } else {
+                                Modifier
+                            }
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(
-                            text = entry.effectiveLevelBadge(),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.tealDark,
+                            text = entry.word,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = colors.inkBold,
                             maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            softWrap = false
+                        )
+                        if (entry.partOfSpeech.isNotBlank()) {
+                            Surface(shape = RoundedCornerShape(5.dp), color = colors.surfaceVariant) {
+                                Text(
+                                    text = entry.partOfSpeech,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colors.inkMuted,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                        if (entry.levelCode.isNotBlank()) {
+                            Surface(shape = RoundedCornerShape(5.dp), color = colors.tealLight) {
+                                Text(
+                                    text = entry.effectiveLevelBadge(),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.tealDark,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    if (entry.pronunciation.isNotBlank() || state.variant.isNotBlank()) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (entry.pronunciation.isNotBlank()) {
+                                Text(
+                                    text = entry.pronunciation,
+                                    fontSize = 12.sp,
+                                    color = colors.teal,
+                                    fontStyle = FontStyle.Italic,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                            if (state.variant.isNotBlank()) {
+                                Text(
+                                    text = state.variant,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.amber,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Surface(
+                    onClick = {
+                        onRecordLookup()
+                        ttsSpeaker.speak(
+                            text = entry.word,
+                            language = state.language,
+                            preferredEnglishVariant = preferredEnglishVariant,
+                            utteranceKey = "wotd_${entry.id}"
+                        )
+                    },
+                    shape = CircleShape,
+                    color = colors.tealLight,
+                    border = BorderStroke(0.9.dp, colors.teal.copy(alpha = 0.4f)),
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("vocab_wotd_speak_button")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                            contentDescription = "Pronounce ${entry.word}",
+                            tint = colors.tealDark,
+                            modifier = Modifier.size(21.dp)
                         )
                     }
                 }
             }
 
+            // Concise 1-2 line definition preview (full detail opens on expand or level screen)
             Text(
                 text = entry.meaning,
                 fontSize = 13.sp,
                 color = colors.ink,
-                lineHeight = if (tokens.distractionFreeReading) 21.sp else 19.sp,
-                maxLines = if (expanded) Int.MAX_VALUE else 3,
+                lineHeight = if (tokens.distractionFreeReading) 20.sp else 18.sp,
+                maxLines = if (expanded) Int.MAX_VALUE else 2,
                 overflow = TextOverflow.Ellipsis
             )
-
-            if (entry.translation.isNotBlank()) {
-                Text(
-                    text = entry.translation,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.tealDark
-                )
-            }
 
             AnimatedVisibility(
                 visible = expanded,
                 enter = fadeIn(tween(tokens.motionDurationMs(180))) + expandVertically(tween(tokens.motionDurationMs(220))),
                 exit = fadeOut(tween(tokens.motionDurationMs(150))) + shrinkVertically(tween(tokens.motionDurationMs(200)))
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacingXs),
+                    modifier = Modifier.padding(top = 4.dp)
+                ) {
+                    if (entry.translation.isNotBlank()) {
+                        Text(
+                            text = entry.translation,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.tealDark
+                        )
+                    }
                     if (entry.examples.isNotEmpty()) {
                         entry.examples.take(2).forEach { ex ->
                             Surface(
@@ -384,81 +393,58 @@ internal fun WordOfTheDayCard(
                 }
             }
 
+            // Compact footer actions: Bookmark, Next, Expand details, Open Source Level
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val wotdLevel = VocabularyLevel.fromCode(entry.levelCode)
-                    .takeUnless { it == VocabularyLevel.MIXED }
-                    ?: VocabularyLevel.INTERMEDIATE
-                Surface(
-                    onClick = onOpenSourceLevel,
-                    shape = RoundedCornerShape(tokens.controlRadius),
-                    color = colors.tealLight.copy(alpha = 0.7f),
-                    border = BorderStroke(0.75.dp, colors.teal.copy(alpha = 0.35f)),
+                IconButton(
+                    onClick = onToggleBookmark,
                     modifier = Modifier
-                        .heightIn(min = tokens.minTouchTarget)
-                        .testTag("vocab_wotd_open_deck_button")
+                        .size(48.dp)
+                        .testTag("vocab_wotd_bookmark_button")
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
-                    ) {
-                        Icon(Icons.Default.Folder, contentDescription = null, tint = colors.tealDark, modifier = Modifier.size(15.dp))
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = "Open ${wotdLevel.displayTitleForLanguage(state.language, entry.customLevelLabel)}",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colors.tealDark,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
+                    Icon(
+                        imageVector = if (liveBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                        contentDescription = if (liveBookmarked) "Remove bookmark" else "Bookmark Word of the Day",
+                        tint = if (liveBookmarked) colors.amber else colors.inkMuted,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                IconButton(
+                    onClick = onNextWord,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("vocab_wotd_refresh_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = "Next Word of the Day",
+                        tint = colors.teal,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
 
                 Surface(
-                    onClick = onPracticeMixed,
+                    onClick = {
+                        val nextExpanded = !expanded
+                        expanded = nextExpanded
+                        if (nextExpanded) onRecordLookup()
+                    },
                     shape = RoundedCornerShape(tokens.controlRadius),
-                    color = colors.badgeWarningBg,
-                    border = BorderStroke(0.75.dp, colors.amber.copy(alpha = 0.45f)),
-                    modifier = Modifier
-                        .heightIn(min = tokens.minTouchTarget)
-                        .testTag("vocab_wotd_practice_mixed_button")
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
-                    ) {
-                        Icon(Icons.Default.Psychology, contentDescription = null, tint = colors.badgeWarningText, modifier = Modifier.size(15.dp))
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            text = "Practice Mixed",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.badgeWarningText,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                }
-
-                Surface(
-                    onClick = { expanded = !expanded },
-                    shape = RoundedCornerShape(tokens.controlRadius),
-                    color = colors.surfaceVariant.copy(alpha = 0.75f),
+                    color = colors.surfaceVariant.copy(alpha = 0.7f),
                     border = BorderStroke(0.75.dp, colors.border),
-                    modifier = Modifier.heightIn(min = tokens.minTouchTarget)
+                    modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                     ) {
                         Text(
-                            text = if (expanded) "Hide Details" else "Examples & Synonyms",
+                            text = if (expanded) "Less" else "Details",
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.inkBold,
@@ -475,7 +461,98 @@ internal fun WordOfTheDayCard(
                     }
                 }
 
-                Spacer(modifier = Modifier.width(4.dp))
+                if (onOpenEntryDetail != null) {
+                    Surface(
+                        onClick = {
+                            onRecordLookup()
+                            onOpenEntryDetail()
+                        },
+                        shape = RoundedCornerShape(tokens.controlRadius),
+                        color = colors.teal,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("vocab_wotd_open_entry_button")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = "Open Entry",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = com.example.ui.theme.contrastOn(colors.teal),
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Icon(
+                                imageVector = Icons.Default.ChevronRight,
+                                contentDescription = null,
+                                tint = com.example.ui.theme.contrastOn(colors.teal),
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+
+                val wotdLevel = VocabularyLevel.fromCode(entry.levelCode)
+                    .takeUnless { it == VocabularyLevel.MIXED }
+                    ?: VocabularyLevel.INTERMEDIATE
+                Surface(
+                    onClick = {
+                        onRecordLookup()
+                        onOpenSourceLevel()
+                    },
+                    shape = RoundedCornerShape(tokens.controlRadius),
+                    color = colors.tealLight.copy(alpha = 0.7f),
+                    border = BorderStroke(0.75.dp, colors.teal.copy(alpha = 0.35f)),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("vocab_wotd_open_deck_button")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                    ) {
+                        Icon(Icons.Default.Folder, contentDescription = null, tint = colors.tealDark, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = wotdLevel.compactBadgeForLanguage(state.language, entry.customLevelLabel),
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.tealDark,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
+
+                Surface(
+                    onClick = onPracticeMixed,
+                    shape = RoundedCornerShape(tokens.controlRadius),
+                    color = colors.badgeWarningBg,
+                    border = BorderStroke(0.75.dp, colors.amber.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("vocab_wotd_practice_mixed_button")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                    ) {
+                        Icon(Icons.Default.Psychology, contentDescription = null, tint = colors.badgeWarningText, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
+                        Text(
+                            text = "Mixed SM-2",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.badgeWarningText,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
             }
         }
     }

@@ -45,7 +45,10 @@ import {
   pushOrReplaceVocabHash,
   vocabViewToHash,
 } from './vocab/VocabularyHubTypes';
+import { VocabularyTopicsHubView } from '../VocabularyCategoryBrowser';
 import { VocabularyWordCard } from './vocab/VocabularyWordCard';
+import { VocabularyWordDetailView } from './vocab/VocabularyWordDetailView';
+import { VocabularyRecentAndSavedView } from './vocab/VocabularyRecentAndSavedView';
 import {
   DeckDetailView,
   FolderDetailView,
@@ -114,7 +117,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
   englishVariant,
   headwordInbox,
   wotdStates,
-  recentVocabLookups: _recentVocabLookups,
+  recentVocabLookups = {},
   onChangeEnglishVariant,
   onUpdateDecks,
   onUpdateSrs,
@@ -131,7 +134,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
   onConsolidateSmallSubfolders,
   onRemoveEntryTag,
   onSaveWotdStates,
-  onSaveRecentVocabLookups: _onSaveRecentVocabLookups,
+  onSaveRecentVocabLookups,
   onOpenImportModal,
   onOpenHeadwordInbox,
   onOpenAuditModal,
@@ -161,7 +164,9 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
   );
   const [showAllFilterTags, setShowAllFilterTags] = useState<boolean>(false);
   const [wotdHistoryOpen, setWotdHistoryOpen] = useState<boolean>(false);
-  const [pendingDeleteWordId, setPendingDeleteWordId] = useState<string | null>(null);
+  const [hideMeanings, setHideMeanings] = useState<boolean>(false);
+  const [wordOriginStack, setWordOriginStack] = useState<HubView[]>([]);
+  // [DEPRECATED 2026-12-04] Reason: pendingDeleteWordId moved inside dedicated VocabularyWordDetailView. Restore if: inline list delete returns.
   const [pendingDeleteDeckId, setPendingDeleteDeckId] = useState<string | null>(null);
   const [pendingUnlinkTarget, setPendingUnlinkTarget] = useState<{
     word: string;
@@ -279,6 +284,8 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
   viewRef.current = view;
   const deckSubTabRef = useRef(deckSubTab);
   deckSubTabRef.current = deckSubTab;
+  const wordOriginStackRef = useRef(wordOriginStack);
+  wordOriginStackRef.current = wordOriginStack;
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -291,6 +298,13 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
       const targetKey = getVocabRouteKey(parsed.view, targetSubTab);
       const currentKey = getVocabRouteKey(viewRef.current, deckSubTabRef.current);
       if (targetKey !== currentKey) {
+        if (viewRef.current.kind === 'WORD_DETAIL') {
+          const stack = wordOriginStackRef.current;
+          const top = stack[stack.length - 1];
+          if (top && getVocabRouteKey(top, targetSubTab) === targetKey) {
+            setWordOriginStack((prev) => prev.slice(0, -1));
+          }
+        }
         if (parsed.tagFilter !== undefined) {
           setSelectedTagFilter(parsed.tagFilter);
         } else if (parsed.view.kind !== 'VIRTUAL_COLLECTION') {
@@ -316,7 +330,37 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
     setSelectedPosFilter('');
     setSelectedTagFilter('');
     setDeckSearch('');
+    setHideMeanings(false);
   }, []);
+
+  const handleBackFromWordDetail = useCallback(() => {
+    const stack = wordOriginStackRef.current;
+    if (stack.length > 0) {
+      const origin = stack[stack.length - 1];
+      setWordOriginStack((prev) => prev.slice(0, -1));
+      if (origin.kind === 'VIRTUAL_COLLECTION' && origin.slug === 'tag') {
+        setSelectedTagFilter(origin.tagFilter || '');
+      }
+      const nextSubTab =
+        origin.kind === 'DECK_DETAIL' ||
+        origin.kind === 'FOLDER_DETAIL' ||
+        origin.kind === 'VIRTUAL_COLLECTION'
+          ? 'WORDS'
+          : undefined;
+      navigateVocabView(origin, { isBack: true, nextSubTab });
+      return;
+    }
+    const cur = viewRef.current;
+    if (cur.kind === 'WORD_DETAIL') {
+      const hasDeck = decksRef.current.some((d) => d.id === cur.deckId);
+      navigateVocabView(
+        hasDeck
+          ? { kind: 'DECK_DETAIL', language: cur.language, deckId: cur.deckId }
+          : { kind: 'LEVELS', language: cur.language },
+        { isBack: true }
+      );
+    }
+  }, [navigateVocabView]);
 
   useEffect(() => {
     if (!registerBackHandler) return;
@@ -331,23 +375,50 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
         return true;
       }
       if (view.kind === 'WORD_DETAIL') {
-        navigateVocabView(
-          { kind: 'DECK_DETAIL', language: view.language, deckId: view.deckId },
-          { isBack: true }
-        );
+        handleBackFromWordDetail();
         return true;
       }
       if (view.kind === 'TOPICS' || view.kind === 'RECENT_AND_SAVED') {
         navigateVocabView({ kind: 'LEVELS', language: view.language }, { isBack: true });
         return true;
       }
-      if (view.kind === 'DECK_DETAIL' || view.kind === 'FOLDER_DETAIL') {
+      if (view.kind === 'FOLDER_DETAIL') {
+        resetDetailFilters();
+        const topOrigin = wordOriginStackRef.current[wordOriginStackRef.current.length - 1];
+        if (topOrigin?.kind === 'WORD_DETAIL') {
+          setWordOriginStack((prev) => prev.slice(0, -1));
+          navigateVocabView(topOrigin, { isBack: true });
+          return true;
+        }
+        const currentFolder = vocabFolders.find((f) => f.id === view.folderId);
+        if (currentFolder?.parentId) {
+          navigateVocabView(
+            {
+              kind: 'FOLDER_DETAIL',
+              language: view.language,
+              folderId: currentFolder.parentId,
+              includeSubfolders: true,
+            },
+            { isBack: true, nextSubTab: 'WORDS' }
+          );
+        } else {
+          navigateVocabView({ kind: 'TOPICS', language: view.language }, { isBack: true });
+        }
+        return true;
+      }
+      if (view.kind === 'DECK_DETAIL') {
         resetDetailFilters();
         navigateVocabView({ kind: 'LEVELS', language: view.language }, { isBack: true });
         return true;
       }
       if (view.kind === 'VIRTUAL_COLLECTION') {
         resetDetailFilters();
+        const topOrigin = wordOriginStackRef.current[wordOriginStackRef.current.length - 1];
+        if (topOrigin?.kind === 'WORD_DETAIL') {
+          setWordOriginStack((prev) => prev.slice(0, -1));
+          navigateVocabView(topOrigin, { isBack: true });
+          return true;
+        }
         navigateVocabView(
           view.backLanguage ? { kind: 'LEVELS', language: view.backLanguage } : { kind: 'LANGUAGES' },
           { isBack: true }
@@ -365,7 +436,16 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
       return false;
     });
     return () => registerBackHandler(null);
-  }, [registerBackHandler, catModalState, globalSearch, view, navigateVocabView, resetDetailFilters]);
+  }, [
+    registerBackHandler,
+    catModalState,
+    globalSearch,
+    view,
+    vocabFolders,
+    navigateVocabView,
+    resetDetailFilters,
+    handleBackFromWordDetail,
+  ]);
 
   const languageStats = useMemo(
     () => VocabularyEngine.computeLanguageStats(decks, srsByDeck),
@@ -461,6 +541,36 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
     [decks, onUpdateDecks]
   );
 
+  const handleRecordVocabLookup = useCallback(
+    (language: string, deckId: string, entry: VocabularyEntry) => {
+      if (!onSaveRecentVocabLookups) return;
+      const next = VocabularyEngine.recordRecentVocabularyLookup(
+        recentVocabLookups,
+        language,
+        deckId,
+        entry
+      );
+      if (next !== recentVocabLookups) {
+        onSaveRecentVocabLookups(next);
+      }
+    },
+    [recentVocabLookups, onSaveRecentVocabLookups]
+  );
+
+  const handleClearRecentLookups = useCallback(
+    (language: string) => {
+      if (!onSaveRecentVocabLookups) return;
+      const next = VocabularyEngine.clearRecentVocabularyLookupsForLanguage(
+        recentVocabLookups,
+        language
+      );
+      if (next !== recentVocabLookups) {
+        onSaveRecentVocabLookups(next);
+      }
+    },
+    [recentVocabLookups, onSaveRecentVocabLookups]
+  );
+
   const handleDeleteWord = useCallback(
     (deckId: string, entryId: string) => {
       const nextDecks = decks.map((d) =>
@@ -469,7 +579,6 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
           : d
       );
       onUpdateDecks(nextDecks);
-      setPendingDeleteWordId(null);
     },
     [decks, onUpdateDecks]
   );
@@ -581,50 +690,99 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
     return map;
   }, [activeFolderTree]);
 
-  const canFilterByTag =
-    view.kind === 'DECK_DETAIL' ||
-    view.kind === 'FOLDER_DETAIL' ||
-    view.kind === 'VIRTUAL_COLLECTION';
+  const activeRecentLookups = useMemo(() => {
+    if (!activeLangForTree) return [];
+    return recentVocabLookups[activeLangForTree.trim().toLowerCase()] || [];
+  }, [activeLangForTree, recentVocabLookups]);
 
-  const handleSelectTagFilter = useCallback((tag: string) => {
-    setSelectedTagFilter((cur) => (cur.toLowerCase() === tag.toLowerCase() ? '' : tag));
-  }, []);
+  const activeFavouritesCount = useMemo(() => {
+    if (!activeLangForTree) return 0;
+    const seen = new Set<string>();
+    for (const d of activeLangDecks) {
+      for (const e of d.entries) {
+        if (!e.isBookmarked) continue;
+        seen.add(`${e.word.trim().toLowerCase()}::${e.id}`);
+      }
+    }
+    return seen.size;
+  }, [activeLangForTree, activeLangDecks]);
+
+  const handleOpenWordDetail = useCallback(
+    (deckId: string, entry: VocabularyEntry) => {
+      const deckLang = decks.find((d) => d.id === deckId)?.language || '';
+      const lang = (entry.language || deckLang || activeLangForTree || 'English').trim() || 'English';
+      handleRecordVocabLookup(lang, deckId, entry);
+      setWordOriginStack((prev) => [...prev, viewRef.current]);
+      navigateVocabView({
+        kind: 'WORD_DETAIL',
+        language: lang,
+        deckId,
+        entryId: entry.id,
+      });
+    },
+    [decks, activeLangForTree, handleRecordVocabLookup, navigateVocabView]
+  );
+
+  const getBackLabelForWordOrigin = useCallback(
+    (origin: HubView | undefined): string => {
+      if (!origin) return 'Back to Deck';
+      switch (origin.kind) {
+        case 'LANGUAGES':
+          return globalSearch.trim() ? 'Back to Search' : 'Back to Hub';
+        case 'LEVELS':
+          return `Back to ${origin.language}`;
+        case 'TOPICS':
+          return 'Back to Topics';
+        case 'RECENT_AND_SAVED':
+          return origin.mode === 'FAVOURITES' ? 'Back to Favourites' : 'Back to Recent';
+        case 'DECK_DETAIL':
+          return 'Back to Deck';
+        case 'FOLDER_DETAIL':
+          return 'Back to Topic';
+        case 'VIRTUAL_COLLECTION':
+          if (origin.slug === 'tag' && origin.tagFilter) return `Back to #${origin.tagFilter}`;
+          return origin.slug === 'due' ? 'Back to Due' : 'Back to Mixed';
+        case 'WORD_DETAIL':
+        default:
+          return 'Back to Deck';
+      }
+    },
+    [globalSearch]
+  );
+
+  // [DEPRECATED 2026-12-04] Reason: Inline list card tag/folder filter props replaced by compact VocabularyWordCard row + VocabularyWordDetailView.
+  const applyHideMeaningsInList =
+    hideMeanings &&
+    (view.kind === 'DECK_DETAIL' ||
+      view.kind === 'FOLDER_DETAIL' ||
+      view.kind === 'VIRTUAL_COLLECTION');
 
   const renderWordCard = useCallback(
     (deckId: string, entry: VocabularyEntry, showDeckLabel?: string) => {
-      const linkedFolderIds =
-        activeFolderTree?.entryFolderIdsByEntryId.get(entry.id) || entry.folderIds || [];
+      const srsStatus = SpacedRepetitionEngine.statusOf(srsByDeck[deckId]?.[entry.id]);
       return (
         <VocabularyWordCard
           key={`${deckId}-${entry.id}`}
           deckId={deckId}
           entry={entry}
+          srsStatus={srsStatus}
+          hideMeanings={applyHideMeaningsInList}
           showDeckLabel={showDeckLabel}
-          linkedFolderIds={linkedFolderIds}
-          folderBreadcrumbById={folderBreadcrumbById}
-          selectedTagFilter={selectedTagFilter}
-          canFilterByTag={canFilterByTag}
-          isPendingDelete={pendingDeleteWordId === `${deckId}-${entry.id}`}
-          canRemoveTag={Boolean(onRemoveEntryTag)}
-          onSelectTagFilter={handleSelectTagFilter}
-          onRequestUnlinkFolder={setPendingUnlinkTarget}
-          onRequestRemoveTag={setPendingRemoveTagTarget}
+          onOpenWordDetail={handleOpenWordDetail}
           onToggleBookmark={handleToggleWordBookmark}
-          onArmDeleteWord={setPendingDeleteWordId}
-          onConfirmDeleteWord={handleDeleteWord}
+          onRecordLookup={(dId, ent) =>
+            handleRecordVocabLookup(ent.language || activeLangForTree || 'English', dId, ent)
+          }
         />
       );
     },
     [
-      activeFolderTree,
-      folderBreadcrumbById,
-      selectedTagFilter,
-      canFilterByTag,
-      pendingDeleteWordId,
-      onRemoveEntryTag,
-      handleSelectTagFilter,
+      srsByDeck,
+      applyHideMeaningsInList,
+      activeLangForTree,
+      handleOpenWordDetail,
       handleToggleWordBookmark,
-      handleDeleteWord,
+      handleRecordVocabLookup,
     ]
   );
 
@@ -929,6 +1087,8 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
     onChangeDeckSearch: setDeckSearch,
     starredOnly,
     onToggleStarredOnly: () => setStarredOnly((v) => !v),
+    hideMeanings,
+    onToggleHideMeanings: () => setHideMeanings((v) => !v),
     selectedCategoryFilter,
     onChangeCategoryFilter: setSelectedCategoryFilter,
     selectedTagFilter,
@@ -987,6 +1147,12 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
           filteredVirtualItems={filteredVirtualItems}
           onBack={() => {
             resetDetailFilters();
+            const topOrigin = wordOriginStackRef.current[wordOriginStackRef.current.length - 1];
+            if (topOrigin?.kind === 'WORD_DETAIL') {
+              setWordOriginStack((prev) => prev.slice(0, -1));
+              navigateVocabView(topOrigin, { isBack: true });
+              return;
+            }
             navigateVocabView(
               view.backLanguage ? { kind: 'LEVELS', language: view.backLanguage } : { kind: 'LANGUAGES' },
               { isBack: true }
@@ -1000,6 +1166,10 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
   }
 
   if (view.kind === 'FOLDER_DETAIL' && compiledCustomFolder) {
+    const currentFolder = vocabFolders.find((f) => f.id === view.folderId);
+    const parentFolder = currentFolder?.parentId
+      ? vocabFolders.find((f) => f.id === currentFolder.parentId)
+      : undefined;
     return (
       <>
         <FolderDetailView
@@ -1009,6 +1179,19 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
           compiledCustomFolder={compiledCustomFolder}
           activeFolderTree={activeFolderTree}
           filteredCustomFolderItems={filteredCustomFolderItems}
+          parentFolderName={parentFolder?.name}
+          onOpenSubfolder={(childFolderId) => {
+            resetDetailFilters();
+            navigateVocabView(
+              {
+                kind: 'FOLDER_DETAIL',
+                language: view.language,
+                folderId: childFolderId,
+                includeSubfolders: true,
+              },
+              { nextSubTab: 'WORDS' }
+            );
+          }}
           onToggleIncludeSubfolders={() =>
             navigateVocabView(
               { ...view, includeSubfolders: !view.includeSubfolders },
@@ -1024,7 +1207,25 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
           }
           onBack={() => {
             resetDetailFilters();
-            navigateVocabView({ kind: 'LEVELS', language: view.language }, { isBack: true });
+            const topOrigin = wordOriginStackRef.current[wordOriginStackRef.current.length - 1];
+            if (topOrigin?.kind === 'WORD_DETAIL') {
+              setWordOriginStack((prev) => prev.slice(0, -1));
+              navigateVocabView(topOrigin, { isBack: true });
+              return;
+            }
+            if (parentFolder) {
+              navigateVocabView(
+                {
+                  kind: 'FOLDER_DETAIL',
+                  language: view.language,
+                  folderId: parentFolder.id,
+                  includeSubfolders: true,
+                },
+                { isBack: true, nextSubTab: 'WORDS' }
+              );
+            } else {
+              navigateVocabView({ kind: 'TOPICS', language: view.language }, { isBack: true });
+            }
           }}
           {...sharedFilterProps}
         />
@@ -1034,70 +1235,17 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
     );
   }
 
-  if ((view.kind === 'DECK_DETAIL' || view.kind === 'WORD_DETAIL') && selectedDeck) {
-    return (
-      <>
-        <DeckDetailView
-          language={view.language}
-          selectedDeck={selectedDeck}
-          deckCategoryOptions={deckCategoryOptions}
-          deckTagOptions={deckTagOptions}
-          deckPosOptions={deckPosOptions}
-          filteredDeckEntries={filteredDeckEntries}
-          onBack={() => {
-            setSelectedCategoryFilter('');
-            setSelectedPosFilter('');
-            setSelectedTagFilter('');
-            navigateVocabView({ kind: 'LEVELS', language: view.language }, { isBack: true });
-          }}
-          onOpenAuditModal={onOpenAuditModal}
-          onExportDeckJson={handleExportDeckJson}
-          {...sharedFilterProps}
-        />
-        {confirmationModals}
-      </>
-    );
-  }
-
-  if (
-    view.kind === 'LEVELS' ||
-    view.kind === 'TOPICS' ||
-    view.kind === 'RECENT_AND_SAVED' ||
-    view.kind === 'WORD_DETAIL'
-  ) {
+  if (view.kind === 'TOPICS' && activeFolderTree && activeQueueStats) {
     const lang = view.language;
     return (
       <>
-        <VocabularyLevelsView
+        <VocabularyTopicsHubView
           language={lang}
-          decks={decks}
-          srsByDeck={srsByDeck}
-          wotdResolution={wotdResolution}
-          wotdHistoryOpen={wotdHistoryOpen}
-          onToggleWotdHistory={() => setWotdHistoryOpen((v) => !v)}
-          onCycleWotd={handleCycleWotd}
-          activeFolderTree={activeFolderTree}
-          activeQueueStats={activeQueueStats}
-          activeConsolidationPreview={activeConsolidationPreview}
-          activeTagsWithCounts={activeTagsWithCounts}
-          pendingDeleteDeckId={pendingDeleteDeckId}
-          onArmDeleteDeck={setPendingDeleteDeckId}
-          onConfirmDeleteDeck={handleDeleteDeck}
-          onBackToLanguages={() => navigateVocabView({ kind: 'LANGUAGES' }, { isBack: true })}
-          onPracticeMixedCompilation={(langDecks) =>
-            navigateVocabView(
-              {
-                kind: 'VIRTUAL_COLLECTION',
-                title: `${lang} — Mixed Compilation`,
-                subtitle: `All ${langDecks.reduce((s, d) => s + d.entries.length, 0)} words across ${lang} levels`,
-                decks: langDecks,
-                backLanguage: lang,
-                slug: 'mixed',
-              },
-              { nextSubTab: 'RECALL' }
-            )
-          }
-          onOpenImportModal={onOpenImportModal}
+          folderTree={activeFolderTree}
+          queueStats={activeQueueStats}
+          consolidationPreview={activeConsolidationPreview}
+          tagsWithCounts={activeTagsWithCounts}
+          onBackToLanguage={() => navigateVocabView({ kind: 'LEVELS', language: lang }, { isBack: true })}
           onOpenFolder={(folderId, includeSubfolders) => {
             resetDetailFilters();
             navigateVocabView(
@@ -1110,7 +1258,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
               { nextSubTab: 'WORDS' }
             );
           }}
-          onOpenTagFilter={(tag, langDecks) => {
+          onOpenTagFilter={(tag) => {
             setDeckSearch('');
             setSelectedCategoryFilter('');
             setSelectedPosFilter('');
@@ -1120,7 +1268,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                 kind: 'VIRTUAL_COLLECTION',
                 title: `${lang} — #${tag}`,
                 subtitle: `Tagged words across ${lang} decks`,
-                decks: langDecks,
+                decks: activeLangDecks,
                 backLanguage: lang,
                 slug: 'tag',
                 tagFilter: tag,
@@ -1155,12 +1303,258 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
           }
           onRenameFolder={onRenameFolder}
           onDeleteFolder={onDeleteFolder}
+        />
+        {categorizationModal}
+        {confirmationModals}
+      </>
+    );
+  }
+
+  if (view.kind === 'RECENT_AND_SAVED') {
+    const lang = view.language;
+    return (
+      <>
+        <VocabularyRecentAndSavedView
+          language={lang}
+          mode={view.mode}
+          langDecks={activeLangDecks}
+          allDecks={decks}
+          recentLookups={activeRecentLookups}
+          onBack={() => navigateVocabView({ kind: 'LEVELS', language: lang }, { isBack: true })}
+          onSwitchMode={(nextMode) =>
+            navigateVocabView(
+              { kind: 'RECENT_AND_SAVED', language: lang, mode: nextMode },
+              { replaceHash: true }
+            )
+          }
+          onClearRecent={() => handleClearRecentLookups(lang)}
+          onPracticeFavourites={(favItems) => {
+            const entriesByDeck = new Map<string, { deck: VocabularyDeck; entries: VocabularyEntry[] }>();
+            for (const { deck, entry } of favItems) {
+              const bucket = entriesByDeck.get(deck.id) || { deck, entries: [] };
+              bucket.entries.push(entry);
+              entriesByDeck.set(deck.id, bucket);
+            }
+            const favDecks = Array.from(entriesByDeck.values()).map(({ deck, entries }) => ({
+              ...deck,
+              entries,
+            }));
+            resetDetailFilters();
+            navigateVocabView(
+              {
+                kind: 'VIRTUAL_COLLECTION',
+                title: `${lang} — Favourites`,
+                subtitle: `${favItems.length} starred word(s) across ${lang}`,
+                decks: favDecks,
+                backLanguage: lang,
+                slug: 'mixed',
+              },
+              { nextSubTab: 'RECALL' }
+            );
+          }}
+          onRecordLookup={(dId, ent) => handleRecordVocabLookup(lang, dId, ent)}
+          renderWordCard={renderWordCard}
+        />
+        {confirmationModals}
+      </>
+    );
+  }
+
+  if (view.kind === 'WORD_DETAIL') {
+    const targetDeck = selectedDeck;
+    const targetEntry = targetDeck?.entries.find((e) => e.id === view.entryId) || null;
+    const backLabel = getBackLabelForWordOrigin(wordOriginStack[wordOriginStack.length - 1]);
+
+    if (!targetDeck || !targetEntry) {
+      return (
+        <div
+          className="border p-6 text-center space-y-3"
+          style={{
+            ...resolveCardSurfaceCss(colors, tokens, { includePadding: true }),
+            backgroundColor: colors.surfaceVariant,
+          }}
+        >
+          <p className="text-sm font-bold" style={{ color: colors.inkBold }}>
+            Word entry not found
+          </p>
+          <p className="text-xs" style={{ color: colors.muted }}>
+            This entry may have been removed or moved to another deck.
+          </p>
+          <button
+            type="button"
+            onClick={handleBackFromWordDetail}
+            className="px-4 py-2 min-h-[44px] border text-xs font-bold"
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              color: colors.inkBold,
+              borderRadius: `${tokens.controlRadiusPx}px`,
+            }}
+          >
+            {backLabel}
+          </button>
+        </div>
+      );
+    }
+
+    const srsState = srsByDeck[targetDeck.id]?.[targetEntry.id];
+    const srsStatus = SpacedRepetitionEngine.statusOf(srsState);
+    const linkedFolderIds =
+      activeFolderTree?.entryFolderIdsByEntryId.get(targetEntry.id) || targetEntry.folderIds || [];
+
+    return (
+      <>
+        <VocabularyWordDetailView
+          language={view.language}
+          deck={targetDeck}
+          entry={targetEntry}
+          englishVariant={englishVariant}
+          srsState={srsState}
+          srsStatus={srsStatus}
+          backLabel={backLabel}
+          linkedFolderIds={linkedFolderIds}
+          folderBreadcrumbById={folderBreadcrumbById}
+          canRemoveTag={Boolean(onRemoveEntryTag)}
+          onBack={handleBackFromWordDetail}
+          onToggleBookmark={handleToggleWordBookmark}
+          onDeleteWord={(dId, eId) => {
+            handleDeleteWord(dId, eId);
+            handleBackFromWordDetail();
+          }}
+          onRateEntry={handleRateEntry}
+          onOpenFolder={(folderId) => {
+            setWordOriginStack((prev) => [...prev, view]);
+            resetDetailFilters();
+            navigateVocabView(
+              {
+                kind: 'FOLDER_DETAIL',
+                language: view.language,
+                folderId,
+                includeSubfolders: true,
+              },
+              { nextSubTab: 'WORDS' }
+            );
+          }}
+          onRequestUnlinkFolder={setPendingUnlinkTarget}
+          onTapTag={(tag) => {
+            setWordOriginStack((prev) => [...prev, view]);
+            resetDetailFilters();
+            setSelectedTagFilter(tag);
+            navigateVocabView(
+              {
+                kind: 'VIRTUAL_COLLECTION',
+                title: `${view.language} — #${tag}`,
+                subtitle: `Tagged words across ${view.language} decks`,
+                decks: activeLangDecks,
+                backLanguage: view.language,
+                slug: 'tag',
+                tagFilter: tag,
+              },
+              { nextSubTab: 'WORDS' }
+            );
+          }}
+          onRequestRemoveTag={setPendingRemoveTagTarget}
+        />
+        {confirmationModals}
+      </>
+    );
+  }
+
+  if (view.kind === 'DECK_DETAIL' && selectedDeck) {
+    return (
+      <>
+        <DeckDetailView
+          language={view.language}
+          selectedDeck={selectedDeck}
+          deckCategoryOptions={deckCategoryOptions}
+          deckTagOptions={deckTagOptions}
+          deckPosOptions={deckPosOptions}
+          filteredDeckEntries={filteredDeckEntries}
+          onBack={() => {
+            setSelectedCategoryFilter('');
+            setSelectedPosFilter('');
+            setSelectedTagFilter('');
+            navigateVocabView({ kind: 'LEVELS', language: view.language }, { isBack: true });
+          }}
+          onOpenAuditModal={onOpenAuditModal}
+          onExportDeckJson={handleExportDeckJson}
+          {...sharedFilterProps}
+        />
+        {confirmationModals}
+      </>
+    );
+  }
+
+  if (view.kind === 'LEVELS' || view.kind === 'TOPICS') {
+    const lang = view.language;
+    return (
+      <>
+        <VocabularyLevelsView
+          language={lang}
+          decks={decks}
+          srsByDeck={srsByDeck}
+          englishVariant={englishVariant}
+          onChangeEnglishVariant={onChangeEnglishVariant}
+          headwordInboxCount={headwordInbox.length}
+          onOpenHeadwordInbox={onOpenHeadwordInbox}
+          recentCount={activeRecentLookups.length}
+          favouritesCount={activeFavouritesCount}
+          wotdResolution={wotdResolution}
+          wotdHistoryOpen={wotdHistoryOpen}
+          onToggleWotdHistory={() => setWotdHistoryOpen((v) => !v)}
+          onCycleWotd={handleCycleWotd}
+          onRecordWotdLookup={(dId, ent) => handleRecordVocabLookup(lang, dId, ent)}
+          onToggleWotdBookmark={handleToggleWordBookmark}
+          activeFolderTree={activeFolderTree}
+          activeQueueStats={activeQueueStats}
+          activeConsolidationPreview={activeConsolidationPreview}
+          activeTagsWithCounts={activeTagsWithCounts}
+          pendingDeleteDeckId={pendingDeleteDeckId}
+          onArmDeleteDeck={setPendingDeleteDeckId}
+          onConfirmDeleteDeck={handleDeleteDeck}
+          onBackToLanguages={() => navigateVocabView({ kind: 'LANGUAGES' }, { isBack: true })}
+          onPracticeMixedCompilation={(langDecks) =>
+            navigateVocabView(
+              {
+                kind: 'VIRTUAL_COLLECTION',
+                title: `${lang} — Mixed Compilation`,
+                subtitle: `All ${langDecks.reduce((s, d) => s + d.entries.length, 0)} words across ${lang} levels`,
+                decks: langDecks,
+                backLanguage: lang,
+                slug: 'mixed',
+              },
+              { nextSubTab: 'RECALL' }
+            )
+          }
+          onOpenImportModal={onOpenImportModal}
+          onOpenTopicsHub={() => navigateVocabView({ kind: 'TOPICS', language: lang })}
+          onOpenRecent={() =>
+            navigateVocabView({ kind: 'RECENT_AND_SAVED', language: lang, mode: 'RECENT' })
+          }
+          onOpenFavourites={() =>
+            navigateVocabView({ kind: 'RECENT_AND_SAVED', language: lang, mode: 'FAVOURITES' })
+          }
+          onOpenAiCategorize={() =>
+            setCatModalState({
+              language: lang,
+              initialTab: 'ORGANIZER',
+              subcategorizeParentFolderId: null,
+            })
+          }
+          onOpenDiscardedManager={() =>
+            setCatModalState({
+              language: lang,
+              initialTab: 'DISCARDED',
+              subcategorizeParentFolderId: null,
+            })
+          }
           onOpenDeck={(deckId, subTab) =>
             navigateVocabView(
               { kind: 'DECK_DETAIL', language: lang, deckId },
               { nextSubTab: subTab }
             )
           }
+          onOpenWotdEntry={handleOpenWordDetail}
         />
         {categorizationModal}
         {confirmationModals}

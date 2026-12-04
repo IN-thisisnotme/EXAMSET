@@ -61,16 +61,17 @@ import androidx.compose.ui.unit.sp
 import com.example.model.FlashcardSrsState
 import com.example.model.VocabularyCategorizationExclusion
 import com.example.model.VocabularyDeck
+import com.example.model.VocabularyEntry
 import com.example.model.VocabularyEntryFolderLink
 import com.example.model.VocabularyFolder
 import com.example.model.VocabularyLanguageVariants
 import com.example.model.VocabularyLevelFolderSummary
 import com.example.ui.components.RouteScrollMemoryStore
-import com.example.ui.components.VocabularyTopicFolderSection
 import com.example.ui.components.rememberRouteLazyListState
 import com.example.ui.theme.ExamColorPalette
 import com.example.ui.theme.ExamTheme
 import com.example.util.FeatureToggles
+import com.example.util.RecentVocabularyLookupItem
 import com.example.util.TrustedTimeManager
 import com.example.util.VocabularyCategorizationEngine
 import com.example.util.VocabularyEngine
@@ -86,6 +87,7 @@ internal fun VocabularyLanguageFolderView(
     vocabFolders: List<VocabularyFolder> = emptyList(),
     vocabEntryFolderLinks: List<VocabularyEntryFolderLink> = emptyList(),
     categorizationExclusions: List<VocabularyCategorizationExclusion> = emptyList(),
+    recentLookups: List<RecentVocabularyLookupItem> = emptyList(),
     preferredEnglishVariant: String,
     ttsSpeaker: VocabularyTtsSpeaker,
     wordOfTheDayState: WordOfTheDayUiState,
@@ -98,6 +100,11 @@ internal fun VocabularyLanguageFolderView(
     onToggleWotdBookmark: (deckId: String, entryId: String) -> Unit,
     onPracticeWotdInMixed: () -> Unit,
     onOpenWotdSourceLevel: (WordOfTheDayUiState.Ready) -> Unit,
+    onOpenWotdEntry: (WordOfTheDayUiState.Ready) -> Unit = {},
+    onRecordRecentLookup: (deckId: String, entry: VocabularyEntry) -> Unit = { _, _ -> },
+    onOpenRecentWords: () -> Unit = {},
+    onOpenFavouritesWords: () -> Unit = {},
+    onOpenTopicsHub: () -> Unit = {},
     onOpenLevelFolder: (VocabularyLevelFolderSummary) -> Unit,
     onAuditLevelFolder: (VocabularyLevelFolderSummary) -> Unit,
     onResetLevelFolder: (VocabularyLevelFolderSummary) -> Unit,
@@ -105,15 +112,7 @@ internal fun VocabularyLanguageFolderView(
     onOpenMixedFolder: () -> Unit,
     onOpenImport: () -> Unit,
     onOpenAiPromptBuilder: () -> Unit,
-    onOpenCategoryFolder: (folderId: String, includeSubfolders: Boolean) -> Unit = { _, _ -> },
     onOpenAiCategorize: () -> Unit = {},
-    onOpenDiscardedManager: () -> Unit = {},
-    onOpenAiSubcategorize: (folderId: String) -> Unit = {},
-    onCreateFolderPath: (rawPath: String, description: String, parentFolderId: String?) -> Unit = { _, _, _ -> },
-    onRenameFolder: (folderId: String, newName: String, description: String) -> Unit = { _, _, _ -> },
-    onDeleteFolder: (folderId: String) -> Unit = {},
-    onOpenTagFilter: (tag: String) -> Unit = {},
-    onConsolidateMicroFolders: () -> Unit = {},
     scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() }
 ) {
     val colors = ExamTheme.colors
@@ -163,25 +162,8 @@ internal fun VocabularyLanguageFolderView(
             exclusions = categorizationExclusions
         )
     }
-    val consolidationPreview = remember(language, decks, vocabFolders, vocabEntryFolderLinks) {
-        VocabularyCategorizationEngine.previewMicroFolderConsolidation(
-            language = language,
-            decks = decks,
-            folders = vocabFolders,
-            links = vocabEntryFolderLinks
-        )
-    }
-    val tagsWithCounts = remember(compiledMixed) {
-        val counts = linkedMapOf<String, Pair<String, Int>>()
-        compiledMixed.virtualDeck.entries.forEach { entry ->
-            entry.glossaryDetails.vocabTags().forEach { tag ->
-                val key = tag.lowercase(Locale.ROOT)
-                val existing = counts[key]
-                counts[key] = if (existing == null) tag to 1 else existing.first to (existing.second + 1)
-            }
-        }
-        counts.values
-            .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first.lowercase(Locale.ROOT) })
+    val favouritesCount = remember(compiledMixed) {
+        compiledMixed.virtualDeck.entries.count { it.isBookmarked }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -324,86 +306,7 @@ internal fun VocabularyLanguageFolderView(
                 }
             }
 
-            // Language-Specific, Offline, UTC-00:00, Threshold-Gated Word of the Day
-            if (wordOfTheDayState is WordOfTheDayUiState.Ready &&
-                wordOfTheDayState.language.equals(language, ignoreCase = true)
-            ) {
-                item(key = "vocab_word_of_the_day") {
-                    val liveBookmarked = remember(decks, wordOfTheDayState.sourceDeckId, wordOfTheDayState.entry.id) {
-                        decks.firstOrNull { it.id == wordOfTheDayState.sourceDeckId }
-                            ?.entries
-                            ?.firstOrNull { it.id == wordOfTheDayState.entry.id }
-                            ?.isBookmarked
-                            ?: wordOfTheDayState.entry.isBookmarked
-                    }
-                    WordOfTheDayCard(
-                        state = wordOfTheDayState,
-                        liveBookmarked = liveBookmarked,
-                        preferredEnglishVariant = preferredEnglishVariant,
-                        ttsSpeaker = ttsSpeaker,
-                        colors = colors,
-                        onNextWord = onCycleNextWordOfTheDay,
-                        onOpenHistory = { onOpenWotdHistory(wordOfTheDayState) },
-                        onToggleBookmark = {
-                            onToggleWotdBookmark(wordOfTheDayState.sourceDeckId, wordOfTheDayState.entry.id)
-                        },
-                        onPracticeMixed = onPracticeWotdInMixed,
-                        onOpenSourceLevel = { onOpenWotdSourceLevel(wordOfTheDayState) }
-                    )
-                }
-            }
-
-            item(key = "vocab_lang_inbox_strip") {
-                OutlinedButton(
-                    onClick = onOpenHeadwordInbox,
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(0.9.dp, colors.teal.copy(alpha = 0.55f)),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = colors.surface,
-                        contentColor = colors.tealDark
-                    ),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .testTag("vocab_lang_open_inbox_button")
-                ) {
-                    Icon(Icons.Default.Inbox, contentDescription = null, modifier = Modifier.size(17.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (languageInboxCount > 0) {
-                            "$language Headword Inbox ($languageInboxCount queued)"
-                        } else {
-                            "Open $language Headword Inbox"
-                        },
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-
-            if (FeatureToggles.isVocabCategoryAiTreeActive()) {
-                item(key = "vocab_topic_folder_tree") {
-                    VocabularyTopicFolderSection(
-                        language = language,
-                        folderTree = folderTree,
-                        queueStats = categorizationQueueStats,
-                        colors = colors,
-                        consolidationPreview = consolidationPreview,
-                        tagsWithCounts = tagsWithCounts,
-                        onOpenFolder = onOpenCategoryFolder,
-                        onOpenTagFilter = onOpenTagFilter,
-                        onConsolidateMicroFolders = onConsolidateMicroFolders,
-                        onOpenAiCategorize = onOpenAiCategorize,
-                        onOpenDiscardedManager = onOpenDiscardedManager,
-                        onOpenAiSubcategorize = onOpenAiSubcategorize,
-                        onCreateFolderPath = onCreateFolderPath,
-                        onRenameFolder = onRenameFolder,
-                        onDeleteFolder = onDeleteFolder
-                    )
-                }
-            }
-
+            // 1. Proficiency Level Folders + Mixed Vocabulary FIRST (direct jump without scrolling)
             if (levelSummaries.isEmpty()) {
                 item(key = "vocab_lang_empty") {
                     Card(
@@ -451,7 +354,7 @@ internal fun VocabularyLanguageFolderView(
             } else {
                 item(key = "vocab_levels_header") {
                     Text(
-                        text = "PROFICIENCY LEVEL FOLDERS (${levelSummaries.size})",
+                        text = "PROFICIENCY LEVELS (${levelSummaries.size})",
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         color = colors.inkMuted,
@@ -473,18 +376,8 @@ internal fun VocabularyLanguageFolderView(
                     )
                 }
 
-                // Pinned Last Subfolder: Mixed Vocabulary (compiles all levels of this language)
+                // All-Levels Compilation: Mixed Vocabulary
                 if (compiledMixed.virtualDeck.entries.isNotEmpty()) {
-                    item(key = "vocab_mixed_header") {
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "ALL-LEVELS COMPILATION",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.inkMuted,
-                            letterSpacing = 0.6.sp
-                        )
-                    }
                     item(key = "vocab_mixed_folder_card") {
                         MixedVocabularyFolderCard(
                             language = language,
@@ -496,6 +389,94 @@ internal fun VocabularyLanguageFolderView(
                             onOpen = onOpenMixedFolder
                         )
                     }
+                }
+            }
+
+            // 2. Slim Oxford-style TODAY Word of the Day Card
+            if (wordOfTheDayState is WordOfTheDayUiState.Ready &&
+                wordOfTheDayState.language.equals(language, ignoreCase = true)
+            ) {
+                item(key = "vocab_word_of_the_day") {
+                    val liveBookmarked = remember(decks, wordOfTheDayState.sourceDeckId, wordOfTheDayState.entry.id) {
+                        decks.firstOrNull { it.id == wordOfTheDayState.sourceDeckId }
+                            ?.entries
+                            ?.firstOrNull { it.id == wordOfTheDayState.entry.id }
+                            ?.isBookmarked
+                            ?: wordOfTheDayState.entry.isBookmarked
+                    }
+                    WordOfTheDayCard(
+                        state = wordOfTheDayState,
+                        liveBookmarked = liveBookmarked,
+                        preferredEnglishVariant = preferredEnglishVariant,
+                        ttsSpeaker = ttsSpeaker,
+                        colors = colors,
+                        onNextWord = onCycleNextWordOfTheDay,
+                        onOpenHistory = { onOpenWotdHistory(wordOfTheDayState) },
+                        onToggleBookmark = {
+                            onToggleWotdBookmark(wordOfTheDayState.sourceDeckId, wordOfTheDayState.entry.id)
+                        },
+                        onPracticeMixed = onPracticeWotdInMixed,
+                        onOpenSourceLevel = { onOpenWotdSourceLevel(wordOfTheDayState) },
+                        onOpenEntryDetail = { onOpenWotdEntry(wordOfTheDayState) },
+                        onRecordLookup = {
+                            onRecordRecentLookup(wordOfTheDayState.sourceDeckId, wordOfTheDayState.entry)
+                        }
+                    )
+                }
+            }
+
+            // 3. Recent & Favourites Quick-Access Row
+            item(key = "vocab_recent_favourites_row") {
+                RecentAndFavouritesQuickRow(
+                    recentCount = recentLookups.size,
+                    favouritesCount = favouritesCount,
+                    colors = colors,
+                    onOpenRecent = onOpenRecentWords,
+                    onOpenFavourites = onOpenFavouritesWords
+                )
+            }
+
+            // [DEPRECATED 2026-12-04] Reason: Replaced long inline VocabularyTopicFolderSection accordion on Language Dashboard with SpecialTopicsEntryCard opening dedicated TopicsRoot drill-down screen. Restore if: inline folder tree accordion on Language screen is desired.
+            if (FeatureToggles.isVocabCategoryAiTreeActive()) {
+                item(key = "vocab_special_topics_card") {
+                    SpecialTopicsEntryCard(
+                        language = language,
+                        folderTree = folderTree,
+                        queueStats = categorizationQueueStats,
+                        colors = colors,
+                        onOpenTopicsHub = onOpenTopicsHub,
+                        onOpenAiCategorize = onOpenAiCategorize
+                    )
+                }
+            }
+
+            // 4. Compact Headword Inbox Strip
+            item(key = "vocab_lang_inbox_strip") {
+                OutlinedButton(
+                    onClick = onOpenHeadwordInbox,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(0.9.dp, colors.teal.copy(alpha = 0.55f)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = colors.surface,
+                        contentColor = colors.tealDark
+                    ),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("vocab_lang_open_inbox_button")
+                ) {
+                    Icon(Icons.Default.Inbox, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (languageInboxCount > 0) {
+                            "$language Headword Inbox ($languageInboxCount queued)"
+                        } else {
+                            "Open $language Headword Inbox"
+                        },
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
             }

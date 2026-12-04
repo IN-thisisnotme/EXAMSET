@@ -29,7 +29,7 @@ import java.io.File
 import java.util.Calendar
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [34])
 class ExamCountdownAndVaultTest {
 
     private lateinit var context: Context

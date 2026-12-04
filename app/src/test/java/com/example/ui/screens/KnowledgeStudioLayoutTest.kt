@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.view.View
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +25,7 @@ import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.example.data.StudyNoteEntity
 import com.example.model.KnowledgeCollectionType
@@ -43,7 +47,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [34])
 class KnowledgeStudioLayoutTest {
 
     @get:Rule
@@ -325,14 +329,26 @@ class KnowledgeStudioLayoutTest {
         }
         composeTestRule.waitForIdle()
 
-        val rootView = requireNotNull(capturedHostView).rootView
+        val hostView = requireNotNull(capturedHostView)
         val nonZeroInsets = WindowInsetsCompat.Builder()
             .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, 40, 0, 0))
             .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, 60))
+            .setVisible(WindowInsetsCompat.Type.systemBars(), true)
             .build()
 
         composeTestRule.runOnUiThread {
-            ViewCompat.dispatchApplyWindowInsets(rootView, nonZeroInsets)
+            var ctx: Context? = hostView.context
+            while (ctx is ContextWrapper) {
+                if (ctx is Activity) {
+                    WindowCompat.setDecorFitsSystemWindows(ctx.window, false)
+                    break
+                }
+                ctx = ctx.baseContext
+            }
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.runOnUiThread {
+            ViewCompat.dispatchApplyWindowInsets(hostView, nonZeroInsets)
         }
         composeTestRule.waitForIdle()
 
@@ -364,7 +380,7 @@ class KnowledgeStudioLayoutTest {
             .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.NONE)
             .build()
         composeTestRule.runOnUiThread {
-            ViewCompat.dispatchApplyWindowInsets(rootView, zeroInsets)
+            ViewCompat.dispatchApplyWindowInsets(hostView, zeroInsets)
         }
         composeTestRule.waitForIdle()
 

@@ -242,6 +242,7 @@ internal fun HomeVocabularyHubOverlay(
     val approvedRecheckIds by viewModel.approvedCategorizationRecheckIds.collectAsStateWithLifecycle()
     val englishVariant by viewModel.preferredEnglishVariant.collectAsStateWithLifecycle()
     val wordOfDayState by viewModel.wordOfTheDayState.collectAsStateWithLifecycle()
+    val recentVocabLookupsByLang by viewModel.recentVocabLookupsByLang.collectAsStateWithLifecycle()
     val vocabReminderEnabled by viewModel.vocabularyReminderEnabled.collectAsStateWithLifecycle()
     val headwordInboxItems by viewModel.headwordInbox.collectAsStateWithLifecycle()
     val headwordCountsByLang = remember(headwordInboxItems) {
@@ -362,6 +363,13 @@ internal fun HomeVocabularyHubOverlay(
         },
         onRemoveEntryTag = { deckId, entryId, tag ->
             viewModel.removeVocabularyEntryTag(deckId, entryId, tag)
+        },
+        recentVocabLookupsByLang = recentVocabLookupsByLang,
+        onRecordRecentLookup = { language, deckId, entry ->
+            viewModel.recordRecentVocabularyLookup(language, deckId, entry)
+        },
+        onClearRecentLookups = { language ->
+            viewModel.clearRecentVocabularyLookups(language)
         },
         scrollMemory = viewModel.routeScrollMemory
     )

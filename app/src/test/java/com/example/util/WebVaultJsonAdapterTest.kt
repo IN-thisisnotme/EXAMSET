@@ -43,7 +43,7 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [34])
 class WebVaultJsonAdapterTest {
 
     private lateinit var context: Context
