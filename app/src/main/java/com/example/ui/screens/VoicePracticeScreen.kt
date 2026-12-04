@@ -147,7 +147,7 @@ import com.example.ui.components.VoiceLanguageSelectorBar
 import com.example.ui.components.rememberRouteScrollState
 import com.example.ui.components.VoiceLocalTakesPlayerCard
 import com.example.ui.theme.ExamTheme
-import com.example.ui.theme.RobotoMonoFontFamily
+import com.example.ui.theme.MonospaceFontFamily
 import com.example.util.DEFAULT_MAX_VOICE_TAKES_IN_SET
 import com.example.util.FolderPathHelper
 import com.example.util.VoiceFluencyEngine
@@ -209,6 +209,7 @@ fun VoicePracticeScreen(
     onSelectFontScaleMode: (AppFontScaleMode) -> Unit,
     onLogStudySeconds: (Long) -> Unit = {},
     onParsePaper: (PaperEntity) -> QuestionPaper = { it.toQuestionPaper() },
+    onOpenTypographyStudio: (() -> Unit)? = null,
     embeddedInTab: Boolean = false,
     onDismiss: () -> Unit,
     scrollMemory: RouteScrollMemoryStore = remember { RouteScrollMemoryStore() }
@@ -729,7 +730,8 @@ fun VoicePracticeScreen(
         }
     }
 
-    if (showFontDialog) {
+    // [DEPRECATED 2026-12-03] Reason: Standalone FontSizeSelectorDialog retired in favor of unified Appearance Studio (ThemePaletteDialog tab 1) when host provides onOpenTypographyStudio. Restore if: offline standalone dialog is required without HomeScreen host.
+    if (showFontDialog && onOpenTypographyStudio == null) {
         FontSizeSelectorDialog(
             currentMode = fontScaleMode,
             onModeSelected = onSelectFontScaleMode,
@@ -839,14 +841,20 @@ fun VoicePracticeScreen(
                         }
 
                         IconButton(
-                            onClick = { showFontDialog = true },
+                            onClick = {
+                                if (onOpenTypographyStudio != null) {
+                                    onOpenTypographyStudio()
+                                } else {
+                                    showFontDialog = true
+                                }
+                            },
                             modifier = Modifier
                                 .size(48.dp)
                                 .testTag("voice_practice_font_btn")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.FormatSize,
-                                contentDescription = "Adjust Text Size",
+                                contentDescription = "Appearance & Typography",
                                 tint = colors.teal
                             )
                         }
@@ -1193,7 +1201,7 @@ fun VoicePracticeScreen(
                                             Text(
                                                 text = "ITEM ${safePromptIndex + 1} / ${orderedPrompts.size}",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                fontFamily = RobotoMonoFontFamily,
+                                                fontFamily = MonospaceFontFamily,
                                                 fontWeight = FontWeight.ExtraBold,
                                                 color = colors.tealDark,
                                                 maxLines = 1,
@@ -1241,7 +1249,7 @@ fun VoicePracticeScreen(
                                                 Text(
                                                     text = "$readAloudWordCount words",
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    fontFamily = RobotoMonoFontFamily,
+                                                    fontFamily = MonospaceFontFamily,
                                                     fontWeight = FontWeight.Bold,
                                                     color = colors.amber,
                                                     maxLines = 1,
@@ -1375,7 +1383,7 @@ fun VoicePracticeScreen(
                                                                     Text(
                                                                         text = label,
                                                                         style = MaterialTheme.typography.labelMedium,
-                                                                        fontFamily = RobotoMonoFontFamily,
+                                                                        fontFamily = MonospaceFontFamily,
                                                                         fontWeight = FontWeight.Bold,
                                                                         color = colors.tealDark,
                                                                         maxLines = 1,
@@ -1936,7 +1944,7 @@ fun VoicePracticeScreen(
                                         Text(
                                             text = formatDurationMs(speechController.activeSpeakingMs),
                                             style = MaterialTheme.typography.titleSmall,
-                                            fontFamily = RobotoMonoFontFamily,
+                                            fontFamily = MonospaceFontFamily,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = colors.tealDark,
                                             maxLines = 1,

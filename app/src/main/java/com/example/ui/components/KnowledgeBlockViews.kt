@@ -37,6 +37,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -49,17 +50,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.screens.RecallMaskMode
 import com.example.ui.theme.ExamColorPalette
 import com.example.ui.theme.ExamTheme
-import com.example.ui.theme.InterFontFamily
-import com.example.ui.theme.JetBrainsMonoFontFamily
-import com.example.ui.theme.PlusJakartaFontFamily
+import com.example.ui.theme.MonospaceFontFamily
 import com.example.ui.theme.TabularIndexTextStyle
 import com.example.util.LatexHelper
 import com.example.util.RichTextHelper
@@ -89,6 +88,8 @@ fun KnowledgeBlockItemView(
 ) {
     val colors = ExamTheme.colors
     val tokens = ExamTheme.tokens
+    val headingFontFamily = MaterialTheme.typography.titleMedium.fontFamily ?: FontFamily.Default
+    val bodyFontFamily = MaterialTheme.typography.bodyMedium.fontFamily ?: FontFamily.Default
     val readableAccent = if (colors.isDark) colors.inkBold else colors.tealDark
     val lineBoost = if (tokens.distractionFreeReading) 2.5f else 0f
 
@@ -103,11 +104,10 @@ fun KnowledgeBlockItemView(
             ) {
                 Text(
                     text = trimmedHeading,
-                    fontFamily = PlusJakartaFontFamily,
+                    fontFamily = headingFontFamily,
                     fontSize = if (block.level <= 2) 17.sp else 15.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = colors.inkBold,
-                    textDecoration = if (trimmedHeading.endsWith(":")) TextDecoration.Underline else null,
                     lineHeight = (23f + lineBoost).sp
                 )
                 if (block.level <= 2) {
@@ -768,26 +768,32 @@ fun KnowledgeBlockItemView(
                                                 if (lineColon.isStandaloneHeading) {
                                                     Text(
                                                         text = "${lineColon.label.trim().removeSuffix(":")}:",
-                                                        fontFamily = PlusJakartaFontFamily,
+                                                        fontFamily = headingFontFamily,
                                                         fontSize = 14.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        textDecoration = TextDecoration.Underline,
                                                         color = colors.inkBold,
                                                         lineHeight = 20.sp
                                                     )
                                                 } else {
-                                                    val annotated = remember(lineColon, colors.inkBold, colors.ink, colors.surfaceVariant) {
+                                                    val annotated = remember(
+                                                        lineColon,
+                                                        colors.inkBold,
+                                                        colors.ink,
+                                                        colors.surfaceVariant,
+                                                        headingFontFamily,
+                                                        bodyFontFamily
+                                                    ) {
                                                         buildColonLeadAnnotatedString(
                                                             label = lineColon.label,
                                                             body = lineColon.body,
                                                             labelColor = colors.inkBold,
-                                                            underlineLabel = true,
+                                                            labelFontFamily = headingFontFamily,
+                                                            bodyFontFamily = bodyFontFamily,
                                                             labelFontWeight = FontWeight.Bold,
                                                             labelFontSize = 13.5.sp,
                                                             bodyColor = colors.ink,
                                                             bodyFontSize = 12.5.sp,
-                                                            codeBg = colors.surfaceVariant,
-                                                            useHeadingFontForLabel = true
+                                                            codeBg = colors.surfaceVariant
                                                         )
                                                     }
                                                     Text(text = annotated, lineHeight = 19.sp)
@@ -913,13 +919,13 @@ private fun SubheadingBanner(
     colors: ExamColorPalette,
     topPadding: androidx.compose.ui.unit.Dp = 10.dp
 ) {
+    val headingFontFamily = MaterialTheme.typography.titleMedium.fontFamily ?: FontFamily.Default
     val cleanLabel = label.trim().removeSuffix(":")
     Text(
         text = "$cleanLabel:",
-        fontFamily = PlusJakartaFontFamily,
+        fontFamily = headingFontFamily,
         fontSize = 16.sp,
         fontWeight = FontWeight.Bold,
-        textDecoration = TextDecoration.Underline,
         color = colors.inkBold,
         lineHeight = 22.5.sp,
         modifier = Modifier
@@ -949,6 +955,8 @@ private fun HierarchyParagraphView(
     if (lines.isEmpty()) return
 
     val tokens = ExamTheme.tokens
+    val headingFontFamily = MaterialTheme.typography.titleMedium.fontFamily ?: FontFamily.Default
+    val bodyFontFamily = MaterialTheme.typography.bodyMedium.fontFamily ?: FontFamily.Default
     val lineBoost = if (tokens.distractionFreeReading) 2.5f else 0f
     Column(
         modifier = Modifier
@@ -967,18 +975,25 @@ private fun HierarchyParagraphView(
                     topPadding = 2.dp
                 )
             } else if (colonSplit != null && !colonSplit.label.contains("$")) {
-                val styledInline = remember(colonSplit, colors.inkBold, colors.ink, colors.surfaceVariant) {
+                val styledInline = remember(
+                    colonSplit,
+                    colors.inkBold,
+                    colors.ink,
+                    colors.surfaceVariant,
+                    headingFontFamily,
+                    bodyFontFamily
+                ) {
                     buildColonLeadAnnotatedString(
                         label = colonSplit.label,
                         body = colonSplit.body,
                         labelColor = colors.inkBold,
-                        underlineLabel = true,
+                        labelFontFamily = headingFontFamily,
+                        bodyFontFamily = bodyFontFamily,
                         labelFontWeight = FontWeight.Bold,
                         labelFontSize = 15.sp,
                         bodyColor = colors.ink,
                         bodyFontSize = 13.5.sp,
-                        codeBg = colors.surfaceVariant,
-                        useHeadingFontForLabel = true
+                        codeBg = colors.surfaceVariant
                     )
                 }
                 Text(
@@ -1003,6 +1018,8 @@ private fun HierarchyBulletRow(
     text: String,
     colors: ExamColorPalette
 ) {
+    val headingFontFamily = MaterialTheme.typography.titleMedium.fontFamily ?: FontFamily.Default
+    val bodyFontFamily = MaterialTheme.typography.bodyMedium.fontFamily ?: FontFamily.Default
     val indentDp = ((level - 1).coerceIn(0, 2) * 14).dp
     val bulletLead = remember(text) {
         val t = text.trim()
@@ -1026,27 +1043,33 @@ private fun HierarchyBulletRow(
         if (bulletLead != null && bulletLead.isStandaloneHeading) {
             Text(
                 text = "${bulletLead.label.trim().removeSuffix(":")}:",
-                fontFamily = PlusJakartaFontFamily,
+                fontFamily = headingFontFamily,
                 fontSize = 14.5.sp,
                 fontWeight = FontWeight.Bold,
-                textDecoration = TextDecoration.Underline,
                 color = colors.inkBold,
                 lineHeight = 20.5.sp,
                 modifier = Modifier.weight(1f)
             )
         } else if (bulletLead != null && bulletLead.body.isNotBlank()) {
-            val annotated = remember(bulletLead, colors.inkBold, colors.ink, colors.surfaceVariant) {
+            val annotated = remember(
+                bulletLead,
+                colors.inkBold,
+                colors.ink,
+                colors.surfaceVariant,
+                headingFontFamily,
+                bodyFontFamily
+            ) {
                 buildColonLeadAnnotatedString(
                     label = bulletLead.label,
                     body = bulletLead.body,
                     labelColor = colors.inkBold,
-                    underlineLabel = true,
+                    labelFontFamily = headingFontFamily,
+                    bodyFontFamily = bodyFontFamily,
                     labelFontWeight = FontWeight.Bold,
                     labelFontSize = 14.5.sp,
                     bodyColor = colors.ink,
                     bodyFontSize = 13.sp,
-                    codeBg = colors.surfaceVariant,
-                    useHeadingFontForLabel = true
+                    codeBg = colors.surfaceVariant
                 )
             }
             Text(
@@ -1070,12 +1093,12 @@ private fun buildColonLeadAnnotatedString(
     label: String,
     body: String,
     labelColor: Color,
-    underlineLabel: Boolean,
+    labelFontFamily: FontFamily,
+    bodyFontFamily: FontFamily,
     labelFontWeight: FontWeight,
     bodyColor: Color,
     bodyFontSize: TextUnit,
     codeBg: Color,
-    useHeadingFontForLabel: Boolean,
     labelFontSize: TextUnit = bodyFontSize
 ): AnnotatedString {
     val bodyClean = runCatching { LatexHelper.normalizeLatexAndMarkdown(body) }.getOrDefault(body)
@@ -1086,7 +1109,7 @@ private fun buildColonLeadAnnotatedString(
                 baseColor = bodyColor,
                 baseFontSize = bodyFontSize,
                 isBold = false,
-                codeFontFamily = JetBrainsMonoFontFamily,
+                codeFontFamily = MonospaceFontFamily,
                 codeBackground = codeBg
             )
         } else {
@@ -1095,7 +1118,7 @@ private fun buildColonLeadAnnotatedString(
                 baseColor = bodyColor,
                 baseFontSize = bodyFontSize,
                 isBold = false,
-                codeFontFamily = JetBrainsMonoFontFamily,
+                codeFontFamily = MonospaceFontFamily,
                 codeBackground = codeBg
             )
         }
@@ -1105,7 +1128,7 @@ private fun buildColonLeadAnnotatedString(
             baseColor = bodyColor,
             baseFontSize = bodyFontSize,
             isBold = false,
-            codeFontFamily = JetBrainsMonoFontFamily,
+            codeFontFamily = MonospaceFontFamily,
             codeBackground = codeBg
         )
     }
@@ -1116,16 +1139,17 @@ private fun buildColonLeadAnnotatedString(
         addStyle(
             style = SpanStyle(
                 color = labelColor,
-                fontFamily = if (useHeadingFontForLabel) PlusJakartaFontFamily else InterFontFamily,
+                fontFamily = labelFontFamily,
                 fontWeight = labelFontWeight,
-                fontSize = labelFontSize,
-                textDecoration = if (underlineLabel) TextDecoration.Underline else null
+                fontSize = labelFontSize
             ),
             start = labelStart,
             end = length
         )
         append(" ")
+        pushStyle(SpanStyle(fontFamily = bodyFontFamily))
         append(bodyAnnotated)
+        pop()
     }
 }
 
@@ -1196,7 +1220,7 @@ private fun SemanticCalloutCard(
                     )
                     Text(
                         text = label.trim().removeSuffix(":").uppercase(),
-                        fontFamily = PlusJakartaFontFamily,
+                        fontFamily = MaterialTheme.typography.titleMedium.fontFamily ?: FontFamily.Default,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = labelColor,
@@ -1270,11 +1294,12 @@ private fun MarkdownTableBox(
                 .horizontalScroll(rememberScrollState())
                 .padding(8.dp)
         ) {
+            val headerFontFamily = MaterialTheme.typography.titleMedium.fontFamily ?: FontFamily.Default
             Row(modifier = Modifier.background(colors.surfaceVariant)) {
                 headers.forEach { hdr ->
                     Text(
                         text = hdr,
-                        fontFamily = PlusJakartaFontFamily,
+                        fontFamily = headerFontFamily,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = colors.inkBold,

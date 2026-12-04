@@ -791,7 +791,7 @@ fun LazyListScope.flashcardPromptBuilderItems(
                     Text(
                         text = sampleText,
                         fontSize = 10.5.sp,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = com.example.ui.theme.MonospaceFontFamily,
                         lineHeight = 14.5.sp,
                         color = colors.inkBold
                     )
@@ -877,7 +877,7 @@ fun LazyListScope.flashcardPromptBuilderItems(
                     Text(
                         text = compiledPrompt,
                         fontSize = 11.5.sp,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = com.example.ui.theme.MonospaceFontFamily,
                         color = colors.inkBold,
                         lineHeight = if (tokens.distractionFreeReading) 19.sp else 17.sp,
                         modifier = Modifier.padding(tokens.spacingSm)

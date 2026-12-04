@@ -13,7 +13,8 @@ import { formatLeadDuration, type FiredCountdownAlert } from '../utils/countdown
 import { useTheme } from '../theme/ThemeProvider';
 
 const ThemePaletteModal = React.lazy(() => import('./ThemePaletteModal'));
-const FontScaleModal = React.lazy(() => import('./FontScaleModal'));
+// [DEPRECATED 2026-12-03] Reason: Text Scaling & Typography live inside ThemePaletteModal (Style & Layout tab); retired duplicate standalone FontScaleModal. Restore if: standalone font-only dialog is needed.
+// const FontScaleModal = React.lazy(() => import('./FontScaleModal'));
 const InputModal = React.lazy(() => import('./InputModal'));
 const BatchImportModal = React.lazy(() => import('./BatchImportModal'));
 const EditMetadataModal = React.lazy(() => import('./EditMetadataModal'));
@@ -40,9 +41,11 @@ export interface AppModalsHostProps {
   dismissedHeadwords: string[];
 
   showThemeModal: boolean;
+  themeModalInitialTab?: 'THEMES' | 'STYLE';
   onCloseThemeModal: () => void;
-  showFontModal: boolean;
-  onCloseFontModal: () => void;
+  // [DEPRECATED 2026-12-03] Reason: Unified typography trigger routes into ThemePaletteModal(initialTab='STYLE'). Retained as optional no-op prop for compatibility.
+  showFontModal?: boolean;
+  onCloseFontModal?: () => void;
   showCreateModal: boolean;
   createDefaultFolderId: string;
   createInitialText: string;
@@ -104,9 +107,8 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
   headwordInbox,
   dismissedHeadwords,
   showThemeModal,
+  themeModalInitialTab = 'THEMES',
   onCloseThemeModal,
-  showFontModal,
-  onCloseFontModal,
   showCreateModal,
   createDefaultFolderId,
   createInitialText,
@@ -153,11 +155,16 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
   return (
     <Suspense fallback={null}>
       {showThemeModal && (
-        <ThemePaletteModal isOpen={showThemeModal} onClose={onCloseThemeModal} />
+        <ThemePaletteModal
+          isOpen={showThemeModal}
+          onClose={onCloseThemeModal}
+          initialTab={themeModalInitialTab}
+        />
       )}
+      {/* [DEPRECATED 2026-12-03] Reason: Retired duplicate FontScaleModal; ThemePaletteModal(initialTab='STYLE') handles typeface & scaling in one studio. Restore if: standalone scale modal is desired.
       {showFontModal && (
         <FontScaleModal isOpen={showFontModal} onClose={onCloseFontModal} />
-      )}
+      )} */}
 
       {showCreateModal && (
         <InputModal

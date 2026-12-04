@@ -493,7 +493,7 @@ private fun TodayLiveTimerCard(
                         text = formattedTime,
                         fontSize = 28.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = com.example.ui.theme.MonospaceFontFamily,
                         color = colors.inkBold,
                         letterSpacing = 1.sp
                     )
@@ -1359,7 +1359,7 @@ fun PerQuestionPacingCard(
                                     text = formatExactSecs(entry.secondsSpent),
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = com.example.ui.theme.MonospaceFontFamily,
                                     color = colors.inkBold
                                 )
                             }

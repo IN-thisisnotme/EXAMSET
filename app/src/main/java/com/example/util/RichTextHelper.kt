@@ -94,7 +94,7 @@ object RichTextHelper {
         baseColor: Color = Color.Unspecified,
         baseFontSize: TextUnit = 14.sp,
         isBold: Boolean = false,
-        codeFontFamily: FontFamily = FontFamily.Monospace,
+        codeFontFamily: FontFamily = com.example.ui.theme.JetBrainsMonoFontFamily,
         codeBackground: Color = Color(0x18177E89)
     ): AnnotatedString {
         if (text.isEmpty()) return AnnotatedString("")

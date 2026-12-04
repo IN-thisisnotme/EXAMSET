@@ -1309,7 +1309,7 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                     Text(
                         text = generatedPrompt,
                         fontSize = 11.5.sp,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = com.example.ui.theme.MonospaceFontFamily,
                         color = colors.inkBold,
                         lineHeight = if (tokens.distractionFreeReading) 19.sp else 17.sp,
                         softWrap = true,

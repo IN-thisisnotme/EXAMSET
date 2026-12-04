@@ -46,6 +46,11 @@ import com.example.data.AppFontScaleMode
 import com.example.ui.theme.ExamTheme
 import kotlin.math.roundToInt
 
+// [DEPRECATED 2026-12-03] Reason: Standalone typography/scaling modal deduplicated into Appearance Studio (ThemePaletteDialog(initialTab = 1)). Restore if: a dedicated standalone font-scaling popup is requested again.
+@Deprecated(
+    message = "Unified into ThemePaletteDialog(initialTab = 1) (Appearance Studio). Retained for backward compatibility and tests.",
+    level = DeprecationLevel.WARNING
+)
 @Composable
 fun FontSizeSelectorDialog(
     currentMode: AppFontScaleMode,

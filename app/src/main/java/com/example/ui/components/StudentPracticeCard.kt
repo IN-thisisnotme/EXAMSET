@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.sp
 import com.example.model.McqQuestion
 import com.example.model.MsqScoringPolicy
 import com.example.ui.theme.ExamTheme
-import com.example.ui.theme.RobotoMonoFontFamily
+import com.example.ui.theme.MonospaceFontFamily
 import com.example.util.AnswerKeyMatcher
 import com.example.util.QuestionFormatter
 import com.example.util.RichTextHelper
@@ -121,7 +121,7 @@ fun StudentPracticeCard(
             ) {
                 Text(
                     text = "Question ${q.num}",
-                    fontFamily = RobotoMonoFontFamily,
+                    fontFamily = MonospaceFontFamily,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
                     color = colors.inkBold,
@@ -497,7 +497,7 @@ fun StudentPracticeCard(
                                     } else {
                                         Text(
                                             text = item.displayLabel,
-                                            fontFamily = RobotoMonoFontFamily,
+                                            fontFamily = MonospaceFontFamily,
                                             color = if (isSelected) (if (colors.isDark) Color.Black else Color.White) else colors.muted,
                                             fontSize = 13.5.sp,
                                             fontWeight = FontWeight.Bold

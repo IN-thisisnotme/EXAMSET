@@ -1182,7 +1182,7 @@ private fun SnapshotHistoryRow(
                     Text(
                         text = "SHA-256: ${snapshot.checksumSha256.take(12)}…",
                         fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = com.example.ui.theme.MonospaceFontFamily,
                         color = colors.inkMuted
                     )
                 }
@@ -1449,7 +1449,7 @@ private fun CloudClientIdConfigDialog(
                             Text(
                                 text = BuildConfig.APPLICATION_ID,
                                 fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = com.example.ui.theme.MonospaceFontFamily,
                                 color = colors.inkBold
                             )
                         }
@@ -1478,7 +1478,7 @@ private fun CloudClientIdConfigDialog(
                             Text(
                                 text = CloudBackupClients.REDIRECT_URI,
                                 fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = com.example.ui.theme.MonospaceFontFamily,
                                 color = colors.inkBold
                             )
                         }

@@ -1265,7 +1265,7 @@ internal fun TodayTrackerTimeLeaf(
                 fontSize = 22.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = colors.teal,
-                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
+                fontFamily = com.example.ui.theme.MonospaceFontFamily
             )
             Text(
                 text = "Total test practice today • Goal: ${dailyGoalMinutes}m",

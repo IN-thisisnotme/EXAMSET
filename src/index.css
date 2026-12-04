@@ -103,8 +103,16 @@
   pre,
   kbd,
   samp {
-    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-      monospace;
+    font-family: var(
+      --es-font-mono,
+      'JetBrains Mono',
+      ui-monospace,
+      SFMono-Regular,
+      Menlo,
+      Monaco,
+      Consolas,
+      monospace
+    );
   }
 }
 

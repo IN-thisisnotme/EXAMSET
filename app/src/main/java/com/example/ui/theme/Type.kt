@@ -30,17 +30,22 @@ val JetBrainsMonoFontFamily = FontFamily(
     Font(R.font.jetbrains_mono, FontWeight.Bold)
 )
 
-// Preserved for backward compatibility with existing callers (e.g., NotebookDictationScreen)
-val RobotoMonoFontFamily = FontFamily(
-    Font(R.font.roboto_mono, FontWeight.Normal)
+// Canonical single monospace font across code, timers, prompts, and tabular indices
+val MonospaceFontFamily = JetBrainsMonoFontFamily
+
+// [DEPRECATED 2026-12-03] Reason: Consolidated multiple monospace families (roboto_mono + raw FontFamily.Monospace) onto JetBrainsMonoFontFamily for Web parity. Restore if: distinct Roboto Mono styling is required.
+@Deprecated(
+    message = "Use JetBrainsMonoFontFamily / MonospaceFontFamily for unified monospace typography.",
+    replaceWith = ReplaceWith("MonospaceFontFamily")
 )
+val RobotoMonoFontFamily = JetBrainsMonoFontFamily
 
 val EditorialSerifFontFamily = FontFamily.Serif
 val SystemDefaultFontFamily = FontFamily.Default
 
 // Compact tabular numeric style for index chips, badges, and counters
 val TabularIndexTextStyle = TextStyle(
-    fontFamily = JetBrainsMonoFontFamily,
+    fontFamily = MonospaceFontFamily,
     fontWeight = FontWeight.Bold,
     fontFeatureSettings = "tnum"
 )

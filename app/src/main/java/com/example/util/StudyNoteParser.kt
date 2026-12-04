@@ -2126,6 +2126,8 @@ object StudyNoteParser {
             .replace(Regex("""\*\*(.+?)\*\*"""), "$1")
             .replace(Regex("""__(.+?)__"""), "$1")
             .replace(Regex("""`([^`]+)`"""), "$1")
+            .replace(Regex("""^(?:\*\*|__|`)+"""), "")
+            .replace(Regex("""(?:\*\*|__|`)+$"""), "")
             .trim()
     }
 

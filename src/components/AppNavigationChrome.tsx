@@ -274,8 +274,8 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
                 borderRadius: `${tokens.controlRadiusPx}px`,
                 transitionDuration: `${tokens.motionMs(160)}ms`,
               }}
-              title="Typography & System Scaling"
-              aria-label="Typography & System Scaling"
+              title="Appearance Studio — Typography & Layout"
+              aria-label="Appearance Studio — Typography & Layout"
             >
               <Type className="w-4 h-4" style={{ color: colors.teal }} />
             </button>

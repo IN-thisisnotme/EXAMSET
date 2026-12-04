@@ -29,7 +29,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MoreVert
@@ -513,27 +512,17 @@ fun KnowledgeStudioReaderScreen(
                     expanded = showMoreMenu,
                     onDismissRequest = { showMoreMenu = false }
                 ) {
-                    if (onOpenFontSize != null) {
+                    // [DEPRECATED 2026-12-03] Reason: Merged duplicate Typography & Theme overflow rows into single Appearance & Typography entry. Restore if: separate dialogs are re-introduced.
+                    val openAppearanceStudio = onOpenThemePalette ?: onOpenFontSize
+                    if (openAppearanceStudio != null) {
                         DropdownMenuItem(
-                            text = { Text("Typography & Font Size") },
-                            leadingIcon = { Icon(Icons.Default.FormatSize, contentDescription = null, tint = colors.teal) },
-                            onClick = {
-                                showMoreMenu = false
-                                onOpenFontSize()
-                            }
-                        )
-                    }
-                    if (onOpenThemePalette != null) {
-                        DropdownMenuItem(
-                            text = { Text("Theme & Dark Mode") },
+                            text = { Text("Appearance & Typography") },
                             leadingIcon = { Icon(Icons.Default.Palette, contentDescription = null, tint = colors.teal) },
                             onClick = {
                                 showMoreMenu = false
-                                onOpenThemePalette()
+                                openAppearanceStudio()
                             }
                         )
-                    }
-                    if (onOpenFontSize != null || onOpenThemePalette != null) {
                         HorizontalDivider(color = colors.border.copy(alpha = 0.6f))
                     }
                     DropdownMenuItem(

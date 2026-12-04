@@ -2186,7 +2186,7 @@ fun VocabularyAuditHubDialog(
                             Text(
                                 text = auditPrompt,
                                 fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = com.example.ui.theme.MonospaceFontFamily,
                                 color = colors.ink,
                                 lineHeight = 16.sp,
                                 softWrap = false

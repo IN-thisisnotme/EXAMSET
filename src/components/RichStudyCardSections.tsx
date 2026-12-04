@@ -81,7 +81,7 @@ export const SemanticCalloutBox: React.FC<{
         <span
           className="font-extrabold uppercase tracking-wider"
           style={{
-            fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+            fontFamily: "var(--es-font-heading, 'Inter', sans-serif)",
             fontSize: scalePx(10.5),
             color: tonePalette.labelColor,
           }}
@@ -112,9 +112,9 @@ export const SubheadingBanner: React.FC<{
   return (
     <div className={`pt-2 pb-0.5 ${className}`}>
       <span
-        className="font-bold underline decoration-2 underline-offset-2"
+        className="font-bold"
         style={{
-          fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+          fontFamily: "var(--es-font-heading, 'Inter', sans-serif)",
           fontSize: scalePx(16),
           color: colors.inkBold,
           lineHeight: 1.4,
@@ -176,9 +176,9 @@ export const HierarchyParagraph: React.FC<{
               style={{ fontSize: scalePx(13.5), lineHeight: readingLineHeight, color: colors.ink }}
             >
               <span
-                className="font-bold underline decoration-2 underline-offset-2 mr-1.5"
+                className="font-bold mr-1.5"
                 style={{
-                  fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+                  fontFamily: "var(--es-font-heading, 'Inter', sans-serif)",
                   fontSize: scalePx(15),
                   color: colors.inkBold,
                 }}
@@ -230,9 +230,9 @@ export const HierarchyBulletRow: React.FC<{
       <div className="flex-1 min-w-0">
         {split && split.isStandaloneHeading ? (
           <span
-            className="font-bold underline decoration-2 underline-offset-2"
+            className="font-bold"
             style={{
-              fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+              fontFamily: "var(--es-font-heading, 'Inter', sans-serif)",
               fontSize: scalePx(14.5),
               color: colors.inkBold,
             }}
@@ -242,9 +242,9 @@ export const HierarchyBulletRow: React.FC<{
         ) : split && split.body.trim().length > 0 ? (
           <>
             <span
-              className="font-bold underline decoration-2 underline-offset-2 mr-1.5"
+              className="font-bold mr-1.5"
               style={{
-                fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+                fontFamily: "var(--es-font-heading, 'Inter', sans-serif)",
                 fontSize: scalePx(14.5),
                 color: colors.inkBold,
               }}
@@ -282,7 +282,7 @@ const KeyTakeawayBox: React.FC<{ text: string }> = ({ text }) => {
       <div
         className="font-extrabold uppercase tracking-wider"
         style={{
-          fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+          fontFamily: "var(--es-font-heading, 'Inter', sans-serif)",
           fontSize: scalePx(10.5),
           color: readableAccent,
         }}
@@ -297,9 +297,9 @@ const KeyTakeawayBox: React.FC<{ text: string }> = ({ text }) => {
               return (
                 <div
                   key={idx}
-                  className="font-bold underline decoration-2 underline-offset-2"
+                  className="font-bold"
                   style={{
-                    fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+                    fontFamily: "var(--es-font-heading, 'Inter', sans-serif)",
                     fontSize: scalePx(14),
                     color: colors.inkBold,
                   }}
@@ -315,9 +315,9 @@ const KeyTakeawayBox: React.FC<{ text: string }> = ({ text }) => {
                 style={{ fontSize: scalePx(12.5), color: colors.ink }}
               >
                 <span
-                  className="font-bold underline decoration-2 underline-offset-2 mr-1.5"
+                  className="font-bold mr-1.5"
                   style={{
-                    fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+                    fontFamily: "var(--es-font-heading, 'Inter', sans-serif)",
                     fontSize: scalePx(13.5),
                     color: colors.inkBold,
                   }}

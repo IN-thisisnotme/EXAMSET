@@ -115,14 +115,13 @@ class KnowledgeStudioLayoutTest {
             .assertIsDisplayed()
             .assertHeightIsAtLeast(48.dp)
 
-        // Overflow menu exposes Typography, Theme, Recall Setup, Dictate, Navigator, Draft MCQ, Print A4 PDF
+        // Overflow menu exposes Appearance & Typography, Recall Setup, Dictate, Navigator, Draft MCQ, Print A4 PDF
         composeTestRule.onNodeWithTag("reader_more_menu_button")
             .assertIsDisplayed()
             .performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("Typography & Font Size").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Theme & Dark Mode").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Appearance & Typography").assertIsDisplayed()
         composeTestRule.onNodeWithText("Recall Setup").assertIsDisplayed()
         composeTestRule.onNodeWithText("Dictate").assertIsDisplayed()
         composeTestRule.onNodeWithText("Navigator & Index (2)").assertIsDisplayed()

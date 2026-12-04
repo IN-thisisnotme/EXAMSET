@@ -1,8 +1,8 @@
 package com.example.util
 
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDecoration
 import com.example.model.KnowledgeFormatRule
+import com.example.ui.theme.MonospaceFontFamily
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -129,9 +129,37 @@ class StudyNoteParserHierarchyTest {
         assertEquals("Important", annotated.text.substring(underlineSpan!!.start, underlineSpan.end))
 
         val monoSpan = annotated.spanStyles.firstOrNull {
-            it.item.fontFamily == FontFamily.Monospace
+            it.item.fontFamily == MonospaceFontFamily
         }
-        assertNotNull("Expected Monospace SpanStyle for `code`", monoSpan)
+        assertNotNull("Expected MonospaceFontFamily SpanStyle for `code`", monoSpan)
         assertEquals("code", annotated.text.substring(monoSpan!!.start, monoSpan.end))
+    }
+
+    @Test
+    fun `extractColonHeadingOrLead strips unmatched markdown wrappers on Devanagari and Unicode colon leads`() {
+        val leadPara = StudyNoteParser.extractColonHeadingOrLead(
+            "**प्रस्तावना:** रेडियो लेखन श्रव्य माध्यम के लिए लिखा गया वह लेखन है।",
+            requireKnownForInlineBody = false
+        )
+        assertNotNull(leadPara)
+        assertFalse(leadPara!!.isStandaloneHeading)
+        assertEquals("प्रस्तावना", leadPara.label)
+        assertTrue(leadPara.body.startsWith("रेडियो लेखन"))
+
+        val standaloneHeading = StudyNoteParser.extractColonHeadingOrLead(
+            "**मुख्य विश्लेषणात्मक आयाम:**"
+        )
+        assertNotNull(standaloneHeading)
+        assertTrue(standaloneHeading!!.isStandaloneHeading)
+        assertEquals("मुख्य विश्लेषणात्मक आयाम", standaloneHeading.label)
+
+        val bulletLead = StudyNoteParser.extractColonHeadingOrLead(
+            "**श्रव्यता:** लेखन बोलचाल की लय में होता है।",
+            requireKnownForInlineBody = false
+        )
+        assertNotNull(bulletLead)
+        assertFalse(bulletLead!!.isStandaloneHeading)
+        assertEquals("श्रव्यता", bulletLead.label)
+        assertTrue(bulletLead.body.startsWith("लेखन बोलचाल"))
     }
 }

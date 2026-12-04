@@ -461,14 +461,14 @@ fun KnowledgeCourseBrowser(
 
         // Action Row tailored to current Hierarchy Depth
         if (searchQuery.isBlank()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                when {
-                    activeCourseBucket == null -> {
+            when {
+                activeCourseBucket == null -> {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         OutlinedButton(
                             onClick = {
                                 newCourseInput = ""
@@ -504,7 +504,14 @@ fun KnowledgeCourseBrowser(
                             Text("New Note Set", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
                     }
-                    activeSubjectBucket == null -> {
+                }
+                activeSubjectBucket == null -> {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         OutlinedButton(
                             onClick = {
                                 newSubjectInput = ""
@@ -540,21 +547,27 @@ fun KnowledgeCourseBrowser(
                             Text("New Note Set", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
                     }
-                    else -> {
-                        Button(
-                            onClick = {
-                                onAddKnowledgeSet(activeCourseBucket.courseName, activeSubjectBucket.subjectName)
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = colors.teal,
-                                contentColor = contrastOn(colors.teal, darkContent = colors.inkBold, lightContent = Color.White)
-                            ),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .testTag("add_study_note_button")
+                }
+                else -> {
+                    Button(
+                        onClick = {
+                            onAddKnowledgeSet(activeCourseBucket.courseName, activeSubjectBucket.subjectName)
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = colors.teal,
+                            contentColor = contrastOn(colors.teal, darkContent = colors.inkBold, lightContent = Color.White)
+                        ),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("add_study_note_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
                         ) {
                             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))

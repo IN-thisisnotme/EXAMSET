@@ -26,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -36,7 +35,7 @@ import com.example.model.OmrBubblingMode
 import com.example.model.QuestionPaper
 import com.example.util.ExamNumberGenerator
 import com.example.ui.theme.ExamTheme
-import com.example.ui.theme.RobotoMonoFontFamily
+import com.example.ui.theme.MonospaceFontFamily
 
 private val OMR_MAGENTA = Color(0xFFBE185D)
 private val OMR_DARK_MAGENTA = Color(0xFF831843)
@@ -228,7 +227,7 @@ fun AuthenticOmrSheetView(
                                                 text = digitChar,
                                                 fontSize = 9.sp,
                                                 fontWeight = FontWeight.Black,
-                                                fontFamily = FontFamily.Monospace,
+                                                fontFamily = MonospaceFontFamily,
                                                 color = Color.Black
                                             )
                                         }
@@ -299,7 +298,7 @@ fun AuthenticOmrSheetView(
                                                 text = digitChar,
                                                 fontSize = 9.sp,
                                                 fontWeight = FontWeight.Black,
-                                                fontFamily = FontFamily.Monospace,
+                                                fontFamily = MonospaceFontFamily,
                                                 color = Color.Black
                                             )
                                         }
@@ -375,7 +374,7 @@ fun AuthenticOmrSheetView(
                                                 text = digitChar,
                                                 fontSize = 9.sp,
                                                 fontWeight = FontWeight.Black,
-                                                fontFamily = FontFamily.Monospace,
+                                                fontFamily = MonospaceFontFamily,
                                                 color = Color.Black
                                             )
                                         }
@@ -427,7 +426,7 @@ fun AuthenticOmrSheetView(
                                         text = serialNo,
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Black,
-                                        fontFamily = FontFamily.Monospace,
+                                        fontFamily = MonospaceFontFamily,
                                         color = OMR_MAGENTA,
                                         letterSpacing = 1.sp
                                     )
@@ -532,7 +531,7 @@ fun AuthenticOmrSheetView(
                                                 text = qPadded,
                                                 fontSize = 7.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                fontFamily = FontFamily.Monospace,
+                                                fontFamily = MonospaceFontFamily,
                                                 color = OMR_MAGENTA
                                             )
                                             Row(
@@ -660,7 +659,7 @@ private fun MicroBubble(
         Box(contentAlignment = Alignment.Center) {
             Text(
                 text = text,
-                fontFamily = RobotoMonoFontFamily,
+                fontFamily = MonospaceFontFamily,
                 fontSize = (sizeDp * 0.55).sp,
                 fontWeight = FontWeight.Black,
                 color = if (isDarkened) Color.White else OMR_MAGENTA,

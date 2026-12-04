@@ -40,9 +40,14 @@ import { isAppearanceCustomized, useTheme } from '../theme/ThemeProvider';
 interface ThemePaletteModalProps {
   isOpen: boolean;
   onClose: () => void;
+  initialTab?: 'THEMES' | 'STYLE';
 }
 
-export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, onClose }) => {
+export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({
+  isOpen,
+  onClose,
+  initialTab = 'THEMES',
+}) => {
   const {
     themeMode,
     preset,
@@ -70,12 +75,13 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
       appearance.profile === 'COMFORTABLE' ? appearance : getSavedSettingsForProfile('COMFORTABLE'),
   }));
 
-  const [activeTab, setActiveTab] = useState<'THEMES' | 'STYLE'>('THEMES');
+  const [activeTab, setActiveTab] = useState<'THEMES' | 'STYLE'>(initialTab);
   const [selectedCategory, setSelectedCategory] = useState<ThemeCategory>('ALL');
   const [previewExpanded, setPreviewExpanded] = useState<boolean>(true);
 
   useEffect(() => {
     if (!isOpen) return;
+    setActiveTab(initialTab);
     setDraftThemeMode(themeMode);
     setDraftPreset(preset);
     setDraftFontScaleMode(fontScaleMode);
@@ -93,7 +99,7 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
           ? appearance
           : getSavedSettingsForProfile('COMFORTABLE'),
     });
-  }, [isOpen, themeMode, preset, fontScaleMode, appearance, getSavedSettingsForProfile]);
+  }, [isOpen, initialTab, themeMode, preset, fontScaleMode, appearance, getSavedSettingsForProfile]);
 
   const systemDark = useMemo(() => {
     if (typeof window !== 'undefined' && window.matchMedia) {
@@ -220,7 +226,7 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
             </div>
             <div className="min-w-0">
               <h3 className="text-sm sm:text-base font-bold truncate" style={{ color: colors.inkBold }}>
-                Appearance &amp; Studio
+                Appearance Studio
               </h3>
               <p className="text-[0.6875rem] truncate" style={{ color: colors.muted }}>
                 {activeProfileMeta.title}
@@ -452,7 +458,7 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                     {activeProfileMeta.subtitle}
                   </span>
                 </div>
-                <div className="es-wrap-actions pb-1">
+                <div className="es-scroll-row gap-2 pb-1">
                   {APPEARANCE_PROFILES.map((prof) => {
                     const selected = draftAppearance.profile === prof.id;
                     const snap = draftSnapshots[prof.id] ?? resolveAppearanceDefaults(prof.id);
@@ -540,7 +546,7 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                   </span>
                 </div>
 
-                <div className="es-wrap-actions pb-1">
+                <div className="es-scroll-row gap-2 pb-1">
                   {THEME_CATEGORY_OPTIONS.map((cat) => {
                     const selected = selectedCategory === cat.id;
                     return (
@@ -656,7 +662,7 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                 >
                   Typeface (Default: Inter)
                 </span>
-                <div className="flex flex-wrap gap-2">
+                <div className="es-scroll-row gap-2 pb-1">
                   {FONT_CHOICE_OPTIONS.map((opt) => {
                     const selected = draftAppearance.fontChoice === opt.id;
                     return (
@@ -665,7 +671,7 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                         type="button"
                         onClick={() => updateDraftAppearance({ fontChoice: opt.id })}
                         title={opt.subtitle}
-                        className="min-h-[44px] px-3 py-2 text-xs transition"
+                        className="min-h-[44px] px-3 py-2 text-xs whitespace-nowrap transition"
                         style={{
                           backgroundColor: selected ? colors.teal : colors.surfaceVariant,
                           color: selected ? accentFg : colors.inkBold,
@@ -690,7 +696,7 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                 >
                   Text Scaling &amp; Accessibility
                 </span>
-                <div className="es-wrap-actions pb-1">
+                <div className="es-scroll-row gap-2 pb-1">
                   {FONT_SCALE_OPTIONS.map((opt) => {
                     const selected = draftFontScaleMode === opt.mode;
                     const shortLabel = opt.label.split(' (')[0];
@@ -724,7 +730,7 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                 >
                   Content Density
                 </span>
-                <div className="es-adaptive-cols-3">
+                <div className="es-scroll-row gap-2 pb-1">
                   {DENSITY_OPTIONS.map((opt) => {
                     const selected = draftAppearance.density === opt.id;
                     return (
@@ -732,7 +738,7 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                         key={opt.id}
                         type="button"
                         onClick={() => updateDraftAppearance({ density: opt.id })}
-                        className="min-h-[44px] px-3 py-2 text-xs transition"
+                        className="min-h-[44px] px-3 py-2 text-xs whitespace-nowrap transition"
                         style={{
                           backgroundColor: selected ? colors.teal : colors.surfaceVariant,
                           color: selected ? accentFg : colors.inkBold,
@@ -756,7 +762,7 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                 >
                   Card Surface Style
                 </span>
-                <div className="es-wrap-actions pb-1">
+                <div className="es-scroll-row gap-2 pb-1">
                   {CARD_STYLE_OPTIONS.map((opt) => {
                     const selected = draftAppearance.cardStyle === opt.id;
                     return (
@@ -788,7 +794,7 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                 >
                   Corner Radius
                 </span>
-                <div className="es-wrap-actions pb-1">
+                <div className="es-scroll-row gap-2 pb-1">
                   {CORNER_RADIUS_OPTIONS.map((opt) => {
                     const selected = draftAppearance.cornerRadius === opt.id;
                     return (
@@ -820,7 +826,7 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                 >
                   Navigation Layout
                 </span>
-                <div className="es-wrap-actions pb-1">
+                <div className="es-scroll-row gap-2 pb-1">
                   {NAV_LAYOUT_OPTIONS.map((opt) => {
                     const selected = draftAppearance.navigationLayout === opt.id;
                     return (
@@ -853,7 +859,7 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                 >
                   Animation Intensity
                 </span>
-                <div className="es-wrap-actions pb-1">
+                <div className="es-scroll-row gap-2 pb-1">
                   {ANIMATION_INTENSITY_OPTIONS.map((opt) => {
                     const selected = draftAppearance.animationIntensity === opt.id;
                     return (

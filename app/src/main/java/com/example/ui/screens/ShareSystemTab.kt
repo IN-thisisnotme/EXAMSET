@@ -684,13 +684,13 @@ fun ShareSystemTab(
                             Text(
                                 text = "Paste ExamSet JSON payload or JSON array of papers here...",
                                 fontSize = 11.5.sp,
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = com.example.ui.theme.MonospaceFontFamily,
                                 color = colors.inkMuted.copy(alpha = 0.6f)
                             )
                         },
                         textStyle = TextStyle(
                             fontSize = 11.5.sp,
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = com.example.ui.theme.MonospaceFontFamily,
                             color = colors.inkBold
                         ),
                         modifier = Modifier

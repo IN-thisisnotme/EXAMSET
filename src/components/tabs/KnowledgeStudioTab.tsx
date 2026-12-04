@@ -13,7 +13,6 @@ import {
   Layers,
   Mic,
   MoreVertical,
-  Palette,
   Plus,
   Printer,
   SlidersHorizontal,
@@ -882,36 +881,23 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                   className="absolute right-0 mt-1.5 w-56 rounded-xl border shadow-2xl py-1.5 z-50 text-xs"
                   style={{ backgroundColor: colors.surface, borderColor: colors.border }}
                 >
-                  {onOpenFontModal && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowReaderOverflowMenu(false);
-                        onOpenFontModal();
-                      }}
-                      className="w-full min-h-[38px] px-3 py-2 flex items-center gap-2.5 font-bold hover:opacity-85 text-left"
-                      style={{ color: colors.inkBold }}
-                    >
-                      <Type className="w-4 h-4 flex-shrink-0" style={{ color: colors.teal }} />
-                      Typography &amp; Font Size
-                    </button>
-                  )}
-                  {onOpenThemeModal && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowReaderOverflowMenu(false);
-                        onOpenThemeModal();
-                      }}
-                      className="w-full min-h-[38px] px-3 py-2 flex items-center gap-2.5 font-bold hover:opacity-85 text-left"
-                      style={{ color: colors.inkBold }}
-                    >
-                      <Palette className="w-4 h-4 flex-shrink-0" style={{ color: colors.teal }} />
-                      Theme &amp; {isDark ? 'Light Mode' : 'Dark Mode'}
-                    </button>
-                  )}
                   {(onOpenFontModal || onOpenThemeModal) && (
-                    <div className="my-1 border-t" style={{ borderColor: colors.borderLight }} />
+                    <>
+                      {/* [DEPRECATED 2026-12-03] Reason: Merged duplicate Typography & Theme overflow rows into one unified Appearance & Typography trigger. Restore if: separate menu items are required. */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowReaderOverflowMenu(false);
+                          (onOpenFontModal || onOpenThemeModal)?.();
+                        }}
+                        className="w-full min-h-[38px] px-3 py-2 flex items-center gap-2.5 font-bold hover:opacity-85 text-left"
+                        style={{ color: colors.inkBold }}
+                      >
+                        <Type className="w-4 h-4 flex-shrink-0" style={{ color: colors.teal }} />
+                        Appearance &amp; Typography
+                      </button>
+                      <div className="my-1 border-t" style={{ borderColor: colors.borderLight }} />
+                    </>
                   )}
                   <button
                     type="button"
@@ -1118,7 +1104,6 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
 
                 if (block.kind === 'heading') {
                   const trimmedHeading = block.text.trim();
-                  const hasTrailingColon = trimmedHeading.endsWith(':');
                   return (
                     <div
                       key={block.blockIndex}
@@ -1132,9 +1117,9 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                       }
                     >
                       <h4
-                        className={`font-extrabold leading-snug ${hasTrailingColon ? 'underline decoration-2 underline-offset-2' : ''}`}
+                        className="font-extrabold leading-snug"
                         style={{
-                          fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+                          fontFamily: "var(--es-font-heading, 'Inter', sans-serif)",
                           color: colors.inkBold,
                           fontSize: scalePx(block.level <= 2 ? 17 : 15.5),
                         }}
@@ -1480,7 +1465,7 @@ export const KnowledgeStudioTab: React.FC<KnowledgeStudioTabProps> = ({
                       <div
                         className="w-full font-bold leading-snug"
                         style={{
-                          fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+                          fontFamily: "var(--es-font-heading, 'Inter', sans-serif)",
                           fontSize: scalePx(15.5),
                           color: colors.inkBold,
                         }}

@@ -34,7 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.McqQuestion
 import com.example.ui.theme.ExamTheme
-import com.example.ui.theme.RobotoMonoFontFamily
+import com.example.ui.theme.MonospaceFontFamily
 import com.example.util.AnswerKeyMatcher
 import com.example.util.McqParser
 import com.example.util.QuestionFormatter
@@ -76,7 +76,7 @@ fun StructuredQuestionContent(
                 if (showNumber) {
                     Text(
                         text = "${question.num}.",
-                        fontFamily = RobotoMonoFontFamily,
+                        fontFamily = MonospaceFontFamily,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold,
                         color = colors.inkBold,
@@ -391,7 +391,7 @@ private fun StackedOptionsList(
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) {
                                 Text(
                                     text = letter,
-                                    fontFamily = RobotoMonoFontFamily,
+                                    fontFamily = MonospaceFontFamily,
                                     fontSize = 13.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = colors.amber,
@@ -443,7 +443,7 @@ private fun StackedOptionsList(
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)) {
                                 Text(
                                     text = letter,
-                                    fontFamily = RobotoMonoFontFamily,
+                                    fontFamily = MonospaceFontFamily,
                                     fontSize = 13.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isCorrect) colors.green else colors.tealDark,
@@ -557,7 +557,7 @@ private fun CompactOptionItem(
             Box(contentAlignment = Alignment.Center) {
                 Text(
                     text = letter,
-                    fontFamily = RobotoMonoFontFamily,
+                    fontFamily = MonospaceFontFamily,
                     color = when {
                         isCorrect -> colors.green
                         isBlank -> colors.amber

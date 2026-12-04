@@ -12,8 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -85,10 +84,10 @@ import com.example.ui.theme.ExamTheme
 import com.example.ui.theme.contrastOn
 import com.example.ui.theme.resolveExamColorPalette
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ThemePaletteDialog(
     viewModel: MainViewModel,
+    initialTab: Int = 0,
     onDismiss: () -> Unit
 ) {
     val colors = ExamTheme.colors
@@ -118,7 +117,7 @@ fun ThemePaletteDialog(
     }
 
     var selectedCategory by remember { mutableStateOf(ThemeCategory.ALL) }
-    var activeSectionTab by remember { mutableIntStateOf(0) }
+    var activeSectionTab by remember(initialTab) { mutableIntStateOf(initialTab.coerceIn(0, 1)) }
     var previewExpanded by remember { mutableStateOf(true) }
 
     val draftIsDark = when (draftThemeMode) {
@@ -190,7 +189,7 @@ fun ThemePaletteDialog(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(42.dp)
+                                .size(38.dp)
                                 .clip(CircleShape)
                                 .background(colors.tealLight)
                                 .border(1.dp, colors.borderLight, CircleShape),
@@ -198,16 +197,16 @@ fun ThemePaletteDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Palette,
-                                contentDescription = "Appearance and Studio",
+                                contentDescription = "Appearance Studio",
                                 tint = colors.tealDark,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(19.dp)
                             )
                         }
-                        Spacer(modifier = Modifier.width(12.dp))
+                        Spacer(modifier = Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Appearance & Studio",
-                                fontSize = 18.sp,
+                                text = "Appearance Studio",
+                                fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.inkBold,
                                 maxLines = 1,
@@ -215,14 +214,19 @@ fun ThemePaletteDialog(
                             )
                             Text(
                                 text = "${draftAppearance.profile.title}${if (draftAppearance.isCustomized) " (Custom)" else ""} • ${draftPreset.title} • ${if (draftIsDark) "Dark" else "Light"}",
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 color = colors.inkMuted,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                softWrap = false,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
                             )
                         }
+                        Spacer(modifier = Modifier.width(4.dp))
                         TextButton(
                             onClick = { resetActiveDraftProfile() },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
                                 .testTag("appearance_reset_default_button")
@@ -233,12 +237,14 @@ fun ThemePaletteDialog(
                                 tint = colors.tealDark,
                                 modifier = Modifier.size(16.dp)
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
+                            Spacer(modifier = Modifier.width(3.dp))
                             Text(
                                 text = "Reset",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = colors.tealDark
+                                color = colors.tealDark,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -591,10 +597,12 @@ fun ThemePaletteDialog(
                             // Style & Layout Tab: Typography, Font Scale, Density, Card Surface, Corner Radius, Navigation, Motion, Accessibility
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 SectionHeadingLabel("TYPEFACE (DEFAULT: INTER)", colors)
-                                FlowRow(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                // [DEPRECATED 2026-12-03] Reason: FlowRow wrapped typeface pills across multiple rows; single horizontal scroll strip matches studio ergonomics. Restore if: wrapping grid is preferred.
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     AppFontChoice.entries.forEach { fontChoice ->
                                         OptionPillChip(
@@ -633,8 +641,11 @@ fun ThemePaletteDialog(
 
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 SectionHeadingLabel("CONTENT DENSITY", colors)
+                                // [DEPRECATED 2026-12-03] Reason: Weighted row clipped "Comfortable" on narrow screens; horizontal scroll preserves full chip labels. Restore if: equal-width tabs are desired.
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     ContentDensity.entries.forEach { d ->
@@ -644,9 +655,7 @@ fun ThemePaletteDialog(
                                             colors = colors,
                                             radius = tokens.pillRadius,
                                             onClick = { updateDraftAppearance { it.copy(density = d) } },
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .testTag("appearance_density_${d.name.lowercase()}")
+                                            modifier = Modifier.testTag("appearance_density_${d.name.lowercase()}")
                                         )
                                     }
                                 }

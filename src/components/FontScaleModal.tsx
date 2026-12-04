@@ -8,6 +8,10 @@ interface FontScaleModalProps {
   onClose: () => void;
 }
 
+/**
+ * @deprecated Since 2026-12-03 — Unified into `ThemePaletteModal` (`Style & Layout` tab).
+ * Retained for reference / instant revert while all active triggers route to `ThemePaletteModal(initialTab="STYLE")`.
+ */
 export const FontScaleModal: React.FC<FontScaleModalProps> = ({ isOpen, onClose }) => {
   const {
     fontScaleMode,

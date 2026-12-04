@@ -793,7 +793,7 @@ internal fun ActiveExamView(
                                 ) {
                                     Text(
                                         text = currentQuestion.formula ?: "",
-                                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                        fontFamily = com.example.ui.theme.MonospaceFontFamily,
                                         fontSize = 13.sp,
                                         color = colors.teal,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -1504,7 +1504,7 @@ internal fun ActiveExamView(
                                         ) {
                                             Text(
                                                 text = q.formula ?: "",
-                                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                                fontFamily = com.example.ui.theme.MonospaceFontFamily,
                                                 fontSize = 12.5.sp,
                                                 color = colors.teal,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -1890,7 +1890,7 @@ internal fun ExamHeaderTimerLeaf(
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = if (isTimerWarning) Color(0xFFFCA5A5) else Color(0xFF5EEAD4),
-                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace
+                fontFamily = com.example.ui.theme.MonospaceFontFamily
             )
         }
     }

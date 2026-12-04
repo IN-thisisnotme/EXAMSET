@@ -906,7 +906,7 @@ private fun LiveFocusClockCard(
                         text = clockText,
                         fontSize = if (hrs > 0L) 28.sp else 34.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = com.example.ui.theme.MonospaceFontFamily,
                         color = colors.inkBold,
                         modifier = Modifier.testTag("pomodoro_clock_display")
                     )

@@ -75,7 +75,7 @@ import androidx.compose.ui.window.Dialog
 import com.example.R
 import com.example.model.VocabularyLanguageVariants
 import com.example.ui.theme.ExamTheme
-import com.example.ui.theme.RobotoMonoFontFamily
+import com.example.ui.theme.MonospaceFontFamily
 import com.example.util.DEFAULT_MAX_VOICE_TAKES_IN_SET
 import com.example.util.SavedVoiceClip
 import com.example.util.VoiceAudioPlayer
@@ -705,7 +705,7 @@ fun VoiceLocalTakesPlayerCard(
                                         Text(
                                             text = "v${clip.takeNumber}",
                                             style = MaterialTheme.typography.labelLarge,
-                                            fontFamily = RobotoMonoFontFamily,
+                                            fontFamily = MonospaceFontFamily,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = tileTitleColor,
                                             maxLines = 1,
@@ -726,7 +726,7 @@ fun VoiceLocalTakesPlayerCard(
                                     Text(
                                         text = "${formatClipTimeMs(clip.durationMs)}$matchSuffix",
                                         style = MaterialTheme.typography.labelSmall,
-                                        fontFamily = RobotoMonoFontFamily,
+                                        fontFamily = MonospaceFontFamily,
                                         color = tileSubColor,
                                         maxLines = 1,
                                         softWrap = false
@@ -826,7 +826,7 @@ fun VoiceLocalTakesPlayerCard(
                                     Text(
                                         text = "${formatClipTimeMs(activeTrackPosMs)} / ${formatClipTimeMs(activeTrackTotalMs)}",
                                         style = MaterialTheme.typography.labelSmall,
-                                        fontFamily = RobotoMonoFontFamily,
+                                        fontFamily = MonospaceFontFamily,
                                         fontWeight = FontWeight.Bold,
                                         color = colors.inkBold,
                                         maxLines = 1,
@@ -1077,7 +1077,7 @@ fun VoiceLocalTakesPlayerCard(
                                         Text(
                                             text = formatClipBytes(clip.sizeBytes),
                                             style = MaterialTheme.typography.labelSmall,
-                                            fontFamily = RobotoMonoFontFamily,
+                                            fontFamily = MonospaceFontFamily,
                                             color = colors.inkMuted,
                                             maxLines = 1,
                                             softWrap = false,
@@ -1318,7 +1318,7 @@ private fun VersionStackHeaderActions(
             Text(
                 text = "$clipCount / $maxTakesInSet takes",
                 style = MaterialTheme.typography.labelSmall,
-                fontFamily = RobotoMonoFontFamily,
+                fontFamily = MonospaceFontFamily,
                 fontWeight = FontWeight.Bold,
                 color = if (clipCount >= maxTakesInSet) colors.amber else colors.tealDark,
                 maxLines = 1,

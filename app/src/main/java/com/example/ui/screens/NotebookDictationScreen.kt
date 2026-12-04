@@ -87,7 +87,7 @@ import com.example.data.StudyNoteEntity
 import com.example.ui.components.rememberStableSafeDrawingBottomDp
 import com.example.ui.components.rememberStableSafeDrawingTopDp
 import com.example.ui.theme.ExamTheme
-import com.example.ui.theme.RobotoMonoFontFamily
+import com.example.ui.theme.MonospaceFontFamily
 import com.example.util.DictationConfig
 import com.example.util.DictationElevationInterval
 import com.example.util.DictationEngine
@@ -330,7 +330,7 @@ fun NotebookDictationScreen(
                                     Text(
                                         text = "CARD ${controller.currentPassageIndex + 1} OF ${passages.size} • ${currentPassage?.badge.orEmpty()}",
                                         style = MaterialTheme.typography.labelSmall,
-                                        fontFamily = RobotoMonoFontFamily,
+                                        fontFamily = MonospaceFontFamily,
                                         fontWeight = FontWeight.Bold,
                                         color = colors.tealDark,
                                         maxLines = 1,
@@ -452,7 +452,7 @@ fun NotebookDictationScreen(
                                 Text(
                                     text = "Phrase ${(controller.currentPhraseIndex + 1).coerceAtMost(phrases.size.coerceAtLeast(1))}/${phrases.size}",
                                     style = MaterialTheme.typography.labelMedium,
-                                    fontFamily = RobotoMonoFontFamily,
+                                    fontFamily = MonospaceFontFamily,
                                     fontWeight = FontWeight.SemiBold,
                                     color = colors.inkMuted,
                                     maxLines = 1,
@@ -780,7 +780,7 @@ fun NotebookDictationScreen(
                                     Text(
                                         text = "${cfg.targetWpm} WPM",
                                         style = MaterialTheme.typography.labelLarge,
-                                        fontFamily = RobotoMonoFontFamily,
+                                        fontFamily = MonospaceFontFamily,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = colors.tealDark,
                                         maxLines = 1,
@@ -950,7 +950,7 @@ fun NotebookDictationScreen(
                                                     Text(
                                                         text = "$start → $max WPM",
                                                         style = MaterialTheme.typography.labelMedium,
-                                                        fontFamily = RobotoMonoFontFamily,
+                                                        fontFamily = MonospaceFontFamily,
                                                         fontWeight = FontWeight.Bold,
                                                         color = if (active) Color.White else colors.inkBold,
                                                         maxLines = 1,
@@ -1154,7 +1154,7 @@ private fun DictationSessionTimerPill(
             Text(
                 text = formatted,
                 style = MaterialTheme.typography.labelMedium,
-                fontFamily = RobotoMonoFontFamily,
+                fontFamily = MonospaceFontFamily,
                 fontWeight = FontWeight.Bold,
                 color = if (isPlaying) colors.tealDark else colors.inkBold,
                 maxLines = 1,

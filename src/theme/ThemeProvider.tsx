@@ -601,6 +601,11 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
     // Stage 2E + Unified DPI/Resolution Adaptive Design Tokens
     root.style.setProperty('--es-font-sans', fontChoiceMeta.cssFontFamily);
+    root.style.setProperty('--es-font-heading', fontChoiceMeta.cssHeadingFontFamily);
+    root.style.setProperty(
+      '--es-font-mono',
+      "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
+    );
     root.style.setProperty('--es-radius-card', `${tokens.cardRadiusPx}px`);
     root.style.setProperty('--es-radius-ctrl', `${tokens.controlRadiusPx}px`);
     root.style.setProperty('--es-radius-pill', `${tokens.pillRadiusPx}px`);

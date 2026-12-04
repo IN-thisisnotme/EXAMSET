@@ -185,6 +185,7 @@ export const FONT_CHOICE_OPTIONS: {
   title: string;
   subtitle: string;
   cssFontFamily: string;
+  cssHeadingFontFamily: string;
   fontWidthFactor: number;
 }[] = [
   {
@@ -192,13 +193,15 @@ export const FONT_CHOICE_OPTIONS: {
     title: 'Inter (Default)',
     subtitle: 'Crisp modern sans-serif engineered for screens',
     cssFontFamily: "'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+    cssHeadingFontFamily: "'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
     fontWidthFactor: 1.0,
   },
   {
     id: 'PLUS_JAKARTA',
     title: 'Plus Jakarta',
     subtitle: 'Warm geometric headings paired with Inter body',
-    cssFontFamily: "'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif",
+    cssFontFamily: "'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+    cssHeadingFontFamily: "'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif",
     fontWidthFactor: 1.08,
   },
   {
@@ -206,6 +209,7 @@ export const FONT_CHOICE_OPTIONS: {
     title: 'Editorial Serif',
     subtitle: 'Book-like serif rhythm for long-form reading',
     cssFontFamily: "Georgia, 'Times New Roman', Cambria, 'Liberation Serif', serif",
+    cssHeadingFontFamily: "Georgia, 'Times New Roman', Cambria, 'Liberation Serif', serif",
     fontWidthFactor: 1.05,
   },
   {
@@ -213,6 +217,7 @@ export const FONT_CHOICE_OPTIONS: {
     title: 'JetBrains Mono',
     subtitle: 'Technical tabular cadence for code & formulas',
     cssFontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+    cssHeadingFontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
     fontWidthFactor: 1.18,
   },
   {
@@ -220,6 +225,7 @@ export const FONT_CHOICE_OPTIONS: {
     title: 'System Default',
     subtitle: 'Device native sans-serif typeface',
     cssFontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+    cssHeadingFontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
     fontWidthFactor: 1.0,
   },
 ];

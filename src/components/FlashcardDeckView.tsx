@@ -261,7 +261,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
           <div
             className="text-lg sm:text-xl font-bold leading-snug"
             style={{
-              fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+              fontFamily: "var(--es-font-heading, 'Inter', sans-serif)",
               color: colors.inkBold,
             }}
           >
@@ -293,7 +293,7 @@ export const FlashcardDeckView: React.FC<FlashcardDeckViewProps> = ({
         <div
           className="text-base sm:text-lg font-bold leading-snug"
           style={{
-            fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+            fontFamily: "var(--es-font-heading, 'Inter', sans-serif)",
             color: colors.inkBold,
           }}
         >

@@ -843,13 +843,12 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
                   parsedBlocks.map((b) => {
                     if (b.kind === 'heading') {
                       const trimmedHeading = b.text.trim();
-                      const hasTrailingColon = trimmedHeading.endsWith(':');
                       return (
                         <h4
                           key={b.blockIndex}
-                          className={`font-extrabold pb-1 ${b.level <= 2 ? 'border-b' : ''} ${hasTrailingColon ? 'underline decoration-2 underline-offset-2' : ''}`}
+                          className={`font-extrabold pb-1 ${b.level <= 2 ? 'border-b' : ''}`}
                           style={{
-                            fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+                            fontFamily: "var(--es-font-heading, 'Inter', sans-serif)",
                             fontSize: scalePx(b.level <= 2 ? 17 : 15.5),
                             borderColor: isDark ? colors.border : 'rgba(23, 126, 137, 0.35)',
                             color: colors.inkBold,
@@ -918,7 +917,7 @@ export const StudyNoteEditorModal: React.FC<StudyNoteEditorModalProps> = ({
                             <div
                               className="font-bold leading-snug"
                               style={{
-                                fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+                                fontFamily: "var(--es-font-heading, 'Inter', sans-serif)",
                                 fontSize: scalePx(15.5),
                                 color: colors.inkBold,
                               }}

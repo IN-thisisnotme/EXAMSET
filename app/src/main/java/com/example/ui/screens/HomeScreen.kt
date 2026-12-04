@@ -41,7 +41,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -118,7 +117,6 @@ import com.example.ui.MainViewModel
 import com.example.ui.components.EditMetadataDialog
 import com.example.ui.components.ExamCountdownsDialog
 import com.example.ui.components.ExamSetOverlayHost
-import com.example.ui.components.FontSizeSelectorDialog
 import com.example.ui.components.HeadwordInboxDialog
 import com.example.ui.components.InputBottomSheet
 import com.example.ui.components.OmrScannerDialog
@@ -195,8 +193,10 @@ fun HomeScreen(
     var showPrintDialog by remember { mutableStateOf(false) }
     var showOmrScannerDialog by remember { mutableStateOf(false) }
     var showSavedDialog by remember { mutableStateOf(false) }
-    var showFontSizeDialog by remember { mutableStateOf(false) }
+    // [DEPRECATED 2026-12-03] Reason: Unified FontSizeSelectorDialog into ThemePaletteDialog(initialTab = 1) (Appearance Studio). Restore if: separate standalone scaling popup is requested.
+    // var showFontSizeDialog by remember { mutableStateOf(false) }
     var showThemePaletteDialog by remember { mutableStateOf(false) }
+    var themePaletteInitialTab by remember { mutableIntStateOf(0) }
     var showHistoricalAnalyticsDialog by remember { mutableStateOf(false) }
     var showPsychometricDialog by remember { mutableStateOf(false) }
     var showCountdownsDialog by remember { mutableStateOf(false) }
@@ -257,9 +257,6 @@ fun HomeScreen(
             }
             showSavedDialog -> {
                 showSavedDialog = false
-            }
-            showFontSizeDialog -> {
-                showFontSizeDialog = false
             }
             showThemePaletteDialog -> {
                 showThemePaletteDialog = false
@@ -363,8 +360,14 @@ fun HomeScreen(
                 showAppGuide = viewModel.showAppGuide,
                 onCloseDrawer = { coroutineScope.launch { drawerState.close() } },
                 onToggleThemeMode = { viewModel.toggleThemeMode() },
-                onOpenThemePalette = { showThemePaletteDialog = true },
-                onOpenFontSize = { showFontSizeDialog = true },
+                onOpenThemePalette = {
+                    themePaletteInitialTab = 0
+                    showThemePaletteDialog = true
+                },
+                onOpenFontSize = {
+                    themePaletteInitialTab = 1
+                    showThemePaletteDialog = true
+                },
                 onOpenOmrScanner = { showOmrScannerDialog = true },
                 onSelectTab = { tabIdx -> viewModel.selectTab(tabIdx) },
                 onOpenHistoricalAnalytics = { showHistoricalAnalyticsDialog = true },
@@ -589,20 +592,12 @@ fun HomeScreen(
                                         expanded = showTopBarOverflowMenu,
                                         onDismissRequest = { showTopBarOverflowMenu = false }
                                     ) {
+                                        // [DEPRECATED 2026-12-03] Reason: Merged duplicate Typography & Theme menu items into single Appearance & Typography row opening Appearance Studio. Restore if: split menus are desired.
                                         DropdownMenuItem(
-                                            text = { Text("Typography & Font Size", fontSize = 13.sp) },
+                                            text = { Text("Appearance & Typography", fontSize = 13.sp) },
                                             onClick = {
                                                 showTopBarOverflowMenu = false
-                                                showFontSizeDialog = true
-                                            },
-                                            leadingIcon = {
-                                                Icon(Icons.Default.FormatSize, contentDescription = null, tint = colors.teal, modifier = Modifier.size(18.dp))
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text("Theme & Dark Mode", fontSize = 13.sp) },
-                                            onClick = {
-                                                showTopBarOverflowMenu = false
+                                                themePaletteInitialTab = 0
                                                 showThemePaletteDialog = true
                                             },
                                             leadingIcon = {
@@ -939,7 +934,6 @@ fun HomeScreen(
                             showPrintDialog ||
                             showOmrScannerDialog ||
                             showSavedDialog ||
-                            showFontSizeDialog ||
                             showThemePaletteDialog ||
                             isAddQuestionOverlayOpen ||
                             isEditMetadataOverlayOpen ||
@@ -1078,6 +1072,10 @@ fun HomeScreen(
                     onSelectFontScaleMode = { mode -> viewModel.setFontScaleMode(mode) },
                     onLogStudySeconds = { secs -> viewModel.recordStudySeconds(secs) },
                     onParsePaper = { entity -> viewModel.parsePaperForVoicePractice(entity) },
+                    onOpenTypographyStudio = {
+                        themePaletteInitialTab = 1
+                        showThemePaletteDialog = true
+                    },
                     embeddedInTab = true,
                     onDismiss = { viewModel.selectTab(0) },
                     scrollMemory = viewModel.routeScrollMemory
@@ -1419,17 +1417,11 @@ fun HomeScreen(
         )
     }
 
-    if (showFontSizeDialog) {
-        FontSizeSelectorDialog(
-            currentMode = fontScaleMode,
-            onModeSelected = { mode -> viewModel.setFontScaleMode(mode) },
-            onDismissRequest = { showFontSizeDialog = false }
-        )
-    }
-
+    // [DEPRECATED 2026-12-03] Reason: FontSizeSelectorDialog consolidated into ThemePaletteDialog(initialTab = 1). Restore if: separate font scale popup is requested.
     if (showThemePaletteDialog) {
         com.example.ui.components.ThemePaletteDialog(
             viewModel = viewModel,
+            initialTab = themePaletteInitialTab,
             onDismiss = { showThemePaletteDialog = false }
         )
     }
@@ -1495,8 +1487,14 @@ fun HomeScreen(
                     }
                 },
                 onGenerateMcqDraft = { note -> viewModel.openMcqDraftFromKnowledgeSet(note) },
-                onOpenFontSize = { showFontSizeDialog = true },
-                onOpenThemePalette = { showThemePaletteDialog = true },
+                onOpenFontSize = {
+                    themePaletteInitialTab = 1
+                    showThemePaletteDialog = true
+                },
+                onOpenThemePalette = {
+                    themePaletteInitialTab = 0
+                    showThemePaletteDialog = true
+                },
                 onDismiss = { viewModel.closeKnowledgeReader() },
                 scrollMemory = viewModel.routeScrollMemory
             )
@@ -1895,6 +1893,10 @@ fun HomeScreen(
             onSelectFontScaleMode = { mode -> viewModel.setFontScaleMode(mode) },
             onLogStudySeconds = { secs -> viewModel.recordStudySeconds(secs) },
             onParsePaper = { entity -> viewModel.parsePaperForVoicePractice(entity) },
+            onOpenTypographyStudio = {
+                themePaletteInitialTab = 1
+                showThemePaletteDialog = true
+            },
             onDismiss = { viewModel.closeVoicePractice() },
             scrollMemory = viewModel.routeScrollMemory
         )

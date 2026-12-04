@@ -53,6 +53,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -83,7 +84,6 @@ import com.example.model.SrsRating
 import com.example.ui.components.KnowledgeBlockItemView
 import com.example.ui.theme.ExamColorPalette
 import com.example.ui.theme.ExamTheme
-import com.example.ui.theme.PlusJakartaFontFamily
 import com.example.ui.theme.TabularIndexTextStyle
 import com.example.ui.theme.contrastOn
 import com.example.util.SpacedRepetitionEngine
@@ -551,9 +551,8 @@ fun FlashcardSpacedDeckView(
             title = {
                 Text(
                     "Reset Spaced Repetition?",
-                    fontFamily = PlusJakartaFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
                 )
             },
             text = {
@@ -823,8 +822,7 @@ fun FlashcardSpacedDeckView(
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
                             text = if (reviewedCount > 0) "Session Complete!" else "All Due Cards Caught Up!",
-                            fontFamily = PlusJakartaFontFamily,
-                            fontSize = 17.sp,
+                            style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.ExtraBold,
                             color = colors.inkBold,
                             textAlign = TextAlign.Center

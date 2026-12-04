@@ -3545,7 +3545,7 @@ fun InputBottomSheet(
                         Text(
                             text = fullPrompt,
                             fontSize = 12.sp,
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = com.example.ui.theme.MonospaceFontFamily,
                             color = colors.inkBold,
                             lineHeight = 17.sp
                         )

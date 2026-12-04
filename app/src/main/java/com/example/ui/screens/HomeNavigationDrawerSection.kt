@@ -40,7 +40,6 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DocumentScanner
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Print
@@ -292,10 +291,9 @@ internal fun HomeStudioDrawerSheet(
             )
 
             val showDark = matchesQuery("Eye-Safe Dark Mode Theme Light Night")
-            val showAppearance = matchesQuery("Appearance Profile Theme Color Palette $appearanceProfileTitle $colorSchemeTitle")
-            val showFont = matchesQuery("Typography Font Scale Size Text $fontScaleShortTitle")
+            val showAppearance = matchesQuery("Appearance Typography Font Scale Size Style Profile Theme Color Palette $appearanceProfileTitle $colorSchemeTitle $fontScaleShortTitle")
             val showOmr = matchesQuery("Scan Physical OMR Camera Sheet")
-            val showAppearanceGroup = showDark || showAppearance || showFont || showOmr
+            val showAppearanceGroup = showDark || showAppearance || showOmr
 
             val showAiPrompt = matchesQuery("AI Prompt Studio Generator")
             val showCreatorTools = matchesQuery("Exam Creator Tools Batch")
@@ -382,48 +380,16 @@ internal fun HomeStudioDrawerSheet(
                             )
                         }
                         if (showAppearance) {
-                            val appearanceBadgeText = "$appearanceProfileTitle • $colorSchemeTitle"
-                            val stackAppearanceBadge = adaptive.shouldStackPairedControls ||
-                                adaptive.drawerMaxWidthDp < 328.dp ||
-                                appearanceBadgeText.length > 15
+                            val appearanceBadgeText = "$appearanceProfileTitle • $colorSchemeTitle • $fontScaleShortTitle"
                             NavigationDrawerItem(
                                 label = {
-                                    if (stackAppearanceBadge) {
-                                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text(
-                                                text = "Appearance & Profile",
-                                                fontWeight = FontWeight.Medium,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Surface(
-                                                shape = RoundedCornerShape(tokens.pillRadius),
-                                                color = colors.tealLight,
-                                                border = BorderStroke(0.6.dp, colors.border)
-                                            ) {
-                                                Text(
-                                                    text = appearanceBadgeText,
-                                                    fontSize = 10.5.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = colors.tealDark,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                                )
-                                            }
-                                        }
-                                    } else {
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Text(
-                                            text = "Appearance & Profile",
+                                            text = "Appearance & Typography",
                                             fontWeight = FontWeight.Medium,
-                                            maxLines = 2,
+                                            maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                    }
-                                },
-                                icon = { Icon(Icons.Default.Palette, contentDescription = null, tint = colors.teal) },
-                                badge = if (!stackAppearanceBadge) {
-                                    {
                                         Surface(
                                             shape = RoundedCornerShape(tokens.pillRadius),
                                             color = colors.tealLight,
@@ -440,9 +406,8 @@ internal fun HomeStudioDrawerSheet(
                                             )
                                         }
                                     }
-                                } else {
-                                    null
                                 },
+                                icon = { Icon(Icons.Default.Palette, contentDescription = null, tint = colors.teal) },
                                 selected = false,
                                 onClick = {
                                     onCloseDrawer()
@@ -455,59 +420,8 @@ internal fun HomeStudioDrawerSheet(
                                     .testTag("drawer_theme_palette")
                             )
                         }
-                        if (showFont) {
-                            NavigationDrawerItem(
-                                label = {
-                                    if (adaptive.shouldStackPairedControls) {
-                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                            Text(
-                                                text = "Typography & Font Scale",
-                                                fontWeight = FontWeight.Medium,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                text = fontScaleShortTitle,
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = colors.inkMuted,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    } else {
-                                        Text(
-                                            text = "Typography & Font Scale",
-                                            fontWeight = FontWeight.Medium,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                },
-                                icon = { Icon(Icons.Default.FormatSize, contentDescription = null, tint = colors.teal) },
-                                badge = if (!adaptive.shouldStackPairedControls) {
-                                    {
-                                        Text(
-                                            text = fontScaleShortTitle,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = colors.inkMuted,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                } else {
-                                    null
-                                },
-                                selected = false,
-                                onClick = {
-                                    onCloseDrawer()
-                                    onOpenFontSize()
-                                },
-                                colors = drawerItemColors,
-                                modifier = Modifier.padding(horizontal = 12.dp).testTag("drawer_font_scale")
-                            )
-                        }
+                        // [DEPRECATED 2026-12-03] Reason: Deduplicated "Typography & Font Scale" drawer row into unified "Appearance & Typography" entry opening Appearance Studio. Restore if: a separate standalone FontSizeSelectorDialog row is desired.
+                        // if (showFont) { NavigationDrawerItem(..., onClick = { onCloseDrawer(); onOpenFontSize() }, modifier = Modifier.testTag("drawer_font_scale")) }
                         if (showOmr) {
                             NavigationDrawerItem(
                                 label = { Text("Scan Physical OMR", fontWeight = FontWeight.Medium) },

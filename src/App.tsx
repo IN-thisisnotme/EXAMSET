@@ -301,7 +301,9 @@ const ExamSetWorkspace: React.FC = () => {
 
   // Modal States
   const [showThemeModal, setShowThemeModal] = useState<boolean>(false);
-  const [showFontModal, setShowFontModal] = useState<boolean>(false);
+  const [themeModalInitialTab, setThemeModalInitialTab] = useState<'THEMES' | 'STYLE'>('THEMES');
+  // [DEPRECATED 2026-12-03] Reason: Unified font scaling into ThemePaletteModal(initialTab='STYLE'). Restore if: standalone FontScaleModal is re-enabled.
+  // const [showFontModal, setShowFontModal] = useState<boolean>(false);
   const [showCreateModal, setShowCreateModal] = useState<boolean>(false);
   const [createDefaultFolderId, setCreateDefaultFolderId] = useState<string>('default');
   const [createInitialText, setCreateInitialText] = useState<string>('');
@@ -1108,7 +1110,6 @@ const ExamSetWorkspace: React.FC = () => {
       editingMetadataPaper ||
       showBatchImportModal ||
       showCreateModal ||
-      showFontModal ||
       showThemeModal ||
       mobileMenuOpen
   );
@@ -1163,10 +1164,6 @@ const ExamSetWorkspace: React.FC = () => {
       setCreateInitialText('');
       return true;
     }
-    if (showFontModal) {
-      setShowFontModal(false);
-      return true;
-    }
     if (showThemeModal) {
       setShowThemeModal(false);
       return true;
@@ -1187,7 +1184,6 @@ const ExamSetWorkspace: React.FC = () => {
     editingMetadataPaper,
     showBatchImportModal,
     showCreateModal,
-    showFontModal,
     showThemeModal,
     mobileMenuOpen,
   ]);
@@ -1314,8 +1310,14 @@ const ExamSetWorkspace: React.FC = () => {
         onToggleRailExpanded={() => setRailExpanded((v) => !v)}
         onNavigateTab={navigateTab}
         onOpenAppGuide={() => setShowAppGuideModal(true)}
-        onOpenThemeModal={() => setShowThemeModal(true)}
-        onOpenFontModal={() => setShowFontModal(true)}
+        onOpenThemeModal={() => {
+          setThemeModalInitialTab('THEMES');
+          setShowThemeModal(true);
+        }}
+        onOpenFontModal={() => {
+          setThemeModalInitialTab('STYLE');
+          setShowThemeModal(true);
+        }}
         onOpenCountdowns={() => setShowCountdownsModal(true)}
         onToggleMobileMenu={() => setMobileMenuOpen((o) => !o)}
       />
@@ -1499,8 +1501,14 @@ const ExamSetWorkspace: React.FC = () => {
                   }}
                   onNotify={showToast}
                   registerBackHandler={registerTabBackHandler}
-                  onOpenThemeModal={() => setShowThemeModal(true)}
-                  onOpenFontModal={() => setShowFontModal(true)}
+                  onOpenThemeModal={() => {
+                    setThemeModalInitialTab('STYLE');
+                    setShowThemeModal(true);
+                  }}
+                  onOpenFontModal={() => {
+                    setThemeModalInitialTab('STYLE');
+                    setShowThemeModal(true);
+                  }}
                 />
               )}
 
@@ -1683,9 +1691,8 @@ const ExamSetWorkspace: React.FC = () => {
         headwordInbox={headwordInbox}
         dismissedHeadwords={dismissedHeadwords}
         showThemeModal={showThemeModal}
+        themeModalInitialTab={themeModalInitialTab}
         onCloseThemeModal={() => setShowThemeModal(false)}
-        showFontModal={showFontModal}
-        onCloseFontModal={() => setShowFontModal(false)}
         showCreateModal={showCreateModal}
         createDefaultFolderId={createDefaultFolderId}
         createInitialText={createInitialText}
