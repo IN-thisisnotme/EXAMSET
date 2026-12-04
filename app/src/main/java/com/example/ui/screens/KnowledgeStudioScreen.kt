@@ -498,97 +498,6 @@ fun KnowledgeStudioReaderScreen(
         val stableTopInset = rememberStableSafeDrawingTopDp(isLandscape = isLandscape)
         val stableBottomInset = rememberStableSafeDrawingBottomDp(isLandscape = isLandscape)
 
-        val readerMoreMenuSlot: @Composable () -> Unit = {
-            Box {
-                IconButton(
-                    onClick = { showMoreMenu = true },
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("reader_more_menu_button")
-                ) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "More Tools", tint = colors.inkMuted)
-                }
-                DropdownMenu(
-                    expanded = showMoreMenu,
-                    onDismissRequest = { showMoreMenu = false }
-                ) {
-                    // [DEPRECATED 2026-12-03] Reason: Merged duplicate Typography & Theme overflow rows into single Appearance & Typography entry. Restore if: separate dialogs are re-introduced.
-                    val openAppearanceStudio = onOpenThemePalette ?: onOpenFontSize
-                    if (openAppearanceStudio != null) {
-                        DropdownMenuItem(
-                            text = { Text("Appearance & Typography") },
-                            leadingIcon = { Icon(Icons.Default.Palette, contentDescription = null, tint = colors.teal) },
-                            onClick = {
-                                showMoreMenu = false
-                                openAppearanceStudio()
-                            }
-                        )
-                        HorizontalDivider(color = colors.border.copy(alpha = 0.6f))
-                    }
-                    DropdownMenuItem(
-                        text = { Text("Recall Setup") },
-                        leadingIcon = { Icon(Icons.Default.Tune, contentDescription = null, tint = colors.tealDark) },
-                        onClick = {
-                            showMoreMenu = false
-                            showRecallSettingsDialog = true
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Dictate") },
-                        leadingIcon = { Icon(Icons.Default.RecordVoiceOver, contentDescription = null, tint = colors.badgeWarningText) },
-                        onClick = {
-                            showMoreMenu = false
-                            showNotebookDictation = true
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Navigator & Index (${studyUnits.size})") },
-                        leadingIcon = { Icon(Icons.Default.GridView, contentDescription = null, tint = colors.teal) },
-                        onClick = {
-                            showMoreMenu = false
-                            showNavigatorSheet = true
-                        }
-                    )
-                    if (isCompactLandscape) {
-                        if (onAppendToNote != null) {
-                            DropdownMenuItem(
-                                text = { Text("Append Items") },
-                                leadingIcon = { Icon(Icons.Default.PlaylistAdd, contentDescription = null, tint = colors.teal) },
-                                onClick = {
-                                    showMoreMenu = false
-                                    showAppendSheet = true
-                                }
-                            )
-                        }
-                        DropdownMenuItem(
-                            text = { Text("Edit Knowledge Set") },
-                            leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null, tint = colors.inkBold) },
-                            onClick = {
-                                showMoreMenu = false
-                                onEdit()
-                            }
-                        )
-                    }
-                    DropdownMenuItem(
-                        text = { Text("Draft MCQ Quiz") },
-                        leadingIcon = { Icon(Icons.Default.Quiz, contentDescription = null, tint = colors.navyBanner) },
-                        onClick = {
-                            showMoreMenu = false
-                            onGenerateMcqDraft(note)
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Print A4 PDF") },
-                        leadingIcon = { Icon(Icons.Default.Print, contentDescription = null, tint = colors.teal) },
-                        onClick = {
-                            showMoreMenu = false
-                            printStudyNoteAsPdf(context, note)
-                        }
-                    )
-                }
-            }
-        }
-
         // [DEPRECATED 2026-11-30] Reason: Raw .statusBarsPadding() on root Surface can drop to 0dp transiently; use remembered per-orientation safeDrawing floor inside full-bleed Surface. Restore if: reverting to raw statusBarsPadding.
         Surface(
             modifier = Modifier.fillMaxSize(),
@@ -599,660 +508,181 @@ fun KnowledgeStudioReaderScreen(
                     .fillMaxSize()
                     .padding(top = stableTopInset, bottom = stableBottomInset)
             ) {
-                Surface(color = colors.surface, shadowElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(
-                            horizontal = if (isCompactLandscape) 4.dp else 8.dp,
-                            vertical = if (isCompactLandscape) 0.dp else 4.dp
-                        )
-                    ) {
-                        if (isCompactLandscape) {
-                            CompactLandscapeReaderTopBar(
-                                colors = colors,
-                                title = note.title,
-                                recallMode = recallMode,
-                                isDeckMode = isDeckMode,
-                                filtersExpanded = filtersExpanded,
-                                activeFilterCount = activeFilterCount,
-                                indexStripVisible = showLandscapeIndexStrip,
-                                hasIndexUnits = studyUnits.isNotEmpty(),
-                                activeUnitPos = activeUnitPos,
-                                totalUnits = studyUnits.size,
-                                showSearchBar = showSearchBar,
-                                hasSearchQuery = searchQuery.isNotBlank(),
-                                onDismiss = onDismiss,
-                                onToggleRecall = { recallMode = !recallMode },
-                                onToggleDeckMode = { isDeckMode = !isDeckMode },
-                                onToggleFilters = { filtersExpanded = !filtersExpanded },
-                                onToggleIndex = {
-                                    if (isDeckMode && recallMode) {
-                                        showNavigatorSheet = true
-                                    } else {
-                                        showLandscapeIndexStrip = !showLandscapeIndexStrip
-                                    }
-                                },
-                                onToggleSearch = {
-                                    if (showSearchBar && searchQuery.isNotBlank()) searchQuery = ""
-                                    showSearchBar = !showSearchBar
-                                },
-                                overflowMenuSlot = readerMoreMenuSlot
-                            )
-
-                            ReaderCollapsibleFilterRow(
-                                visible = filtersExpanded,
-                                colors = colors,
-                                flipPair = flipPair,
-                                starredOnly = starredOnly,
-                                starredCount = bookmarked.size,
-                                hideMastered = hideMastered,
-                                typeFilterLabel = typeFilter.label,
-                                isTypeFiltered = typeFilter != RecallTypeFilter.ALL,
-                                onToggleFlipPair = {
-                                    maskMode = if (flipPair) RecallMaskMode.ANSWER_AND_EXPLANATION else RecallMaskMode.REVERSE_PROMPT
-                                    if (!recallMode && !flipPair && !isDeckMode) recallMode = true
-                                },
-                                onToggleStarredOnly = { starredOnly = !starredOnly },
-                                onToggleHideMastered = { hideMastered = !hideMastered },
-                                onOpenTypeSetup = { showRecallSettingsDialog = true }
-                            )
-
-                            AnimatedVisibility(visible = showLandscapeIndexStrip && studyUnits.isNotEmpty() && (!isDeckMode || !recallMode)) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(KnowledgeChromeTokens.JumpChipSpacing)
-                                ) {
-                                    Surface(
-                                        onClick = { showNavigatorSheet = true },
-                                        shape = RoundedCornerShape(KnowledgeChromeTokens.PillRadius),
-                                        color = colors.navyBanner,
-                                        modifier = Modifier.height(KnowledgeChromeTokens.PillHeight)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 9.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Icon(Icons.Default.GridView, contentDescription = "Open Full Navigator", tint = colors.navyBannerText, modifier = Modifier.size(13.5.dp))
-                                            Text("Grid", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.navyBannerText, maxLines = 1, softWrap = false)
-                                        }
-                                    }
-                                    LazyRow(
-                                        state = indexRowState,
-                                        modifier = Modifier.weight(1f),
-                                        horizontalArrangement = Arrangement.spacedBy(KnowledgeChromeTokens.JumpChipSpacing),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        itemsIndexed(studyUnits, key = { idx, unit -> "jump_${unit.blockIndex}_$idx" }) { idx, unit ->
-                                            val isUnitMastered = unit.blockIndex in mastered
-                                            val isUnitStarred = unit.blockIndex in bookmarked
-                                            val isFocused = unit.blockIndex == (focusedBlockIndex ?: studyUnits.firstOrNull()?.blockIndex)
-                                            val chipBg = when {
-                                                isFocused -> colors.teal
-                                                isUnitMastered -> colors.greenLight
-                                                isUnitStarred -> colors.amberLight
-                                                else -> colors.surfaceVariant
-                                            }
-                                            val chipFg = when {
-                                                isFocused -> Color.White
-                                                isUnitMastered -> colors.green
-                                                isUnitStarred -> colors.amber
-                                                else -> colors.inkBold
-                                            }
-                                            ReaderJumpChip(
-                                                label = "${idx + 1}",
-                                                isFocused = isFocused,
-                                                containerColor = chipBg,
-                                                contentColor = chipFg,
-                                                borderColor = if (isFocused) colors.teal else colors.border,
-                                                onClick = { jumpToBlock(unit.blockIndex) },
-                                                modifier = Modifier.testTag("reader_jump_chip_${idx + 1}")
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                    IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
-                                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = colors.inkBold)
-                                    }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = note.title,
-                                            fontSize = 15.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = colors.inkBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Row(
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                text = "${note.effectiveBadgeLabel()} • ${note.subject.ifBlank { "Knowledge Set" }}",
-                                                fontSize = 11.sp,
-                                                color = colors.inkMuted,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f, fill = false)
-                                            )
-                                            if (totalStudyItems > 0 && !tokens.distractionFreeReading) {
-                                                Surface(shape = RoundedCornerShape(tokens.pillRadius), color = colors.greenLight) {
-                                                    Text(
-                                                        text = "${mastered.size}/$totalStudyItems mastered",
-                                                        fontSize = 10.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = colors.green,
-                                                        maxLines = 1,
-                                                        softWrap = false,
-                                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(
-                                        onClick = {
-                                            if (showSearchBar && searchQuery.isNotBlank()) {
-                                                searchQuery = ""
-                                            }
-                                            showSearchBar = !showSearchBar
-                                        },
-                                        modifier = Modifier
-                                            .size(48.dp)
-                                            .testTag("reader_search_button")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Search,
-                                            contentDescription = if (showSearchBar) "Hide Search" else "Search Notes",
-                                            tint = if (showSearchBar || searchQuery.isNotBlank()) colors.teal else colors.inkMuted
-                                        )
-                                    }
-                                    if (onAppendToNote != null) {
-                                        IconButton(
-                                            onClick = { showAppendSheet = true },
-                                            modifier = Modifier
-                                                .size(48.dp)
-                                                .testTag("reader_append_button")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.PlaylistAdd,
-                                                contentDescription = "Append Items",
-                                                tint = colors.teal
-                                            )
-                                        }
-                                    }
-                                    IconButton(
-                                        onClick = onEdit,
-                                        modifier = Modifier
-                                            .size(48.dp)
-                                            .testTag("reader_edit_button")
-                                    ) {
-                                        Icon(Icons.Default.Edit, contentDescription = "Edit Knowledge Set", tint = colors.inkBold)
-                                    }
-                                    readerMoreMenuSlot()
-                                }
-                            }
-
-                            AnimatedVisibility(visible = !isPortraitStudioBarCollapsed || isDeckMode || recallMode) {
-                                Column(modifier = Modifier.fillMaxWidth()) {
-                                    PortraitKnowledgeStudioBar(
-                                        colors = colors,
-                                        recallMode = recallMode,
-                                        isDeckMode = isDeckMode,
-                                        filtersExpanded = filtersExpanded,
-                                        activeFilterCount = activeFilterCount,
-                                        hasActiveTypeFilter = typeFilter != RecallTypeFilter.ALL,
-                                        onToggleRecall = { recallMode = !recallMode },
-                                        onSelectListMode = { isDeckMode = false },
-                                        onSelectDeckMode = { isDeckMode = true },
-                                        onToggleFilters = { filtersExpanded = !filtersExpanded },
-                                        onOpenSetup = { showRecallSettingsDialog = true }
-                                    )
-
-                                    ReaderCollapsibleFilterRow(
-                                        visible = filtersExpanded,
-                                        colors = colors,
-                                        flipPair = flipPair,
-                                        starredOnly = starredOnly,
-                                        starredCount = bookmarked.size,
-                                        hideMastered = hideMastered,
-                                        typeFilterLabel = typeFilter.label,
-                                        isTypeFiltered = typeFilter != RecallTypeFilter.ALL,
-                                        onToggleFlipPair = {
-                                            maskMode = if (flipPair) RecallMaskMode.ANSWER_AND_EXPLANATION else RecallMaskMode.REVERSE_PROMPT
-                                            if (!recallMode && !flipPair && !isDeckMode) recallMode = true
-                                        },
-                                        onToggleStarredOnly = { starredOnly = !starredOnly },
-                                        onToggleHideMastered = { hideMastered = !hideMastered },
-                                        onOpenTypeSetup = { showRecallSettingsDialog = true }
-                                    )
-                                }
-                            }
-
-                            // Compact Bidirectional-Synced Jump Strip + Navigator Launcher (visible in List mode AND Browse Deck mode; hidden in distraction-free mode)
-                            if (studyUnits.isNotEmpty() && (!isDeckMode || !recallMode) && !tokens.distractionFreeReading) {
-                                val navContentColor = contrastOn(colors.navyBanner, darkContent = colors.inkBold, lightContent = Color.White)
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(KnowledgeChromeTokens.JumpChipSpacing)
-                                ) {
-                                    Surface(
-                                        onClick = { showNavigatorSheet = true },
-                                        shape = RoundedCornerShape(tokens.pillRadius),
-                                        color = colors.navyBanner,
-                                        modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .testTag("reader_navigator_button")
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.GridView,
-                                                contentDescription = "Open Navigator",
-                                                tint = navContentColor,
-                                                modifier = Modifier.size(13.5.dp)
-                                            )
-                                            Text(
-                                                text = "Index ($activeUnitPos/${studyUnits.size})",
-                                                style = TabularIndexTextStyle.copy(fontSize = 11.sp),
-                                                color = navContentColor,
-                                                maxLines = 1,
-                                                softWrap = false
-                                            )
-                                        }
-                                    }
-
-                                    LazyRow(
-                                        state = indexRowState,
-                                        modifier = Modifier.weight(1f),
-                                        horizontalArrangement = Arrangement.spacedBy(KnowledgeChromeTokens.JumpChipSpacing),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        itemsIndexed(studyUnits, key = { idx, unit -> "jump_${unit.blockIndex}_$idx" }) { idx, unit ->
-                                            val isUnitMastered = unit.blockIndex in mastered
-                                            val isUnitStarred = unit.blockIndex in bookmarked
-                                            val isFocused = unit.blockIndex == (focusedBlockIndex ?: studyUnits.firstOrNull()?.blockIndex)
-                                            val chipBg = when {
-                                                isFocused -> colors.teal
-                                                isUnitMastered -> colors.greenLight
-                                                isUnitStarred -> colors.amberLight
-                                                else -> colors.surfaceVariant
-                                            }
-                                            val chipFg = when {
-                                                isFocused -> Color.White
-                                                isUnitMastered -> colors.green
-                                                isUnitStarred -> colors.amber
-                                                else -> colors.inkBold
-                                            }
-                                            ReaderJumpChip(
-                                                label = "${idx + 1}",
-                                                isFocused = isFocused,
-                                                containerColor = chipBg,
-                                                contentColor = chipFg,
-                                                borderColor = if (isFocused) colors.teal else colors.border,
-                                                onClick = { jumpToBlock(unit.blockIndex) },
-                                                modifier = Modifier.testTag("reader_jump_chip_${idx + 1}")
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                    // Active Recall Live Status & Progress Banner (compact 1-row + slim progress bar)
-                    AnimatedVisibility(visible = recallMode && recallableVisibleUnits.isNotEmpty()) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = colors.tealLight.copy(alpha = 0.55f),
-                            border = BorderStroke(0.8.dp, colors.teal.copy(alpha = 0.35f)),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                        ) {
-                            Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "${maskMode.shortLabel} • $revealedVisibleCount/${recallableVisibleUnits.size} revealed",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = colors.tealDark,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        TextButton(
-                                            onClick = {
-                                                revealedIndices = emptySet()
-                                                selfSelectedOptions = emptyMap()
-                                            },
-                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                            modifier = Modifier.heightIn(min = 30.dp)
-                                        ) {
-                                            Text("Hide All", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.inkBold, maxLines = 1, softWrap = false)
-                                        }
-                                        TextButton(
-                                            onClick = {
-                                                revealedIndices = recallableVisibleUnits.map { it.blockIndex }.toSet()
-                                            },
-                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-                                            modifier = Modifier.heightIn(min = 30.dp)
-                                        ) {
-                                            Text("Reveal All", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.tealDark, maxLines = 1, softWrap = false)
-                                        }
-                                    }
-                                }
-                                Spacer(modifier = Modifier.height(3.dp))
-                                val frac = if (recallableVisibleUnits.isNotEmpty()) {
-                                    revealedVisibleCount.toFloat() / recallableVisibleUnits.size.toFloat()
-                                } else 0f
-                                LinearProgressIndicator(
-                                    progress = { frac.coerceIn(0f, 1f) },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(4.dp)
-                                        .clip(RoundedCornerShape(2.dp)),
-                                    color = colors.teal,
-                                    trackColor = colors.surface
-                                )
-                            }
-                        }
-                    }
-
-                    // On-demand Collapsible Search Bar (reclaims ~64dp when closed!)
-                    AnimatedVisibility(visible = showSearchBar || searchQuery.isNotEmpty()) {
-                        OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            placeholder = {
-                                com.example.ui.components.SingleLineEllipsizedPlaceholder(
-                                    text = "Search questions, formulas, answers, or types...",
-                                    fontSizeSp = 12f
-                                )
-                            },
-                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                            trailingIcon = {
-                                IconButton(
-                                    onClick = {
-                                        searchQuery = ""
-                                        showSearchBar = false
-                                    },
-                                    modifier = Modifier.size(48.dp)
-                                ) {
-                                    Icon(Icons.Default.Close, contentDescription = "Close search", modifier = Modifier.size(16.dp))
-                                }
-                            },
-                            singleLine = true,
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                                .heightIn(min = 56.dp)
-                        )
-                    }
-                }
-            }
-
-            if (isDeckMode) {
-                FlashcardSpacedDeckView(
+                KnowledgeReaderTopChrome(
+                    colors = colors,
+                    tokens = tokens,
                     note = note,
-                    deckItems = deckItems,
-                    srsMap = srsMap,
-                    bookmarked = bookmarked,
-                    mastered = mastered,
+                    isCompactLandscape = isCompactLandscape,
+                    isPortraitStudioBarCollapsed = isPortraitStudioBarCollapsed,
                     recallMode = recallMode,
                     maskMode = maskMode,
+                    isDeckMode = isDeckMode,
+                    filtersExpanded = filtersExpanded,
+                    activeFilterCount = activeFilterCount,
+                    typeFilter = typeFilter,
                     flipPair = flipPair,
-                    showTypeBadges = showTypeBadges,
-                    showOptionsBeforeReveal = showOptionsBeforeReveal,
-                    revealedIndices = revealedIndices,
-                    selfSelectedOptions = selfSelectedOptions,
-                    linkedPaperTitle = linkedPaperTitle,
-                    onOpenLinkedPaper = onOpenLinkedPaper,
-                    onRevealBlock = { blockIdx ->
-                        revealedIndices = revealedIndices + blockIdx
+                    starredOnly = starredOnly,
+                    hideMastered = hideMastered,
+                    showLandscapeIndexStrip = showLandscapeIndexStrip,
+                    showSearchBar = showSearchBar,
+                    searchQuery = searchQuery,
+                    showMoreMenu = showMoreMenu,
+                    hasAppendAction = onAppendToNote != null,
+                    hasAppearanceStudioAction = (onOpenThemePalette ?: onOpenFontSize) != null,
+                    studyUnits = studyUnits,
+                    recallableVisibleUnits = recallableVisibleUnits,
+                    revealedVisibleCount = revealedVisibleCount,
+                    totalStudyItems = totalStudyItems,
+                    bookmarked = bookmarked,
+                    mastered = mastered,
+                    focusedBlockIndex = focusedBlockIndex,
+                    activeUnitPos = activeUnitPos,
+                    indexRowState = indexRowState,
+                    onDismiss = onDismiss,
+                    onEdit = onEdit,
+                    onOpenAppendSheet = { showAppendSheet = true },
+                    onOpenNavigatorSheet = { showNavigatorSheet = true },
+                    onOpenRecallSettings = { showRecallSettingsDialog = true },
+                    onOpenDictation = { showNotebookDictation = true },
+                    onOpenAppearanceStudio = { (onOpenThemePalette ?: onOpenFontSize)?.invoke() },
+                    onGenerateMcqDraft = { onGenerateMcqDraft(note) },
+                    onPrintPdf = { printStudyNoteAsPdf(context, note) },
+                    onToggleMoreMenu = { showMoreMenu = it },
+                    onToggleRecallMode = { recallMode = !recallMode },
+                    onSetDeckMode = { isDeckMode = it },
+                    onToggleFiltersExpanded = { filtersExpanded = !filtersExpanded },
+                    onToggleLandscapeIndexStrip = { showLandscapeIndexStrip = !showLandscapeIndexStrip },
+                    onToggleFlipPair = {
+                        maskMode = if (flipPair) RecallMaskMode.ANSWER_AND_EXPLANATION else RecallMaskMode.REVERSE_PROMPT
+                        if (!recallMode && !flipPair && !isDeckMode) recallMode = true
                     },
-                    onHideBlock = { blockIdx ->
-                        revealedIndices = revealedIndices - blockIdx
+                    onToggleStarredOnly = { starredOnly = !starredOnly },
+                    onToggleHideMastered = { hideMastered = !hideMastered },
+                    onToggleSearchBar = {
+                        if (showSearchBar && searchQuery.isNotBlank()) {
+                            searchQuery = ""
+                        }
+                        showSearchBar = !showSearchBar
                     },
-                    onSelectSelfOption = { blockIdx, chosen ->
-                        selfSelectedOptions = selfSelectedOptions + (blockIdx to chosen)
-                    },
-                    onToggleBookmark = { blockIdx ->
-                        onToggleBookmark(note, blockIdx)
-                    },
-                    onToggleMastered = { blockIdx ->
-                        onToggleMastered(note, blockIdx)
-                    },
-                    onRateFlashcard = { blockIdx, rating ->
-                        onRateFlashcard(note, blockIdx, rating)
-                    },
-                    onResetSrs = {
-                        onResetFlashcardSrs(note)
-                    },
-                    onResetFilters = {
-                        typeFilter = RecallTypeFilter.ALL
-                        starredOnly = false
-                        hideMastered = false
+                    onSearchQueryChange = { searchQuery = it },
+                    onClearSearchAndHide = {
                         searchQuery = ""
+                        showSearchBar = false
                     },
-                    selectedBlockIndex = focusedBlockIndex,
-                    onFocusBlockIndex = { focusedBlockIndex = it },
-                    onStartActiveRecall = { recallMode = true },
-                    modifier = Modifier.weight(1f)
+                    onJumpToBlock = jumpToBlock,
+                    onRevealAll = {
+                        revealedIndices = recallableVisibleUnits.map { it.blockIndex }.toSet()
+                    },
+                    onHideAll = {
+                        revealedIndices = emptySet()
+                        selfSelectedOptions = emptyMap()
+                    }
                 )
-            } else {
-                LazyColumn(
-                    state = readerListState,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp),
-                    contentPadding = PaddingValues(vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    // Linked Question Set Banner scrolls cleanly with content instead of pinning at top
-                    val linkedId = note.linkedPaperId
-                    if (hasLinkedBanner && linkedId != null) {
-                        item(key = "linked_paper_banner") {
-                            Surface(
-                                onClick = { onOpenLinkedPaper?.invoke(linkedId) },
-                                shape = RoundedCornerShape(10.dp),
-                                color = colors.blueLight,
-                                border = BorderStroke(0.8.dp, colors.teal.copy(alpha = 0.3f)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                        Icon(Icons.Default.Link, contentDescription = null, tint = colors.teal, modifier = Modifier.size(15.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = "Linked Question Set: $linkedPaperTitle",
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = colors.tealDark,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = "Open Set →",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = colors.teal,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
-                        }
-                    }
 
-                    // Study-First Guide Banner for Flashcards Decks: Learn clearly first, then launch SM-2 Deck
-                    if (hasStudyFirstDeckBanner) {
-                        item(key = "study_first_deck_prompt") {
-                            val nowMillis = System.currentTimeMillis()
-                            val dueCount = studyUnits.count { unit ->
-                                val st = srsMap[unit.blockIndex]
-                                st != null && st.reviewCount > 0 && SpacedRepetitionEngine.statusOf(st, nowMillis) == FlashcardSrsStatus.DUE
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = colors.tealLight.copy(alpha = 0.55f),
-                                border = BorderStroke(0.8.dp, colors.teal.copy(alpha = 0.35f)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "Study Mode First • ${studyUnits.size} Cards",
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = colors.inkBold
-                                        )
-                                        Text(
-                                            text = if (dueCount > 0) "$dueCount due for SM-2 recall. Read clearly here first, then start Deck when ready."
-                                            else "Review questions & answers clearly here first, then launch Deck or Active Recall.",
-                                            fontSize = 11.sp,
-                                            color = colors.inkMuted,
-                                            lineHeight = 15.sp
-                                        )
-                                    }
-                                    Button(
-                                        onClick = {
-                                            // [DEPRECATED 2026-12-01] Reason: Setting only isDeckMode = true opened Browse Deck without srs_rating_dock despite the Study-First SM-2 banner copy. Restore if: Start Deck should open passive Browse Deck mode.
-                                            isDeckMode = true
-                                            recallMode = true
-                                        },
-                                        shape = RoundedCornerShape(9.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                                        modifier = Modifier
-                                            .heightIn(min = 40.dp)
-                                            .testTag("study_first_start_deck_button")
-                                    ) {
-                                        Icon(Icons.Default.Style, contentDescription = null, modifier = Modifier.size(15.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Start Deck", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                }
-                            }
+                if (isDeckMode) {
+                    FlashcardSpacedDeckView(
+                        note = note,
+                        deckItems = deckItems,
+                        srsMap = srsMap,
+                        bookmarked = bookmarked,
+                        mastered = mastered,
+                        recallMode = recallMode,
+                        maskMode = maskMode,
+                        flipPair = flipPair,
+                        showTypeBadges = showTypeBadges,
+                        showOptionsBeforeReveal = showOptionsBeforeReveal,
+                        revealedIndices = revealedIndices,
+                        selfSelectedOptions = selfSelectedOptions,
+                        linkedPaperTitle = linkedPaperTitle,
+                        onOpenLinkedPaper = onOpenLinkedPaper,
+                        onRevealBlock = { blockIdx ->
+                            revealedIndices = revealedIndices + blockIdx
+                        },
+                        onHideBlock = { blockIdx ->
+                            revealedIndices = revealedIndices - blockIdx
+                        },
+                        onSelectSelfOption = { blockIdx, chosen ->
+                            selfSelectedOptions = selfSelectedOptions + (blockIdx to chosen)
+                        },
+                        onToggleBookmark = { blockIdx ->
+                            onToggleBookmark(note, blockIdx)
+                        },
+                        onToggleMastered = { blockIdx ->
+                            onToggleMastered(note, blockIdx)
+                        },
+                        onRateFlashcard = { blockIdx, rating ->
+                            onRateFlashcard(note, blockIdx, rating)
+                        },
+                        onResetSrs = {
+                            onResetFlashcardSrs(note)
+                        },
+                        onResetFilters = {
+                            typeFilter = RecallTypeFilter.ALL
+                            starredOnly = false
+                            hideMastered = false
+                            searchQuery = ""
+                        },
+                        selectedBlockIndex = focusedBlockIndex,
+                        onFocusBlockIndex = { focusedBlockIndex = it },
+                        onStartActiveRecall = { recallMode = true },
+                        modifier = Modifier.weight(1f)
+                    )
+                } else {
+                    KnowledgeReaderListBody(
+                        modifier = Modifier.weight(1f),
+                        colors = colors,
+                        note = note,
+                        readerListState = readerListState,
+                        hasLinkedBanner = hasLinkedBanner,
+                        linkedPaperTitle = linkedPaperTitle,
+                        hasStudyFirstDeckBanner = hasStudyFirstDeckBanner,
+                        studyUnits = studyUnits,
+                        visibleBlocks = visibleBlocks,
+                        srsMap = srsMap,
+                        bookmarked = bookmarked,
+                        mastered = mastered,
+                        recallMode = recallMode,
+                        maskMode = maskMode,
+                        flipPair = flipPair,
+                        showTypeBadges = showTypeBadges,
+                        showOptionsBeforeReveal = showOptionsBeforeReveal,
+                        revealedIndices = revealedIndices,
+                        selfSelectedOptions = selfSelectedOptions,
+                        expandAllMultiLiners = expandAllMultiLiners,
+                        expandedCardOverrides = expandedCardOverrides,
+                        onOpenLinkedPaper = onOpenLinkedPaper,
+                        onStartStudyFirstDeck = {
+                            isDeckMode = true
+                            recallMode = true
+                        },
+                        onResetFilters = {
+                            typeFilter = RecallTypeFilter.ALL
+                            starredOnly = false
+                            hideMastered = false
+                            searchQuery = ""
+                        },
+                        onSelectSelfOption = { blockIdx, chosen ->
+                            selfSelectedOptions = selfSelectedOptions + (blockIdx to chosen)
+                        },
+                        onRevealBlock = { blockIdx ->
+                            revealedIndices = revealedIndices + blockIdx
+                        },
+                        onHideBlock = { blockIdx ->
+                            revealedIndices = revealedIndices - blockIdx
+                        },
+                        onToggleExpandBlock = { blockIdx, expanded ->
+                            expandedCardOverrides = expandedCardOverrides + (blockIdx to expanded)
+                        },
+                        onToggleBookmark = { blockIdx ->
+                            onToggleBookmark(note, blockIdx)
+                        },
+                        onToggleMastered = { blockIdx ->
+                            onToggleMastered(note, blockIdx)
                         }
-                    }
-
-                    if (visibleBlocks.isEmpty()) {
-                        item(key = "reader_empty_filtered") {
-                            val tokens = ExamTheme.tokens
-                            Card(
-                                shape = RoundedCornerShape(tokens.cardRadius),
-                                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
-                                border = tokens.cardBorderStroke(colors),
-                                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(tokens.spacingLg),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Text(
-                                        text = "No matching items for the selected filters.",
-                                        fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = colors.inkMuted,
-                                        textAlign = TextAlign.Center
-                                    )
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    OutlinedButton(
-                                        onClick = {
-                                            typeFilter = RecallTypeFilter.ALL
-                                            starredOnly = false
-                                            hideMastered = false
-                                            searchQuery = ""
-                                        },
-                                        shape = RoundedCornerShape(tokens.controlRadius),
-                                        modifier = Modifier.heightIn(min = tokens.minTouchTarget)
-                                    ) {
-                                        Text("Show All Items")
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        items(visibleBlocks, key = { "block_${it.blockIndex}" }) { block ->
-                            val isStarred = block.blockIndex in bookmarked
-                            val isMastered = block.blockIndex in mastered
-                            val isHiddenRecall = recallMode &&
-                                ((block is StudyNoteBlock.OneLiner && block.hasRecallTarget) || block is StudyNoteBlock.MultiLinerCard) &&
-                                block.blockIndex !in revealedIndices
-                            val isExpanded = expandedCardOverrides[block.blockIndex] ?: expandAllMultiLiners
-
-                            KnowledgeBlockItemView(
-                                block = block,
-                                isStarred = isStarred,
-                                isMastered = isMastered,
-                                isHiddenRecall = isHiddenRecall,
-                                recallMode = recallMode,
-                                maskMode = maskMode,
-                                flipPair = flipPair,
-                                showTypeBadges = showTypeBadges,
-                                showOptionsBeforeReveal = showOptionsBeforeReveal,
-                                selectedSelfOption = selfSelectedOptions[block.blockIndex],
-                                onSelectSelfOption = { chosen ->
-                                    selfSelectedOptions = selfSelectedOptions + (block.blockIndex to chosen)
-                                },
-                                isExpanded = isExpanded,
-                                onReveal = { revealedIndices = revealedIndices + block.blockIndex },
-                                onHide = { revealedIndices = revealedIndices - block.blockIndex },
-                                onToggleExpand = {
-                                    expandedCardOverrides = expandedCardOverrides + (block.blockIndex to !isExpanded)
-                                },
-                                onToggleStar = { onToggleBookmark(note, block.blockIndex) },
-                                onToggleMastered = { onToggleMastered(note, block.blockIndex) }
-                            )
-                        }
-                    }
-                    item(key = "reader_bottom_spacer") { Spacer(modifier = Modifier.height(36.dp)) }
+                    )
                 }
             }
         }
-    }
     }
 
     if (showNotebookDictation) {

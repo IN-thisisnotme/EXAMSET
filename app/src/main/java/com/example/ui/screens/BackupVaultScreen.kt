@@ -1,17 +1,11 @@
 package com.example.ui.screens
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -25,24 +19,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Cloud
-import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudUpload
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Sync
@@ -54,8 +40,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -64,14 +48,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,28 +61,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.BuildConfig
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.BackupSnapshotEntity
 import com.example.model.AutoBackupSchedule
 import com.example.model.BackupOperationState
-import com.example.model.CloudAccountStatus
 import com.example.model.CloudProviderType
-import com.example.model.LinkedCloudFileStatus
-import com.example.model.RemoteCloudBackupFile
-import com.example.model.RestoreMode
-import com.example.model.RestorePreview
 import com.example.ui.MainViewModel
 import com.example.ui.theme.ExamTheme
-import com.example.util.CloudBackupClients
+import com.example.ui.theme.contrastOn
 import com.example.util.VaultArchiveEngine
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @Composable
 fun BackupVaultCenterSection(
@@ -489,7 +460,7 @@ fun BackupVaultCenterSection(
                             shape = RoundedCornerShape(10.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = colors.teal,
-                                contentColor = com.example.ui.theme.contrastOn(colors.teal)
+                                contentColor = contrastOn(colors.teal)
                             ),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier
@@ -506,7 +477,7 @@ fun BackupVaultCenterSection(
                             shape = RoundedCornerShape(10.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = colors.tealDark,
-                                contentColor = com.example.ui.theme.contrastOn(colors.tealDark)
+                                contentColor = contrastOn(colors.tealDark)
                             ),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier
@@ -814,712 +785,4 @@ fun BackupVaultCenterSection(
             }
         }
     }
-}
-
-@Composable
-private fun VaultStatPill(label: String, color: Color) {
-    Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = color.copy(alpha = 0.12f),
-        border = BorderStroke(0.6.dp, color.copy(alpha = 0.3f))
-    ) {
-        Text(
-            text = label,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            color = color,
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-        )
-    }
-}
-
-@Composable
-private fun LinkedCloudFileSyncCard(
-    status: LinkedCloudFileStatus,
-    onLinkFile: () -> Unit,
-    onSyncNow: () -> Unit,
-    onRestore: () -> Unit,
-    onUnlink: () -> Unit
-) {
-    val colors = ExamTheme.colors
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = if (status.isLinked) colors.tealLight.copy(alpha = 0.35f) else colors.blueLight.copy(alpha = 0.45f),
-        border = BorderStroke(1.dp, if (status.isLinked) colors.teal.copy(alpha = 0.6f) else colors.teal.copy(alpha = 0.35f)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = if (status.isLinked) Icons.Default.CloudDone else Icons.Default.Link,
-                    contentDescription = null,
-                    tint = colors.teal,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Quick Cloud File Sync (Zero Setup)",
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.inkBold
-                    )
-                    Text(
-                        text = if (status.isLinked) {
-                            status.displayName.ifBlank { "ExamSet_Live_Sync.examset.zip" }
-                        } else {
-                            "Pick a file in Google Drive, OneDrive, or Files once for 1-tap & automatic background sync — no Client ID required."
-                        },
-                        fontSize = 11.5.sp,
-                        lineHeight = 16.sp,
-                        color = colors.inkMuted,
-                        maxLines = if (status.isLinked) 2 else Int.MAX_VALUE,
-                        overflow = if (status.isLinked) TextOverflow.Ellipsis else TextOverflow.Clip
-                    )
-                }
-            }
-
-            if (status.isLinked && status.lastSyncedAt > 0L) {
-                val formatted = remember(status.lastSyncedAt) {
-                    SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()).format(Date(status.lastSyncedAt))
-                }
-                Text(
-                    text = "Last synced: $formatted",
-                    fontSize = 11.sp,
-                    color = colors.tealDark,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-            if (!status.lastError.isNullOrBlank()) {
-                Text(
-                    text = status.lastError,
-                    fontSize = 11.sp,
-                    color = colors.red
-                )
-            }
-
-            if (!status.isLinked) {
-                Button(
-                    onClick = onLinkFile,
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .testTag("link_cloud_file_button")
-                ) {
-                    Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Link Cloud File (Drive / OneDrive / Files)", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-            } else {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Button(
-                        onClick = onSyncNow,
-                        shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("sync_linked_cloud_file_button")
-                    ) {
-                        Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(15.dp))
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text("Sync Now", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                    }
-                    OutlinedButton(
-                        onClick = onRestore,
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("restore_linked_cloud_file_button")
-                    ) {
-                        Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(15.dp))
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text("Restore", fontSize = 12.sp, maxLines = 1, softWrap = false)
-                    }
-                    OutlinedButton(
-                        onClick = onLinkFile,
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Text("Change File", fontSize = 12.sp, maxLines = 1, softWrap = false)
-                    }
-                    TextButton(
-                        onClick = onUnlink,
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Text("Unlink", fontSize = 12.sp, color = colors.red, maxLines = 1, softWrap = false)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CloudProviderSyncCard(
-    status: CloudAccountStatus,
-    onConfigureClientId: () -> Unit,
-    onConnect: () -> Unit,
-    onSyncNow: () -> Unit,
-    onBrowseBackups: () -> Unit,
-    onDisconnect: () -> Unit
-) {
-    val colors = ExamTheme.colors
-    val accent = if (status.provider == CloudProviderType.GOOGLE_DRIVE) Color(0xFF0F9D58) else Color(0xFF0078D4)
-
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        color = colors.surfaceVariant.copy(alpha = 0.55f),
-        border = BorderStroke(0.8.dp, if (status.isConnected) accent.copy(alpha = 0.5f) else colors.border),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                    Icon(
-                        imageVector = if (status.isConnected) Icons.Default.CloudDone else Icons.Default.Cloud,
-                        contentDescription = null,
-                        tint = if (status.isConnected) accent else colors.inkMuted,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Column {
-                        Text(
-                            text = status.provider.displayName,
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.inkBold
-                        )
-                        val sub = when {
-                            status.isConnected && status.accountEmail.isNotBlank() -> status.accountEmail
-                            status.isConnected -> "Connected"
-                            status.hasClientIdConfigured -> "Client ID set — ready to connect"
-                            else -> "Tap Client ID to configure OAuth"
-                        }
-                        Text(text = sub, fontSize = 11.sp, color = colors.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-
-                IconButton(onClick = onConfigureClientId, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Default.Settings, contentDescription = "Configure ${status.provider.displayName} Client ID", tint = colors.inkMuted, modifier = Modifier.size(18.dp))
-                }
-            }
-
-            if (status.lastSyncedAt > 0L) {
-                val formatted = remember(status.lastSyncedAt) {
-                    SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()).format(Date(status.lastSyncedAt))
-                }
-                Text("Last synced: $formatted", fontSize = 10.5.sp, color = colors.tealDark, fontWeight = FontWeight.Medium)
-            }
-            if (!status.lastError.isNullOrBlank()) {
-                Text(status.lastError, fontSize = 10.5.sp, color = colors.red)
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (!status.isConnected) {
-                    OutlinedButton(
-                        onClick = onConfigureClientId,
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Text("Client ID", fontSize = 12.sp, maxLines = 1, softWrap = false)
-                    }
-                    Button(
-                        onClick = if (status.hasClientIdConfigured) onConnect else onConfigureClientId,
-                        shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White),
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Text(
-                            text = if (status.hasClientIdConfigured) "Connect Account" else "Setup & Connect",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                } else {
-                    Button(
-                        onClick = onSyncNow,
-                        shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White),
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(15.dp))
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text("Sync Now", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                    }
-                    OutlinedButton(
-                        onClick = onBrowseBackups,
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Icon(Icons.Default.CloudDownload, contentDescription = null, modifier = Modifier.size(15.dp))
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text("List Backups", fontSize = 12.sp, maxLines = 1, softWrap = false)
-                    }
-                    TextButton(onClick = onDisconnect, modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("Disconnect", fontSize = 12.sp, color = colors.red, maxLines = 1, softWrap = false)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun RemoteBackupRow(
-    file: RemoteCloudBackupFile,
-    onRestore: () -> Unit
-) {
-    val colors = ExamTheme.colors
-    val dateStr = remember(file.modifiedAt) {
-        if (file.modifiedAt > 0L) SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault()).format(Date(file.modifiedAt)) else ""
-    }
-    Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = colors.blueLight,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(file.name, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.inkBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    text = "${file.provider.displayName} • ${formatBytes(file.sizeBytes)}${if (dateStr.isNotBlank()) " • $dateStr" else ""}",
-                    fontSize = 10.5.sp,
-                    color = colors.inkMuted
-                )
-            }
-            OutlinedButton(onClick = onRestore, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("Restore", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-    }
-}
-
-@Composable
-private fun SnapshotHistoryRow(
-    snapshot: BackupSnapshotEntity,
-    onRestore: () -> Unit,
-    onDelete: () -> Unit
-) {
-    val colors = ExamTheme.colors
-    val dateStr = remember(snapshot.createdAt) {
-        SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()).format(Date(snapshot.createdAt))
-    }
-    Surface(
-        shape = RoundedCornerShape(8.dp),
-        color = colors.surfaceVariant.copy(alpha = 0.5f),
-        border = BorderStroke(0.6.dp, colors.border),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.padding(start = 10.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Surface(shape = RoundedCornerShape(4.dp), color = colors.tealLight) {
-                        Text(
-                            text = snapshot.provider.replace("_", " "),
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.tealDark,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
-                        )
-                    }
-                    Text(dateStr, fontSize = 10.5.sp, color = colors.inkMuted)
-                }
-                Spacer(modifier = Modifier.height(2.dp))
-                val statsSummary = remember(snapshot.details, snapshot.papersCount, snapshot.notesCount, snapshot.sizeBytes) {
-                    if (snapshot.details.contains("vocab", ignoreCase = true)) {
-                        "${snapshot.details} • ${formatBytes(snapshot.sizeBytes)}"
-                    } else {
-                        "${snapshot.papersCount} sets • ${snapshot.notesCount} knowledge • ${formatBytes(snapshot.sizeBytes)}"
-                    }
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                ) {
-                    Text(
-                        text = statsSummary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.inkBold,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-                if (snapshot.checksumSha256.isNotBlank()) {
-                    Text(
-                        text = "SHA-256: ${snapshot.checksumSha256.take(12)}…",
-                        fontSize = 10.sp,
-                        fontFamily = com.example.ui.theme.MonospaceFontFamily,
-                        color = colors.inkMuted
-                    )
-                }
-            }
-            if (snapshot.localPath.isNotBlank()) {
-                OutlinedButton(
-                    onClick = onRestore,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text("Restore", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                }
-            }
-            IconButton(onClick = onDelete, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Default.Delete, contentDescription = "Delete snapshot", tint = colors.red, modifier = Modifier.size(16.dp))
-            }
-        }
-    }
-}
-
-@Composable
-fun RestorePreviewDialog(
-    preview: RestorePreview,
-    onDismiss: () -> Unit,
-    onConfirmRestore: (RestoreMode, Boolean) -> Unit
-) {
-    val colors = ExamTheme.colors
-    var selectedMode by remember { mutableStateOf(RestoreMode.SMART_MERGE) }
-    var mergeAppSettings by remember { mutableStateOf(true) }
-    val counts = preview.manifest.counts
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Inspect & Restore Vault", fontWeight = FontWeight.Bold, fontSize = 17.sp) },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(preview.sourceLabel, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = colors.inkBold)
-
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = if (preview.checksumVerified) colors.greenLight else colors.redLight,
-                    border = BorderStroke(0.8.dp, if (preview.checksumVerified) colors.green else colors.red),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = preview.checksumDetails,
-                        fontSize = 11.5.sp,
-                        color = colors.inkBold,
-                        modifier = Modifier.padding(10.dp)
-                    )
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = colors.surfaceVariant,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("Contents Verified:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.inkMuted)
-                        Text("• ${counts.papersCount} Question Sets", fontSize = 12.sp, color = colors.inkBold)
-                        Text(
-                            "• ${counts.notesCount} Knowledge Sets (${counts.knowledgeCoursesCount} Courses + Flashcard SRS)",
-                            fontSize = 12.sp,
-                            color = colors.inkBold
-                        )
-                        Text("• ${counts.vocabDecksCount} Vocabulary Sets (${counts.vocabWordsCount} Words + SRS & WOTD)", fontSize = 12.sp, color = colors.inkBold)
-                        Text("• ${counts.foldersCount} Folders • ${counts.promptPresetsCount} AI Presets • ${counts.draftsCount} Drafts", fontSize = 12.sp, color = colors.inkBold)
-                        Text("• ${counts.countdownsCount} Countdowns • ${counts.todosCount} Tasks", fontSize = 12.sp, color = colors.inkBold)
-                        Text("• ${counts.attemptsCount} Test Attempts • ${counts.analyticsDaysCount} Study Days", fontSize = 12.sp, color = colors.inkBold)
-                        if (counts.hasBrainLabData || counts.hasAppSettings) {
-                            Text(
-                                text = "• " + listOfNotNull(
-                                    "Theme & App Preferences".takeIf { counts.hasAppSettings },
-                                    "Brain Lab Stats & Settings".takeIf { counts.hasBrainLabData }
-                                ).joinToString(" + "),
-                                fontSize = 12.sp,
-                                color = colors.inkBold
-                            )
-                        }
-                    }
-                }
-
-                Text("Choose Restore Mode:", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.inkBold)
-                RestoreMode.entries.forEach { mode ->
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (selectedMode == mode) colors.tealLight.copy(alpha = 0.45f) else colors.surface,
-                        border = BorderStroke(1.dp, if (selectedMode == mode) colors.teal else colors.border),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { selectedMode = mode }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(10.dp),
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            RadioButton(
-                                selected = selectedMode == mode,
-                                onClick = { selectedMode = mode },
-                                colors = RadioButtonDefaults.colors(selectedColor = colors.teal)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Column {
-                                Text(mode.label, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = colors.inkBold)
-                                Text(mode.subtitle, fontSize = 11.sp, color = colors.inkMuted, lineHeight = 15.sp)
-                            }
-                        }
-                    }
-                }
-
-                if (selectedMode == RestoreMode.SMART_MERGE && counts.hasAppSettings) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = colors.surfaceVariant.copy(alpha = 0.6f),
-                        border = BorderStroke(0.8.dp, colors.border),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { mergeAppSettings = !mergeAppSettings }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Checkbox(
-                                checked = mergeAppSettings,
-                                onCheckedChange = { mergeAppSettings = it },
-                                colors = CheckboxDefaults.colors(checkedColor = colors.teal)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Sync Theme, Typography, Prompt Drafts & Preferences",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = colors.inkBold
-                                )
-                                Text(
-                                    text = "Disable to keep this device's local theme & font scale while merging library data.",
-                                    fontSize = 10.5.sp,
-                                    color = colors.inkMuted,
-                                    lineHeight = 14.sp
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            var showUnverifiedConfirm by remember { mutableStateOf(false) }
-            Button(
-                onClick = {
-                    val effectiveSettings = if (selectedMode == RestoreMode.FULL_REPLACE) true else mergeAppSettings
-                    if (preview.checksumVerified) {
-                        onConfirmRestore(selectedMode, effectiveSettings)
-                    } else {
-                        showUnverifiedConfirm = true
-                    }
-                },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (preview.checksumVerified) colors.teal else colors.red
-                ),
-                modifier = Modifier.heightIn(min = 48.dp)
-            ) {
-                Text(
-                    if (preview.checksumVerified) "Restore Now" else "Restore Unverified Archive",
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            if (showUnverifiedConfirm) {
-                AlertDialog(
-                    onDismissRequest = { showUnverifiedConfirm = false },
-                    title = { Text("Confirm Unverified Restore?", fontWeight = FontWeight.Bold, color = colors.red) },
-                    text = {
-                        Text(
-                            text = "This archive failed integrity verification (${preview.checksumDetails}). Restoring may import incomplete or corrupted records. Continue anyway?",
-                            fontSize = 12.5.sp,
-                            color = colors.inkBold
-                        )
-                    },
-                    confirmButton = {
-                        Button(
-                            onClick = {
-                                showUnverifiedConfirm = false
-                                val effectiveSettings = if (selectedMode == RestoreMode.FULL_REPLACE) true else mergeAppSettings
-                                onConfirmRestore(selectedMode, effectiveSettings)
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = colors.red),
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Text("Yes, Restore Anyway", fontWeight = FontWeight.Bold)
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(
-                            onClick = { showUnverifiedConfirm = false },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Text("Go Back")
-                        }
-                    }
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
-        }
-    )
-}
-
-@Composable
-private fun CloudClientIdConfigDialog(
-    provider: CloudProviderType,
-    initialClientId: String,
-    onSave: (String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val colors = ExamTheme.colors
-    val context = LocalContext.current
-    var clientId by remember { mutableStateOf(initialClientId) }
-
-    fun copyValue(label: String, value: String) {
-        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        cm?.setPrimaryClip(ClipData.newPlainText(label, value))
-        Toast.makeText(context, "$label copied", Toast.LENGTH_SHORT).show()
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("${provider.displayName} OAuth Setup", fontWeight = FontWeight.Bold, fontSize = 16.sp) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text(
-                    text = if (provider == CloudProviderType.GOOGLE_DRIVE) {
-                        "Create an Android OAuth Client ID in Google Cloud Console with the Package Name below, enable Custom URI Scheme, and enable Google Drive API (scope: drive.file)."
-                    } else {
-                        "Register a Mobile / Public Client app in Microsoft Entra ID with the Redirect URI below (scope: Files.ReadWrite.AppFolder)."
-                    },
-                    fontSize = 12.sp,
-                    color = colors.inkMuted
-                )
-
-                // Package Name copy row
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = colors.surfaceVariant,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Android Package Name:", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = colors.inkMuted)
-                            Text(
-                                text = BuildConfig.APPLICATION_ID,
-                                fontSize = 11.sp,
-                                fontFamily = com.example.ui.theme.MonospaceFontFamily,
-                                color = colors.inkBold
-                            )
-                        }
-                        IconButton(
-                            onClick = { copyValue("Package Name", BuildConfig.APPLICATION_ID) },
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = "Copy Package Name", modifier = Modifier.size(16.dp))
-                        }
-                    }
-                }
-
-                // Redirect URI copy row
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = colors.surfaceVariant,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier.padding(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("Redirect URI:", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = colors.inkMuted)
-                            Text(
-                                text = CloudBackupClients.REDIRECT_URI,
-                                fontSize = 11.sp,
-                                fontFamily = com.example.ui.theme.MonospaceFontFamily,
-                                color = colors.inkBold
-                            )
-                        }
-                        IconButton(
-                            onClick = { copyValue("Redirect URI", CloudBackupClients.REDIRECT_URI) },
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = "Copy Redirect URI", modifier = Modifier.size(16.dp))
-                        }
-                    }
-                }
-
-                OutlinedTextField(
-                    value = clientId,
-                    onValueChange = { clientId = it },
-                    label = { Text("OAuth Client ID") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onSave(clientId.trim()) },
-                colors = ButtonDefaults.buttonColors(containerColor = colors.teal),
-                modifier = Modifier.heightIn(min = 48.dp)
-            ) {
-                Text("Save")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("Cancel")
-            }
-        }
-    )
-}
-
-private fun formatBytes(bytes: Long): String {
-    if (bytes <= 0L) return "0 KB"
-    val kb = bytes / 1024.0
-    return if (kb < 1024.0) String.format(Locale.US, "%.1f KB", kb)
-    else String.format(Locale.US, "%.2f MB", kb / 1024.0)
 }

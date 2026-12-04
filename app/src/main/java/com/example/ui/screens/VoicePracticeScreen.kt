@@ -11,21 +11,10 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,55 +26,17 @@ import androidx.compose.foundation.layout.size
 // [DEPRECATED 2026-12-01] Reason: Raw .statusBarsPadding()/.navigationBarsPadding() drops to 0dp on HyperOS overlays; use rememberStableSafeDrawingTopDp/BottomDp. Restore if: reverting to raw inset modifiers.
 // import androidx.compose.foundation.layout.navigationBarsPadding
 // import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CompareArrows
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.EditNote
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.FormatSize
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.RecordVoiceOver
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material.icons.filled.VolumeOff
-import androidx.compose.material.icons.filled.VolumeUp
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
@@ -104,20 +55,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -139,27 +81,21 @@ import com.example.model.VoicePracticeMode
 import com.example.model.VoicePromptItem
 import com.example.model.VoiceSourceFilter
 import com.example.ui.components.FontSizeSelectorDialog
-import com.example.ui.components.LatexText
 import com.example.ui.components.RouteScrollMemoryStore
+import com.example.ui.components.VoiceLocalTakesPlayerCard
+import com.example.ui.components.rememberRouteScrollState
 import com.example.ui.components.rememberStableSafeDrawingBottomDp
 import com.example.ui.components.rememberStableSafeDrawingTopDp
-import com.example.ui.components.VoiceLanguageSelectorBar
-import com.example.ui.components.rememberRouteScrollState
-import com.example.ui.components.VoiceLocalTakesPlayerCard
 import com.example.ui.theme.ExamTheme
-import com.example.ui.theme.MonospaceFontFamily
 import com.example.util.DEFAULT_MAX_VOICE_TAKES_IN_SET
 import com.example.util.FolderPathHelper
 import com.example.util.VoiceFluencyEngine
 import com.example.util.VoiceLanguageHelper
 import com.example.util.VoiceLocalAudioStore
-import com.example.util.VoiceMicSessionStatus
-import com.example.util.VoiceSpeechEngineMode
 import com.example.util.VoiceStackPlaybackQueue
 import com.example.util.rememberVoiceAudioPlayer
 import com.example.util.rememberVoiceSpeechSessionController
 import java.util.Locale
-import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -174,24 +110,6 @@ private data class VoicePromptLoadState(
         matchedFolderCount = 0
     )
 )
-
-private enum class VoiceCaptureBehavior(
-    val label: String,
-    val helperSummary: String
-) {
-    ZERO_BEEP_STUDIO(
-        label = "Zero-Beep Studio",
-        helperSummary = "Records cleanly with 0 pause beeps, then reads words from your audio."
-    ),
-    LIVE_SILENT_MIC(
-        label = "Live Silent Mic",
-        helperSummary = "Streams live words while locking system earcons muted for the full session."
-    ),
-    AUDIO_ONLY(
-        label = "Audio Only (0 Beeps)",
-        helperSummary = "Pure local recording for listen-back & 3-take comparison."
-    )
-}
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
@@ -913,1784 +831,128 @@ fun VoicePracticeScreen(
             ) {
                 val isWide = maxWidth >= 720.dp
 
-                val folderAndPromptPane: @Composable () -> Unit = {
-                    Column(verticalArrangement = Arrangement.spacedBy(tokens.spacingMd)) {
-                        // Folder & Filter Controls Card
-                        Card(
-                            shape = RoundedCornerShape(tokens.cardRadius),
-                            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
-                            border = tokens.cardBorderStroke(colors),
-                            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
-                                verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "SUBJECT FOLDER",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = colors.inkMuted
-                                    )
-                                    Text(
-                                        text = when {
-                                            isBuildingPrompts -> stringResource(R.string.voice_prompts_loading_short)
-                                            folderResult.isTruncated -> "${orderedPrompts.size}+ prompts ready"
-                                            else -> "${orderedPrompts.size} prompts ready"
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = colors.tealDark,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-
-                                Box(modifier = Modifier.fillMaxWidth()) {
-                                    Surface(
-                                        onClick = { showFolderDropdown = true },
-                                        shape = RoundedCornerShape(tokens.controlRadius),
-                                        color = colors.surfaceVariant,
-                                        border = BorderStroke(tokens.cardBorderWidth, colors.border),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .heightIn(min = tokens.minTouchTarget)
-                                            .testTag("voice_folder_picker_btn")
-                                    ) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(
-                                                Icons.Default.FolderOpen,
-                                                contentDescription = null,
-                                                tint = colors.teal,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Text(
-                                                text = selectedFolderLabel,
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                fontWeight = FontWeight.Bold,
-                                                color = colors.inkBold,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            Icon(
-                                                Icons.Default.ExpandMore,
-                                                contentDescription = "Choose Folder",
-                                                tint = colors.inkMuted
-                                            )
-                                        }
-                                    }
-
-                                    DropdownMenu(
-                                        expanded = showFolderDropdown,
-                                        onDismissRequest = { showFolderDropdown = false },
-                                        modifier = Modifier.widthIn(min = 240.dp, max = 380.dp)
-                                    ) {
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    "All Subject Folders",
-                                                    style = MaterialTheme.typography.bodyMedium,
-                                                    fontWeight = if (selectedFolderId == "all") FontWeight.Bold else FontWeight.Normal
-                                                )
-                                            },
-                                            onClick = {
-                                                selectedFolderId = "all"
-                                                showFolderDropdown = false
-                                            }
-                                        )
-                                        folderSuggestions.forEach { suggestion ->
-                                            val resolvedFolder = folderIdByPath[suggestion.fullPath]
-                                            if (resolvedFolder != null) {
-                                                val indentPrefix = "  ".repeat((suggestion.depth - 1).coerceAtLeast(0))
-                                                DropdownMenuItem(
-                                                    text = {
-                                                        Column {
-                                                            Text(
-                                                                text = "$indentPrefix${suggestion.leafName}",
-                                                                style = MaterialTheme.typography.bodyMedium,
-                                                                fontWeight = if (selectedFolderId == resolvedFolder.id) FontWeight.Bold else FontWeight.Normal
-                                                            )
-                                                            Text(
-                                                                text = "${suggestion.levelLabel} • ${suggestion.fullPath}",
-                                                                style = MaterialTheme.typography.labelSmall,
-                                                                color = colors.inkMuted
-                                                            )
-                                                        }
-                                                    },
-                                                    onClick = {
-                                                        selectedFolderId = resolvedFolder.id
-                                                        showFolderDropdown = false
-                                                    }
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                // Horizontally scrollable Source & Formula Filter Bar
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    VoiceSourceFilter.entries.forEach { filter ->
-                                        FilterChip(
-                                            selected = sourceFilter == filter,
-                                            onClick = { sourceFilter = filter },
-                                            label = {
-                                                Text(
-                                                    text = filter.label,
-                                                    style = MaterialTheme.typography.labelLarge,
-                                                    maxLines = 1,
-                                                    softWrap = false
-                                                )
-                                            },
-                                            colors = FilterChipDefaults.filterChipColors(
-                                                selectedContainerColor = colors.tealLight,
-                                                selectedLabelColor = colors.tealDark
-                                            ),
-                                            modifier = Modifier.heightIn(min = 48.dp)
-                                        )
-                                    }
-                                    FilterChip(
-                                        selected = includeFormulas,
-                                        onClick = { includeFormulas = !includeFormulas },
-                                        label = {
-                                            Text(
-                                                text = "Formulas",
-                                                style = MaterialTheme.typography.labelLarge,
-                                                maxLines = 1,
-                                                softWrap = false
-                                            )
-                                        },
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = colors.amberLight,
-                                            selectedLabelColor = colors.inkBold
-                                        ),
-                                        modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .testTag("voice_include_formulas_chip")
-                                    )
-                                }
-
-                                if (folderResult.isTruncated && !isBuildingPrompts) {
-                                    Text(
-                                        text = stringResource(R.string.voice_prompts_truncated_notice, orderedPrompts.size),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = colors.inkMuted
-                                    )
-                                }
+                val renderFolderAndPromptPane: @Composable () -> Unit = {
+                    VoiceFolderAndPromptPane(
+                        selectedFolderId = selectedFolderId,
+                        selectedFolderLabel = selectedFolderLabel,
+                        showFolderDropdown = showFolderDropdown,
+                        onShowFolderDropdownChange = { showFolderDropdown = it },
+                        onSelectFolderId = { selectedFolderId = it },
+                        folderSuggestions = folderSuggestions,
+                        folderIdByPath = folderIdByPath,
+                        sourceFilter = sourceFilter,
+                        onSelectSourceFilter = { sourceFilter = it },
+                        includeFormulas = includeFormulas,
+                        onToggleIncludeFormulas = { includeFormulas = !includeFormulas },
+                        isBuildingPrompts = isBuildingPrompts,
+                        folderResult = folderResult,
+                        orderedPrompts = orderedPrompts,
+                        safePromptIndex = safePromptIndex,
+                        currentPrompt = currentPrompt,
+                        practiceMode = practiceMode,
+                        readAloudScript = readAloudScript,
+                        readAloudWordCount = readAloudWordCount,
+                        showDictateText = showDictateText,
+                        onToggleDictateText = { showDictateText = !showDictateText },
+                        showReadContextDrawer = showReadContextDrawer,
+                        onToggleReadContextDrawer = { showReadContextDrawer = !showReadContextDrawer },
+                        revealReference = revealReference,
+                        onToggleRevealReference = { revealReference = !revealReference },
+                        currentStackClips = currentStackClips,
+                        selectedStackClipId = selectedStackClipId,
+                        audioPlayer = audioPlayer,
+                        onPrevPrompt = {
+                            if (safePromptIndex > 0) {
+                                promptIndex = safePromptIndex - 1
+                                revealReference = false
+                            }
+                        },
+                        onShufflePrompts = {
+                            shuffleNonce++
+                            promptIndex = 0
+                            revealReference = false
+                        },
+                        onNextPrompt = {
+                            if (safePromptIndex < orderedPrompts.lastIndex) {
+                                promptIndex = safePromptIndex + 1
+                                revealReference = false
                             }
                         }
-
-                        // Active Prompt & Unambiguous "What to Read / Speak" Card
-                        if (isBuildingPrompts) {
-                            Card(
-                                shape = RoundedCornerShape(tokens.cardRadius),
-                                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
-                                border = tokens.cardBorderStroke(colors),
-                                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("voice_prompts_loading_card")
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(24.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    CircularProgressIndicator(
-                                        color = colors.teal,
-                                        modifier = Modifier.size(32.dp)
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.voice_prompts_loading_title),
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = colors.inkBold,
-                                        textAlign = TextAlign.Center
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.voice_prompts_loading_subtitle),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = colors.inkMuted,
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                            }
-                        } else if (currentPrompt == null) {
-                            Card(
-                                shape = RoundedCornerShape(tokens.cardRadius),
-                                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
-                                border = tokens.cardBorderStroke(colors),
-                                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(22.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Default.RecordVoiceOver,
-                                        contentDescription = null,
-                                        tint = colors.teal,
-                                        modifier = Modifier.size(38.dp)
-                                    )
-                                    Text(
-                                        text = "No spoken prompts in this folder yet",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = colors.inkBold,
-                                        textAlign = TextAlign.Center
-                                    )
-                                    Text(
-                                        text = "Add Study Notes or Exam MCQs to this folder (or choose All Subject Folders) to practice reading and speaking aloud.",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = colors.inkMuted,
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                            }
-                        } else {
-                            Card(
-                                shape = RoundedCornerShape(tokens.cardRadius),
-                                colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
-                                border = tokens.cardBorderStroke(colors, highlighted = true),
-                                elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("voice_prompt_card")
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
-                                    verticalArrangement = Arrangement.spacedBy(tokens.spacingMd)
-                                ) {
-                                    // Horizontally scrollable prompt metadata strip
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Surface(shape = RoundedCornerShape(8.dp), color = colors.tealLight) {
-                                            Text(
-                                                text = "ITEM ${safePromptIndex + 1} / ${orderedPrompts.size}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontFamily = MonospaceFontFamily,
-                                                fontWeight = FontWeight.ExtraBold,
-                                                color = colors.tealDark,
-                                                maxLines = 1,
-                                                softWrap = false,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                            )
-                                        }
-                                        Surface(
-                                            shape = RoundedCornerShape(8.dp),
-                                            color = colors.surfaceVariant
-                                        ) {
-                                            Text(
-                                                text = currentPrompt.sourceLabel,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = colors.inkMuted,
-                                                maxLines = 1,
-                                                softWrap = false,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                            )
-                                        }
-                                        if (currentPrompt.language.isNotBlank()) {
-                                            Surface(
-                                                shape = RoundedCornerShape(8.dp),
-                                                color = colors.navyBanner
-                                            ) {
-                                                Text(
-                                                    text = currentPrompt.language,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = colors.navyBannerText,
-                                                    maxLines = 1,
-                                                    softWrap = false,
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                                )
-                                            }
-                                        }
-                                        if ((practiceMode == VoicePracticeMode.DICTATE_COMPARE || practiceMode == VoicePracticeMode.READ_ALOUD) &&
-                                            readAloudWordCount > 0
-                                        ) {
-                                            Surface(
-                                                shape = RoundedCornerShape(8.dp),
-                                                color = colors.amberLight
-                                            ) {
-                                                Text(
-                                                    text = "$readAloudWordCount words",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontFamily = MonospaceFontFamily,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = colors.amber,
-                                                    maxLines = 1,
-                                                    softWrap = false,
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    // Topic Title
-                                    Text(
-                                        text = currentPrompt.title,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = colors.inkBold
-                                    )
-
-                                    when (practiceMode) {
-                                        VoicePracticeMode.DICTATE_COMPARE -> {
-                                            // Dedicated On-Screen Text + Playback Sync Follow-Along Card
-                                            val activePlaybackClip = currentStackClips.firstOrNull {
-                                                it.id == audioPlayer.activeClipId || it.filePath == audioPlayer.activeFilePath
-                                            }
-                                            val isPlaybackActive = audioPlayer.isPlaying ||
-                                                audioPlayer.isWaitingBetweenTakes ||
-                                                audioPlayer.isSequenceMode
-
-                                            Surface(
-                                                shape = RoundedCornerShape(tokens.cardRadius),
-                                                color = colors.surfaceElevated,
-                                                border = tokens.cardBorderStroke(colors, highlighted = isPlaybackActive),
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .testTag("voice_dictate_text_card")
-                                            ) {
-                                                Column(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(14.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                                                ) {
-                                                    Row(
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .horizontalScroll(rememberScrollState()),
-                                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                        verticalAlignment = Alignment.CenterVertically
-                                                    ) {
-                                                        Surface(
-                                                            shape = RoundedCornerShape(6.dp),
-                                                            color = colors.navyBanner
-                                                        ) {
-                                                            Text(
-                                                                text = "ON-SCREEN DICTATION TEXT",
-                                                                style = MaterialTheme.typography.labelSmall,
-                                                                fontWeight = FontWeight.ExtraBold,
-                                                                color = colors.navyBannerText,
-                                                                maxLines = 1,
-                                                                softWrap = false,
-                                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                                            )
-                                                        }
-                                                        Surface(
-                                                            onClick = { showDictateText = !showDictateText },
-                                                            shape = RoundedCornerShape(6.dp),
-                                                            color = colors.surfaceVariant,
-                                                            modifier = Modifier
-                                                                .heightIn(min = 48.dp)
-                                                                .testTag("voice_dictate_toggle_text_btn")
-                                                        ) {
-                                                            Row(
-                                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                                                verticalAlignment = Alignment.CenterVertically,
-                                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                                            ) {
-                                                                Icon(
-                                                                    imageVector = if (showDictateText) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                                                    contentDescription = null,
-                                                                    tint = colors.tealDark,
-                                                                    modifier = Modifier.size(14.dp)
-                                                                )
-                                                                Text(
-                                                                    text = if (showDictateText) "Hide Text" else "Show Text",
-                                                                    style = MaterialTheme.typography.labelSmall,
-                                                                    fontWeight = FontWeight.Bold,
-                                                                    color = colors.tealDark,
-                                                                    maxLines = 1,
-                                                                    softWrap = false
-                                                                )
-                                                            }
-                                                        }
-                                                    }
-
-                                                    // Synchronized playback follow-along ribbon right over the text
-                                                    AnimatedVisibility(visible = isPlaybackActive) {
-                                                        Surface(
-                                                            shape = RoundedCornerShape(12.dp),
-                                                            color = colors.tealLight,
-                                                            border = BorderStroke(0.9.dp, colors.teal.copy(alpha = 0.5f)),
-                                                            modifier = Modifier
-                                                                .fillMaxWidth()
-                                                                .testTag("voice_dictate_playback_sync_banner")
-                                                        ) {
-                                                            Row(
-                                                                modifier = Modifier
-                                                                    .fillMaxWidth()
-                                                                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                                verticalAlignment = Alignment.CenterVertically
-                                                            ) {
-                                                                Row(
-                                                                    modifier = Modifier
-                                                                        .weight(1f)
-                                                                        .horizontalScroll(rememberScrollState()),
-                                                                    verticalAlignment = Alignment.CenterVertically,
-                                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                                                ) {
-                                                                    Icon(
-                                                                        imageVector = Icons.Default.GraphicEq,
-                                                                        contentDescription = null,
-                                                                        tint = colors.tealDark,
-                                                                        modifier = Modifier.size(16.dp)
-                                                                    )
-                                                                    val label = when {
-                                                                        audioPlayer.isWaitingBetweenTakes -> "Pause before next take…"
-                                                                        activePlaybackClip != null ->
-                                                                            "Follow along • v${activePlaybackClip.takeNumber} (${formatDurationMs(audioPlayer.currentPositionMs)} / ${formatDurationMs(audioPlayer.totalDurationMs)})"
-                                                                        else -> "Playing take…"
-                                                                    }
-                                                                    Text(
-                                                                        text = label,
-                                                                        style = MaterialTheme.typography.labelMedium,
-                                                                        fontFamily = MonospaceFontFamily,
-                                                                        fontWeight = FontWeight.Bold,
-                                                                        color = colors.tealDark,
-                                                                        maxLines = 1,
-                                                                        softWrap = false
-                                                                    )
-                                                                }
-
-                                                                Row(
-                                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                                                    verticalAlignment = Alignment.CenterVertically
-                                                                ) {
-                                                                    IconButton(
-                                                                        onClick = {
-                                                                            if (audioPlayer.isSequenceMode) {
-                                                                                audioPlayer.toggleSequencePlayPause(currentStackClips, selectedStackClipId)
-                                                                            } else if (activePlaybackClip != null) {
-                                                                                audioPlayer.playClip(activePlaybackClip)
-                                                                            }
-                                                                        },
-                                                                        modifier = Modifier.size(48.dp)
-                                                                    ) {
-                                                                        Icon(
-                                                                            imageVector = if (audioPlayer.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                                                            contentDescription = if (audioPlayer.isPlaying) "Pause" else "Resume",
-                                                                            tint = colors.tealDark
-                                                                        )
-                                                                    }
-                                                                    if (audioPlayer.isSequenceMode && currentStackClips.size > 1) {
-                                                                        IconButton(
-                                                                            onClick = { audioPlayer.skipToNextInSequence() },
-                                                                            modifier = Modifier.size(48.dp)
-                                                                        ) {
-                                                                            Icon(
-                                                                                imageVector = Icons.Default.SkipNext,
-                                                                                contentDescription = "Next Take",
-                                                                                tint = colors.tealDark
-                                                                            )
-                                                                        }
-                                                                    }
-                                                                    IconButton(
-                                                                        onClick = { audioPlayer.stopAndRelease() },
-                                                                        modifier = Modifier.size(48.dp)
-                                                                    ) {
-                                                                        Icon(
-                                                                            imageVector = Icons.Default.Stop,
-                                                                            contentDescription = "Stop Playback",
-                                                                            tint = colors.inkBold
-                                                                        )
-                                                                    }
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-
-                                                    AnimatedVisibility(visible = showDictateText) {
-                                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                            HorizontalDivider(color = colors.borderLight)
-                                                            val scriptLines = remember(readAloudScript) {
-                                                                readAloudScript.lines().filter { it.isNotBlank() }
-                                                            }
-                                                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                                scriptLines.forEach { line ->
-                                                                    Row(
-                                                                        modifier = Modifier.fillMaxWidth(),
-                                                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                                        verticalAlignment = Alignment.Top
-                                                                    ) {
-                                                                        Box(
-                                                                            modifier = Modifier
-                                                                                .padding(top = 8.dp)
-                                                                                .size(6.dp)
-                                                                                .clip(CircleShape)
-                                                                                .background(colors.teal)
-                                                                        )
-                                                                        Box(modifier = Modifier.weight(1f)) {
-                                                                            LatexText(
-                                                                                text = line,
-                                                                                fontSize = MaterialTheme.typography.bodyLarge.fontSize,
-                                                                                fontWeight = FontWeight.Medium,
-                                                                                color = colors.inkBold,
-                                                                                isBold = false
-                                                                            )
-                                                                        }
-                                                                    }
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-
-                                        VoicePracticeMode.READ_ALOUD -> {
-                                            // Crystal-clear Teleprompter / Script Box matching graded text 1-to-1
-                                            Surface(
-                                                shape = RoundedCornerShape(tokens.cardRadius),
-                                                color = colors.tealLight.copy(alpha = if (colors.isDark) 0.24f else 0.52f),
-                                                border = tokens.cardBorderStroke(colors, highlighted = true),
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .testTag("voice_read_aloud_script_box")
-                                            ) {
-                                                Column(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(14.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                                ) {
-                                                    Row(
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .horizontalScroll(rememberScrollState()),
-                                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                        verticalAlignment = Alignment.CenterVertically
-                                                    ) {
-                                                        Surface(
-                                                            shape = RoundedCornerShape(6.dp),
-                                                            color = colors.teal
-                                                        ) {
-                                                            Text(
-                                                                text = "READ THESE EXACT LINES ALOUD",
-                                                                style = MaterialTheme.typography.labelSmall,
-                                                                fontWeight = FontWeight.ExtraBold,
-                                                                color = colors.primaryButtonText,
-                                                                maxLines = 1,
-                                                                softWrap = false,
-                                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                                            )
-                                                        }
-                                                        Text(
-                                                            text = "Checked 1-to-1 word-for-word",
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                            fontWeight = FontWeight.Medium,
-                                                            color = colors.tealDark,
-                                                            maxLines = 1,
-                                                            softWrap = false
-                                                        )
-                                                    }
-
-                                                    HorizontalDivider(color = colors.teal.copy(alpha = 0.2f))
-
-                                                    val scriptLines = remember(readAloudScript) {
-                                                        readAloudScript.lines().filter { it.isNotBlank() }
-                                                    }
-                                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                        scriptLines.forEach { line ->
-                                                            Row(
-                                                                modifier = Modifier.fillMaxWidth(),
-                                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                                verticalAlignment = Alignment.Top
-                                                            ) {
-                                                                Box(
-                                                                    modifier = Modifier
-                                                                        .padding(top = 8.dp)
-                                                                        .size(6.dp)
-                                                                        .clip(CircleShape)
-                                                                        .background(colors.teal)
-                                                                )
-                                                                Box(modifier = Modifier.weight(1f)) {
-                                                                    LatexText(
-                                                                        text = line,
-                                                                        fontSize = MaterialTheme.typography.bodyLarge.fontSize,
-                                                                        fontWeight = FontWeight.Medium,
-                                                                        color = colors.inkBold,
-                                                                        isBold = false
-                                                                    )
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-
-                                            // Optional collapsible context (question stem / MCQ options) kept separate so users never read unscored lines by mistake
-                                            val hasDistinctContext = currentPrompt.promptQuestion.isNotBlank() &&
-                                                currentPrompt.promptQuestion.trim() != readAloudScript.trim()
-                                            if (hasDistinctContext || currentPrompt.optionExpressions.isNotEmpty()) {
-                                                Surface(
-                                                    onClick = { showReadContextDrawer = !showReadContextDrawer },
-                                                    shape = RoundedCornerShape(10.dp),
-                                                    color = colors.surfaceVariant,
-                                                    border = BorderStroke(0.8.dp, colors.border),
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .heightIn(min = 48.dp)
-                                                ) {
-                                                    Row(
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.SpaceBetween
-                                                    ) {
-                                                        Text(
-                                                            text = "Question Context & Choices (not read aloud)",
-                                                            style = MaterialTheme.typography.labelMedium,
-                                                            fontWeight = FontWeight.SemiBold,
-                                                            color = colors.inkMuted,
-                                                            maxLines = 1,
-                                                            softWrap = false,
-                                                            modifier = Modifier
-                                                                .weight(1f)
-                                                                .horizontalScroll(rememberScrollState())
-                                                        )
-                                                        Icon(
-                                                            imageVector = if (showReadContextDrawer) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                                            contentDescription = "Toggle context",
-                                                            tint = colors.inkMuted
-                                                        )
-                                                    }
-                                                }
-
-                                                AnimatedVisibility(visible = showReadContextDrawer) {
-                                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                        if (hasDistinctContext) {
-                                                            LatexText(
-                                                                text = currentPrompt.promptQuestion,
-                                                                fontSize = MaterialTheme.typography.bodyMedium.fontSize,
-                                                                color = colors.inkMuted
-                                                            )
-                                                        }
-                                                        VoicePromptFormulaAndOptionsBlock(
-                                                            prompt = currentPrompt,
-                                                            showFormulas = false,
-                                                            showOptions = true
-                                                        )
-                                                    }
-                                                }
-                                            }
-                                        }
-
-                                        VoicePracticeMode.EXPLAIN_FROM_MEMORY -> {
-                                            Surface(
-                                                shape = RoundedCornerShape(16.dp),
-                                                color = colors.surfaceVariant,
-                                                border = BorderStroke(1.dp, colors.border),
-                                                modifier = Modifier.fillMaxWidth()
-                                            ) {
-                                                Column(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(14.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                                ) {
-                                                    Row(
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .horizontalScroll(rememberScrollState()),
-                                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                        verticalAlignment = Alignment.CenterVertically
-                                                    ) {
-                                                        Surface(
-                                                            shape = RoundedCornerShape(6.dp),
-                                                            color = colors.navyBanner
-                                                        ) {
-                                                            Text(
-                                                                text = "ANSWER FROM MEMORY",
-                                                                style = MaterialTheme.typography.labelSmall,
-                                                                fontWeight = FontWeight.ExtraBold,
-                                                                color = colors.navyBannerText,
-                                                                maxLines = 1,
-                                                                softWrap = false,
-                                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                                            )
-                                                        }
-                                                        Text(
-                                                            text = "Speak in your own words",
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                            color = colors.inkMuted,
-                                                            maxLines = 1,
-                                                            softWrap = false
-                                                        )
-                                                    }
-                                                    LatexText(
-                                                        text = currentPrompt.promptQuestion,
-                                                        fontSize = MaterialTheme.typography.bodyLarge.fontSize,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        color = colors.inkBold,
-                                                        isBold = true
-                                                    )
-                                                }
-                                            }
-
-                                            VoicePromptFormulaAndOptionsBlock(
-                                                prompt = currentPrompt,
-                                                showFormulas = false,
-                                                showOptions = true
-                                            )
-
-                                            Surface(
-                                                onClick = { revealReference = !revealReference },
-                                                shape = RoundedCornerShape(10.dp),
-                                                color = colors.surfaceVariant,
-                                                border = BorderStroke(0.8.dp, colors.border),
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .heightIn(min = 48.dp)
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .horizontalScroll(rememberScrollState())
-                                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                                ) {
-                                                    Icon(
-                                                        imageVector = if (revealReference) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                                        contentDescription = null,
-                                                        tint = colors.teal,
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                    Text(
-                                                        text = if (revealReference) "Hide Reference Answer" else "Peek Reference Answer",
-                                                        style = MaterialTheme.typography.labelLarge,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = colors.inkBold,
-                                                        maxLines = 1,
-                                                        softWrap = false
-                                                    )
-                                                }
-                                            }
-                                            AnimatedVisibility(visible = revealReference) {
-                                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                    VoicePromptFormulaAndOptionsBlock(
-                                                        prompt = currentPrompt,
-                                                        showFormulas = true,
-                                                        showOptions = false
-                                                    )
-                                                    LatexText(
-                                                        text = readAloudScript,
-                                                        fontSize = MaterialTheme.typography.bodyMedium.fontSize,
-                                                        color = colors.ink
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        VoicePracticeMode.FREE_SUBJECT_SPEAK -> {
-                                            Surface(
-                                                shape = RoundedCornerShape(16.dp),
-                                                color = colors.surfaceVariant,
-                                                border = BorderStroke(1.dp, colors.border),
-                                                modifier = Modifier.fillMaxWidth()
-                                            ) {
-                                                Column(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .padding(14.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                                                ) {
-                                                    Row(
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .horizontalScroll(rememberScrollState()),
-                                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                        verticalAlignment = Alignment.CenterVertically
-                                                    ) {
-                                                        Surface(
-                                                            shape = RoundedCornerShape(6.dp),
-                                                            color = colors.tealDark
-                                                        ) {
-                                                            Text(
-                                                                text = "FREE SPEAK TOPIC",
-                                                                style = MaterialTheme.typography.labelSmall,
-                                                                fontWeight = FontWeight.ExtraBold,
-                                                                color = colors.primaryButtonText,
-                                                                maxLines = 1,
-                                                                softWrap = false,
-                                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                                            )
-                                                        }
-                                                        Text(
-                                                            text = "Pace & subject keywords tracked",
-                                                            style = MaterialTheme.typography.labelSmall,
-                                                            color = colors.inkMuted,
-                                                            maxLines = 1,
-                                                            softWrap = false
-                                                        )
-                                                    }
-                                                    LatexText(
-                                                        text = currentPrompt.promptQuestion,
-                                                        fontSize = MaterialTheme.typography.bodyLarge.fontSize,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        color = colors.inkBold,
-                                                        isBold = true
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    // Horizontally Scrollable Prompt Navigation Strip
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        OutlinedButton(
-                                            onClick = {
-                                                if (safePromptIndex > 0) {
-                                                    promptIndex = safePromptIndex - 1
-                                                    revealReference = false
-                                                }
-                                            },
-                                            enabled = safePromptIndex > 0,
-                                            shape = RoundedCornerShape(10.dp),
-                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                                            modifier = Modifier.heightIn(min = 48.dp)
-                                        ) {
-                                            Icon(Icons.Default.ChevronLeft, contentDescription = null, modifier = Modifier.size(18.dp))
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text("Prev", style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
-                                        }
-
-                                        OutlinedButton(
-                                            onClick = {
-                                                shuffleNonce++
-                                                promptIndex = 0
-                                                revealReference = false
-                                            },
-                                            shape = RoundedCornerShape(10.dp),
-                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                                            modifier = Modifier.heightIn(min = 48.dp)
-                                        ) {
-                                            Icon(Icons.Default.Shuffle, contentDescription = "Shuffle Prompts", modifier = Modifier.size(18.dp))
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Text("Shuffle", style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
-                                        }
-
-                                        OutlinedButton(
-                                            onClick = {
-                                                if (safePromptIndex < orderedPrompts.lastIndex) {
-                                                    promptIndex = safePromptIndex + 1
-                                                    revealReference = false
-                                                }
-                                            },
-                                            enabled = safePromptIndex < orderedPrompts.lastIndex,
-                                            shape = RoundedCornerShape(10.dp),
-                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                                            modifier = Modifier.heightIn(min = 48.dp)
-                                        ) {
-                                            Text("Next", style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
-                                            Spacer(modifier = Modifier.width(4.dp))
-                                            Icon(Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    )
                 }
 
-                val checkAndResultsPane: @Composable () -> Unit = {
+                val renderCheckAndResultsPane: @Composable () -> Unit = {
                     Column(verticalArrangement = Arrangement.spacedBy(tokens.spacingMd)) {
-                        val borderColor by animateColorAsState(
-                            targetValue = when (speechController.status) {
-                                VoiceMicSessionStatus.LISTENING -> colors.red
-                                VoiceMicSessionStatus.PAUSED_BY_USER -> colors.amber
-                                VoiceMicSessionStatus.IDLE -> colors.border
-                            },
-                            animationSpec = tween(durationMillis = tokens.motionDurationMs(180)),
-                            label = "mic_card_border"
-                        )
-
-                        // Pro Microphone & Live Speech-to-Text Studio Card
-                        Card(
-                            shape = RoundedCornerShape(tokens.cardRadius),
-                            colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
-                            border = BorderStroke(1.3.dp, borderColor),
-                            elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("voice_recorder_card")
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(
-                                                when (speechController.status) {
-                                                    VoiceMicSessionStatus.LISTENING -> colors.redLight.copy(alpha = 0.45f)
-                                                    VoiceMicSessionStatus.PAUSED_BY_USER -> colors.amberLight.copy(alpha = 0.45f)
-                                                    VoiceMicSessionStatus.IDLE -> colors.tealLight.copy(alpha = if (colors.isDark) 0.14f else 0.28f)
-                                                },
-                                                tokens.cardContainerColor(colors)
-                                            )
-                                        )
+                        VoiceRecorderStudioCard(
+                            speechController = speechController,
+                            captureBehavior = captureBehavior,
+                            onSelectCaptureBehavior = { captureBehavior = it },
+                            sttSupported = sttSupported,
+                            postAudioSttSupported = postAudioSttSupported,
+                            detectedPromptLanguage = detectedPromptLanguage,
+                            selectedLanguageOverride = selectedLanguageOverride,
+                            englishVariant = englishVariant,
+                            libraryLanguages = libraryLanguages,
+                            effectiveLanguageBadge = effectiveLanguageBadge,
+                            onSelectLanguageOverride = { selectedLanguageOverride = it },
+                            onSelectEnglishVariant = { englishVariant = it },
+                            showStudioOptions = showStudioOptions,
+                            onToggleStudioOptions = { showStudioOptions = !showStudioOptions },
+                            comparisonTolerance = comparisonTolerance,
+                            onSelectComparisonTolerance = { tol ->
+                                comparisonTolerance = tol
+                                val currentSuccess = analysisState as? VoiceAnalysisUiState.Success
+                                val textToRecheck = manualSpokenText.ifBlank { speechController.liveTranscript }
+                                if (currentSuccess != null && textToRecheck.isNotBlank()) {
+                                    evaluateSpokenText(
+                                        transcript = textToRecheck,
+                                        durationMs = currentSuccess.result.metrics.durationMs,
+                                        engineLabel = currentSuccess.result.engineLabel,
+                                        toleranceOverride = tol
                                     )
-                                    .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(tokens.spacingMd)
-                            ) {
-                                // Status & Active Speaking Timer Bar
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .horizontalScroll(rememberScrollState()),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(10.dp)
-                                                .clip(CircleShape)
-                                                .background(
-                                                    when (speechController.status) {
-                                                        VoiceMicSessionStatus.LISTENING -> colors.red
-                                                        VoiceMicSessionStatus.PAUSED_BY_USER -> colors.amber
-                                                        VoiceMicSessionStatus.IDLE -> colors.teal
-                                                    }
-                                                )
-                                        )
-                                        Text(
-                                            text = when {
-                                                speechController.isTranscribingWav ->
-                                                    "Reading Words Silently ($effectiveLanguageBadge)"
-                                                speechController.status == VoiceMicSessionStatus.LISTENING &&
-                                                    captureBehavior == VoiceCaptureBehavior.ZERO_BEEP_STUDIO &&
-                                                    speechController.isAudioOnlySession ->
-                                                    "Zero-Beep Recording ($effectiveLanguageBadge)"
-                                                speechController.status == VoiceMicSessionStatus.LISTENING &&
-                                                    speechController.isAudioOnlySession ->
-                                                    "Recording Local Take (Zero Beeps)"
-                                                speechController.status == VoiceMicSessionStatus.LISTENING ->
-                                                    "Listening Silently ($effectiveLanguageBadge)"
-                                                speechController.status == VoiceMicSessionStatus.PAUSED_BY_USER ->
-                                                    "Paused by You"
-                                                else -> "Voice Studio Ready"
-                                            },
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = when {
-                                                speechController.isTranscribingWav -> colors.tealDark
-                                                speechController.status == VoiceMicSessionStatus.LISTENING -> colors.red
-                                                speechController.status == VoiceMicSessionStatus.PAUSED_BY_USER -> colors.amber
-                                                else -> colors.inkBold
-                                            },
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
-
-                                    Spacer(modifier = Modifier.width(8.dp))
-
-                                    Surface(
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = colors.surfaceVariant
-                                    ) {
-                                        Text(
-                                            text = formatDurationMs(speechController.activeSpeakingMs),
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontFamily = MonospaceFontFamily,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = colors.tealDark,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                        )
-                                    }
                                 }
-
-                                // Live Audio Energy Meter
-                                VoiceAudioLevelBars(
-                                    level = speechController.normalizedRmsLevel,
-                                    status = speechController.status,
-                                    activeColor = colors.red,
-                                    pausedColor = colors.amber,
-                                    idleColor = colors.border
+                            },
+                            hasMicPermission = hasMicPermission,
+                            micPermissionDenied = micPermissionDenied,
+                            micPermanentlyDenied = micPermanentlyDenied,
+                            onRequestMicPermission = { runWithMicPermission {} },
+                            onOpenAppSettings = { openAppSettings() },
+                            currentPrompt = currentPrompt,
+                            onStartMainMic = { runWithMicPermission { beginMicSession() } },
+                            onStartAudioOnlyMic = {
+                                runWithMicPermission {
+                                    beginMicSession(behaviorOverride = VoiceCaptureBehavior.AUDIO_ONLY)
+                                }
+                            },
+                            onResumeMic = { runWithMicPermission { speechController.resumeByUser() } },
+                            onFinishMicSession = { finishAndEvaluateMicSession() },
+                            onCancelSession = {
+                                speechController.cancelSession()
+                                analysisState = VoiceAnalysisUiState.Idle
+                            },
+                            showManualInput = showManualInput,
+                            onToggleManualInput = { showManualInput = !showManualInput },
+                            manualSpokenText = manualSpokenText,
+                            onManualSpokenTextChange = { manualSpokenText = it },
+                            onEditLiveWords = { liveText ->
+                                manualSpokenText = liveText
+                                showManualInput = true
+                            },
+                            onEvaluateManualText = { text ->
+                                speechController.replaceTranscript(text)
+                                evaluateSpokenText(
+                                    transcript = text,
+                                    durationMs = speechController.activeSpeakingMs,
+                                    engineLabel = "Offline Text Comparison"
                                 )
-
-                                // Multilingual Speech Language & English Accent Variant Picker
-                                VoiceLanguageSelectorBar(
-                                    detectedPromptLanguage = detectedPromptLanguage,
-                                    selectedLanguageOverride = selectedLanguageOverride,
-                                    englishVariant = englishVariant,
-                                    libraryLanguages = libraryLanguages,
-                                    enabled = !speechController.isSessionActive && !speechController.isTranscribingWav,
-                                    onSelectLanguageOverride = { selectedLanguageOverride = it },
-                                    onSelectEnglishVariant = { englishVariant = it }
-                                )
-
-                                // Clean Collapsible Studio Options (keeps recorder UI uncluttered & mature)
-                                Surface(
-                                    onClick = { showStudioOptions = !showStudioOptions },
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = colors.surfaceVariant.copy(alpha = 0.72f),
-                                    border = BorderStroke(0.9.dp, colors.border),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 48.dp)
-                                        .testTag("voice_studio_options_toggle")
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.weight(1f),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Tune,
-                                                contentDescription = null,
-                                                tint = colors.tealDark,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Column(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .horizontalScroll(rememberScrollState())
-                                            ) {
-                                                Text(
-                                                    text = "Recording & Comparison Settings",
-                                                    style = MaterialTheme.typography.labelLarge,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = colors.inkBold,
-                                                    maxLines = 1,
-                                                    softWrap = false
-                                                )
-                                                Text(
-                                                    text = "${captureBehavior.label} • ${comparisonTolerance.label}",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = colors.inkMuted,
-                                                    maxLines = 1,
-                                                    softWrap = false
-                                                )
-                                            }
-                                        }
-                                        Icon(
-                                            imageVector = if (showStudioOptions) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                            contentDescription = "Toggle recording settings",
-                                            tint = colors.inkMuted
-                                        )
-                                    }
-                                }
-
-                                AnimatedVisibility(visible = showStudioOptions) {
-                                    Column(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        val availableBehaviors = remember(postAudioSttSupported, sttSupported) {
-                                            buildList {
-                                                if (postAudioSttSupported) add(VoiceCaptureBehavior.ZERO_BEEP_STUDIO)
-                                                if (sttSupported) add(VoiceCaptureBehavior.LIVE_SILENT_MIC)
-                                                add(VoiceCaptureBehavior.AUDIO_ONLY)
-                                            }
-                                        }
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .horizontalScroll(rememberScrollState()),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            availableBehaviors.forEach { behavior ->
-                                                FilterChip(
-                                                    selected = captureBehavior == behavior,
-                                                    onClick = { captureBehavior = behavior },
-                                                    enabled = !speechController.isSessionActive && !speechController.isTranscribingWav,
-                                                    label = {
-                                                        Text(
-                                                            text = behavior.label,
-                                                            style = MaterialTheme.typography.labelMedium,
-                                                            fontWeight = FontWeight.Bold,
-                                                            maxLines = 1,
-                                                            softWrap = false
-                                                        )
-                                                    },
-                                                    colors = FilterChipDefaults.filterChipColors(
-                                                        selectedContainerColor = if (behavior == VoiceCaptureBehavior.ZERO_BEEP_STUDIO ||
-                                                            behavior == VoiceCaptureBehavior.AUDIO_ONLY
-                                                        ) {
-                                                            colors.greenLight
-                                                        } else {
-                                                            colors.tealLight
-                                                        },
-                                                        selectedLabelColor = if (behavior == VoiceCaptureBehavior.ZERO_BEEP_STUDIO ||
-                                                            behavior == VoiceCaptureBehavior.AUDIO_ONLY
-                                                        ) {
-                                                            colors.green
-                                                        } else {
-                                                            colors.tealDark
-                                                        }
-                                                    ),
-                                                    modifier = Modifier
-                                                        .heightIn(min = 48.dp)
-                                                        .testTag("voice_capture_behavior_${behavior.name.lowercase(Locale.ROOT)}")
-                                                )
-                                            }
-                                        }
-
-                                        if (captureBehavior != VoiceCaptureBehavior.AUDIO_ONLY) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .horizontalScroll(rememberScrollState()),
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                VoiceSpeechEngineMode.entries.forEach { mode ->
-                                                    FilterChip(
-                                                        selected = speechController.engineMode == mode,
-                                                        onClick = { speechController.engineMode = mode },
-                                                        enabled = !speechController.isSessionActive && !speechController.isTranscribingWav,
-                                                        label = {
-                                                            Text(
-                                                                text = mode.label,
-                                                                style = MaterialTheme.typography.labelMedium,
-                                                                maxLines = 1,
-                                                                softWrap = false
-                                                            )
-                                                        },
-                                                        colors = FilterChipDefaults.filterChipColors(
-                                                            selectedContainerColor = colors.tealLight,
-                                                            selectedLabelColor = colors.tealDark
-                                                        ),
-                                                        modifier = Modifier.heightIn(min = 48.dp)
-                                                    )
-                                                }
-                                                FilterChip(
-                                                    selected = speechController.suppressSystemBeeps,
-                                                    onClick = {
-                                                        speechController.setSystemBeepSuppressionEnabled(!speechController.suppressSystemBeeps)
-                                                    },
-                                                    leadingIcon = {
-                                                        Icon(
-                                                            imageVector = if (speechController.suppressSystemBeeps) {
-                                                                Icons.Default.VolumeOff
-                                                            } else {
-                                                                Icons.Default.VolumeUp
-                                                            },
-                                                            contentDescription = null,
-                                                            modifier = Modifier.size(16.dp)
-                                                        )
-                                                    },
-                                                    label = {
-                                                        Text(
-                                                            text = "Mute Beeps Guard",
-                                                            style = MaterialTheme.typography.labelMedium,
-                                                            maxLines = 1,
-                                                            softWrap = false
-                                                        )
-                                                    },
-                                                    colors = FilterChipDefaults.filterChipColors(
-                                                        selectedContainerColor = colors.greenLight,
-                                                        selectedLabelColor = colors.green
-                                                    ),
-                                                    modifier = Modifier
-                                                        .heightIn(min = 48.dp)
-                                                        .testTag("voice_silent_mic_chip")
-                                                )
-                                            }
-                                        }
-
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .horizontalScroll(rememberScrollState()),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            VoiceComparisonTolerance.entries.forEach { tol ->
-                                                FilterChip(
-                                                    selected = comparisonTolerance == tol,
-                                                    onClick = {
-                                                        comparisonTolerance = tol
-                                                        val currentSuccess = analysisState as? VoiceAnalysisUiState.Success
-                                                        val textToRecheck = manualSpokenText.ifBlank { speechController.liveTranscript }
-                                                        if (currentSuccess != null && textToRecheck.isNotBlank()) {
-                                                            evaluateSpokenText(
-                                                                transcript = textToRecheck,
-                                                                durationMs = currentSuccess.result.metrics.durationMs,
-                                                                engineLabel = currentSuccess.result.engineLabel,
-                                                                toleranceOverride = tol
-                                                            )
-                                                        }
-                                                    },
-                                                    label = {
-                                                        Text(
-                                                            text = tol.label,
-                                                            style = MaterialTheme.typography.labelMedium,
-                                                            maxLines = 1,
-                                                            softWrap = false
-                                                        )
-                                                    },
-                                                    colors = FilterChipDefaults.filterChipColors(
-                                                        selectedContainerColor = colors.tealLight,
-                                                        selectedLabelColor = colors.tealDark
-                                                    ),
-                                                    modifier = Modifier
-                                                        .heightIn(min = 48.dp)
-                                                        .testTag("voice_tolerance_${tol.name.lowercase(Locale.ROOT)}")
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                // 30-Second Continuous Silence Safety Countdown Banner
-                                AnimatedVisibility(visible = speechController.isSilenceCountdownVisible) {
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = colors.amberLight,
-                                        border = BorderStroke(0.9.dp, colors.amber.copy(alpha = 0.55f)),
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text(
-                                            text = "Quiet detected — auto-finishing in ${speechController.silenceRemainingSeconds}s. Keep speaking or tap Pause to hold indefinitely.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = colors.amber,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                        )
-                                    }
-                                }
-
-                                // Informational Notice (e.g., auto fallback or pause saved state)
-                                speechController.statusNotice?.let { notice ->
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = colors.tealLight,
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text(
-                                            text = notice,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.Medium,
-                                            color = colors.tealDark,
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                        )
-                                    }
-                                }
-
-                                // Live Captured Words Box (shown whenever session active or transcript exists)
-                                val liveText = speechController.liveTranscript
-                                val liveWordCount = remember(liveText) {
-                                    if (liveText.isBlank()) 0 else liveText.trim().split(Regex("\\s+")).size
-                                }
-                                if (speechController.isSessionActive || liveText.isNotBlank()) {
-                                    Surface(
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = colors.surfaceVariant,
-                                        border = BorderStroke(0.9.dp, colors.border),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .testTag("voice_live_transcript_box")
-                                    ) {
-                                        Column(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(12.dp),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text(
-                                                    text = "CAPTURED LIVE SPEECH",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = colors.tealDark
-                                                )
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                                ) {
-                                                    Text(
-                                                        text = "$liveWordCount words",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = colors.inkMuted,
-                                                        maxLines = 1,
-                                                        softWrap = false
-                                                    )
-                                                    if (liveText.isNotBlank() && !speechController.isListening) {
-                                                        Surface(
-                                                            onClick = {
-                                                                manualSpokenText = liveText
-                                                                showManualInput = true
-                                                            },
-                                                            shape = RoundedCornerShape(8.dp),
-                                                            color = colors.tealLight,
-                                                            modifier = Modifier
-                                                                .heightIn(min = 48.dp)
-                                                                .testTag("voice_edit_captured_words_btn")
-                                                        ) {
-                                                            Row(
-                                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                                                verticalAlignment = Alignment.CenterVertically,
-                                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                                            ) {
-                                                                Icon(
-                                                                    imageVector = Icons.Default.Edit,
-                                                                    contentDescription = "Edit captured words",
-                                                                    tint = colors.tealDark,
-                                                                    modifier = Modifier.size(14.dp)
-                                                                )
-                                                                Text(
-                                                                    text = "Edit Words",
-                                                                    style = MaterialTheme.typography.labelSmall,
-                                                                    fontWeight = FontWeight.Bold,
-                                                                    color = colors.tealDark,
-                                                                    maxLines = 1,
-                                                                    softWrap = false
-                                                                )
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                            Text(
-                                                text = liveText.ifBlank {
-                                                    when {
-                                                        speechController.isPaused ->
-                                                            "Session paused cleanly — your take is safe. Tap Resume or Finish when ready."
-                                                        speechController.isAudioOnlySession &&
-                                                            captureBehavior == VoiceCaptureBehavior.ZERO_BEEP_STUDIO ->
-                                                            "Recording cleanly with 0 pause beeps. Speak naturally — words are read silently when you tap Finish & Read Words."
-                                                        speechController.isAudioOnlySession ->
-                                                            "Recording pure local audio (0 beeps). Saved on this device only."
-                                                        else ->
-                                                            "Speak clearly — system earcons stay muted throughout this live session."
-                                                    }
-                                                },
-                                                style = MaterialTheme.typography.bodyLarge,
-                                                color = if (liveText.isBlank()) colors.inkMuted else colors.inkBold
-                                            )
-                                        }
-                                    }
-                                }
-
-                                if (!hasMicPermission) {
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = if (micPermissionDenied) colors.redLight.copy(alpha = 0.65f) else colors.amberLight.copy(alpha = 0.65f),
-                                        border = BorderStroke(
-                                            1.dp,
-                                            if (micPermissionDenied) colors.red.copy(alpha = 0.45f) else colors.amber.copy(alpha = 0.45f)
-                                        ),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .testTag("voice_mic_permission_banner")
-                                    ) {
-                                        Column(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(12.dp),
-                                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally
-                                        ) {
-                                            Text(
-                                                text = if (micPermanentlyDenied) {
-                                                    stringResource(R.string.voice_mic_permission_settings_needed)
-                                                } else {
-                                                    stringResource(R.string.voice_mic_permission_needed)
-                                                },
-                                                style = MaterialTheme.typography.bodySmall,
-                                                fontWeight = FontWeight.Medium,
-                                                color = if (micPermissionDenied) colors.red else colors.inkBold,
-                                                textAlign = TextAlign.Center
-                                            )
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .horizontalScroll(rememberScrollState()),
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                if (!micPermanentlyDenied) {
-                                                    Button(
-                                                        onClick = { runWithMicPermission {} },
-                                                        colors = ButtonDefaults.buttonColors(
-                                                            containerColor = colors.teal,
-                                                            contentColor = colors.primaryButtonText
-                                                        ),
-                                                        shape = RoundedCornerShape(10.dp),
-                                                        modifier = Modifier
-                                                            .heightIn(min = 48.dp)
-                                                            .testTag("voice_grant_mic_btn")
-                                                    ) {
-                                                        Icon(Icons.Default.Mic, contentDescription = null, modifier = Modifier.size(18.dp))
-                                                        Spacer(modifier = Modifier.width(6.dp))
-                                                        Text(
-                                                            text = stringResource(R.string.voice_mic_allow_btn),
-                                                            style = MaterialTheme.typography.labelLarge,
-                                                            maxLines = 1,
-                                                            softWrap = false
-                                                        )
-                                                    }
-                                                }
-                                                OutlinedButton(
-                                                    onClick = { openAppSettings() },
-                                                    shape = RoundedCornerShape(10.dp),
-                                                    modifier = Modifier
-                                                        .heightIn(min = 48.dp)
-                                                        .testTag("voice_open_settings_btn")
-                                                ) {
-                                                    Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
-                                                    Spacer(modifier = Modifier.width(6.dp))
-                                                    Text(
-                                                        text = stringResource(R.string.voice_mic_open_settings_btn),
-                                                        style = MaterialTheme.typography.labelLarge,
-                                                        maxLines = 1,
-                                                        softWrap = false
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                // Primary Studio Controls
-                                when (speechController.status) {
-                                    VoiceMicSessionStatus.IDLE -> {
-                                        val micScale by animateFloatAsState(
-                                            targetValue = if (currentPrompt != null && !speechController.isTranscribingWav) 1.0f else 0.96f,
-                                            animationSpec = if (tokens.motionDurationMs(100) == 0) snap() else spring(),
-                                            label = "mic_ready_scale"
-                                        )
-                                        Button(
-                                            onClick = {
-                                                runWithMicPermission { beginMicSession() }
-                                            },
-                                            enabled = currentPrompt != null && !speechController.isTranscribingWav,
-                                            shape = CircleShape,
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = colors.teal,
-                                                contentColor = colors.primaryButtonText
-                                            ),
-                                            contentPadding = PaddingValues(0.dp),
-                                            modifier = Modifier
-                                                .size((76 * micScale).dp)
-                                                .testTag("voice_record_toggle_btn")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Mic,
-                                                contentDescription = "Start Speaking",
-                                                modifier = Modifier.size(36.dp)
-                                            )
-                                        }
-
-                                        Text(
-                                            text = if (speechController.isTranscribingWav) {
-                                                "Reading spoken words silently from your local recording ($effectiveLanguageBadge)..."
-                                            } else {
-                                                "${captureBehavior.label} ($effectiveLanguageBadge) • ${captureBehavior.helperSummary}"
-                                            },
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = colors.inkMuted,
-                                            textAlign = TextAlign.Center
-                                        )
-                                    }
-
-                                    VoiceMicSessionStatus.LISTENING,
-                                    VoiceMicSessionStatus.PAUSED_BY_USER -> {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .horizontalScroll(rememberScrollState()),
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            if (speechController.isListening) {
-                                                Button(
-                                                    onClick = { speechController.pauseByUser() },
-                                                    colors = ButtonDefaults.buttonColors(
-                                                        containerColor = colors.amber,
-                                                        contentColor = colors.primaryButtonText
-                                                    ),
-                                                    shape = RoundedCornerShape(12.dp),
-                                                    modifier = Modifier
-                                                        .heightIn(min = 48.dp)
-                                                        .testTag("voice_pause_btn")
-                                                ) {
-                                                    Icon(Icons.Default.Pause, contentDescription = null, modifier = Modifier.size(18.dp))
-                                                    Spacer(modifier = Modifier.width(6.dp))
-                                                    Text(
-                                                        text = "Pause",
-                                                        style = MaterialTheme.typography.labelLarge,
-                                                        fontWeight = FontWeight.Bold,
-                                                        maxLines = 1,
-                                                        softWrap = false
-                                                    )
-                                                }
-                                            } else {
-                                                Button(
-                                                    onClick = {
-                                                        runWithMicPermission { speechController.resumeByUser() }
-                                                    },
-                                                    colors = ButtonDefaults.buttonColors(
-                                                        containerColor = colors.teal,
-                                                        contentColor = colors.primaryButtonText
-                                                    ),
-                                                    shape = RoundedCornerShape(12.dp),
-                                                    modifier = Modifier
-                                                        .heightIn(min = 48.dp)
-                                                        .testTag("voice_resume_btn")
-                                                ) {
-                                                    Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
-                                                    Spacer(modifier = Modifier.width(6.dp))
-                                                    Text(
-                                                        text = if (speechController.isAudioOnlySession) "Resume Audio" else "Resume Mic",
-                                                        style = MaterialTheme.typography.labelLarge,
-                                                        fontWeight = FontWeight.Bold,
-                                                        maxLines = 1,
-                                                        softWrap = false
-                                                    )
-                                                }
-                                            }
-
-                                            Button(
-                                                onClick = { finishAndEvaluateMicSession() },
-                                                colors = ButtonDefaults.buttonColors(
-                                                    containerColor = colors.green,
-                                                    contentColor = colors.primaryButtonText
-                                                ),
-                                                shape = RoundedCornerShape(12.dp),
-                                                modifier = Modifier
-                                                    .heightIn(min = 48.dp)
-                                                    .testTag("voice_finish_check_btn")
-                                            ) {
-                                                Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                                                Spacer(modifier = Modifier.width(6.dp))
-                                                Text(
-                                                    text = when {
-                                                        speechController.isAudioOnlySession &&
-                                                            captureBehavior == VoiceCaptureBehavior.ZERO_BEEP_STUDIO &&
-                                                            postAudioSttSupported -> "Finish & Read Words"
-                                                        speechController.isAudioOnlySession -> "Save to Stack"
-                                                        else -> "Finish & Check"
-                                                    },
-                                                    style = MaterialTheme.typography.labelLarge,
-                                                    fontWeight = FontWeight.Bold,
-                                                    maxLines = 1,
-                                                    softWrap = false
-                                                )
-                                            }
-
-                                            OutlinedButton(
-                                                onClick = {
-                                                    speechController.cancelSession()
-                                                    analysisState = VoiceAnalysisUiState.Idle
-                                                },
-                                                shape = RoundedCornerShape(12.dp),
-                                                modifier = Modifier
-                                                    .heightIn(min = 48.dp)
-                                                    .testTag("voice_cancel_session_btn")
-                                            ) {
-                                                Icon(Icons.Default.Close, contentDescription = "Cancel", modifier = Modifier.size(18.dp))
-                                            }
-                                        }
-                                    }
-                                }
-
-                                // Secondary Utility Bar (horizontally scrollable — zero Google beep popups)
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    if (!speechController.isSessionActive &&
-                                        !speechController.isTranscribingWav &&
-                                        captureBehavior != VoiceCaptureBehavior.AUDIO_ONLY
-                                    ) {
-                                        OutlinedButton(
-                                            onClick = {
-                                                runWithMicPermission {
-                                                    beginMicSession(behaviorOverride = VoiceCaptureBehavior.AUDIO_ONLY)
-                                                }
-                                            },
-                                            enabled = currentPrompt != null,
-                                            shape = RoundedCornerShape(10.dp),
-                                            modifier = Modifier
-                                                .heightIn(min = 48.dp)
-                                                .testTag("voice_record_audio_only_btn")
-                                        ) {
-                                            Icon(Icons.Default.Mic, contentDescription = null, modifier = Modifier.size(18.dp))
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text(
-                                                text = "Record Audio Take",
-                                                style = MaterialTheme.typography.labelLarge,
-                                                maxLines = 1,
-                                                softWrap = false
-                                            )
-                                        }
-                                    }
-
-                                    // [DEPRECATED 2026-11-26] Reason: System Dialog (May Beep) button removed so Google Voice pop-up chimes cannot interrupt sessions. Restore if: user requests Google popup modal again.
-
-                                    OutlinedButton(
-                                        onClick = { showManualInput = !showManualInput },
-                                        shape = RoundedCornerShape(10.dp),
-                                        modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .testTag("voice_manual_toggle_btn")
-                                    ) {
-                                        Icon(Icons.Default.EditNote, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = if (showManualInput) "Hide Text Input" else "Type / Dictate Check",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            maxLines = 1,
-                                            softWrap = false
-                                        )
-                                    }
-
-                                    if (analysisState != VoiceAnalysisUiState.Idle || liveText.isNotBlank() || speechController.isTranscribingWav) {
-                                        OutlinedButton(
-                                            onClick = {
-                                                speechController.clearAll()
-                                                manualSpokenText = ""
-                                                analysisState = VoiceAnalysisUiState.Idle
-                                            },
-                                            shape = RoundedCornerShape(10.dp),
-                                            modifier = Modifier
-                                                .heightIn(min = 48.dp)
-                                                .testTag("voice_reset_btn")
-                                        ) {
-                                            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text(
-                                                text = "Reset",
-                                                style = MaterialTheme.typography.labelLarge,
-                                                maxLines = 1,
-                                                softWrap = false
-                                            )
-                                        }
-                                    }
-                                }
-
-                                AnimatedVisibility(visible = showManualInput) {
-                                    Column(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        OutlinedTextField(
-                                            value = manualSpokenText,
-                                            onValueChange = { manualSpokenText = it },
-                                            label = {
-                                                Text(
-                                                    "Spoken / Dictated Text",
-                                                    style = MaterialTheme.typography.labelMedium
-                                                )
-                                            },
-                                            placeholder = {
-                                                Text(
-                                                    "Use keyboard mic or type what you recited...",
-                                                    style = MaterialTheme.typography.bodyMedium
-                                                )
-                                            },
-                                            minLines = 3,
-                                            maxLines = 6,
-                                            textStyle = MaterialTheme.typography.bodyLarge,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .testTag("voice_manual_input")
-                                        )
-                                        Button(
-                                            onClick = {
-                                                speechController.replaceTranscript(manualSpokenText)
-                                                evaluateSpokenText(
-                                                    transcript = manualSpokenText,
-                                                    durationMs = speechController.activeSpeakingMs,
-                                                    engineLabel = "Offline Text Comparison"
-                                                )
-                                            },
-                                            enabled = currentPrompt != null && manualSpokenText.isNotBlank(),
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = colors.navyBanner,
-                                                contentColor = colors.navyBannerText
-                                            ),
-                                            shape = RoundedCornerShape(10.dp),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .heightIn(min = 48.dp)
-                                                .testTag("voice_manual_check_btn")
-                                        ) {
-                                            Icon(Icons.Default.CompareArrows, contentDescription = null, modifier = Modifier.size(18.dp))
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text(
-                                                text = "Compare Against Shown Text",
-                                                style = MaterialTheme.typography.labelLarge,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
-                                    }
-                                }
+                            },
+                            analysisState = analysisState,
+                            onResetAll = {
+                                speechController.clearAll()
+                                manualSpokenText = ""
+                                analysisState = VoiceAnalysisUiState.Idle
                             }
-                        }
+                        )
 
                         VoicePracticeResultsSection(
                             uiState = analysisState,
@@ -2823,14 +1085,14 @@ fun VoicePracticeScreen(
                                 .weight(1f)
                                 .verticalScroll(leftPaneScroll)
                         ) {
-                            folderAndPromptPane()
+                            renderFolderAndPromptPane()
                         }
                         Column(
                             modifier = Modifier
                                 .weight(1f)
                                 .verticalScroll(rightPaneScroll)
                         ) {
-                            checkAndResultsPane()
+                            renderCheckAndResultsPane()
                         }
                     }
                 } else {
@@ -2851,8 +1113,8 @@ fun VoicePracticeScreen(
                                 .widthIn(max = 640.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            folderAndPromptPane()
-                            checkAndResultsPane()
+                            renderFolderAndPromptPane()
+                            renderCheckAndResultsPane()
                             Spacer(modifier = Modifier.height(16.dp))
                         }
                     }
@@ -2860,147 +1122,4 @@ fun VoicePracticeScreen(
             }
         }
     }
-}
-
-@Composable
-private fun VoiceAudioLevelBars(
-    level: Float,
-    status: VoiceMicSessionStatus,
-    activeColor: Color,
-    pausedColor: Color,
-    idleColor: Color
-) {
-    val tokens = ExamTheme.tokens
-    val animatedLevel by animateFloatAsState(
-        targetValue = when (status) {
-            VoiceMicSessionStatus.LISTENING -> level.coerceIn(0.08f, 1f)
-            VoiceMicSessionStatus.PAUSED_BY_USER -> 0.25f
-            VoiceMicSessionStatus.IDLE -> 0.1f
-        },
-        animationSpec = if (tokens.motionDurationMs(100) == 0) snap() else spring(stiffness = 380f, dampingRatio = 0.7f),
-        label = "audio_level_meter"
-    )
-    val barColor = when (status) {
-        VoiceMicSessionStatus.LISTENING -> activeColor
-        VoiceMicSessionStatus.PAUSED_BY_USER -> pausedColor
-        VoiceMicSessionStatus.IDLE -> idleColor
-    }
-
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(28.dp)
-            .padding(horizontal = 8.dp)
-    ) {
-        val barCount = 24
-        val spacing = size.width / barCount
-        val barWidth = (spacing * 0.45f).coerceAtLeast(3.dp.toPx())
-        val centerIdx = (barCount - 1) / 2f
-
-        for (i in 0 until barCount) {
-            val distanceWeight = 1f - (abs(i - centerIdx) / centerIdx) * 0.65f
-            val microWave = if (i % 2 == 0) 1.0f else 0.72f
-            val hFraction = (animatedLevel * distanceWeight * microWave).coerceIn(0.14f, 1f)
-            val barHeight = size.height * hFraction
-            val x = i * spacing + (spacing - barWidth) / 2f
-            val y = (size.height - barHeight) / 2f
-            drawRoundRect(
-                color = barColor.copy(alpha = if (status == VoiceMicSessionStatus.IDLE) 0.45f else 0.9f),
-                topLeft = Offset(x, y),
-                size = Size(barWidth, barHeight),
-                cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f)
-            )
-        }
-    }
-}
-
-@Composable
-private fun VoicePromptFormulaAndOptionsBlock(
-    prompt: VoicePromptItem,
-    showFormulas: Boolean = true,
-    showOptions: Boolean = true
-) {
-    val colors = ExamTheme.colors
-    val tokens = ExamTheme.tokens
-    val displayFormulas = showFormulas && prompt.formulaExpressions.isNotEmpty()
-    val displayOptions = showOptions && prompt.optionExpressions.isNotEmpty()
-    if (!displayFormulas && !displayOptions) return
-
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
-    ) {
-        if (displayFormulas) {
-            Surface(
-                shape = RoundedCornerShape(tokens.controlRadius),
-                color = colors.amberLight.copy(alpha = if (colors.isDark) 0.22f else 0.55f),
-                border = BorderStroke(tokens.cardBorderWidth, colors.amber.copy(alpha = 0.45f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("voice_formula_box")
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = "FORMULAS & EXPRESSIONS",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.amber
-                    )
-                    prompt.formulaExpressions.forEach { expr ->
-                        LatexText(
-                            text = expr,
-                            fontSize = MaterialTheme.typography.bodyMedium.fontSize,
-                            color = colors.inkBold,
-                            fontWeight = FontWeight.SemiBold,
-                            isBold = true
-                        )
-                    }
-                }
-            }
-        }
-
-        if (displayOptions) {
-            Surface(
-                shape = RoundedCornerShape(tokens.controlRadius),
-                color = colors.surfaceVariant,
-                border = tokens.cardBorderStroke(colors),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("voice_options_box")
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = "OPTIONS & EXPRESSIONS",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.inkMuted
-                    )
-                    prompt.optionExpressions.forEach { opt ->
-                        LatexText(
-                            text = opt,
-                            fontSize = MaterialTheme.typography.bodySmall.fontSize,
-                            color = colors.ink
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-private fun formatDurationMs(ms: Long): String {
-    val totalSec = (ms / 1000L).coerceAtLeast(0L)
-    val mins = totalSec / 60L
-    val secs = totalSec % 60L
-    return String.format(Locale.US, "%02d:%02d", mins, secs)
 }
