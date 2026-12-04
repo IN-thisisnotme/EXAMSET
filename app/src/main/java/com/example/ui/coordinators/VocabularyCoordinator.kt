@@ -33,6 +33,8 @@ import com.example.util.VocabularyMergeDecision
 import com.example.util.VocabularySmartRouteTargetChoice
 import com.example.util.WordOfTheDayService
 import com.example.util.WordOfTheDayUiState
+import com.example.util.RecentVocabularyLookupItem
+import com.example.util.VocabularyRecentLookupStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -93,6 +95,12 @@ class VocabularyCoordinator(
     )
     val wordOfTheDayState: StateFlow<WordOfTheDayUiState> = _wordOfTheDayState.asStateFlow()
 
+    private val _recentVocabLookupsByLang = MutableStateFlow(
+        VocabularyRecentLookupStore.loadAll(appPreferences)
+    )
+    val recentVocabLookupsByLang: StateFlow<Map<String, List<RecentVocabularyLookupItem>>> =
+        _recentVocabLookupsByLang.asStateFlow()
+
     fun setVocabularyReminderEnabled(enabled: Boolean) {
         appPreferences.setVocabularyReminderEnabled(enabled)
         _vocabularyReminderEnabled.value = enabled
@@ -143,6 +151,24 @@ class VocabularyCoordinator(
             language = lang,
             preferredEnglishVariant = _preferredEnglishVariant.value,
             cycleNext = false
+        )
+    }
+
+    fun recordRecentVocabularyLookup(language: String, deckId: String, entry: VocabularyEntry) {
+        _recentVocabLookupsByLang.value = VocabularyRecentLookupStore.recordAndPersist(
+            prefs = appPreferences,
+            currentMap = _recentVocabLookupsByLang.value,
+            language = language,
+            deckId = deckId,
+            entry = entry
+        )
+    }
+
+    fun clearRecentVocabularyLookups(language: String) {
+        _recentVocabLookupsByLang.value = VocabularyRecentLookupStore.clearLanguage(
+            prefs = appPreferences,
+            currentMap = _recentVocabLookupsByLang.value,
+            language = language
         )
     }
 

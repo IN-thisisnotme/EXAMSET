@@ -6,6 +6,7 @@ import com.example.model.VocabularyEntry
 import com.example.model.VocabularyLanguageVariants
 import org.json.JSONArray
 import org.json.JSONObject
+import java.security.SecureRandom
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -153,15 +154,18 @@ private data class LanguageWordCandidate(
  * - Never fetches from external/online dictionaries.
  * - Activates per language folder only once that language has at least [MIN_WORDS_THRESHOLD] unique saved words.
  * - Rolls over cleanly at 00:00 UTC using [TrustedTimeManager].
- * - Progresses systematically (Level sortRank -> A-Z) and tracks seen words in the active cycle
- *   plus chronological history so no saved word is skipped or missed.
+ * - Selects cryptographically random words across all saved proficiency levels (Mixed pool) of the language,
+ *   tracking seen words in the active cycle so no saved word is skipped and explicitly excluding the previous
+ *   active word and recent WOTD history window across transitions and cycle wraps.
  */
 object WordOfTheDayService {
 
     const val MIN_WORDS_THRESHOLD = 10
     private const val MAX_HISTORY_ENTRIES = 365
+    private const val MAX_RECENT_EXCLUSION_WINDOW = 14
 
     private val UTC_TIME_ZONE: TimeZone = TimeZone.getTimeZone("UTC")
+    private val secureRandom = SecureRandom()
 
     fun utcDateKey(nowMillis: Long = TrustedTimeManager.getTrustedTimeMillis()): String {
         val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
@@ -289,12 +293,26 @@ object WordOfTheDayService {
         if (unseenCandidates.isNotEmpty()) {
             nextCycleNumber = existingState.cycleNumber
             updatedSeen = validSeen
-            chosen = unseenCandidates.first()
+            // [DEPRECATED 2026-12-04] Reason: Replaced deterministic level-ordered A->Z serial selection with random mixed-level selection excluding active and recent WOTD history. Restore if: deterministic sequential A->Z progression is requested.
+            // chosen = unseenCandidates.first()
+            chosen = pickRandomCandidate(
+                poolCandidates = unseenCandidates,
+                activeWordKey = existingState.activeWordKey,
+                history = existingState.history,
+                totalPoolSize = candidates.size
+            )
         } else {
-            // Completed 100% of words in this language -> begin next full cycle without immediate repeat
+            // Completed 100% of words in this language -> begin next full cycle without immediate or recent repeat
             nextCycleNumber = existingState.cycleNumber + 1
             updatedSeen = mutableListOf()
-            chosen = candidates.firstOrNull { it.wordKey != existingState.activeWordKey } ?: candidates.first()
+            // [DEPRECATED 2026-12-04] Reason: Replaced deterministic wrap-around first() selection with random mixed-level selection excluding recent WOTD history. Restore if: sequential progression is requested.
+            // chosen = candidates.firstOrNull { it.wordKey != existingState.activeWordKey } ?: candidates.first()
+            chosen = pickRandomCandidate(
+                poolCandidates = candidates,
+                activeWordKey = existingState.activeWordKey,
+                history = existingState.history,
+                totalPoolSize = candidates.size
+            )
         }
 
         if (chosen.wordKey !in updatedSeen) {
@@ -358,6 +376,37 @@ object WordOfTheDayService {
         val normKey = language.trim().lowercase(Locale.ROOT)
         if (normKey.isBlank()) return emptyList()
         return loadLanguageStateMap(prefs)[normKey]?.history.orEmpty()
+    }
+
+    private fun pickRandomCandidate(
+        poolCandidates: List<LanguageWordCandidate>,
+        activeWordKey: String,
+        history: List<WordOfTheDayHistoryItem>,
+        totalPoolSize: Int
+    ): LanguageWordCandidate {
+        if (poolCandidates.size == 1) return poolCandidates.first()
+        val windowLimit = minOf(MAX_RECENT_EXCLUSION_WINDOW, (totalPoolSize - 2).coerceAtLeast(1))
+        val recentExclusionKeys = buildSet {
+            if (activeWordKey.isNotBlank()) add(activeWordKey)
+            history.asSequence()
+                .map { it.wordKey }
+                .filter { it.isNotBlank() }
+                .distinct()
+                .take(windowLimit)
+                .forEach { add(it) }
+        }
+        val nonRecentPool = poolCandidates.filter { it.wordKey !in recentExclusionKeys }
+        val nonActivePool = if (nonRecentPool.isEmpty()) {
+            poolCandidates.filter { it.wordKey != activeWordKey }
+        } else {
+            emptyList()
+        }
+        val eligiblePool = when {
+            nonRecentPool.isNotEmpty() -> nonRecentPool
+            nonActivePool.isNotEmpty() -> nonActivePool
+            else -> poolCandidates
+        }
+        return eligiblePool[secureRandom.nextInt(eligiblePool.size)]
     }
 
     private fun ensureTodayHistoryItem(

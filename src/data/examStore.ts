@@ -13,6 +13,7 @@ import {
   KnowledgeCoursesMap,
   LanguageWordOfTheDayState,
   PromptPreset,
+  RecentVocabularyLookupItem,
   StudyNoteRecord,
   VocabularyCategorizationExclusion,
   VocabularyDeck,
@@ -68,6 +69,7 @@ const KEYS = {
   HEADWORD_INBOX: 'examset_headword_inbox_v1',
   HEADWORD_DISMISSED: 'examset_headword_dismissed_v1',
   WOTD_STATES: 'examset_wotd_states_v1',
+  RECENT_VOCAB_LOOKUPS: 'examset_recent_vocab_lookups_v1',
   PROMPT_PRESETS: 'examset_prompt_presets_v1',
   DICTATION_CONFIG: 'examset_dictation_config_v1',
   // Phase 5 Storage Keys
@@ -222,6 +224,7 @@ export interface WorkspaceHydratedState {
   headwordInbox: HeadwordQueueItem[];
   dismissedHeadwords: string[];
   wotdStates: Record<string, LanguageWordOfTheDayState>;
+  recentVocabLookups: Record<string, RecentVocabularyLookupItem[]>;
   promptPresets: PromptPreset[];
   studyTodos: StudyTodoItem[];
   dailyAnalytics: Record<string, DailyStudyAnalytics>;
@@ -385,6 +388,10 @@ export const ExamStore = {
         headword_inbox: safeReadJson<HeadwordQueueItem[]>(KEYS.HEADWORD_INBOX, []),
         headword_dismissed: safeReadJson<string[]>(KEYS.HEADWORD_DISMISSED, []),
         wotd_states: safeReadJson<Record<string, LanguageWordOfTheDayState>>(KEYS.WOTD_STATES, {}),
+        recent_vocab_lookups: safeReadJson<Record<string, RecentVocabularyLookupItem[]>>(
+          KEYS.RECENT_VOCAB_LOOKUPS,
+          {}
+        ),
         prompt_presets: safeReadJson<PromptPreset[]>(KEYS.PROMPT_PRESETS, []),
         study_todos: safeReadJson<StudyTodoItem[]>(KEYS.STUDY_TODOS, []),
         daily_analytics: safeReadJson<Record<string, DailyStudyAnalytics>>(KEYS.DAILY_ANALYTICS, {}),
@@ -406,6 +413,7 @@ export const ExamStore = {
         KEYS.HEADWORD_INBOX,
         KEYS.HEADWORD_DISMISSED,
         KEYS.WOTD_STATES,
+        KEYS.RECENT_VOCAB_LOOKUPS,
         KEYS.PROMPT_PRESETS,
         KEYS.STUDY_TODOS,
         KEYS.DAILY_ANALYTICS,
@@ -458,6 +466,10 @@ export const ExamStore = {
     const wotdStates =
       (res.values.wotd_states as Record<string, LanguageWordOfTheDayState> | undefined) ||
       this.loadWotdStates();
+    const recentVocabLookups =
+      (res.values.recent_vocab_lookups as
+        | Record<string, RecentVocabularyLookupItem[]>
+        | undefined) || this.loadRecentVocabLookups();
     const promptPresets = Array.isArray(res.values.prompt_presets)
       ? (res.values.prompt_presets as PromptPreset[])
       : this.loadPromptPresets();
@@ -485,6 +497,7 @@ export const ExamStore = {
       headwordInbox,
       dismissedHeadwords,
       wotdStates,
+      recentVocabLookups,
       promptPresets,
       studyTodos,
       dailyAnalytics,
@@ -1088,6 +1101,24 @@ export const ExamStore = {
   saveWotdStates(states: Record<string, LanguageWordOfTheDayState>): void {
     WorkspaceIdbStore.setAndPersist('wotd_states', states, () =>
       safeWriteJson(KEYS.WOTD_STATES, states)
+    );
+  },
+
+  loadRecentVocabLookups(): Record<string, RecentVocabularyLookupItem[]> {
+    const cached =
+      WorkspaceIdbStore.getCached<Record<string, RecentVocabularyLookupItem[]>>(
+        'recent_vocab_lookups'
+      );
+    if (cached.hit) return cached.value;
+    return safeReadJson<Record<string, RecentVocabularyLookupItem[]>>(
+      KEYS.RECENT_VOCAB_LOOKUPS,
+      {}
+    );
+  },
+
+  saveRecentVocabLookups(lookups: Record<string, RecentVocabularyLookupItem[]>): void {
+    WorkspaceIdbStore.setAndPersist('recent_vocab_lookups', lookups, () =>
+      safeWriteJson(KEYS.RECENT_VOCAB_LOOKUPS, lookups)
     );
   },
 

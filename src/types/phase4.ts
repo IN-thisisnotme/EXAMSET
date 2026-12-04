@@ -434,6 +434,19 @@ export interface LanguageWordOfTheDayState {
   history: WordOfTheDayHistoryItem[];
 }
 
+export interface RecentVocabularyLookupItem {
+  language: string;
+  deckId: string;
+  entryId: string;
+  wordKey: string;
+  word: string;
+  partOfSpeech: string;
+  levelCode: string;
+  customLevelLabel: string;
+  meaning: string;
+  viewedAtMillis: number;
+}
+
 export type VocabularyDuplicateAction =
   | 'MERGE_SEGMENTS'
   | 'SKIP'

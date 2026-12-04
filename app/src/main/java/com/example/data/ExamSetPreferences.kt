@@ -590,6 +590,14 @@ class ExamSetPreferences(context: Context) {
         prefs.edit().putString(KEY_WORD_OF_THE_DAY_LANGUAGE_STATES, rawJson).apply()
     }
 
+    fun getRecentVocabLookupsJson(): String? {
+        return prefs.getString(KEY_RECENT_VOCAB_LOOKUPS, null)?.ifBlank { null }
+    }
+
+    fun saveRecentVocabLookupsJson(rawJson: String) {
+        prefs.edit().putString(KEY_RECENT_VOCAB_LOOKUPS, rawJson).apply()
+    }
+
     fun getActivePromptPresetId(mode: com.example.model.PromptPresetMode): String? {
         return prefs.getString("$KEY_ACTIVE_PROMPT_PRESET_PREFIX${mode.code}", null)?.ifBlank { null }
     }
@@ -1017,5 +1025,6 @@ class ExamSetPreferences(context: Context) {
         private const val KEY_VOCAB_PREFS_EPOCH = "key_vocab_prefs_epoch_v1"
         private const val KEY_VOCAB_ROOM_SYNCED_EPOCH = "key_vocab_room_synced_epoch_v1"
         private const val KEY_VOCAB_CATEGORIZATION_EXCLUSIONS = "key_vocab_categorization_exclusions_v1"
+        private const val KEY_RECENT_VOCAB_LOOKUPS = "key_vocab_recent_lookups_v1"
     }
 }

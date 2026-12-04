@@ -430,6 +430,7 @@ const ExamSetWorkspace: React.FC = () => {
                     englishVariant={wp.englishVariant}
                     headwordInbox={wp.headwordInbox}
                     wotdStates={wp.wotdStates}
+                    recentVocabLookups={wp.recentVocabLookups}
                     onChangeEnglishVariant={wp.handleChangeEnglishVariant}
                     onUpdateDecks={wp.vocabActions.handleUpdateVocabDecks}
                     onUpdateSrs={wp.vocabActions.handleUpdateVocabSrs}
@@ -446,6 +447,7 @@ const ExamSetWorkspace: React.FC = () => {
                     onRemoveCategorizationExclusion={wp.vocabActions.handleRemoveCategorizationExclusion}
                     onClearLanguageCategorizationExclusions={wp.vocabActions.handleClearLanguageCategorizationExclusions}
                     onSaveWotdStates={wp.handleSaveWotdStates}
+                    onSaveRecentVocabLookups={wp.handleSaveRecentVocabLookups}
                     onOpenImportModal={(lang) => {
                       nav.setVocabImportDefaultLang(lang || 'English');
                       nav.setShowVocabImportModal(true);

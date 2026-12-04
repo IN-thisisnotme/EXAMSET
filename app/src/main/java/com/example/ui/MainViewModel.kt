@@ -439,6 +439,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val headwordInbox: StateFlow<List<HeadwordQueueItem>> get() = vocabularyCoordinator.headwordInbox
     val dismissedWordKeys: StateFlow<Set<String>> get() = vocabularyCoordinator.dismissedWordKeys
     val wordOfTheDayState: StateFlow<WordOfTheDayUiState> get() = vocabularyCoordinator.wordOfTheDayState
+    val recentVocabLookupsByLang: StateFlow<Map<String, List<com.example.util.RecentVocabularyLookupItem>>>
+        get() = vocabularyCoordinator.recentVocabLookupsByLang
 
     var showVocabularyHub by mutableStateOf(false)
         private set
@@ -511,6 +513,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setPreferredEnglishVariant(variant: String) = vocabularyCoordinator.setPreferredEnglishVariant(variant)
     fun loadWordOfTheDayForLanguage(language: String?, cycleNext: Boolean = false) =
         vocabularyCoordinator.loadWordOfTheDayForLanguage(language, cycleNext)
+    fun recordRecentVocabularyLookup(language: String, deckId: String, entry: VocabularyEntry) =
+        vocabularyCoordinator.recordRecentVocabularyLookup(language, deckId, entry)
+    fun clearRecentVocabularyLookups(language: String) =
+        vocabularyCoordinator.clearRecentVocabularyLookups(language)
     private fun refreshActiveWordOfTheDay() = vocabularyCoordinator.refreshActiveWordOfTheDay()
     fun existingVocabularyWordsForLanguage(language: String): List<String> =
         vocabularyCoordinator.existingVocabularyWordsForLanguage(language)

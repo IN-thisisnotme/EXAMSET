@@ -12,6 +12,7 @@ import {
   KnowledgeCoursesMap,
   LanguageWordOfTheDayState,
   PromptPreset,
+  RecentVocabularyLookupItem,
   StudyNoteRecord,
   VocabularyCategorizationExclusion,
   VocabularyDeck,
@@ -136,6 +137,9 @@ export function useWorkspacePersistence({
   const [wotdStates, setWotdStates] = useState<Record<string, LanguageWordOfTheDayState>>(() =>
     ExamStore.loadWotdStates()
   );
+  const [recentVocabLookups, setRecentVocabLookups] = useState<
+    Record<string, RecentVocabularyLookupItem[]>
+  >(() => ExamStore.loadRecentVocabLookups());
   const [promptPresets, setPromptPresets] = useState<PromptPreset[]>(() =>
     ExamStore.loadPromptPresets()
   );
@@ -221,6 +225,7 @@ export function useWorkspacePersistence({
         setHeadwordInbox(hydrated.headwordInbox);
         setDismissedHeadwords(hydrated.dismissedHeadwords);
         setWotdStates(hydrated.wotdStates);
+        setRecentVocabLookups(hydrated.recentVocabLookups);
         setPromptPresets(hydrated.promptPresets);
         setStudyTodos(hydrated.studyTodos);
         setDailyAnalytics(hydrated.dailyAnalytics);
@@ -530,6 +535,13 @@ export function useWorkspacePersistence({
   const handleSaveWotdStates = (next: Record<string, LanguageWordOfTheDayState>) => {
     setWotdStates(next);
     ExamStore.saveWotdStates(next);
+  };
+
+  const handleSaveRecentVocabLookups = (
+    next: Record<string, RecentVocabularyLookupItem[]>
+  ) => {
+    setRecentVocabLookups(next);
+    ExamStore.saveRecentVocabLookups(next);
   };
 
   const handleSavePromptPresets = (next: PromptPreset[]) => {
@@ -904,6 +916,7 @@ export function useWorkspacePersistence({
     headwordInbox,
     dismissedHeadwords,
     wotdStates,
+    recentVocabLookups,
     promptPresets,
     dictationConfig,
     studyTodos,
@@ -938,6 +951,7 @@ export function useWorkspacePersistence({
     handleDeleteStudyNote,
     handleChangeEnglishVariant,
     handleSaveWotdStates,
+    handleSaveRecentVocabLookups,
     handleSavePromptPresets,
     handleSaveDictationConfig,
     handleSaveTodos,

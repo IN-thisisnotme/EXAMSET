@@ -3,6 +3,7 @@ import type {
   HeadwordFilterResult,
   HeadwordQueueItem,
   LanguageWordOfTheDayState,
+  RecentVocabularyLookupItem,
   VocabularyAuditFinding,
   VocabularyDeck,
   VocabularyDuplicateItem,
@@ -40,6 +41,52 @@ export const FOLDER_LEVEL_CODES: VocabularyLevelCode[] = ['A1', 'A2', 'B1', 'B2'
 export const PROMPT_LEVEL_CODES: VocabularyLevelCode[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'MIXED', 'CUSTOM'];
 
 export const WOTD_MIN_WORDS_THRESHOLD = 10;
+export const WOTD_RECENT_EXCLUSION_WINDOW = 14;
+export const RECENT_VOCAB_LOOKUPS_LIMIT = 30;
+
+function pickSecureRandomIndex(length: number): number {
+  if (length <= 1) return 0;
+  try {
+    const cryptoApi = typeof globalThis !== 'undefined' ? globalThis.crypto : undefined;
+    if (cryptoApi && typeof cryptoApi.getRandomValues === 'function') {
+      const limit = Math.floor(0x100000000 / length) * length;
+      const buf = new Uint32Array(1);
+      for (let i = 0; i < 16; i += 1) {
+        cryptoApi.getRandomValues(buf);
+        if (buf[0] < limit) {
+          return buf[0] % length;
+        }
+      }
+      cryptoApi.getRandomValues(buf);
+      return buf[0] % length;
+    }
+  } catch {
+    // Fall back below only if Web Crypto is unavailable
+  }
+  return Math.floor(Math.random() * length);
+}
+
+function pickRandomWotdCandidate<T extends { wordKey: string }>(
+  poolCandidates: T[],
+  activeWordKey: string,
+  history: WordOfTheDayHistoryItem[],
+  totalPoolSize: number
+): T {
+  if (poolCandidates.length === 1) return poolCandidates[0];
+  const windowLimit = Math.min(WOTD_RECENT_EXCLUSION_WINDOW, Math.max(1, totalPoolSize - 2));
+  const recentKeys = new Set<string>();
+  if (activeWordKey) recentKeys.add(activeWordKey);
+  for (const h of history) {
+    if (recentKeys.size >= windowLimit + (activeWordKey ? 1 : 0)) break;
+    if (h.wordKey) recentKeys.add(h.wordKey);
+  }
+  const nonRecent = poolCandidates.filter((c) => !recentKeys.has(c.wordKey));
+  const nonActive =
+    nonRecent.length === 0 ? poolCandidates.filter((c) => c.wordKey !== activeWordKey) : [];
+  const eligible =
+    nonRecent.length > 0 ? nonRecent : nonActive.length > 0 ? nonActive : poolCandidates;
+  return eligible[pickSecureRandomIndex(eligible.length)];
+}
 
 export function parseLevelCode(raw?: string): VocabularyLevelCode {
   const clean = (raw || '').trim().toLowerCase();
@@ -789,6 +836,7 @@ export const VocabularyEngine = {
     const uniqueByKey = new Map<string, { entry: VocabularyEntry; deck: VocabularyDeck }>();
     for (const d of langDecks) {
       for (const e of d.entries) {
+        if (!e.meaning?.trim() && !e.translation?.trim()) continue;
         const k = normalizeWordKey(e.word);
         if (k && !uniqueByKey.has(k)) {
           uniqueByKey.set(k, { entry: e, deck: d });
@@ -805,19 +853,6 @@ export const VocabularyEngine = {
         return a.entry.word.localeCompare(b.entry.word);
       });
 
-    const todayUtc = new Date(nowMillis).toISOString().slice(0, 10);
-
-    if (candidates.length < WOTD_MIN_WORDS_THRESHOLD) {
-      return {
-        unlocked: false,
-        uniqueCount: candidates.length,
-        utcDateKey: todayUtc,
-        cycleNumber: 1,
-        seenCount: 0,
-        history: statesByLang[normLang]?.history || [],
-      };
-    }
-
     const prevState: LanguageWordOfTheDayState = statesByLang[normLang] || {
       languageKey: normLang,
       activeUtcDateKey: '',
@@ -826,6 +861,23 @@ export const VocabularyEngine = {
       cycleNumber: 1,
       history: [],
     };
+
+    const rawTodayUtc = new Date(nowMillis).toISOString().slice(0, 10);
+    const todayUtc =
+      prevState.activeUtcDateKey && rawTodayUtc < prevState.activeUtcDateKey
+        ? prevState.activeUtcDateKey
+        : rawTodayUtc;
+
+    if (candidates.length < WOTD_MIN_WORDS_THRESHOLD) {
+      return {
+        unlocked: false,
+        uniqueCount: candidates.length,
+        utcDateKey: todayUtc,
+        cycleNumber: 1,
+        seenCount: 0,
+        history: prevState.history || [],
+      };
+    }
 
     const byKey = new Map(candidates.map((c) => [c.wordKey, c]));
     if (!cycleNext && prevState.activeUtcDateKey === todayUtc && byKey.has(prevState.activeWordKey)) {
@@ -843,13 +895,39 @@ export const VocabularyEngine = {
     }
 
     let seen = prevState.seenWordKeysInCycle.filter((k) => byKey.has(k));
-    let cycleNum = prevState.cycleNumber;
-    let nextCandidate = candidates.find((c) => !seen.includes(c.wordKey));
+    if (
+      prevState.activeWordKey &&
+      byKey.has(prevState.activeWordKey) &&
+      !seen.includes(prevState.activeWordKey)
+    ) {
+      seen = [...seen, prevState.activeWordKey];
+    }
 
-    if (!nextCandidate) {
+    const seenSet = new Set(seen);
+    const unseenCandidates = candidates.filter((c) => !seenSet.has(c.wordKey));
+
+    let cycleNum = prevState.cycleNumber;
+    // [DEPRECATED 2026-12-04] Reason: Replaced deterministic level-ordered first() selection with random mixed-level selection excluding active and recent history. Restore if: sequential A->Z order is requested.
+    // let nextCandidate = candidates.find((c) => !seen.includes(c.wordKey));
+    let nextCandidate: (typeof candidates)[number];
+    if (unseenCandidates.length > 0) {
+      nextCandidate = pickRandomWotdCandidate(
+        unseenCandidates,
+        prevState.activeWordKey,
+        prevState.history,
+        candidates.length
+      );
+    } else {
       seen = [];
       cycleNum += 1;
-      nextCandidate = candidates[0];
+      // [DEPRECATED 2026-12-04] Reason: Replaced deterministic wrap-around candidates[0] with random mixed-level selection excluding recent history. Restore if: sequential order is requested.
+      // nextCandidate = candidates[0];
+      nextCandidate = pickRandomWotdCandidate(
+        candidates,
+        prevState.activeWordKey,
+        prevState.history,
+        candidates.length
+      );
     }
 
     const updatedSeen = [...seen, nextCandidate.wordKey];
@@ -893,6 +971,61 @@ export const VocabularyEngine = {
       history: nextHistory,
       updatedState,
     };
+  },
+
+  recordRecentVocabularyLookup(
+    currentMap: Record<string, RecentVocabularyLookupItem[]>,
+    language: string,
+    deckId: string,
+    entry: VocabularyEntry,
+    viewedAtMillis: number = Date.now()
+  ): Record<string, RecentVocabularyLookupItem[]> {
+    const cleanLang = (language || entry.language || 'English').trim() || 'English';
+    const langKey = cleanLang.toLowerCase();
+    const cleanDeckId = (deckId || '').trim();
+    const cleanEntryId = (entry.id || '').trim();
+    const cleanWord = (entry.word || '').trim();
+    if (!cleanDeckId || !cleanEntryId || !cleanWord) {
+      return currentMap;
+    }
+    const wordKey = normalizeWordKey(cleanWord);
+    const nextItem: RecentVocabularyLookupItem = {
+      language: cleanLang,
+      deckId: cleanDeckId,
+      entryId: cleanEntryId,
+      wordKey,
+      word: cleanWord,
+      partOfSpeech: (entry.partOfSpeech || '').trim(),
+      levelCode: (entry.levelCode || '').trim(),
+      customLevelLabel: (entry.customLevelLabel || '').trim(),
+      meaning: (entry.meaning || '').trim(),
+      viewedAtMillis,
+    };
+    const existing = currentMap[langKey] || [];
+    const deduped = [
+      nextItem,
+      ...existing.filter((prev) => {
+        const sameEntry = prev.entryId === cleanEntryId;
+        const sameWordKey = Boolean(wordKey && prev.wordKey === wordKey);
+        return !sameEntry && !sameWordKey;
+      }),
+    ].slice(0, RECENT_VOCAB_LOOKUPS_LIMIT);
+
+    return {
+      ...currentMap,
+      [langKey]: deduped,
+    };
+  },
+
+  clearRecentVocabularyLookupsForLanguage(
+    currentMap: Record<string, RecentVocabularyLookupItem[]>,
+    language: string
+  ): Record<string, RecentVocabularyLookupItem[]> {
+    const langKey = (language || '').trim().toLowerCase();
+    if (!langKey || !(langKey in currentMap)) return currentMap;
+    const next = { ...currentMap };
+    delete next[langKey];
+    return next;
   },
 
   computeLanguageStats(

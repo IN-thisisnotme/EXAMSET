@@ -696,7 +696,10 @@ class VocabularyEngineTest {
             timeZone = java.util.TimeZone.getTimeZone("UTC")
         }.parse("2026-11-21T00:00:05Z")!!.time
 
-        // Day 1 Morning: Systematic order picks A1 Basic01 first (not random, not Hindi)
+        val expectedEnglishWords = (a1Deck.entries + b1Deck.entries).map { it.word }.toSet()
+        val expectedHindiWords = hindiDeck.entries.map { it.word }.toSet()
+
+        // Day 1 Morning: Picks a random word from combined A1 + B1 English pool (not Hindi)
         val enDay1Morning = WordOfTheDayService.resolveForLanguage(
             prefs = prefs,
             decks = allDecks,
@@ -704,8 +707,8 @@ class VocabularyEngineTest {
             nowMillis = day1Morning
         ) as WordOfTheDayUiState.Ready
         assertEquals("2026-11-20", enDay1Morning.utcDateKey)
-        assertEquals("Basic01", enDay1Morning.entry.word)
-        assertEquals("en_a1", enDay1Morning.sourceDeckId)
+        assertTrue(enDay1Morning.entry.word in expectedEnglishWords)
+        assertTrue(enDay1Morning.sourceDeckId in setOf("en_a1", "en_b1_full"))
         assertEquals(1, enDay1Morning.seenInCycleCount)
         assertEquals(10, enDay1Morning.uniqueWordCount)
 
@@ -716,9 +719,9 @@ class VocabularyEngineTest {
             language = "English",
             nowMillis = day1BeforeMidnight
         ) as WordOfTheDayUiState.Ready
-        assertEquals("Basic01", enDay1Night.entry.word)
+        assertEquals(enDay1Morning.entry.word, enDay1Night.entry.word)
 
-        // Crossing 00:00 UTC -> advances systematically to Basic02 and appends to history
+        // Crossing 00:00 UTC -> picks a different random word and prepends to history
         val enDay2 = WordOfTheDayService.resolveForLanguage(
             prefs = prefs,
             decks = allDecks,
@@ -726,11 +729,12 @@ class VocabularyEngineTest {
             nowMillis = day2AfterMidnightUtc
         ) as WordOfTheDayUiState.Ready
         assertEquals("2026-11-21", enDay2.utcDateKey)
-        assertEquals("Basic02", enDay2.entry.word)
+        assertTrue(enDay2.entry.word in expectedEnglishWords)
+        assertTrue(enDay2.entry.word != enDay1Morning.entry.word)
         assertEquals(2, enDay2.seenInCycleCount)
-        assertEquals(listOf("Basic02", "Basic01"), enDay2.history.map { it.word })
+        assertEquals(listOf(enDay2.entry.word, enDay1Morning.entry.word), enDay2.history.map { it.word })
 
-        // Hindi folder has completely independent WOTD state and history
+        // Hindi folder has completely independent random WOTD state and history
         val hiDay2 = WordOfTheDayService.resolveForLanguage(
             prefs = prefs,
             decks = allDecks,
@@ -738,11 +742,11 @@ class VocabularyEngineTest {
             nowMillis = day2AfterMidnightUtc
         ) as WordOfTheDayUiState.Ready
         assertEquals("Hindi", hiDay2.language)
-        assertEquals("संकल्प01", hiDay2.entry.word)
+        assertTrue(hiDay2.entry.word in expectedHindiWords)
         assertEquals("", hiDay2.variant)
         assertEquals(1, hiDay2.history.size)
 
-        // Complete the remaining 8 English words via cycleNext -> zero skipped words across 10-word cycle
+        // Complete the remaining 8 English words via cycleNext -> zero skipped words across 10-word mixed-level cycle
         val seenWords = mutableListOf(enDay1Morning.entry.word, enDay2.entry.word)
         repeat(8) { idx ->
             val stepped = WordOfTheDayService.resolveForLanguage(
@@ -752,11 +756,12 @@ class VocabularyEngineTest {
                 cycleNext = true,
                 nowMillis = day2AfterMidnightUtc + (idx + 1) * 1000L
             ) as WordOfTheDayUiState.Ready
+            assertTrue(stepped.entry.word in expectedEnglishWords)
             seenWords.add(stepped.entry.word)
         }
         assertEquals(10, seenWords.distinct().size)
 
-        // 11th word wraps cleanly into Cycle 2 without repeating the 10th word immediately
+        // 11th word wraps cleanly into Cycle 2 without repeating the most recent history window (last 8 words for size 10)
         val cycle2First = WordOfTheDayService.resolveForLanguage(
             prefs = prefs,
             decks = allDecks,
@@ -766,8 +771,63 @@ class VocabularyEngineTest {
         ) as WordOfTheDayUiState.Ready
         assertEquals(2, cycle2First.cycleNumber)
         assertEquals(1, cycle2First.seenInCycleCount)
-        assertTrue(cycle2First.entry.word != seenWords.last())
+        val recent8 = seenWords.takeLast(8).toSet()
+        assertFalse(cycle2First.entry.word in recent8)
         assertTrue(WordOfTheDayService.getLanguageHistory(prefs, "English").size >= 11)
+    }
+
+    @Test
+    fun recentVocabularyLookupStore_dedupesMovesToTopAndCapsPerLanguageAt30() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        app.getSharedPreferences("examset_app_prefs", Context.MODE_PRIVATE).edit().clear().commit()
+        val prefs = ExamSetPreferences(app)
+
+        var map = VocabularyRecentLookupStore.loadAll(prefs)
+        assertTrue(map.isEmpty())
+
+        repeat(35) { idx ->
+            val entry = VocabularyEntry(
+                id = "en_$idx",
+                word = "Word$idx",
+                levelCode = "B2",
+                language = "English",
+                meaning = "Meaning $idx"
+            )
+            map = VocabularyRecentLookupStore.recordAndPersist(
+                prefs = prefs,
+                currentMap = map,
+                language = "English",
+                deckId = "deck_en",
+                entry = entry,
+                viewedAtMillis = 1000L + idx
+            )
+        }
+        val reloaded = VocabularyRecentLookupStore.loadAll(prefs)
+        val enList = reloaded["english"].orEmpty()
+        assertEquals(30, enList.size)
+        assertEquals("Word34", enList.first().word)
+        assertEquals("Word5", enList.last().word)
+
+        // Re-viewing an existing word moves it to top without creating a duplicate
+        val revisited = VocabularyEntry(
+            id = "en_10",
+            word = "Word10",
+            levelCode = "B2",
+            language = "English",
+            meaning = "Meaning 10"
+        )
+        map = VocabularyRecentLookupStore.recordAndPersist(
+            prefs = prefs,
+            currentMap = reloaded,
+            language = "English",
+            deckId = "deck_en",
+            entry = revisited,
+            viewedAtMillis = 9999L
+        )
+        val afterRevisit = VocabularyRecentLookupStore.loadAll(prefs)["english"].orEmpty()
+        assertEquals(30, afterRevisit.size)
+        assertEquals("Word10", afterRevisit.first().word)
+        assertEquals(1, afterRevisit.count { it.entryId == "en_10" })
     }
 
     @Test

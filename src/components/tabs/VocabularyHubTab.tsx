@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTheme } from '../../theme/ThemeProvider';
 import { resolveCardSurfaceCss } from '../../theme/colors';
 import {
   FlashcardSrsState,
   HeadwordQueueItem,
   LanguageWordOfTheDayState,
+  RecentVocabularyLookupItem,
   SrsRating,
   VocabularyCategorizationExclusion,
   VocabularyDeck,
@@ -35,7 +36,15 @@ import {
   markRouteBack,
   markRouteForward,
 } from '../../utils/routeScrollMemory';
-import { getVocabRouteKey, HubView } from './vocab/VocabularyHubTypes';
+import {
+  getVocabDocumentTitle,
+  getVocabRouteKey,
+  HubView,
+  isOAuthOrRestrictedUrl,
+  parseVocabHashToView,
+  pushOrReplaceVocabHash,
+  vocabViewToHash,
+} from './vocab/VocabularyHubTypes';
 import { VocabularyWordCard } from './vocab/VocabularyWordCard';
 import {
   DeckDetailView,
@@ -57,6 +66,7 @@ interface VocabularyHubTabProps {
   englishVariant: string;
   headwordInbox: HeadwordQueueItem[];
   wotdStates: Record<string, LanguageWordOfTheDayState>;
+  recentVocabLookups?: Record<string, RecentVocabularyLookupItem[]>;
   onChangeEnglishVariant: (variant: string) => void;
   onUpdateDecks: (decks: VocabularyDeck[]) => void;
   onUpdateSrs: (nextSrs: Record<string, Record<string, FlashcardSrsState>>) => void;
@@ -87,6 +97,7 @@ interface VocabularyHubTabProps {
   onConsolidateSmallSubfolders?: (language: string) => void;
   onRemoveEntryTag?: (deckId: string, entryId: string, tag: string) => void;
   onSaveWotdStates: (next: Record<string, LanguageWordOfTheDayState>) => void;
+  onSaveRecentVocabLookups?: (next: Record<string, RecentVocabularyLookupItem[]>) => void;
   onOpenImportModal: (defaultLanguage?: string) => void;
   onOpenHeadwordInbox: () => void;
   onOpenAuditModal: (deck: VocabularyDeck) => void;
@@ -103,6 +114,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
   englishVariant,
   headwordInbox,
   wotdStates,
+  recentVocabLookups: _recentVocabLookups,
   onChangeEnglishVariant,
   onUpdateDecks,
   onUpdateSrs,
@@ -119,20 +131,34 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
   onConsolidateSmallSubfolders,
   onRemoveEntryTag,
   onSaveWotdStates,
+  onSaveRecentVocabLookups: _onSaveRecentVocabLookups,
   onOpenImportModal,
   onOpenHeadwordInbox,
   onOpenAuditModal,
   registerBackHandler,
 }) => {
   const { colors, tokens } = useTheme();
-  const [view, setView] = useState<HubView>({ kind: 'LANGUAGES' });
-  const [deckSubTab, setDeckSubTab] = useState<'WORDS' | 'RECALL'>('WORDS');
+  const initialHashParsed = useMemo(
+    () =>
+      typeof window !== 'undefined' && !isOAuthOrRestrictedUrl() && window.location.hash.startsWith('#/vocab')
+        ? parseVocabHashToView(window.location.hash, decks, vocabFolders)
+        : { view: { kind: 'LANGUAGES' } as HubView },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+  const [view, setView] = useState<HubView>(initialHashParsed.view);
+  const [deckSubTab, setDeckSubTab] = useState<'WORDS' | 'RECALL'>(
+    initialHashParsed.nextSubTab ?? 'WORDS'
+  );
+  const hasUserNavigatedRef = useRef(false);
   const [globalSearch, setGlobalSearch] = useState<string>('');
   const [deckSearch, setDeckSearch] = useState<string>('');
   const [starredOnly, setStarredOnly] = useState<boolean>(false);
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('');
   const [selectedPosFilter, setSelectedPosFilter] = useState<string>('');
-  const [selectedTagFilter, setSelectedTagFilter] = useState<string>('');
+  const [selectedTagFilter, setSelectedTagFilter] = useState<string>(
+    initialHashParsed.tagFilter ?? ''
+  );
   const [showAllFilterTags, setShowAllFilterTags] = useState<boolean>(false);
   const [wotdHistoryOpen, setWotdHistoryOpen] = useState<boolean>(false);
   const [pendingDeleteWordId, setPendingDeleteWordId] = useState<string | null>(null);
@@ -184,7 +210,15 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
   });
 
   const navigateVocabView = useCallback(
-    (nextView: HubView, options?: { isBack?: boolean; nextSubTab?: 'WORDS' | 'RECALL' }) => {
+    (
+      nextView: HubView,
+      options?: {
+        isBack?: boolean;
+        nextSubTab?: 'WORDS' | 'RECALL';
+        fromPopState?: boolean;
+        replaceHash?: boolean;
+      }
+    ) => {
       const targetSubTab = options?.nextSubTab ?? deckSubTab;
       captureAndSaveRouteScroll(vocabRouteKey, vocabFilterSignature);
       const targetKey = getVocabRouteKey(nextView, targetSubTab);
@@ -193,6 +227,10 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
       } else {
         markRouteForward(targetKey);
       }
+      if (!options?.fromPopState) {
+        hasUserNavigatedRef.current = true;
+        pushOrReplaceVocabHash(vocabViewToHash(nextView), Boolean(options?.replaceHash));
+      }
       if (options?.nextSubTab !== undefined) {
         setDeckSubTab(options.nextSubTab);
       }
@@ -200,6 +238,78 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
     },
     [deckSubTab, vocabRouteKey, vocabFilterSignature]
   );
+
+  // Sync document title for active Vocabulary Hub view
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.title = getVocabDocumentTitle(view, decks, vocabFolders);
+  }, [view, decks, vocabFolders]);
+
+  // Ensure hash initializes on mount and resolves cold deep links after IDB hydration
+  useEffect(() => {
+    if (typeof window === 'undefined' || isOAuthOrRestrictedUrl()) return;
+    const currentHash = window.location.hash || '';
+    if (!currentHash.startsWith('#/vocab')) {
+      pushOrReplaceVocabHash(vocabViewToHash(view), true);
+      return;
+    }
+    if (!hasUserNavigatedRef.current && (decks.length > 0 || vocabFolders.length > 0)) {
+      const resolved = parseVocabHashToView(currentHash, decks, vocabFolders);
+      const resolvedKey = getVocabRouteKey(resolved.view, resolved.nextSubTab ?? deckSubTab);
+      const currentKey = getVocabRouteKey(view, deckSubTab);
+      const needsVirtualDecksHydration =
+        view.kind === 'VIRTUAL_COLLECTION' &&
+        view.decks.length === 0 &&
+        resolved.view.kind === 'VIRTUAL_COLLECTION' &&
+        resolved.view.decks.length > 0;
+      if (resolvedKey !== currentKey || needsVirtualDecksHydration) {
+        if (resolved.nextSubTab !== undefined) setDeckSubTab(resolved.nextSubTab);
+        if (resolved.tagFilter !== undefined) setSelectedTagFilter(resolved.tagFilter);
+        setView(resolved.view);
+      }
+    }
+  }, [decks, vocabFolders, view, deckSubTab]);
+
+  // Respond to browser Back/Forward (popstate) and manual hash edits (hashchange) without page reload
+  const decksRef = useRef(decks);
+  decksRef.current = decks;
+  const foldersRef = useRef(vocabFolders);
+  foldersRef.current = vocabFolders;
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const deckSubTabRef = useRef(deckSubTab);
+  deckSubTabRef.current = deckSubTab;
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncFromHash = () => {
+      if (isOAuthOrRestrictedUrl()) return;
+      const hash = window.location.hash || '';
+      if (!hash.startsWith('#/vocab')) return;
+      const parsed = parseVocabHashToView(hash, decksRef.current, foldersRef.current);
+      const targetSubTab = parsed.nextSubTab ?? deckSubTabRef.current;
+      const targetKey = getVocabRouteKey(parsed.view, targetSubTab);
+      const currentKey = getVocabRouteKey(viewRef.current, deckSubTabRef.current);
+      if (targetKey !== currentKey) {
+        if (parsed.tagFilter !== undefined) {
+          setSelectedTagFilter(parsed.tagFilter);
+        } else if (parsed.view.kind !== 'VIRTUAL_COLLECTION') {
+          setSelectedTagFilter('');
+        }
+        navigateVocabView(parsed.view, {
+          isBack: true,
+          nextSubTab: parsed.nextSubTab,
+          fromPopState: true,
+        });
+      }
+    };
+    window.addEventListener('popstate', syncFromHash);
+    window.addEventListener('hashchange', syncFromHash);
+    return () => {
+      window.removeEventListener('popstate', syncFromHash);
+      window.removeEventListener('hashchange', syncFromHash);
+    };
+  }, [navigateVocabView]);
 
   const resetDetailFilters = useCallback(() => {
     setSelectedCategoryFilter('');
@@ -218,6 +328,17 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
     registerBackHandler(() => {
       if (catModalState) {
         setCatModalState(null);
+        return true;
+      }
+      if (view.kind === 'WORD_DETAIL') {
+        navigateVocabView(
+          { kind: 'DECK_DETAIL', language: view.language, deckId: view.deckId },
+          { isBack: true }
+        );
+        return true;
+      }
+      if (view.kind === 'TOPICS' || view.kind === 'RECENT_AND_SAVED') {
+        navigateVocabView({ kind: 'LEVELS', language: view.language }, { isBack: true });
         return true;
       }
       if (view.kind === 'DECK_DETAIL' || view.kind === 'FOLDER_DETAIL') {
@@ -276,7 +397,10 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
     return matches.slice(0, 60);
   }, [decks, globalSearch]);
 
-  const activeLevelLanguage = view.kind === 'LEVELS' ? view.language : '';
+  const activeLevelLanguage =
+    view.kind === 'LEVELS' || view.kind === 'TOPICS' || view.kind === 'RECENT_AND_SAVED'
+      ? view.language
+      : '';
   const wotdResolution = useMemo(() => {
     if (!activeLevelLanguage) return null;
     return VocabularyEngine.resolveWordOfTheDay(decks, activeLevelLanguage, wotdStates, false);
@@ -378,7 +502,12 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
   };
 
   const activeLangForTree =
-    view.kind === 'LEVELS' || view.kind === 'DECK_DETAIL' || view.kind === 'FOLDER_DETAIL'
+    view.kind === 'LEVELS' ||
+    view.kind === 'TOPICS' ||
+    view.kind === 'RECENT_AND_SAVED' ||
+    view.kind === 'DECK_DETAIL' ||
+    view.kind === 'FOLDER_DETAIL' ||
+    view.kind === 'WORD_DETAIL'
       ? view.language
       : '';
 
@@ -500,7 +629,10 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
   );
 
   const selectedDeck = useMemo(
-    () => (view.kind === 'DECK_DETAIL' ? decks.find((d) => d.id === view.deckId) || null : null),
+    () =>
+      view.kind === 'DECK_DETAIL' || view.kind === 'WORD_DETAIL'
+        ? decks.find((d) => d.id === view.deckId) || null
+        : null,
     [view, decks]
   );
 
@@ -878,7 +1010,10 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
           activeFolderTree={activeFolderTree}
           filteredCustomFolderItems={filteredCustomFolderItems}
           onToggleIncludeSubfolders={() =>
-            setView({ ...view, includeSubfolders: !view.includeSubfolders })
+            navigateVocabView(
+              { ...view, includeSubfolders: !view.includeSubfolders },
+              { replaceHash: true }
+            )
           }
           onOpenAiSubcategorize={() =>
             setCatModalState({
@@ -899,7 +1034,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
     );
   }
 
-  if (view.kind === 'DECK_DETAIL' && selectedDeck) {
+  if ((view.kind === 'DECK_DETAIL' || view.kind === 'WORD_DETAIL') && selectedDeck) {
     return (
       <>
         <DeckDetailView
@@ -924,7 +1059,12 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
     );
   }
 
-  if (view.kind === 'LEVELS') {
+  if (
+    view.kind === 'LEVELS' ||
+    view.kind === 'TOPICS' ||
+    view.kind === 'RECENT_AND_SAVED' ||
+    view.kind === 'WORD_DETAIL'
+  ) {
     const lang = view.language;
     return (
       <>
@@ -952,6 +1092,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                 subtitle: `All ${langDecks.reduce((s, d) => s + d.entries.length, 0)} words across ${lang} levels`,
                 decks: langDecks,
                 backLanguage: lang,
+                slug: 'mixed',
               },
               { nextSubTab: 'RECALL' }
             )
@@ -981,6 +1122,8 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
                 subtitle: `Tagged words across ${lang} decks`,
                 decks: langDecks,
                 backLanguage: lang,
+                slug: 'tag',
+                tagFilter: tag,
               },
               { nextSubTab: 'WORDS' }
             );
@@ -1045,6 +1188,7 @@ export const VocabularyHubTab: React.FC<VocabularyHubTabProps> = ({
               title: 'Cross-Language Active Recall',
               subtitle: `${totalDueAcrossAll} due/new words across ${languageStats.length} language(s)`,
               decks,
+              slug: 'due',
             },
             { nextSubTab: 'RECALL' }
           )

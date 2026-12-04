@@ -9,6 +9,11 @@ import {
   markRouteForward,
   markRouteTabRestore,
 } from '../utils/routeScrollMemory';
+import {
+  DEFAULT_APP_TITLE,
+  isOAuthOrRestrictedUrl,
+  pushOrReplaceVocabHash,
+} from '../components/tabs/vocab/VocabularyHubTypes';
 
 export const SIMPLE_SCROLL_TABS = new Set<ActiveTab>([
   'creator',
@@ -28,8 +33,15 @@ export interface StudyNotePrefill {
   topic?: string;
 }
 
+function startsWithVocabHash(): boolean {
+  if (typeof window === 'undefined' || isOAuthOrRestrictedUrl()) return false;
+  return (window.location.hash || '').startsWith('#/vocab');
+}
+
 export function useWorkspaceNavigation() {
-  const [activeTab, setActiveTab] = useState<ActiveTab>('creator');
+  const [activeTab, setActiveTab] = useState<ActiveTab>(() =>
+    startsWithVocabHash() ? 'vocabulary_hub' : 'creator'
+  );
   const [tabHistory, setTabHistory] = useState<ActiveTab[]>([]);
   const [tabHasSubBack, setTabHasSubBack] = useState<boolean>(false);
   const tabBackHandlerRef = useRef<(() => boolean) | null>(null);
@@ -75,7 +87,9 @@ export function useWorkspaceNavigation() {
     studyNoteRequestCloseRef.current = fn;
   }, []);
 
-  const [loadedTabs, setLoadedTabs] = useState<Set<ActiveTab>>(() => new Set(['creator']));
+  const [loadedTabs, setLoadedTabs] = useState<Set<ActiveTab>>(
+    () => new Set([startsWithVocabHash() ? 'vocabulary_hub' : 'creator'])
+  );
   const markTabLoaded = useCallback((tab: ActiveTab) => {
     setLoadedTabs((prev) => {
       if (prev.has(tab)) return prev;
@@ -97,6 +111,24 @@ export function useWorkspaceNavigation() {
       if (prev === nextTab) return prev;
       if (pushHistory) {
         setTabHistory((hist) => [...hist.slice(-19), prev]);
+      }
+      if (typeof window !== 'undefined' && !isOAuthOrRestrictedUrl()) {
+        if (nextTab === 'vocabulary_hub' && !window.location.hash.startsWith('#/vocab')) {
+          pushOrReplaceVocabHash('#/vocab', false);
+        } else if (prev === 'vocabulary_hub' && nextTab !== 'vocabulary_hub') {
+          if (window.location.hash.startsWith('#/vocab')) {
+            try {
+              window.history.pushState(
+                { examsetTab: nextTab },
+                '',
+                window.location.pathname + window.location.search
+              );
+            } catch {
+              // Ignore restricted history API contexts
+            }
+          }
+          document.title = DEFAULT_APP_TITLE;
+        }
       }
       if (SIMPLE_SCROLL_TABS.has(nextTab)) {
         markRouteTabRestore(`tab:${nextTab}`);
@@ -278,12 +310,22 @@ export function useWorkspaceNavigation() {
   handleBackStepRef.current = handleBackStep;
   const canGoBackRef = useRef(canGoBackInApp);
   canGoBackRef.current = canGoBackInApp;
+  const activeTabRef = useRef(activeTab);
+  activeTabRef.current = activeTab;
+  const tabHistoryRef = useRef(tabHistory);
+  tabHistoryRef.current = tabHistory;
+  const hasOpenGlobalModalRef = useRef(hasOpenGlobalModal);
+  hasOpenGlobalModalRef.current = hasOpenGlobalModal;
+  const closeTopGlobalModalRef = useRef(closeTopGlobalModal);
+  closeTopGlobalModalRef.current = closeTopGlobalModal;
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    if (canGoBackInApp && !hasPushedTrapRef.current) {
+    // Let Vocabulary Hub own real pushState hash history entries when no global modal is open
+    const vocabOwnsBrowserHistory = activeTab === 'vocabulary_hub' && !hasOpenGlobalModal;
+    if (!vocabOwnsBrowserHistory && canGoBackInApp && !hasPushedTrapRef.current) {
       try {
-        if (!window.location.search.includes('code=')) {
+        if (!isOAuthOrRestrictedUrl()) {
           window.history.pushState({ examsetTrap: true }, '');
           hasPushedTrapRef.current = true;
         }
@@ -291,14 +333,41 @@ export function useWorkspaceNavigation() {
         // Ignore restricted history API contexts
       }
     }
-  }, [canGoBackInApp]);
+  }, [canGoBackInApp, activeTab, hasOpenGlobalModal]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const onPopState = () => {
       hasPushedTrapRef.current = false;
+      if (hasOpenGlobalModalRef.current) {
+        closeTopGlobalModalRef.current();
+        return;
+      }
+      if (startsWithVocabHash()) {
+        setActiveTab('vocabulary_hub');
+        return;
+      }
+      if (activeTabRef.current === 'vocabulary_hub') {
+        if (tabHistoryRef.current.length > 0) {
+          const prevTab = tabHistoryRef.current[tabHistoryRef.current.length - 1];
+          if (SIMPLE_SCROLL_TABS.has(prevTab)) {
+            markRouteBack(`tab:${prevTab}`);
+          }
+          setTabHistory((hist) => hist.slice(0, -1));
+          setActiveTab(prevTab);
+        } else {
+          setActiveTab('creator');
+        }
+        document.title = DEFAULT_APP_TITLE;
+        return;
+      }
       if (canGoBackRef.current) {
         handleBackStepRef.current(true);
+      }
+    };
+    const onHashChange = () => {
+      if (startsWithVocabHash()) {
+        setActiveTab('vocabulary_hub');
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
@@ -310,9 +379,11 @@ export function useWorkspaceNavigation() {
       }
     };
     window.addEventListener('popstate', onPopState);
+    window.addEventListener('hashchange', onHashChange);
     window.addEventListener('keydown', onKeyDown);
     return () => {
       window.removeEventListener('popstate', onPopState);
+      window.removeEventListener('hashchange', onHashChange);
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [hasOpenGlobalModal]);

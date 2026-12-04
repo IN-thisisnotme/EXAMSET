@@ -9,6 +9,7 @@ export type WorkspaceStoreKey =
   | 'headword_inbox'
   | 'headword_dismissed'
   | 'wotd_states'
+  | 'recent_vocab_lookups'
   | 'prompt_presets'
   | 'study_todos'
   | 'daily_analytics'
