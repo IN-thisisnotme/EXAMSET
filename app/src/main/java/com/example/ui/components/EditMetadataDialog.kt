@@ -425,6 +425,7 @@ fun EditMetadataDialog(
                         keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 56.dp)
                             .testTag("edit_title_field"),
                         shape = RoundedCornerShape(10.dp)
                     )
@@ -439,7 +440,7 @@ fun EditMetadataDialog(
                                 subject = if (input.contains("//")) input else input.replace("/", " > ")
                             },
                             label = { Text("Subject / Folder Path (e.g. Parent > Child)", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            placeholder = { Text("e.g. Parent > Child > Sub-Child", fontSize = 12.sp, color = colors.muted) },
+                            placeholder = { SingleLineEllipsizedPlaceholder("e.g. Parent > Child > Sub-Child", fontSizeSp = 12f, color = colors.muted) },
                             singleLine = true,
                             colors = textFieldColors,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
@@ -462,6 +463,7 @@ fun EditMetadataDialog(
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 56.dp)
                                 .testTag("edit_subject_field"),
                             shape = RoundedCornerShape(10.dp)
                         )
@@ -535,6 +537,7 @@ fun EditMetadataDialog(
                         keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 56.dp)
                             .testTag("edit_topic_field"),
                         shape = RoundedCornerShape(10.dp)
                     )
@@ -550,6 +553,7 @@ fun EditMetadataDialog(
                         keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 56.dp)
                             .testTag("edit_set_number_field"),
                         shape = RoundedCornerShape(10.dp)
                     )
@@ -601,7 +605,7 @@ fun EditMetadataDialog(
                                     value = rollNumber,
                                     onValueChange = { rollNumber = it.filter { ch -> ch.isDigit() }.take(10) },
                                     label = { Text("Roll No (10 digits)") },
-                                    placeholder = { Text("e.g. 2026104821") },
+                                    placeholder = { SingleLineEllipsizedPlaceholder("e.g. 2026104821", fontSizeSp = 12f, color = colors.muted) },
                                     singleLine = true,
                                     colors = textFieldColors,
                                     keyboardOptions = KeyboardOptions(
@@ -611,6 +615,7 @@ fun EditMetadataDialog(
                                     keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                                     modifier = Modifier
                                         .weight(1f)
+                                        .heightIn(min = 56.dp)
                                         .testTag("edit_roll_number_field"),
                                     shape = RoundedCornerShape(10.dp)
                                 )
@@ -629,7 +634,7 @@ fun EditMetadataDialog(
                                 ) {
                                     Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(14.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("New", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                    Text("New", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                                 }
                             }
 
@@ -643,7 +648,7 @@ fun EditMetadataDialog(
                                     value = bookletNumber,
                                     onValueChange = { bookletNumber = it.filter { ch -> ch.isDigit() }.take(7) },
                                     label = { Text("Booklet No (7 digits)") },
-                                    placeholder = { Text("e.g. 7104523") },
+                                    placeholder = { SingleLineEllipsizedPlaceholder("e.g. 7104523", fontSizeSp = 12f, color = colors.muted) },
                                     singleLine = true,
                                     colors = textFieldColors,
                                     keyboardOptions = KeyboardOptions(
@@ -653,6 +658,7 @@ fun EditMetadataDialog(
                                     keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                                     modifier = Modifier
                                         .weight(1f)
+                                        .heightIn(min = 56.dp)
                                         .testTag("edit_booklet_number_field"),
                                     shape = RoundedCornerShape(10.dp)
                                 )
@@ -671,7 +677,7 @@ fun EditMetadataDialog(
                                 ) {
                                     Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(14.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
-                                    Text("New", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                    Text("New", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                                 }
                             }
                         }
@@ -751,107 +757,204 @@ fun EditMetadataDialog(
                                 lineHeight = 14.sp
                             )
 
-                            // Duration, Positive Marks, Negative Penalty & Unattended Penalty in responsive 2x2 grid
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                OutlinedTextField(
-                                    value = durationMinutesStr,
-                                    onValueChange = { input ->
-                                        durationMinutesStr = input.filter { it.isDigit() }.take(4)
-                                    },
-                                    label = { Text("Duration (m)", fontSize = 11.sp) },
-                                    placeholder = { Text("60", fontSize = 11.sp) },
-                                    singleLine = true,
-                                    colors = textFieldColors,
-                                    keyboardOptions = KeyboardOptions(
-                                        keyboardType = KeyboardType.Number,
-                                        imeAction = ImeAction.Next
-                                    ),
-                                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Right) }),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 52.dp),
-                                    shape = RoundedCornerShape(10.dp)
-                                )
-                                OutlinedTextField(
-                                    value = positiveMarksStr,
-                                    onValueChange = { input ->
-                                        if (input.matches(Regex("""^\d*(\.\d{0,2})?$"""))) {
-                                            positiveMarksStr = input
-                                        }
-                                    },
-                                    label = { Text("Correct (+)", fontSize = 11.sp) },
-                                    placeholder = { Text("4.0", fontSize = 11.sp) },
-                                    singleLine = true,
-                                    colors = textFieldColors,
-                                    keyboardOptions = KeyboardOptions(
-                                        keyboardType = KeyboardType.Decimal,
-                                        imeAction = ImeAction.Next
-                                    ),
-                                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 52.dp),
-                                    shape = RoundedCornerShape(10.dp)
-                                )
-                            }
+                            // Duration, Positive Marks, Negative Penalty & Unattended Penalty in responsive 2x2 or stacked grid
+                            val stackMarkingInputs = ExamTheme.adaptive.shouldStackPairedControls
+                            if (stackMarkingInputs) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedTextField(
+                                        value = durationMinutesStr,
+                                        onValueChange = { input ->
+                                            durationMinutesStr = input.filter { it.isDigit() }.take(4)
+                                        },
+                                        label = { Text("Duration (m)", fontSize = 11.sp) },
+                                        placeholder = { SingleLineEllipsizedPlaceholder("60", fontSizeSp = 11f, color = colors.muted) },
+                                        singleLine = true,
+                                        colors = textFieldColors,
+                                        keyboardOptions = KeyboardOptions(
+                                            keyboardType = KeyboardType.Number,
+                                            imeAction = ImeAction.Next
+                                        ),
+                                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 56.dp),
+                                        shape = RoundedCornerShape(10.dp)
+                                    )
+                                    OutlinedTextField(
+                                        value = positiveMarksStr,
+                                        onValueChange = { input ->
+                                            if (input.matches(Regex("""^\d*(\.\d{0,2})?$"""))) {
+                                                positiveMarksStr = input
+                                            }
+                                        },
+                                        label = { Text("Correct (+)", fontSize = 11.sp) },
+                                        placeholder = { SingleLineEllipsizedPlaceholder("4.0", fontSizeSp = 11f, color = colors.muted) },
+                                        singleLine = true,
+                                        colors = textFieldColors,
+                                        keyboardOptions = KeyboardOptions(
+                                            keyboardType = KeyboardType.Decimal,
+                                            imeAction = ImeAction.Next
+                                        ),
+                                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 56.dp),
+                                        shape = RoundedCornerShape(10.dp)
+                                    )
+                                    OutlinedTextField(
+                                        value = negativeMarksStr,
+                                        onValueChange = { input ->
+                                            if (input.matches(Regex("""^\d*(\.\d{0,2})?$"""))) {
+                                                negativeMarksStr = input
+                                            }
+                                        },
+                                        label = { Text("Penalty (-)", fontSize = 11.sp) },
+                                        placeholder = { SingleLineEllipsizedPlaceholder("1.00", fontSizeSp = 11f, color = colors.muted) },
+                                        singleLine = true,
+                                        colors = textFieldColors,
+                                        keyboardOptions = KeyboardOptions(
+                                            keyboardType = KeyboardType.Decimal,
+                                            imeAction = ImeAction.Next
+                                        ),
+                                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 56.dp),
+                                        shape = RoundedCornerShape(10.dp)
+                                    )
+                                    OutlinedTextField(
+                                        value = unattendedMarksStr,
+                                        onValueChange = { input ->
+                                            if (input.matches(Regex("""^\d*(\.\d{0,2})?$"""))) {
+                                                unattendedMarksStr = input
+                                            }
+                                        },
+                                        label = { Text("Unattended (-)", fontSize = 11.sp) },
+                                        placeholder = { SingleLineEllipsizedPlaceholder("0.00", fontSizeSp = 11f, color = colors.muted) },
+                                        singleLine = true,
+                                        colors = textFieldColors,
+                                        keyboardOptions = KeyboardOptions(
+                                            keyboardType = KeyboardType.Decimal,
+                                            imeAction = ImeAction.Done
+                                        ),
+                                        keyboardActions = KeyboardActions(
+                                            onDone = {
+                                                keyboardController?.hide()
+                                                focusManager.clearFocus(force = true)
+                                            }
+                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 56.dp)
+                                            .testTag("edit_unattended_marks_field"),
+                                        shape = RoundedCornerShape(10.dp)
+                                    )
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    OutlinedTextField(
+                                        value = durationMinutesStr,
+                                        onValueChange = { input ->
+                                            durationMinutesStr = input.filter { it.isDigit() }.take(4)
+                                        },
+                                        label = { Text("Duration (m)", fontSize = 11.sp) },
+                                        placeholder = { SingleLineEllipsizedPlaceholder("60", fontSizeSp = 11f, color = colors.muted) },
+                                        singleLine = true,
+                                        colors = textFieldColors,
+                                        keyboardOptions = KeyboardOptions(
+                                            keyboardType = KeyboardType.Number,
+                                            imeAction = ImeAction.Next
+                                        ),
+                                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Right) }),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 56.dp),
+                                        shape = RoundedCornerShape(10.dp)
+                                    )
+                                    OutlinedTextField(
+                                        value = positiveMarksStr,
+                                        onValueChange = { input ->
+                                            if (input.matches(Regex("""^\d*(\.\d{0,2})?$"""))) {
+                                                positiveMarksStr = input
+                                            }
+                                        },
+                                        label = { Text("Correct (+)", fontSize = 11.sp) },
+                                        placeholder = { SingleLineEllipsizedPlaceholder("4.0", fontSizeSp = 11f, color = colors.muted) },
+                                        singleLine = true,
+                                        colors = textFieldColors,
+                                        keyboardOptions = KeyboardOptions(
+                                            keyboardType = KeyboardType.Decimal,
+                                            imeAction = ImeAction.Next
+                                        ),
+                                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 56.dp),
+                                        shape = RoundedCornerShape(10.dp)
+                                    )
+                                }
 
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                OutlinedTextField(
-                                    value = negativeMarksStr,
-                                    onValueChange = { input ->
-                                        if (input.matches(Regex("""^\d*(\.\d{0,2})?$"""))) {
-                                            negativeMarksStr = input
-                                        }
-                                    },
-                                    label = { Text("Penalty (-)", fontSize = 11.sp) },
-                                    placeholder = { Text("1.00", fontSize = 11.sp) },
-                                    singleLine = true,
-                                    colors = textFieldColors,
-                                    keyboardOptions = KeyboardOptions(
-                                        keyboardType = KeyboardType.Decimal,
-                                        imeAction = ImeAction.Next
-                                    ),
-                                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Right) }),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 52.dp),
-                                    shape = RoundedCornerShape(10.dp)
-                                )
-                                OutlinedTextField(
-                                    value = unattendedMarksStr,
-                                    onValueChange = { input ->
-                                        if (input.matches(Regex("""^\d*(\.\d{0,2})?$"""))) {
-                                            unattendedMarksStr = input
-                                        }
-                                    },
-                                    label = { Text("Unattended (-)", fontSize = 11.sp) },
-                                    placeholder = { Text("0.00", fontSize = 11.sp) },
-                                    singleLine = true,
-                                    colors = textFieldColors,
-                                    keyboardOptions = KeyboardOptions(
-                                        keyboardType = KeyboardType.Decimal,
-                                        imeAction = ImeAction.Done
-                                    ),
-                                    keyboardActions = KeyboardActions(
-                                        onDone = {
-                                            keyboardController?.hide()
-                                            focusManager.clearFocus(force = true)
-                                        }
-                                    ),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 52.dp)
-                                        .testTag("edit_unattended_marks_field"),
-                                    shape = RoundedCornerShape(10.dp)
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    OutlinedTextField(
+                                        value = negativeMarksStr,
+                                        onValueChange = { input ->
+                                            if (input.matches(Regex("""^\d*(\.\d{0,2})?$"""))) {
+                                                negativeMarksStr = input
+                                            }
+                                        },
+                                        label = { Text("Penalty (-)", fontSize = 11.sp) },
+                                        placeholder = { SingleLineEllipsizedPlaceholder("1.00", fontSizeSp = 11f, color = colors.muted) },
+                                        singleLine = true,
+                                        colors = textFieldColors,
+                                        keyboardOptions = KeyboardOptions(
+                                            keyboardType = KeyboardType.Decimal,
+                                            imeAction = ImeAction.Next
+                                        ),
+                                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Right) }),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 56.dp),
+                                        shape = RoundedCornerShape(10.dp)
+                                    )
+                                    OutlinedTextField(
+                                        value = unattendedMarksStr,
+                                        onValueChange = { input ->
+                                            if (input.matches(Regex("""^\d*(\.\d{0,2})?$"""))) {
+                                                unattendedMarksStr = input
+                                            }
+                                        },
+                                        label = { Text("Unattended (-)", fontSize = 11.sp) },
+                                        placeholder = { SingleLineEllipsizedPlaceholder("0.00", fontSizeSp = 11f, color = colors.muted) },
+                                        singleLine = true,
+                                        colors = textFieldColors,
+                                        keyboardOptions = KeyboardOptions(
+                                            keyboardType = KeyboardType.Decimal,
+                                            imeAction = ImeAction.Done
+                                        ),
+                                        keyboardActions = KeyboardActions(
+                                            onDone = {
+                                                keyboardController?.hide()
+                                                focusManager.clearFocus(force = true)
+                                            }
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 56.dp)
+                                            .testTag("edit_unattended_marks_field"),
+                                        shape = RoundedCornerShape(10.dp)
+                                    )
+                                }
                             }
 
                             // Universal & Standard Scoring Scheme Presets (exam-brand neutral)

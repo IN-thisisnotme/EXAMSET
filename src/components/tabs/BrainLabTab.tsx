@@ -179,7 +179,7 @@ export const BrainLabTab: React.FC<BrainLabTabProps> = ({
               <h2 className="text-base font-black es-clamp-2" style={{ color: colors.inkBold }}>
                 {activeMeta.title}
               </h2>
-              <p className="text-[0.6875rem] es-scroll-x" style={{ color: colors.muted }}>
+              <p className="text-[0.6875rem] break-words" style={{ color: colors.muted }}>
                 Exam Transfer: {activeMeta.examTransfer}
               </p>
             </div>
@@ -266,7 +266,7 @@ export const BrainLabTab: React.FC<BrainLabTabProps> = ({
     <div className="space-y-6">
       {/* Hub Banner */}
       <div
-        className="border p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+        className="es-hero-bar border p-4 sm:p-5"
         style={{
           background: colors.heroGradient,
           borderColor: colors.border,
@@ -281,13 +281,13 @@ export const BrainLabTab: React.FC<BrainLabTabProps> = ({
               Brain &amp; Calm Lab
             </h2>
           </div>
-          <p className="text-xs mt-1 es-scroll-x opacity-90" style={{ color: colors.navyBannerText }}>
+          <p className="text-xs mt-1 leading-relaxed opacity-90" style={{ color: colors.navyBannerText }}>
             12 offline exam-transfer cognitive drills &amp; calm reset exercises with deterministic verification
           </p>
         </div>
 
         {/* Metrics + Sound + Break Budget Control */}
-        <div className="es-scroll-row min-w-0 max-w-full gap-2">
+        <div className="es-wrap-actions">
           <div
             className="min-h-[44px] px-3 py-1.5 border text-xs font-bold flex items-center gap-1.5"
             style={{

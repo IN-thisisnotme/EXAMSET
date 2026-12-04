@@ -309,7 +309,7 @@ fun PromptPresetBar(
                     ),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     modifier = Modifier
-                        .widthIn(min = 132.dp)
+                        .widthIn(min = if (ExamTheme.adaptive.isMiniWindow) 0.dp else 132.dp)
                         .heightIn(min = tokens.minTouchTarget)
                         .testTag("prompt_preset_save_button")
                 ) {
@@ -582,8 +582,8 @@ fun PromptPresetOverlays(
             properties = DialogProperties(usePlatformDefaultWidth = false),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .widthIn(max = 460.dp),
+                .padding(horizontal = if (ExamTheme.adaptive.isMiniWindow) 12.dp else 24.dp)
+                .widthIn(max = ExamTheme.adaptive.dialogMaxWidthDp.coerceAtMost(460.dp)),
             shape = RoundedCornerShape(tokens.dialogRadius),
             containerColor = colors.surface,
             titleContentColor = colors.inkBold,
@@ -1102,8 +1102,8 @@ private fun SavePromptPresetDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp)
-            .widthIn(max = 460.dp),
+            .padding(horizontal = if (ExamTheme.adaptive.isMiniWindow) 12.dp else 24.dp)
+            .widthIn(max = ExamTheme.adaptive.dialogMaxWidthDp.coerceAtMost(460.dp)),
         shape = RoundedCornerShape(tokens.dialogRadius),
         containerColor = colors.surface,
         titleContentColor = colors.inkBold,
@@ -1139,7 +1139,7 @@ private fun SavePromptPresetDialog(
                                     if (selected) 1.2.dp else 0.7.dp,
                                     if (selected) colors.teal else colors.border
                                 ),
-                                modifier = Modifier.widthIn(min = 120.dp)
+                                modifier = Modifier.widthIn(min = if (ExamTheme.adaptive.isMiniWindow) 0.dp else 120.dp)
                             ) {
                                 Text(
                                     text = label,
@@ -1159,11 +1159,14 @@ private fun SavePromptPresetDialog(
                     value = nameInput,
                     onValueChange = { nameInput = it },
                     label = { Text("Preset Name", fontSize = 12.sp) },
-                    placeholder = { Text("e.g. Module 01 Practice 25Q JSON", fontSize = 12.sp) },
+                    placeholder = { SingleLineEllipsizedPlaceholder("e.g. Module 01 Practice 25Q JSON", fontSizeSp = 12f, color = colors.inkMuted) },
                     singleLine = true,
                     trailingIcon = if (nameInput.isNotEmpty()) {
                         {
-                            IconButton(onClick = { nameInput = "" }) {
+                            IconButton(
+                                onClick = { nameInput = "" },
+                                modifier = Modifier.size(tokens.minTouchTarget)
+                            ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
                                     contentDescription = "Clear preset name",
@@ -1310,8 +1313,8 @@ private fun RenamePromptPresetDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp)
-            .widthIn(max = 460.dp),
+            .padding(horizontal = if (ExamTheme.adaptive.isMiniWindow) 12.dp else 24.dp)
+            .widthIn(max = ExamTheme.adaptive.dialogMaxWidthDp.coerceAtMost(460.dp)),
         shape = RoundedCornerShape(tokens.dialogRadius),
         containerColor = colors.surface,
         titleContentColor = colors.inkBold,
@@ -1341,6 +1344,7 @@ private fun RenamePromptPresetDialog(
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 56.dp)
                         .testTag("prompt_preset_rename_input")
                 )
             }

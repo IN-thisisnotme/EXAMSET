@@ -1658,7 +1658,7 @@ fun InputBottomSheet(
                                         customSubject = normalized
                                     },
                                     label = { Text("Subject / Folder Path", fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                    placeholder = { Text("e.g. Parent > Child > Sub-Child", fontSize = 11.5.sp, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    placeholder = { SingleLineEllipsizedPlaceholder("e.g. Parent > Child > Sub-Child", fontSizeSp = 11.5f, color = colors.muted) },
                                     singleLine = true,
                                     colors = fieldColors,
                                     trailingIcon = {
@@ -1715,40 +1715,77 @@ fun InputBottomSheet(
 
                             Spacer(modifier = Modifier.height(8.dp))
 
-                            // Topic & Set No in one row
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                OutlinedTextField(
-                                    value = customTopic,
-                                    onValueChange = { customTopic = it },
-                                    label = { Text("Topic", fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                    singleLine = true,
-                                    colors = fieldColors,
-                                    modifier = Modifier
-                                        .weight(2.5f)
-                                        .heightIn(min = 56.dp)
-                                        .testTag("import_topic_field"),
-                                    shape = RoundedCornerShape(6.dp)
-                                )
+                            // Topic & Set No in one row (stacked cleanly on mini windows or high text scale)
+                            if (ExamTheme.adaptive.shouldStackPairedControls) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedTextField(
+                                        value = customTopic,
+                                        onValueChange = { customTopic = it },
+                                        label = { Text("Topic", fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                        singleLine = true,
+                                        colors = fieldColors,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 56.dp)
+                                            .testTag("import_topic_field"),
+                                        shape = RoundedCornerShape(6.dp)
+                                    )
 
-                                OutlinedTextField(
-                                    value = customSetNumber,
-                                    onValueChange = { newVal ->
-                                        customSetNumber = newVal
-                                        hasManuallyEditedSetNumber = newVal.isNotBlank() &&
-                                            !isSetNumberMatch(newVal, recommendedSetNumber)
-                                    },
-                                    label = { Text("Set", fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                    singleLine = true,
-                                    colors = fieldColors,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 56.dp)
-                                        .testTag("import_set_number_field"),
-                                    shape = RoundedCornerShape(6.dp)
-                                )
+                                    OutlinedTextField(
+                                        value = customSetNumber,
+                                        onValueChange = { newVal ->
+                                            customSetNumber = newVal
+                                            hasManuallyEditedSetNumber = newVal.isNotBlank() &&
+                                                !isSetNumberMatch(newVal, recommendedSetNumber)
+                                        },
+                                        label = { Text("Set", fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                        singleLine = true,
+                                        colors = fieldColors,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 56.dp)
+                                            .testTag("import_set_number_field"),
+                                        shape = RoundedCornerShape(6.dp)
+                                    )
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedTextField(
+                                        value = customTopic,
+                                        onValueChange = { customTopic = it },
+                                        label = { Text("Topic", fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                        singleLine = true,
+                                        colors = fieldColors,
+                                        modifier = Modifier
+                                            .weight(2.5f)
+                                            .heightIn(min = 56.dp)
+                                            .testTag("import_topic_field"),
+                                        shape = RoundedCornerShape(6.dp)
+                                    )
+
+                                    OutlinedTextField(
+                                        value = customSetNumber,
+                                        onValueChange = { newVal ->
+                                            customSetNumber = newVal
+                                            hasManuallyEditedSetNumber = newVal.isNotBlank() &&
+                                                !isSetNumberMatch(newVal, recommendedSetNumber)
+                                        },
+                                        label = { Text("Set", fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                        singleLine = true,
+                                        colors = fieldColors,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 56.dp)
+                                            .testTag("import_set_number_field"),
+                                        shape = RoundedCornerShape(6.dp)
+                                    )
+                                }
                             }
 
                             Spacer(modifier = Modifier.height(8.dp))
@@ -1969,78 +2006,148 @@ fun InputBottomSheet(
                                         )
                                     }
 
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        OutlinedTextField(
-                                            value = customDurationMinutesStr,
-                                            onValueChange = { input ->
-                                                customDurationMinutesStr = input.filter { it.isDigit() }.take(4)
-                                            },
-                                            label = { Text("Duration (m)", fontSize = 11.sp) },
-                                            placeholder = { Text("60", fontSize = 11.sp) },
-                                            singleLine = true,
-                                            colors = fieldColors,
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .heightIn(min = 52.dp),
-                                            shape = RoundedCornerShape(6.dp)
-                                        )
-                                        OutlinedTextField(
-                                            value = customPositiveMarksStr,
-                                            onValueChange = { input ->
-                                                if (input.matches(Regex("""^\d*(\.\d{0,2})?$"""))) {
-                                                    customPositiveMarksStr = input
-                                                }
-                                            },
-                                            label = { Text("Correct (+)", fontSize = 11.sp) },
-                                            placeholder = { Text("4.0", fontSize = 11.sp) },
-                                            singleLine = true,
-                                            colors = fieldColors,
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .heightIn(min = 52.dp),
-                                            shape = RoundedCornerShape(6.dp)
-                                        )
-                                    }
+                                    if (ExamTheme.adaptive.shouldStackPairedControls) {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            OutlinedTextField(
+                                                value = customDurationMinutesStr,
+                                                onValueChange = { input ->
+                                                    customDurationMinutesStr = input.filter { it.isDigit() }.take(4)
+                                                },
+                                                label = { Text("Duration (m)", fontSize = 11.sp) },
+                                                placeholder = { SingleLineEllipsizedPlaceholder("60", fontSizeSp = 11f, color = colors.muted) },
+                                                singleLine = true,
+                                                colors = fieldColors,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = 56.dp),
+                                                shape = RoundedCornerShape(6.dp)
+                                            )
+                                            OutlinedTextField(
+                                                value = customPositiveMarksStr,
+                                                onValueChange = { input ->
+                                                    if (input.matches(Regex("""^\d*(\.\d{0,2})?$"""))) {
+                                                        customPositiveMarksStr = input
+                                                    }
+                                                },
+                                                label = { Text("Correct (+)", fontSize = 11.sp) },
+                                                placeholder = { SingleLineEllipsizedPlaceholder("4.0", fontSizeSp = 11f, color = colors.muted) },
+                                                singleLine = true,
+                                                colors = fieldColors,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = 56.dp),
+                                                shape = RoundedCornerShape(6.dp)
+                                            )
+                                            OutlinedTextField(
+                                                value = customNegativeMarksStr,
+                                                onValueChange = { input ->
+                                                    if (input.matches(Regex("""^\d*(\.\d{0,2})?$"""))) {
+                                                        customNegativeMarksStr = input
+                                                    }
+                                                },
+                                                label = { Text("Penalty (-)", fontSize = 11.sp) },
+                                                placeholder = { SingleLineEllipsizedPlaceholder("1.0", fontSizeSp = 11f, color = colors.muted) },
+                                                singleLine = true,
+                                                colors = fieldColors,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = 56.dp),
+                                                shape = RoundedCornerShape(6.dp)
+                                            )
+                                            OutlinedTextField(
+                                                value = customUnattendedMarksStr,
+                                                onValueChange = { input ->
+                                                    if (input.matches(Regex("""^\d*(\.\d{0,2})?$"""))) {
+                                                        customUnattendedMarksStr = input
+                                                    }
+                                                },
+                                                label = { Text("Unattended (-)", fontSize = 11.sp) },
+                                                placeholder = { SingleLineEllipsizedPlaceholder("0.0", fontSizeSp = 11f, color = colors.muted) },
+                                                singleLine = true,
+                                                colors = fieldColors,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = 56.dp),
+                                                shape = RoundedCornerShape(6.dp)
+                                            )
+                                        }
+                                    } else {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            OutlinedTextField(
+                                                value = customDurationMinutesStr,
+                                                onValueChange = { input ->
+                                                    customDurationMinutesStr = input.filter { it.isDigit() }.take(4)
+                                                },
+                                                label = { Text("Duration (m)", fontSize = 11.sp) },
+                                                placeholder = { SingleLineEllipsizedPlaceholder("60", fontSizeSp = 11f, color = colors.muted) },
+                                                singleLine = true,
+                                                colors = fieldColors,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .heightIn(min = 56.dp),
+                                                shape = RoundedCornerShape(6.dp)
+                                            )
+                                            OutlinedTextField(
+                                                value = customPositiveMarksStr,
+                                                onValueChange = { input ->
+                                                    if (input.matches(Regex("""^\d*(\.\d{0,2})?$"""))) {
+                                                        customPositiveMarksStr = input
+                                                    }
+                                                },
+                                                label = { Text("Correct (+)", fontSize = 11.sp) },
+                                                placeholder = { SingleLineEllipsizedPlaceholder("4.0", fontSizeSp = 11f, color = colors.muted) },
+                                                singleLine = true,
+                                                colors = fieldColors,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .heightIn(min = 56.dp),
+                                                shape = RoundedCornerShape(6.dp)
+                                            )
+                                        }
 
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        OutlinedTextField(
-                                            value = customNegativeMarksStr,
-                                            onValueChange = { input ->
-                                                if (input.matches(Regex("""^\d*(\.\d{0,2})?$"""))) {
-                                                    customNegativeMarksStr = input
-                                                }
-                                            },
-                                            label = { Text("Penalty (-)", fontSize = 11.sp) },
-                                            placeholder = { Text("1.0", fontSize = 11.sp) },
-                                            singleLine = true,
-                                            colors = fieldColors,
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .heightIn(min = 52.dp),
-                                            shape = RoundedCornerShape(6.dp)
-                                        )
-                                        OutlinedTextField(
-                                            value = customUnattendedMarksStr,
-                                            onValueChange = { input ->
-                                                if (input.matches(Regex("""^\d*(\.\d{0,2})?$"""))) {
-                                                    customUnattendedMarksStr = input
-                                                }
-                                            },
-                                            label = { Text("Unattended (-)", fontSize = 11.sp) },
-                                            placeholder = { Text("0.0", fontSize = 11.sp) },
-                                            singleLine = true,
-                                            colors = fieldColors,
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .heightIn(min = 52.dp),
-                                            shape = RoundedCornerShape(6.dp)
-                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            OutlinedTextField(
+                                                value = customNegativeMarksStr,
+                                                onValueChange = { input ->
+                                                    if (input.matches(Regex("""^\d*(\.\d{0,2})?$"""))) {
+                                                        customNegativeMarksStr = input
+                                                    }
+                                                },
+                                                label = { Text("Penalty (-)", fontSize = 11.sp) },
+                                                placeholder = { SingleLineEllipsizedPlaceholder("1.0", fontSizeSp = 11f, color = colors.muted) },
+                                                singleLine = true,
+                                                colors = fieldColors,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .heightIn(min = 56.dp),
+                                                shape = RoundedCornerShape(6.dp)
+                                            )
+                                            OutlinedTextField(
+                                                value = customUnattendedMarksStr,
+                                                onValueChange = { input ->
+                                                    if (input.matches(Regex("""^\d*(\.\d{0,2})?$"""))) {
+                                                        customUnattendedMarksStr = input
+                                                    }
+                                                },
+                                                label = { Text("Unattended (-)", fontSize = 11.sp) },
+                                                placeholder = { SingleLineEllipsizedPlaceholder("0.0", fontSizeSp = 11f, color = colors.muted) },
+                                                singleLine = true,
+                                                colors = fieldColors,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .heightIn(min = 56.dp),
+                                                shape = RoundedCornerShape(6.dp)
+                                            )
+                                        }
                                     }
 
                                     // Universal & Regional Scoring Scheme Presets
@@ -2835,7 +2942,7 @@ fun InputBottomSheet(
                                 value = promptExam,
                                 onValueChange = { promptExam = it },
                                 label = { Text("Exam", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                placeholder = { Text("e.g., GRE, SAT, Bar Exam, University Finals", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                placeholder = { SingleLineEllipsizedPlaceholder("e.g., GRE, SAT, Bar Exam, University Finals", fontSizeSp = 11f, color = colors.muted) },
                                 singleLine = true,
                                 shape = RoundedCornerShape(8.dp),
                                 trailingIcon = {
@@ -2855,7 +2962,10 @@ fun InputBottomSheet(
                                     }
                                 },
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                                modifier = Modifier.fillMaxWidth().testTag("prompt_field_exam")
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 56.dp)
+                                    .testTag("prompt_field_exam")
                             )
 
                             UserFolderDropdownMenu(
@@ -2881,7 +2991,7 @@ fun InputBottomSheet(
                                     promptSubject = if (newSub.contains("//")) newSub else newSub.replace("/", " > ")
                                 },
                                 label = { Text("Subject / Folder Path", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                placeholder = { Text("e.g., Organic Chemistry or Parent > Child > Sub-Child", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                placeholder = { SingleLineEllipsizedPlaceholder("e.g., Organic Chemistry or Parent > Child > Sub-Child", fontSizeSp = 11f, color = colors.muted) },
                                 singleLine = true,
                                 shape = RoundedCornerShape(8.dp),
                                 trailingIcon = {
@@ -2901,7 +3011,10 @@ fun InputBottomSheet(
                                     }
                                 },
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                                modifier = Modifier.fillMaxWidth().testTag("prompt_field_subject")
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 56.dp)
+                                    .testTag("prompt_field_subject")
                             )
 
                             UserFolderDropdownMenu(
@@ -2920,11 +3033,14 @@ fun InputBottomSheet(
                             value = promptTopic,
                             onValueChange = { promptTopic = it },
                             label = { Text("Topic", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            placeholder = { Text("e.g., Thermodynamics, Constitutional Law, Calculus", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            placeholder = { SingleLineEllipsizedPlaceholder("e.g., Thermodynamics, Constitutional Law, Calculus", fontSizeSp = 11f, color = colors.muted) },
                             singleLine = true,
                             shape = RoundedCornerShape(8.dp),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                            modifier = Modifier.fillMaxWidth().testTag("prompt_field_topic")
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp)
+                                .testTag("prompt_field_topic")
                         )
 
                         // Question Count Selector & Chips
@@ -3001,13 +3117,19 @@ fun InputBottomSheet(
                             value = promptSyllabus,
                             onValueChange = { promptSyllabus = it },
                             label = { Text("Syllabus", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            placeholder = { Text("NCERT", fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            modifier = Modifier.fillMaxWidth().testTag("prompt_field_syllabus"),
+                            placeholder = { SingleLineEllipsizedPlaceholder("NCERT", fontSizeSp = 11f, color = colors.muted) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp)
+                                .testTag("prompt_field_syllabus"),
                             singleLine = true,
                             shape = RoundedCornerShape(8.dp),
                             trailingIcon = {
                                 if (promptSyllabus.isNotEmpty()) {
-                                    IconButton(onClick = { promptSyllabus = "" }) {
+                                    IconButton(
+                                        onClick = { promptSyllabus = "" },
+                                        modifier = Modifier.size(tokens.minTouchTarget)
+                                    ) {
                                         Icon(Icons.Default.Clear, contentDescription = "Clear", modifier = Modifier.size(16.dp))
                                     }
                                 }
@@ -3066,10 +3188,12 @@ fun InputBottomSheet(
                             OutlinedTextField(
                                 value = promptQuestionLanguage,
                                 onValueChange = { promptQuestionLanguage = it },
-                                placeholder = { Text("English", fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                placeholder = { SingleLineEllipsizedPlaceholder("English", fontSizeSp = 11.5f, color = colors.muted) },
                                 singleLine = true,
                                 shape = RoundedCornerShape(8.dp),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 56.dp)
                             )
 
                             Spacer(modifier = Modifier.height(6.dp))

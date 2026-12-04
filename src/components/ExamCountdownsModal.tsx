@@ -494,7 +494,7 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
 
               {alertEnabled && (
                 <div className="space-y-2.5">
-                  <div className="grid grid-cols-3 gap-2 items-end">
+                  <div className="es-adaptive-cols-3 items-end">
                     <label className="block space-y-1">
                       <span className="text-[0.6875rem] font-semibold" style={{ color: colors.muted }}>
                         Lead Hours
@@ -603,7 +603,7 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
                     }}
                   />
 
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="es-adaptive-cols-2">
                     <button
                       type="button"
                       onClick={() => setVibrateOnAlert((v) => !v)}
@@ -718,7 +718,7 @@ export const ExamCountdownsModal: React.FC<ExamCountdownsModalProps> = ({
                   color: colors.inkBold,
                 }}
               />
-              <div className="es-scroll-row gap-2 flex-shrink-0">
+              <div className="es-wrap-actions flex-shrink-0">
                 <label className="min-h-[44px] inline-flex items-center gap-1.5 px-1 cursor-pointer select-none whitespace-nowrap">
                   <input
                     type="checkbox"

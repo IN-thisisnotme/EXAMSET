@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import com.example.ui.components.SingleLineEllipsizedPlaceholder
 import com.example.ui.components.rememberStableSafeDrawingTopDp
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -653,28 +654,57 @@ fun VocabularyImportDialog(
                                         shape = RoundedCornerShape(8.dp),
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .heightIn(min = 56.dp)
                                             .testTag("vocab_manual_word_input")
                                     )
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        OutlinedTextField(
-                                            value = manualPos,
-                                            onValueChange = { manualPos = it },
-                                            label = { Text("Part of Speech", fontSize = 11.5.sp) },
-                                            placeholder = { Text("noun, verb, adj...", fontSize = 11.sp) },
-                                            singleLine = true,
-                                            colors = fieldColors,
-                                            shape = RoundedCornerShape(8.dp),
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        OutlinedTextField(
-                                            value = manualPron,
-                                            onValueChange = { manualPron = it },
-                                            label = { Text("Pronunciation / IPA", fontSize = 11.5.sp) },
-                                            singleLine = true,
-                                            colors = fieldColors,
-                                            shape = RoundedCornerShape(8.dp),
-                                            modifier = Modifier.weight(1f)
-                                        )
+                                    val stackPairedVocabFields = ExamTheme.adaptive.shouldStackPairedControls
+                                    if (stackPairedVocabFields) {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            OutlinedTextField(
+                                                value = manualPos,
+                                                onValueChange = { manualPos = it },
+                                                label = { Text("Part of Speech", fontSize = 11.5.sp) },
+                                                placeholder = { SingleLineEllipsizedPlaceholder("noun, verb, adj...", fontSizeSp = 11f, color = colors.muted) },
+                                                singleLine = true,
+                                                colors = fieldColors,
+                                                shape = RoundedCornerShape(8.dp),
+                                                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                                            )
+                                            OutlinedTextField(
+                                                value = manualPron,
+                                                onValueChange = { manualPron = it },
+                                                label = { Text("Pronunciation / IPA", fontSize = 11.5.sp) },
+                                                singleLine = true,
+                                                colors = fieldColors,
+                                                shape = RoundedCornerShape(8.dp),
+                                                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                                            )
+                                        }
+                                    } else {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            OutlinedTextField(
+                                                value = manualPos,
+                                                onValueChange = { manualPos = it },
+                                                label = { Text("Part of Speech", fontSize = 11.5.sp) },
+                                                placeholder = { SingleLineEllipsizedPlaceholder("noun, verb, adj...", fontSizeSp = 11f, color = colors.muted) },
+                                                singleLine = true,
+                                                colors = fieldColors,
+                                                shape = RoundedCornerShape(8.dp),
+                                                modifier = Modifier.weight(1f).heightIn(min = 56.dp)
+                                            )
+                                            OutlinedTextField(
+                                                value = manualPron,
+                                                onValueChange = { manualPron = it },
+                                                label = { Text("Pronunciation / IPA", fontSize = 11.5.sp) },
+                                                singleLine = true,
+                                                colors = fieldColors,
+                                                shape = RoundedCornerShape(8.dp),
+                                                modifier = Modifier.weight(1f).heightIn(min = 56.dp)
+                                            )
+                                        }
                                     }
                                     OutlinedTextField(
                                         value = manualMeaning,
@@ -694,7 +724,7 @@ fun VocabularyImportDialog(
                                         singleLine = true,
                                         colors = fieldColors,
                                         shape = RoundedCornerShape(8.dp),
-                                        modifier = Modifier.fillMaxWidth()
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
                                     )
                                     OutlinedTextField(
                                         value = manualExample1,
@@ -719,7 +749,7 @@ fun VocabularyImportDialog(
                                         singleLine = true,
                                         colors = fieldColors,
                                         shape = RoundedCornerShape(8.dp),
-                                        modifier = Modifier.fillMaxWidth()
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
                                     )
                                     OutlinedTextField(
                                         value = manualNote,
@@ -728,7 +758,7 @@ fun VocabularyImportDialog(
                                         singleLine = true,
                                         colors = fieldColors,
                                         shape = RoundedCornerShape(8.dp),
-                                        modifier = Modifier.fillMaxWidth()
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
                                     )
                                 }
                             }
@@ -782,34 +812,66 @@ fun VocabularyImportDialog(
                                         }
                                     }
 
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        OutlinedTextField(
-                                            value = language,
-                                            onValueChange = {
-                                                language = it
-                                                if (VocabularyLanguageVariants.isEnglish(it) && languageVariant.isBlank()) {
-                                                    languageVariant = preferredEnglishVariant
-                                                }
-                                            },
-                                            label = { Text("Language", fontSize = 11.5.sp) },
-                                            singleLine = true,
-                                            colors = fieldColors,
-                                            shape = RoundedCornerShape(8.dp),
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        OutlinedTextField(
-                                            value = translationLanguage,
-                                            onValueChange = { translationLanguage = it },
-                                            label = { Text("Translation (Opt.)", fontSize = 11.5.sp) },
-                                            placeholder = { Text("Blank = None", fontSize = 11.sp) },
-                                            singleLine = true,
-                                            colors = fieldColors,
-                                            shape = RoundedCornerShape(8.dp),
-                                            modifier = Modifier.weight(1f)
-                                        )
+                                    if (ExamTheme.adaptive.shouldStackPairedControls) {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            OutlinedTextField(
+                                                value = language,
+                                                onValueChange = {
+                                                    language = it
+                                                    if (VocabularyLanguageVariants.isEnglish(it) && languageVariant.isBlank()) {
+                                                        languageVariant = preferredEnglishVariant
+                                                    }
+                                                },
+                                                label = { Text("Language", fontSize = 11.5.sp) },
+                                                singleLine = true,
+                                                colors = fieldColors,
+                                                shape = RoundedCornerShape(8.dp),
+                                                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                                            )
+                                            OutlinedTextField(
+                                                value = translationLanguage,
+                                                onValueChange = { translationLanguage = it },
+                                                label = { Text("Translation (Opt.)", fontSize = 11.5.sp) },
+                                                placeholder = { SingleLineEllipsizedPlaceholder("Blank = None", fontSizeSp = 11f, color = colors.muted) },
+                                                singleLine = true,
+                                                colors = fieldColors,
+                                                shape = RoundedCornerShape(8.dp),
+                                                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
+                                            )
+                                        }
+                                    } else {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            OutlinedTextField(
+                                                value = language,
+                                                onValueChange = {
+                                                    language = it
+                                                    if (VocabularyLanguageVariants.isEnglish(it) && languageVariant.isBlank()) {
+                                                        languageVariant = preferredEnglishVariant
+                                                    }
+                                                },
+                                                label = { Text("Language", fontSize = 11.5.sp) },
+                                                singleLine = true,
+                                                colors = fieldColors,
+                                                shape = RoundedCornerShape(8.dp),
+                                                modifier = Modifier.weight(1f).heightIn(min = 56.dp)
+                                            )
+                                            OutlinedTextField(
+                                                value = translationLanguage,
+                                                onValueChange = { translationLanguage = it },
+                                                label = { Text("Translation (Opt.)", fontSize = 11.5.sp) },
+                                                placeholder = { SingleLineEllipsizedPlaceholder("Blank = None", fontSizeSp = 11f, color = colors.muted) },
+                                                singleLine = true,
+                                                colors = fieldColors,
+                                                shape = RoundedCornerShape(8.dp),
+                                                modifier = Modifier.weight(1f).heightIn(min = 56.dp)
+                                            )
+                                        }
                                     }
 
                                     if (VocabularyLanguageVariants.isEnglish(language)) {
@@ -1364,40 +1426,82 @@ private fun SmartVocabularyRoutingStep(
                             }
 
                             // Bilingual Language + Translation Language editor
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                OutlinedTextField(
-                                    value = choice.language,
-                                    onValueChange = { newLang ->
-                                        val nextVar = if (VocabularyLanguageVariants.isEnglish(newLang)) {
-                                            choice.languageVariant.ifBlank { VocabularyLanguageVariants.DEFAULT_ENGLISH_VARIANT }
-                                        } else ""
-                                        updateChoiceLanguages(newLang, nextVar, choice.translationLanguage)
-                                    },
-                                    label = { Text("Language", fontSize = 11.sp) },
-                                    singleLine = true,
-                                    colors = fieldColors,
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("smart_route_lang_input_${bucket.bucketKey}")
-                                )
-                                OutlinedTextField(
-                                    value = choice.translationLanguage,
-                                    onValueChange = { newTrans ->
-                                        updateChoiceLanguages(choice.language, choice.languageVariant, newTrans)
-                                    },
-                                    label = { Text("Translation (Opt.)", fontSize = 11.sp) },
-                                    placeholder = { Text("Monolingual", fontSize = 10.5.sp) },
-                                    singleLine = true,
-                                    colors = fieldColors,
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("smart_route_trans_input_${bucket.bucketKey}")
-                                )
+                            if (ExamTheme.adaptive.shouldStackPairedControls) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedTextField(
+                                        value = choice.language,
+                                        onValueChange = { newLang ->
+                                            val nextVar = if (VocabularyLanguageVariants.isEnglish(newLang)) {
+                                                choice.languageVariant.ifBlank { VocabularyLanguageVariants.DEFAULT_ENGLISH_VARIANT }
+                                            } else ""
+                                            updateChoiceLanguages(newLang, nextVar, choice.translationLanguage)
+                                        },
+                                        label = { Text("Language", fontSize = 11.sp) },
+                                        singleLine = true,
+                                        colors = fieldColors,
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 56.dp)
+                                            .testTag("smart_route_lang_input_${bucket.bucketKey}")
+                                    )
+                                    OutlinedTextField(
+                                        value = choice.translationLanguage,
+                                        onValueChange = { newTrans ->
+                                            updateChoiceLanguages(choice.language, choice.languageVariant, newTrans)
+                                        },
+                                        label = { Text("Translation (Opt.)", fontSize = 11.sp) },
+                                        placeholder = { SingleLineEllipsizedPlaceholder("Monolingual", fontSizeSp = 10.5f, color = colors.muted) },
+                                        singleLine = true,
+                                        colors = fieldColors,
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 56.dp)
+                                            .testTag("smart_route_trans_input_${bucket.bucketKey}")
+                                    )
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedTextField(
+                                        value = choice.language,
+                                        onValueChange = { newLang ->
+                                            val nextVar = if (VocabularyLanguageVariants.isEnglish(newLang)) {
+                                                choice.languageVariant.ifBlank { VocabularyLanguageVariants.DEFAULT_ENGLISH_VARIANT }
+                                            } else ""
+                                            updateChoiceLanguages(newLang, nextVar, choice.translationLanguage)
+                                        },
+                                        label = { Text("Language", fontSize = 11.sp) },
+                                        singleLine = true,
+                                        colors = fieldColors,
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 56.dp)
+                                            .testTag("smart_route_lang_input_${bucket.bucketKey}")
+                                    )
+                                    OutlinedTextField(
+                                        value = choice.translationLanguage,
+                                        onValueChange = { newTrans ->
+                                            updateChoiceLanguages(choice.language, choice.languageVariant, newTrans)
+                                        },
+                                        label = { Text("Translation (Opt.)", fontSize = 11.sp) },
+                                        placeholder = { SingleLineEllipsizedPlaceholder("Monolingual", fontSizeSp = 10.5f, color = colors.muted) },
+                                        singleLine = true,
+                                        colors = fieldColors,
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 56.dp)
+                                            .testTag("smart_route_trans_input_${bucket.bucketKey}")
+                                    )
+                                }
                             }
 
                             // Quick translation language chips

@@ -144,7 +144,7 @@ export const HeadwordInboxModal: React.FC<HeadwordInboxModalProps> = ({
               backgroundColor: colors.surfaceVariant,
             }}
           >
-            <div className="grid grid-cols-2 gap-3">
+            <div className="es-adaptive-cols-2 gap-3">
               <div>
                 <label className="block font-bold mb-1" style={{ color: colors.ink }}>
                   Default Language

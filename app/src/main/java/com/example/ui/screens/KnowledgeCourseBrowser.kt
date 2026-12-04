@@ -899,6 +899,7 @@ fun KnowledgeCourseBrowser(
 
     // Create Course Dialog
     if (showCreateCourseDialog) {
+        val adaptive = ExamTheme.adaptive
         AlertDialog(
             onDismissRequest = { showCreateCourseDialog = false },
             containerColor = colors.surface,
@@ -908,10 +909,11 @@ fun KnowledgeCourseBrowser(
                     value = newCourseInput,
                     onValueChange = { newCourseInput = it },
                     label = { Text("Course Name") },
-                    placeholder = { Text("e.g., UPSC CSE 2026, SSC CGL, NEET") },
+                    placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("e.g., UPSC CSE 2026, SSC CGL, NEET") },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 56.dp)
                         .testTag("create_course_name_input")
                 )
             },
@@ -925,7 +927,10 @@ fun KnowledgeCourseBrowser(
                         }
                     },
                     enabled = newCourseInput.trim().isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.teal,
+                        contentColor = com.example.ui.theme.contrastOn(colors.teal, darkContent = colors.inkBold, lightContent = Color.White)
+                    ),
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text("Create Course")
@@ -936,12 +941,14 @@ fun KnowledgeCourseBrowser(
                     onClick = { showCreateCourseDialog = false },
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) { Text("Cancel") }
-            }
+            },
+            modifier = Modifier.widthIn(max = adaptive.dialogMaxWidthDp)
         )
     }
 
     // Add Subject Dialog
     showAddSubjectDialogForCourse?.let { targetCourse ->
+        val adaptive = ExamTheme.adaptive
         AlertDialog(
             onDismissRequest = { showAddSubjectDialogForCourse = null },
             containerColor = colors.surface,
@@ -951,10 +958,11 @@ fun KnowledgeCourseBrowser(
                     value = newSubjectInput,
                     onValueChange = { newSubjectInput = it },
                     label = { Text("Subject Name") },
-                    placeholder = { Text("e.g., Indian Polity, Modern History") },
+                    placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("e.g., Indian Polity, Modern History") },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 56.dp)
                         .testTag("create_subject_name_input")
                 )
             },
@@ -968,7 +976,10 @@ fun KnowledgeCourseBrowser(
                         }
                     },
                     enabled = newSubjectInput.trim().isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.teal, contentColor = Color.White),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.teal,
+                        contentColor = com.example.ui.theme.contrastOn(colors.teal, darkContent = colors.inkBold, lightContent = Color.White)
+                    ),
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) {
                     Text("Add Subject")
@@ -979,7 +990,8 @@ fun KnowledgeCourseBrowser(
                     onClick = { showAddSubjectDialogForCourse = null },
                     modifier = Modifier.heightIn(min = 48.dp)
                 ) { Text("Cancel") }
-            }
+            },
+            modifier = Modifier.widthIn(max = adaptive.dialogMaxWidthDp)
         )
     }
 

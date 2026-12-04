@@ -81,6 +81,7 @@ import com.example.model.KnowledgeLayerOrder
 import com.example.ui.components.UserFolderDropdownMenu
 import com.example.ui.theme.ExamColorPalette
 import com.example.ui.theme.ExamDesignTokens
+import com.example.ui.theme.ExamTheme
 import com.example.util.PaperLanguageDetector
 import com.example.util.StudyNoteParser
 import kotlin.math.roundToInt
@@ -238,7 +239,7 @@ fun LazyListScope.flashcardPromptBuilderItems(
                         value = state.examTarget,
                         onValueChange = { state.examTarget = it },
                         label = { Text("Exam / Level Target (Optional)", fontSize = 12.sp) },
-                        placeholder = { Text("e.g. University Course, Engineering, Certification", fontSize = 12.sp) },
+                        placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("e.g. University Course, Engineering, Certification") },
                         singleLine = true,
                         trailingIcon = if (folders.isNotEmpty()) {
                             {
@@ -261,6 +262,7 @@ fun LazyListScope.flashcardPromptBuilderItems(
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 56.dp)
                             .testTag("flashcard_prompt_exam_input")
                     )
 
@@ -286,7 +288,7 @@ fun LazyListScope.flashcardPromptBuilderItems(
                         value = state.subject,
                         onValueChange = { state.subject = it },
                         label = { Text("Subject / Course / Folder Path", fontSize = 12.sp) },
-                        placeholder = { Text("e.g. Organic Chemistry, Thermodynamics, Law", fontSize = 12.sp) },
+                        placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("e.g. Organic Chemistry, Thermodynamics, Law") },
                         singleLine = true,
                         trailingIcon = if (folders.isNotEmpty()) {
                             {
@@ -309,6 +311,7 @@ fun LazyListScope.flashcardPromptBuilderItems(
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 56.dp)
                             .testTag("flashcard_prompt_subject_input")
                     )
 
@@ -328,7 +331,7 @@ fun LazyListScope.flashcardPromptBuilderItems(
                     value = state.topic,
                     onValueChange = { state.topic = it },
                     label = { Text("Deck Topic / Chapter", fontSize = 12.sp) },
-                    placeholder = { Text("e.g. Buffers & Acid-Base Equilibria, Fundamental Writs", fontSize = 12.sp) },
+                    placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("e.g. Buffers & Acid-Base Equilibria, Fundamental Writs") },
                     singleLine = true,
                     trailingIcon = if (state.topic.isNotEmpty()) {
                         {
@@ -648,9 +651,11 @@ fun LazyListScope.flashcardPromptBuilderItems(
                 OutlinedTextField(
                     value = state.language,
                     onValueChange = { state.language = it },
-                    placeholder = { Text("e.g. English, Hindi, Marathi, Tamil...", fontSize = 12.sp, color = colors.muted) },
+                    placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("e.g. English, Hindi, Marathi, Tamil...", color = colors.muted) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp),
                     textStyle = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = colors.inkBold),
                     shape = RoundedCornerShape(tokens.controlRadius),
                     colors = fieldColors
@@ -832,11 +837,13 @@ fun LazyListScope.flashcardPromptBuilderItems(
                     value = state.customInstruction,
                     onValueChange = { state.customInstruction = it },
                     label = { Text("Custom Deck Instruction (Optional)", fontSize = 12.sp) },
-                    placeholder = { Text("e.g. Emphasize differential diagnoses or constitutional articles", fontSize = 12.sp) },
+                    placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("e.g. Emphasize differential diagnoses or constitutional articles") },
                     singleLine = true,
                     shape = RoundedCornerShape(tokens.controlRadius),
                     colors = fieldColors,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
                 )
             }
         }
@@ -879,7 +886,7 @@ fun LazyListScope.flashcardPromptBuilderItems(
 
                 Spacer(modifier = Modifier.height(tokens.spacingMd))
 
-                val stackFooterButtons = LocalDensity.current.fontScale >= 1.35f
+                val stackFooterButtons = ExamTheme.adaptive.shouldStackPairedControls
                 if (stackFooterButtons) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
@@ -948,18 +955,16 @@ fun LazyListScope.flashcardPromptBuilderItems(
                     }
                 } else {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Button(
                             onClick = onCopyPrompt,
                             shape = RoundedCornerShape(tokens.controlRadius),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                             modifier = Modifier
-                                .widthIn(min = 156.dp)
+                                .weight(1f)
                                 .heightIn(min = tokens.minTouchTarget)
                                 .testTag("flashcard_prompt_footer_copy_button"),
                             colors = ButtonDefaults.buttonColors(
@@ -993,9 +998,9 @@ fun LazyListScope.flashcardPromptBuilderItems(
                                 )
                             },
                             shape = RoundedCornerShape(tokens.controlRadius),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                             modifier = Modifier
-                                .widthIn(min = 156.dp)
+                                .weight(1f)
                                 .heightIn(min = tokens.minTouchTarget)
                                 .testTag("flashcard_prompt_open_studio_button"),
                             colors = ButtonDefaults.outlinedButtonColors(

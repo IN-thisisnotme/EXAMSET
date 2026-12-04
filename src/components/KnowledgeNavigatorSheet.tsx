@@ -237,7 +237,7 @@ export const KnowledgeNavigatorSheet: React.FC<KnowledgeNavigatorSheetProps> = (
               No items match this filter.
             </div>
           ) : (
-            <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
               {filteredUnits.map(({ ordinal, block }) => {
                 const isMastered = masteredSet.has(block.blockIndex);
                 const isStarred = bookmarkedSet.has(block.blockIndex);

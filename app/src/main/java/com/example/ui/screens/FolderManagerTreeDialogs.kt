@@ -554,11 +554,11 @@ internal fun FolderQuickJumpDialog(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search folders or path...") },
+                    placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("Search folders or path...") },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp)) },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { searchQuery = "" }) {
+                            IconButton(onClick = { searchQuery = "" }, modifier = Modifier.size(48.dp)) {
                                 Icon(Icons.Default.Clear, contentDescription = "Clear", modifier = Modifier.size(14.dp))
                             }
                         }
@@ -569,7 +569,9 @@ internal fun FolderQuickJumpDialog(
                         unfocusedBorderColor = colors.border,
                         focusedLabelColor = colors.teal
                     ),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))

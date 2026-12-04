@@ -255,16 +255,19 @@ fun OmrScannerDialog(
             dismissOnClickOutside = !isProcessing
         )
     ) {
+        val adaptive = ExamTheme.adaptive
+        val outerPad = if (adaptive.isMiniWindow) 8.dp else 16.dp
+        val scannerMaxW = if (adaptive.windowWidthDp >= 680f) 760.dp else adaptive.dialogMaxWidthDp
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .systemBarsPadding()
-                .padding(16.dp),
+                .padding(outerPad),
             contentAlignment = Alignment.Center
         ) {
             Surface(
                 modifier = modifier
-                    .widthIn(max = 760.dp)
+                    .widthIn(max = scannerMaxW)
                     .fillMaxSize(),
                 shape = RoundedCornerShape(tokens.dialogRadius),
                 color = colors.surface,

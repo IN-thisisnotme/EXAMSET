@@ -424,7 +424,7 @@ export const VocabularyCategorizationModal: React.FC<VocabularyCategorizationMod
         {/* Mode Tabs */}
         {!isSubcategorizeMode && (
           <div
-            className="px-4 py-2 border-b grid grid-cols-2 gap-2"
+            className="px-4 py-2 border-b es-adaptive-cols-2"
             style={{ backgroundColor: colors.surface, borderColor: colors.borderLight }}
           >
             <button

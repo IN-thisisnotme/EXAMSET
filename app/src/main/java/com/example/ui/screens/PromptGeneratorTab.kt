@@ -1162,7 +1162,7 @@ fun PromptGeneratorTab(
                             value = qState.examType,
                             onValueChange = { qState.examType = it },
                             label = { Text("Exam Name / Target Agency", fontSize = 12.sp) },
-                            placeholder = { Text("e.g. University Exam, Engineering, Certification", fontSize = 12.sp) },
+                            placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("e.g. University Exam, Engineering, Certification") },
                             singleLine = true,
                             trailingIcon = if (folders.isNotEmpty()) {
                                 {
@@ -1185,6 +1185,7 @@ fun PromptGeneratorTab(
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 56.dp)
                                 .testTag("prompt_exam_input")
                         )
 
@@ -1210,7 +1211,7 @@ fun PromptGeneratorTab(
                             value = qState.subject,
                             onValueChange = { qState.subject = it },
                             label = { Text("Subject / Folder Path", fontSize = 12.sp) },
-                            placeholder = { Text("e.g. General Science, Mechanics, World History", fontSize = 12.sp) },
+                            placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("e.g. General Science, Mechanics, World History") },
                             singleLine = true,
                             trailingIcon = if (folders.isNotEmpty()) {
                                 {
@@ -1233,6 +1234,7 @@ fun PromptGeneratorTab(
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 56.dp)
                                 .testTag("prompt_subject_input")
                         )
 
@@ -1252,13 +1254,14 @@ fun PromptGeneratorTab(
                         value = qState.moduleCode,
                         onValueChange = { qState.moduleCode = it },
                         label = { Text("Module / Paper Code (Optional)", fontSize = 12.sp) },
-                        placeholder = { Text("e.g. Paper I, Course-101, Unit 3", fontSize = 12.sp) },
+                        placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("e.g. Paper I, Course-101, Unit 3") },
                         singleLine = true,
                         shape = RoundedCornerShape(tokens.controlRadius),
                         colors = fieldColors,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 56.dp)
                             .testTag("prompt_module_input")
                     )
 
@@ -1266,7 +1269,7 @@ fun PromptGeneratorTab(
                         value = qState.topic,
                         onValueChange = { qState.topic = it },
                         label = { Text("Focus Topic (Optional)", fontSize = 12.sp) },
-                        placeholder = { Text("e.g. Thermodynamics, Ecology & Climate Change", fontSize = 12.sp) },
+                        placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("e.g. Thermodynamics, Ecology & Climate Change") },
                         singleLine = true,
                         trailingIcon = if (qState.topic.isNotEmpty()) {
                             {
@@ -1764,9 +1767,11 @@ fun PromptGeneratorTab(
                         OutlinedTextField(
                             value = qState.questionLanguage,
                             onValueChange = { qState.questionLanguage = it },
-                            placeholder = { Text("e.g. English, Spanish, French, Hindi, Japanese...", fontSize = 12.sp, color = colors.muted) },
+                            placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("e.g. English, Spanish, French, Hindi, Japanese...", color = colors.muted) },
                             singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp),
                             textStyle = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = colors.inkBold),
                             shape = RoundedCornerShape(tokens.controlRadius),
                             colors = fieldColors

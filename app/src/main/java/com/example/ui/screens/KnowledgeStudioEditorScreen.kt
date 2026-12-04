@@ -948,23 +948,51 @@ fun KnowledgeStudioEditorScreen(
                                             }
                                         }
 
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                        val adaptive = ExamTheme.adaptive
+                                        if (adaptive.shouldStackPairedControls) {
                                             OutlinedTextField(
                                                 value = promptState.customCollectionLabel,
                                                 onValueChange = { promptState.customCollectionLabel = it },
                                                 label = { Text("Custom Badge Name") },
-                                                placeholder = { Text("e.g., Revision Codex") },
+                                                placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("e.g., Revision Codex") },
                                                 singleLine = true,
-                                                modifier = Modifier.weight(1f)
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = 56.dp)
                                             )
                                             OutlinedTextField(
                                                 value = sourceAi,
                                                 onValueChange = { sourceAi = it },
                                                 label = { Text("Origin Tag (Optional)") },
-                                                placeholder = { Text("Auto / ChatGPT / Self") },
+                                                placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("Auto / ChatGPT / Self") },
                                                 singleLine = true,
-                                                modifier = Modifier.weight(1f)
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = 56.dp)
                                             )
+                                        } else {
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                                OutlinedTextField(
+                                                    value = promptState.customCollectionLabel,
+                                                    onValueChange = { promptState.customCollectionLabel = it },
+                                                    label = { Text("Custom Badge Name") },
+                                                    placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("e.g., Revision Codex") },
+                                                    singleLine = true,
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .heightIn(min = 56.dp)
+                                                )
+                                                OutlinedTextField(
+                                                    value = sourceAi,
+                                                    onValueChange = { sourceAi = it },
+                                                    label = { Text("Origin Tag (Optional)") },
+                                                    placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("Auto / ChatGPT / Self") },
+                                                    singleLine = true,
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .heightIn(min = 56.dp)
+                                                )
+                                            }
                                         }
 
                                         // Link to Question Set

@@ -160,7 +160,7 @@ export const ShareSystemTab: React.FC<ShareSystemTabProps> = ({
     <div className="space-y-6">
       {/* Header */}
       <div
-        className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-5 border"
+        className="es-hero-bar p-4 sm:p-5 border"
         style={{
           background: colors.heroGradient,
           borderColor: colors.border,
@@ -173,12 +173,12 @@ export const ShareSystemTab: React.FC<ShareSystemTabProps> = ({
             <Share2 className="w-5 h-5 flex-shrink-0" style={{ color: colors.navyBannerText }} />
             <span className="es-clamp-2">Share, Bundle Export &amp; Peer Import Hub</span>
           </h3>
-          <p className="text-xs mt-1 es-scroll-x opacity-90" style={{ color: colors.navyBannerText }}>
+          <p className="text-xs mt-1 leading-relaxed opacity-90" style={{ color: colors.navyBannerText }}>
             Export single assessments (.examset.json), full library bundles, or scan/import peer packages seamlessly.
           </p>
         </div>
 
-        <div className="es-scroll-row min-w-0 max-w-full gap-2">
+        <div className="es-wrap-actions">
           {allPapers.length > 1 && (
             <button
               onClick={handleDownloadLibraryBundle}

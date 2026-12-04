@@ -283,7 +283,7 @@ export const MasterViewTab: React.FC<MasterViewTabProps> = ({
 
       {/* Top Banner */}
       <div
-        className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+        className="es-hero-bar p-4 sm:p-5"
         style={{
           background: colors.heroGradient,
           color: colors.navyBannerText,
@@ -294,19 +294,19 @@ export const MasterViewTab: React.FC<MasterViewTabProps> = ({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 text-xs font-bold opacity-85 uppercase tracking-wider">
             <Award className="w-4 h-4 flex-shrink-0" />
-            <span className="truncate">Master Answer Key & Solutions Repository</span>
+            <span className="truncate">Master Answer Key &amp; Solutions Repository</span>
           </div>
           <h2 className="text-lg font-black mt-1 es-clamp-2" title={currentPaper.metadata.title}>
             {currentPaper.metadata.title}
           </h2>
-          <p className="es-scroll-x text-xs opacity-85 mt-0.5">
+          <p className="text-xs leading-relaxed opacity-85 mt-0.5">
             {currentPaper.metadata.subject} • Set {currentPaper.metadata.setNumber} • Marking: +
             {currentPaper.metadata.positiveMarks ?? 2} / -{currentPaper.metadata.negativeMarks ?? 0.66} •{' '}
             {currentPaper.metadata.msqScoringPolicy === 'PARTIAL_STRICT' ? 'MSQ Partial' : 'MSQ All-or-Nothing'}
           </p>
         </div>
 
-        <div className="es-scroll-row min-w-0 max-w-full gap-2">
+        <div className="es-wrap-actions">
           {!isEditMode ? (
             <>
               {onOpenEditMetadata && (

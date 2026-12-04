@@ -348,7 +348,7 @@ export const NotebookDictationTab: React.FC<NotebookDictationTabProps> = ({
     <div className="space-y-5">
       {/* Header Banner */}
       <div
-        className="p-4 sm:p-5 border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        className="es-hero-bar p-4 sm:p-5 border"
         style={{
           background: colors.heroGradient,
           borderColor: colors.border,
@@ -359,14 +359,14 @@ export const NotebookDictationTab: React.FC<NotebookDictationTabProps> = ({
         <div className="min-w-0">
           <h3 className="text-base font-black flex items-center gap-2 tracking-tight" style={{ color: colors.navyBannerText }}>
             <Mic className="w-5 h-5 flex-shrink-0" style={{ color: colors.navyBannerText }} />
-            <span className="es-scroll-x">Notebook Dictation Lab (Cadence &amp; WPM Trainer)</span>
+            <span className="es-clamp-2">Notebook Dictation Lab (Cadence &amp; WPM Trainer)</span>
           </h3>
-          <p className="text-xs mt-1 es-scroll-x opacity-90" style={{ color: colors.navyBannerText }}>
+          <p className="text-xs mt-1 leading-relaxed opacity-90" style={{ color: colors.navyBannerText }}>
             Dictates structured study notes phrase-by-phrase with adjustable writing WPM, punctuation cues, progressive acceleration, and Blind vs Proofread mode.
           </p>
         </div>
 
-        <div className="es-scroll-row gap-2 text-xs">
+        <div className="es-wrap-actions text-xs">
           <span
             className="min-h-[44px] inline-flex items-center px-3 py-1 font-bold border whitespace-nowrap"
             style={{
@@ -713,18 +713,18 @@ export const NotebookDictationTab: React.FC<NotebookDictationTabProps> = ({
               {/* Passage Switcher Header */}
               <div className="flex items-center justify-between gap-2 pb-3 border-b" style={{ borderColor: colors.borderLight }}>
                 <div className="min-w-0 flex-1">
-                  <div className="es-scroll-row gap-2">
+                  <div className="es-wrap-actions">
                     <span
                       className="px-2 py-0.5 rounded text-xs font-black border whitespace-nowrap"
                       style={{ backgroundColor: colors.tealLight, color: colors.tealDark, borderColor: colors.teal }}
                     >
                       Passage {safePassageIdx + 1} / {passages.length}
                     </span>
-                    <span className="text-xs font-semibold whitespace-nowrap" style={{ color: colors.muted }}>
+                    <span className="text-xs font-semibold break-words" style={{ color: colors.muted }}>
                       {activePassage.badge}
                     </span>
                   </div>
-                  <h4 className="text-sm font-black mt-1 es-scroll-x" style={{ color: colors.inkBold }}>
+                  <h4 className="text-sm font-black mt-1 es-clamp-2" style={{ color: colors.inkBold }}>
                     {activePassage.title}
                   </h4>
                 </div>
@@ -900,7 +900,7 @@ export const NotebookDictationTab: React.FC<NotebookDictationTabProps> = ({
                 </div>
               ) : (
                 <div className="space-y-3">
-                  <div className="text-xs font-bold uppercase tracking-wider es-scroll-x" style={{ color: colors.muted }}>
+                  <div className="text-xs font-bold uppercase tracking-wider leading-relaxed" style={{ color: colors.muted }}>
                     Interactive Phrase Timeline (Scroll &amp; click any phrase to jump)
                   </div>
                   <div className="es-scroll-row gap-2 pb-1">

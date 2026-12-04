@@ -80,6 +80,7 @@ import com.example.model.KnowledgePromptConfig
 import com.example.ui.components.UserFolderDropdownMenu
 import com.example.ui.theme.ExamColorPalette
 import com.example.ui.theme.ExamDesignTokens
+import com.example.ui.theme.ExamTheme
 import com.example.util.PaperLanguageDetector
 import com.example.util.StudyNoteParser
 import kotlin.math.roundToInt
@@ -244,7 +245,7 @@ fun LazyListScope.knowledgePromptBuilderItems(
                         value = state.examTarget,
                         onValueChange = { state.examTarget = it },
                         label = { Text("Exam Target / Level (Optional)", fontSize = 12.sp) },
-                        placeholder = { Text("e.g. University Course, Engineering, Civil Service", fontSize = 12.sp) },
+                        placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("e.g. University Course, Engineering, Civil Service") },
                         singleLine = true,
                         trailingIcon = if (folders.isNotEmpty()) {
                             {
@@ -267,6 +268,7 @@ fun LazyListScope.knowledgePromptBuilderItems(
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 56.dp)
                             .testTag("knowledge_prompt_exam_input")
                     )
 
@@ -292,7 +294,7 @@ fun LazyListScope.knowledgePromptBuilderItems(
                         value = state.subject,
                         onValueChange = { state.subject = it },
                         label = { Text("Subject / Folder Path", fontSize = 12.sp) },
-                        placeholder = { Text("e.g. Physics, Thermodynamics, Constitutional Law", fontSize = 12.sp) },
+                        placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("e.g. Physics, Thermodynamics, Constitutional Law") },
                         singleLine = true,
                         trailingIcon = if (folders.isNotEmpty()) {
                             {
@@ -315,6 +317,7 @@ fun LazyListScope.knowledgePromptBuilderItems(
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 56.dp)
                             .testTag("knowledge_prompt_subject_input")
                     )
 
@@ -334,13 +337,14 @@ fun LazyListScope.knowledgePromptBuilderItems(
                     value = state.moduleCode,
                     onValueChange = { state.moduleCode = it },
                     label = { Text("Module / Paper Code (Optional)", fontSize = 12.sp) },
-                    placeholder = { Text("e.g. Paper I, Course-101, Unit 3", fontSize = 12.sp) },
+                    placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("e.g. Paper I, Course-101, Unit 3") },
                     singleLine = true,
                     shape = RoundedCornerShape(8.dp),
                     colors = fieldColors,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 56.dp)
                         .testTag("knowledge_prompt_module_input")
                 )
 
@@ -348,7 +352,7 @@ fun LazyListScope.knowledgePromptBuilderItems(
                     value = state.topic,
                     onValueChange = { state.topic = it },
                     label = { Text("Chapter / Focus Topic", fontSize = 12.sp) },
-                    placeholder = { Text("e.g. Fundamental Rights, Thermodynamics Laws", fontSize = 12.sp) },
+                    placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("e.g. Fundamental Rights, Thermodynamics Laws") },
                     singleLine = true,
                     trailingIcon = if (state.topic.isNotEmpty()) {
                         {
@@ -537,11 +541,13 @@ fun LazyListScope.knowledgePromptBuilderItems(
                             value = state.customCollectionLabel,
                             onValueChange = { state.customCollectionLabel = it },
                             label = { Text("Custom Format Title", fontSize = 12.sp) },
-                            placeholder = { Text("e.g. Case Law & Landmark Amendments", fontSize = 12.sp) },
+                            placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("e.g. Case Law & Landmark Amendments") },
                             singleLine = true,
                             shape = RoundedCornerShape(tokens.controlRadius),
                             colors = fieldColors,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp)
                         )
                     }
                 }
@@ -846,9 +852,11 @@ fun LazyListScope.knowledgePromptBuilderItems(
                 OutlinedTextField(
                     value = state.language,
                     onValueChange = { state.language = it },
-                    placeholder = { Text("e.g. English, Hindi, Marathi, Tamil, French...", fontSize = 12.sp, color = colors.muted) },
+                    placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("e.g. English, Hindi, Marathi, Tamil, French...", color = colors.muted) },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp),
                     textStyle = TextStyle(fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = colors.inkBold),
                     shape = RoundedCornerShape(tokens.controlRadius),
                     colors = fieldColors
@@ -1036,11 +1044,13 @@ fun LazyListScope.knowledgePromptBuilderItems(
                     value = state.customInstruction,
                     onValueChange = { state.customInstruction = it },
                     label = { Text("Custom AI Instruction (Optional)", fontSize = 12.sp) },
-                    placeholder = { Text("e.g. Focus on numerical exceptions and NCERT tables", fontSize = 12.sp) },
+                    placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("e.g. Focus on numerical exceptions and NCERT tables") },
                     singleLine = true,
                     shape = RoundedCornerShape(tokens.controlRadius),
                     colors = fieldColors,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
                 )
             }
         }
@@ -1084,7 +1094,7 @@ fun LazyListScope.knowledgePromptBuilderItems(
                 if (showFooterButtons) {
                     Spacer(modifier = Modifier.height(tokens.spacingMd))
 
-                    val stackFooterButtons = LocalDensity.current.fontScale >= 1.35f
+                    val stackFooterButtons = ExamTheme.adaptive.shouldStackPairedControls
                     if (stackFooterButtons) {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
@@ -1153,18 +1163,16 @@ fun LazyListScope.knowledgePromptBuilderItems(
                         }
                     } else {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Button(
                                 onClick = onCopyPrompt,
                                 shape = RoundedCornerShape(tokens.controlRadius),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                 modifier = Modifier
-                                    .widthIn(min = 156.dp)
+                                    .weight(1f)
                                     .heightIn(min = tokens.minTouchTarget)
                                     .testTag("knowledge_prompt_footer_copy_button"),
                                 colors = ButtonDefaults.buttonColors(
@@ -1198,9 +1206,9 @@ fun LazyListScope.knowledgePromptBuilderItems(
                                     )
                                 },
                                 shape = RoundedCornerShape(tokens.controlRadius),
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                                 modifier = Modifier
-                                    .widthIn(min = 156.dp)
+                                    .weight(1f)
                                     .heightIn(min = tokens.minTouchTarget)
                                     .testTag("knowledge_prompt_open_studio_button"),
                                 colors = ButtonDefaults.outlinedButtonColors(

@@ -259,6 +259,7 @@ internal fun VocabularyDeckDetailView(
                         Triple(0, "A–Z Word List", Icons.Default.SortByAlpha),
                         Triple(1, "SM-2 Active Recall", Icons.Default.Psychology)
                     ).forEach { (idx, label, icon) ->
+                        val adaptive = ExamTheme.adaptive
                         val selected = studyModeTab == idx
                         Surface(
                             onClick = { studyModeTab = idx },
@@ -266,7 +267,7 @@ internal fun VocabularyDeckDetailView(
                             color = if (selected) colors.tealLight else colors.surfaceVariant.copy(alpha = 0.5f),
                             border = BorderStroke(if (selected) 1.2.dp else tokens.cardBorderWidth.coerceAtLeast(0.7.dp), if (selected) colors.teal else colors.border),
                             modifier = Modifier
-                                .widthIn(min = 164.dp)
+                                .widthIn(min = if (adaptive.isMiniWindow) 124.dp else 164.dp)
                                 .heightIn(min = 48.dp)
                                 .testTag("vocab_deck_tab_$idx")
                         ) {
@@ -336,7 +337,7 @@ internal fun VocabularyDeckDetailView(
                             OutlinedTextField(
                                 value = searchQuery,
                                 onValueChange = { searchQuery = it },
-                                placeholder = { Text("Filter A–Z words...", fontSize = 12.sp) },
+                                placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("Filter A–Z words...", fontSizeSp = 12f) },
                                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = colors.inkMuted, modifier = Modifier.size(18.dp)) },
                                 singleLine = true,
                                 shape = RoundedCornerShape(10.dp),
@@ -346,7 +347,9 @@ internal fun VocabularyDeckDetailView(
                                     focusedContainerColor = colors.surface,
                                     unfocusedContainerColor = colors.surface
                                 ),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 56.dp)
                             )
                             Surface(
                                 onClick = { hideMeanings = !hideMeanings },

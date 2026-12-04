@@ -668,7 +668,7 @@ export const BackupVaultTab: React.FC<BackupVaultTabProps> = ({
     <div className="space-y-6">
       {/* Header Banner */}
       <div
-        className="border p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+        className="es-hero-bar border p-4 sm:p-5"
         style={{
           background: colors.heroGradient,
           borderColor: colors.border,
@@ -683,12 +683,12 @@ export const BackupVaultTab: React.FC<BackupVaultTabProps> = ({
               Backup Vault, Cloud &amp; Disk Sync
             </h2>
           </div>
-          <p className="text-xs mt-1 es-scroll-x opacity-90" style={{ color: colors.navyBannerText, lineHeight: tokens.distractionFreeReading ? 1.7 : 1.55 }}>
+          <p className="text-xs mt-1 leading-relaxed opacity-90" style={{ color: colors.navyBannerText, lineHeight: tokens.distractionFreeReading ? 1.7 : 1.55 }}>
             SHA-256 verified recovery across Question Sets, Attempts, Knowledge Notes, SM-2, Vocab, Tasks, Brain Lab stats, and Appearance settings.
           </p>
         </div>
 
-        <div className="es-scroll-row min-w-0 max-w-full gap-2">
+        <div className="es-wrap-actions">
           <button
             type="button"
             onClick={() => void handleSaveLocalCheckpoint()}
@@ -1263,7 +1263,7 @@ export const BackupVaultTab: React.FC<BackupVaultTabProps> = ({
                 </button>
               </div>
 
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-center">
                 {[
                   ['Papers', restorePreview.manifest.counts.papersCount],
                   ['Notes', restorePreview.manifest.counts.notesCount],

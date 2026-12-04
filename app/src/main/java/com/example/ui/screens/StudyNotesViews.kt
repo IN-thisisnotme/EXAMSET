@@ -136,7 +136,7 @@ fun StudyNotesSectionItems(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearchQueryChange,
-                placeholder = { Text("Filter knowledge sets...", fontSize = 12.sp) },
+                placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("Filter knowledge sets...", fontSizeSp = 12f) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search knowledge sets", modifier = Modifier.size(16.dp)) },
                 singleLine = true,
                 shape = RoundedCornerShape(tokens.controlRadius),
@@ -146,7 +146,9 @@ fun StudyNotesSectionItems(
                     focusedContainerColor = colors.surface,
                     unfocusedContainerColor = colors.surface
                 ),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 56.dp)
             )
             Button(
                 onClick = onAddClick,

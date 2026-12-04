@@ -77,4 +77,37 @@ class AdaptiveUiMetricsTest {
         assertTrue(tight.titleLarge.fontSize < normal.titleLarge.fontSize)
         assertEquals(normal.bodyMedium.fontSize, tight.bodyMedium.fontSize)
     }
+
+    @Test
+    fun dialogMaxWidthDp_clampsGracefullyAcrossExtremeMiniSplitAndTabletWidths() {
+        val extremeMini = resolveAdaptiveUiMetrics(240f, 520f, 3.0f, 1.0f, AppFontChoice.INTER)
+        val phoneCompact = resolveAdaptiveUiMetrics(390f, 844f, 3.0f, 1.0f, AppFontChoice.INTER)
+        val splitMedium = resolveAdaptiveUiMetrics(540f, 640f, 2.5f, 1.0f, AppFontChoice.INTER)
+        val largeTablet = resolveAdaptiveUiMetrics(1280f, 800f, 2.0f, 1.0f, AppFontChoice.INTER)
+
+        assertEquals(272.dp, extremeMini.dialogMaxWidthDp)
+        assertEquals(10.dp, extremeMini.contentHorizontalPaddingDp)
+
+        assertEquals(366.dp, phoneCompact.dialogMaxWidthDp)
+        assertEquals(14.dp, phoneCompact.contentHorizontalPaddingDp)
+
+        assertEquals(516.dp, splitMedium.dialogMaxWidthDp)
+        assertEquals(14.dp, splitMedium.contentHorizontalPaddingDp)
+
+        assertEquals(620.dp, largeTablet.dialogMaxWidthDp)
+        assertEquals(20.dp, largeTablet.contentHorizontalPaddingDp)
+    }
+
+    @Test
+    fun shouldStackPairedControls_triggersForNarrowWidthHighFontScaleAndWideFontMetrics() {
+        val normalCompact = resolveAdaptiveUiMetrics(405f, 840f, 2.75f, 1.0f, AppFontChoice.INTER)
+        val narrowMidFontScale = resolveAdaptiveUiMetrics(405f, 840f, 2.75f, 1.15f, AppFontChoice.INTER)
+        val mediumWideHighScale = resolveAdaptiveUiMetrics(700f, 900f, 2.0f, 1.25f, AppFontChoice.INTER)
+        val compactPlusJakarta = resolveAdaptiveUiMetrics(400f, 800f, 3.0f, 1.08f, AppFontChoice.PLUS_JAKARTA)
+
+        assertFalse(normalCompact.shouldStackPairedControls)
+        assertTrue(narrowMidFontScale.shouldStackPairedControls)
+        assertTrue(mediumWideHighScale.shouldStackPairedControls)
+        assertTrue(compactPlusJakarta.shouldStackPairedControls)
+    }
 }

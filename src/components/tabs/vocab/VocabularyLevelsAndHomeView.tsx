@@ -143,13 +143,13 @@ export const VocabularyLevelsView: React.FC<VocabularyLevelsViewProps> = ({
             <h3 className="text-base font-black es-clamp-2" style={{ color: colors.inkBold }}>
               {language} Proficiency Folders
             </h3>
-            <p className="text-xs es-scroll-x" style={{ color: colors.muted }}>
+            <p className="text-xs break-words" style={{ color: colors.muted }}>
               {langDecks.length} deck(s) • Localized proficiency tracks &amp; daily spotlight
             </p>
           </div>
         </div>
 
-        <div className="es-scroll-row min-w-0 max-w-full gap-2 items-center">
+        <div className="es-wrap-actions min-w-0 max-w-full items-center">
           {langDecks.length > 0 && (
             <button
               type="button"
@@ -414,11 +414,11 @@ export const VocabularyLevelsView: React.FC<VocabularyLevelsViewProps> = ({
                         }}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div>
+                          <div className="min-w-0">
                             <div className="text-xs font-bold es-clamp-2" style={{ color: colors.inkBold }}>
                               {deck.title}
                             </div>
-                            <div className="text-[0.625rem] es-scroll-x" style={{ color: colors.muted }}>
+                            <div className="text-[0.625rem] break-words" style={{ color: colors.muted }}>
                               {deck.entries.length} words • {stats.dueCount + stats.newCount} due/new •{' '}
                               {stats.masteredCount} mastered
                             </div>
@@ -543,7 +543,7 @@ export const VocabularyLanguagesHomeView: React.FC<VocabularyLanguagesHomeViewPr
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: `${tokens.spacingMdPx}px` }}>
       <div
-        className="p-4 sm:p-5 border flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+        className="es-hero-bar p-4 sm:p-5 border"
         style={{
           background: colors.heroGradient,
           borderColor: colors.border,
@@ -559,12 +559,12 @@ export const VocabularyLanguagesHomeView: React.FC<VocabularyLanguagesHomeViewPr
             <Globe className="w-5 h-5 flex-shrink-0" style={{ color: colors.navyBannerText }} />
             <span className="es-clamp-2">Vocabulary Hub &amp; Active Recall Lexicon</span>
           </h3>
-          <p className="text-xs mt-1 es-scroll-x opacity-85" style={{ color: colors.navyBannerText }}>
+          <p className="text-xs mt-1 leading-relaxed opacity-85" style={{ color: colors.navyBannerText }}>
             Organize vocabulary by Language → Proficiency Folder (CEFR / JLPT / HSK / TOPIK) with UTC Word of the Day, Headword Inbox &amp; SM-2 SRS.
           </p>
         </div>
 
-        <div className="es-scroll-row min-w-0 max-w-full gap-2 text-xs items-center">
+        <div className="es-wrap-actions text-xs">
           <div
             className="flex items-center gap-1 px-2 py-1 border min-h-[44px]"
             style={{

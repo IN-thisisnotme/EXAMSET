@@ -142,7 +142,7 @@ internal fun FolderSidebarTreePane(
                 OutlinedTextField(
                     value = treeQuery,
                     onValueChange = { treeQuery = it },
-                    placeholder = { Text("Filter folders...", fontSize = 12.sp) },
+                    placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("Filter folders...", fontSizeSp = 12f) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.inkMuted) },
                     trailingIcon = {
                         if (treeQuery.isNotEmpty()) {
@@ -155,7 +155,7 @@ internal fun FolderSidebarTreePane(
                     shape = RoundedCornerShape(tokens.controlRadius),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = 56.dp)
                 )
             }
 

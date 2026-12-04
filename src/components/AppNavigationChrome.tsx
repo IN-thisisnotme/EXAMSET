@@ -280,7 +280,9 @@ export const AppTopHeader: React.FC<AppTopHeaderProps> = ({
               <Type className="w-4 h-4" style={{ color: colors.teal }} />
             </button>
 
-            {(navPref !== 'NAVIGATION_RAIL' && (!effectiveRailMode || navPref === 'BOTTOM_BAR')) && (
+            {/* [DEPRECATED 2026-12-03] Reason: navPref === 'BOTTOM_BAR' fallback was unreachable when !effectiveRailMode was false, triggering TS2367. Restore if: effectiveRailMode definition changes. */}
+            {/* {(navPref !== 'NAVIGATION_RAIL' && (!effectiveRailMode || navPref === 'BOTTOM_BAR')) && ( */}
+            {!effectiveRailMode && (
               <button
                 type="button"
                 onClick={onToggleMobileMenu}

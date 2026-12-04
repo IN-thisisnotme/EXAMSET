@@ -433,18 +433,18 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
           borderRadius: `${tokens.dialogRadiusPx}px`,
         }}
       >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="es-hero-bar">
           <div className="min-w-0">
             <h3 className="text-base font-black flex items-center gap-2 tracking-tight" style={{ color: colors.navyBannerText }}>
               <Sparkles className="w-5 h-5 flex-shrink-0" style={{ color: colors.amber }} />
               <span className="es-clamp-2">Multi-Mode AI Prompt Architect</span>
             </h3>
-            <p className="text-xs mt-1 es-scroll-x" style={{ color: colors.navyBannerText, opacity: 0.85 }}>
+            <p className="text-xs mt-1 leading-relaxed" style={{ color: colors.navyBannerText, opacity: 0.85 }}>
               Zero-drift prompt blueprints synced with ExamSet Question Parser, Knowledge Studio, SM-2 Flashcards, and Vocabulary Hub.
             </p>
           </div>
 
-          <div className="es-scroll-row min-w-0 max-w-full gap-2">
+          <div className="es-wrap-actions">
             {mode === 'QUESTION_SET' && onSendToCreator && (
               <button
                 type="button"
@@ -532,7 +532,7 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
         </div>
 
         {/* 4-Mode Selector Grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+        <div className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-4 gap-2">
           {MODE_TABS.map((mt) => {
             const active = mode === mt.id;
             return (
@@ -705,7 +705,7 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-1.5">
+                  <div className="es-adaptive-cols-3">
                     {(['JSON', 'Text', 'Table'] as const).map((fmt) => (
                       <button
                         key={fmt}
@@ -747,7 +747,7 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="es-adaptive-cols-2 gap-3">
                   <div>
                     <label className="block font-semibold mb-1" style={{ color: colors.ink }}>
                       Question Count
@@ -818,7 +818,7 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
                     ))}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 pt-2 border-t" style={{ borderColor: colors.borderLight }}>
+                  <div className="es-adaptive-cols-2 pt-2 border-t" style={{ borderColor: colors.borderLight }}>
                     <div>
                       <label className="block font-semibold mb-1" style={{ color: colors.ink }}>
                         Explanation Language
@@ -927,7 +927,7 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
                   </div>
                 )}
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="es-adaptive-cols-2 gap-3">
                   <div>
                     <label className="block font-semibold mb-1" style={{ color: colors.ink }}>
                       Target Exam
@@ -991,7 +991,7 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
                   />
                 </div>
 
-                <div className="grid grid-cols-3 gap-2">
+                <div className="es-adaptive-cols-3">
                   <div>
                     <label className="block font-semibold mb-1" style={{ color: colors.ink }}>
                       Item Count
@@ -1043,7 +1043,7 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
                     <label className="block font-semibold mb-1" style={{ color: colors.ink }}>
                       Response Word-Limit
                     </label>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                    <div className="grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-4 gap-1.5">
                       {[
                         { value: '', label: 'Auto (By Depth)' },
                         { value: '~150 words', label: 'Short (~150w)' },
@@ -1056,7 +1056,7 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
                             key={opt.label}
                             type="button"
                             onClick={() => setKCfg({ ...kCfg, answerWordTarget: opt.value })}
-                            className="px-2 py-1.5 rounded-md font-bold border text-[0.6875rem] transition"
+                            className="min-h-[44px] px-2 py-1.5 rounded-md font-bold border text-[0.6875rem] transition"
                             style={
                               isSel
                                 ? { backgroundColor: colors.teal, color: colors.onAccentText, borderColor: colors.teal }
@@ -1088,7 +1088,7 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
                   </select>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 pt-1">
+                <div className="es-adaptive-cols-2 pt-1">
                   {[
                     { key: 'includeLatexMath', label: 'LaTeX Equations ($...$)' },
                     { key: 'includeCallouts', label: 'Exam Tip Callouts (> ...)' },
@@ -1131,7 +1131,7 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
                   <label className="block font-semibold mb-1" style={{ color: colors.ink }}>
                     Card Presentation Style
                   </label>
-                  <div className="grid grid-cols-2 gap-1.5">
+                  <div className="es-adaptive-cols-2">
                     {(
                       [
                         'QA_RETRIEVAL',
@@ -1168,7 +1168,7 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="es-adaptive-cols-2 gap-3">
                   <div>
                     <label className="block font-semibold mb-1" style={{ color: colors.ink }}>
                       Target Exam
@@ -1218,7 +1218,7 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="es-adaptive-cols-2 gap-3">
                   <div>
                     <label className="block font-semibold mb-1" style={{ color: colors.ink }}>
                       Card Count
@@ -1250,7 +1250,7 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 pt-1">
+                <div className="es-adaptive-cols-2 pt-1">
                   {[
                     { key: 'atomicSrsMode', label: 'Atomic SRS (<= 22 words)' },
                     { key: 'includeExamTraps', label: 'Include Exam Trap' },
@@ -1274,7 +1274,7 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
             {/* VOCABULARY HUB FORM */}
             {mode === 'VOCABULARY' && (
               <div className="space-y-3">
-                <div className="grid grid-cols-2 gap-3">
+                <div className="es-adaptive-cols-2 gap-3">
                   <div>
                     <label className="block font-semibold mb-1" style={{ color: colors.ink }}>
                       Target Language
@@ -1352,7 +1352,7 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
                   </div>
                 )}
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="es-adaptive-cols-2 gap-3">
                   <div>
                     <label className="block font-semibold mb-1" style={{ color: colors.ink }}>
                       Domain / Exam
@@ -1393,7 +1393,7 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
                   />
                 </div>
 
-                <div className="grid grid-cols-3 gap-2">
+                <div className="es-adaptive-cols-3">
                   <div>
                     <label className="block font-semibold mb-1" style={{ color: colors.ink }}>
                       Words
@@ -1489,7 +1489,7 @@ For each question Q1 to Q${qCfg.questionCount}, explain core concept and distrac
                 </div>
 
                 {!vCfg.isHeadwordIndexOnly && (
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="es-adaptive-cols-2">
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input
                         type="checkbox"

@@ -70,6 +70,7 @@ import com.example.model.VocabularyPromptConfig
 import com.example.model.VocabularyUtilityTier
 import com.example.ui.theme.ExamColorPalette
 import com.example.ui.theme.ExamDesignTokens
+import com.example.ui.theme.ExamTheme
 
 // [DEPRECATED 2026-11-23] Reason: 100-word inline exclude cap omitted words beyond index 100, causing LLM repeats. Restore if: Strict inline prompt token capping is needed again.
 // const val MAX_INLINE_VOCAB_EXCLUDE_WORDS = 100
@@ -697,7 +698,7 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                     }
                 }
 
-                val stackPairedFields = LocalDensity.current.fontScale >= 1.35f
+                val stackPairedFields = ExamTheme.adaptive.shouldStackPairedControls
                 if (stackPairedFields) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
@@ -707,13 +708,14 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                             value = state.language,
                             onValueChange = { state.language = it },
                             label = { Text("Target Language", fontSize = 11.5.sp) },
-                            placeholder = { Text("Any language...", fontSize = 11.5.sp) },
+                            placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("Any language...", fontSizeSp = 11.5f) },
                             singleLine = true,
                             colors = fieldColors,
                             shape = RoundedCornerShape(tokens.controlRadius),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 56.dp)
                                 .testTag("vocab_prompt_language_input")
                         )
 
@@ -721,13 +723,14 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                             value = state.translationLanguage,
                             onValueChange = { state.translationLanguage = it },
                             label = { Text("Translation (Opt.)", fontSize = 11.5.sp) },
-                            placeholder = { Text("Blank = None", fontSize = 11.5.sp) },
+                            placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("Blank = None", fontSizeSp = 11.5f) },
                             singleLine = true,
                             colors = fieldColors,
                             shape = RoundedCornerShape(tokens.controlRadius),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 56.dp)
                                 .testTag("vocab_prompt_translation_input")
                         )
                     }
@@ -740,13 +743,14 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                             value = state.language,
                             onValueChange = { state.language = it },
                             label = { Text("Target Language", fontSize = 11.5.sp) },
-                            placeholder = { Text("Any language...", fontSize = 11.5.sp) },
+                            placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("Any language...", fontSizeSp = 11.5f) },
                             singleLine = true,
                             colors = fieldColors,
                             shape = RoundedCornerShape(tokens.controlRadius),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                             modifier = Modifier
                                 .weight(1f)
+                                .heightIn(min = 56.dp)
                                 .testTag("vocab_prompt_language_input")
                         )
 
@@ -754,13 +758,14 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                             value = state.translationLanguage,
                             onValueChange = { state.translationLanguage = it },
                             label = { Text("Translation (Opt.)", fontSize = 11.5.sp) },
-                            placeholder = { Text("Blank = None", fontSize = 11.5.sp) },
+                            placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("Blank = None", fontSizeSp = 11.5f) },
                             singleLine = true,
                             colors = fieldColors,
                             shape = RoundedCornerShape(tokens.controlRadius),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                             modifier = Modifier
                                 .weight(1f)
+                                .heightIn(min = 56.dp)
                                 .testTag("vocab_prompt_translation_input")
                         )
                     }
@@ -800,11 +805,11 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                     value = state.topic,
                     onValueChange = { state.topic = it },
                     label = { Text("Theme, Topic or Source Context (Optional)", fontSize = 12.sp) },
-                    placeholder = { Text("e.g. News Editorials, Travel, Diplomacy, Persuasive Verbs", fontSize = 11.5.sp) },
+                    placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("e.g. News Editorials, Travel, Diplomacy, Persuasive Verbs", fontSizeSp = 11.5f) },
                     singleLine = true,
                     trailingIcon = if (state.topic.isNotEmpty()) {
                         {
-                            IconButton(onClick = { state.topic = "" }) {
+                            IconButton(onClick = { state.topic = "" }, modifier = Modifier.size(48.dp)) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
                                     contentDescription = "Clear vocabulary topic",
@@ -819,6 +824,7 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 56.dp)
                         .testTag("vocab_prompt_topic_input")
                 )
             }
@@ -943,12 +949,13 @@ fun LazyListScope.vocabularyPromptGeneratorItems(
                             value = state.customLevelLabel,
                             onValueChange = { state.customLevelLabel = it },
                             label = { Text("Custom Curriculum / Exam Track", fontSize = 11.5.sp) },
-                            placeholder = { Text("e.g. JLPT N3, HSK 4, GRE, UPSC", fontSize = 11.5.sp) },
+                            placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("e.g. JLPT N3, HSK 4, GRE, UPSC", fontSizeSp = 11.5f) },
                             singleLine = true,
                             colors = vocabFieldColors(colors),
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .heightIn(min = 56.dp)
                                 .testTag("vocab_custom_level_input")
                         )
                     }

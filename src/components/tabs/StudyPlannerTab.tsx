@@ -447,7 +447,7 @@ export const StudyPlannerTab: React.FC<StudyPlannerTabProps> = ({
     <div className="space-y-6">
       {/* Header Banner */}
       <div
-        className="p-4 sm:p-5 border flex flex-col md:flex-row md:items-center justify-between gap-4"
+        className="es-hero-bar p-4 sm:p-5 border"
         style={{
           background: colors.heroGradient,
           borderColor: colors.border,
@@ -462,13 +462,13 @@ export const StudyPlannerTab: React.FC<StudyPlannerTabProps> = ({
               Smart Study Planner &amp; Focus Clock
             </h2>
           </div>
-          <p className="text-xs mt-1 es-scroll-x opacity-90" style={{ color: colors.navyBannerText }}>
+          <p className="text-xs mt-1 leading-relaxed opacity-90" style={{ color: colors.navyBannerText }}>
             Timestamp-locked Pomodoro timer paired with SM-2 / Vocab / Exam queues &amp; priority tasks
           </p>
         </div>
 
         {/* Analytics Strip */}
-        <div className="grid grid-cols-3 gap-2 sm:gap-3 flex-shrink-0">
+        <div className="es-adaptive-cols-3 sm:gap-3 flex-shrink-0">
           <div
             className="px-3 py-2 border text-center"
             style={{ backgroundColor: colors.surface, borderColor: colors.border, borderRadius: `${tokens.controlRadiusPx}px` }}
@@ -716,7 +716,7 @@ export const StudyPlannerTab: React.FC<StudyPlannerTabProps> = ({
 
             {/* Presets */}
             <div className="pt-2 border-t space-y-2" style={{ borderColor: colors.borderLight }}>
-              <div className="grid grid-cols-2 gap-1.5">
+              <div className="es-adaptive-cols-2">
                 {(Object.keys(POMODORO_PRESET_META) as PomodoroPreset[]).map((presetKey) => {
                   const meta = POMODORO_PRESET_META[presetKey];
                   const selected = pomodoroConfig.preset === presetKey;
@@ -725,7 +725,7 @@ export const StudyPlannerTab: React.FC<StudyPlannerTabProps> = ({
                       key={presetKey}
                       type="button"
                       onClick={() => onSavePomodoroConfig({ ...pomodoroConfig, preset: presetKey })}
-                      className="px-2.5 py-1.5 rounded-lg text-xs font-bold border text-left transition"
+                      className="min-h-[44px] px-2.5 py-1.5 rounded-lg text-xs font-bold border text-left transition"
                       style={
                         selected
                           ? { backgroundColor: colors.tealLight, borderColor: colors.teal, color: colors.tealDark }
@@ -739,7 +739,7 @@ export const StudyPlannerTab: React.FC<StudyPlannerTabProps> = ({
               </div>
 
               {pomodoroConfig.preset === 'CUSTOM' && (
-                <div className="grid grid-cols-2 gap-2 text-xs pt-1">
+                <div className="es-adaptive-cols-2 text-xs pt-1">
                   <label className="block">
                     <span className="text-[0.625rem] font-bold opacity-80">Focus (min)</span>
                     <input

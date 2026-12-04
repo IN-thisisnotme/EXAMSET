@@ -452,7 +452,7 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                     {activeProfileMeta.subtitle}
                   </span>
                 </div>
-                <div className="es-scroll-row gap-2 pb-1">
+                <div className="es-wrap-actions pb-1">
                   {APPEARANCE_PROFILES.map((prof) => {
                     const selected = draftAppearance.profile === prof.id;
                     const snap = draftSnapshots[prof.id] ?? resolveAppearanceDefaults(prof.id);
@@ -496,7 +496,7 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                   Theme Mode ({draftIsDark ? 'Dark' : 'Light'})
                 </span>
                 <div
-                  className="grid grid-cols-3 gap-1.5 p-1"
+                  className="es-adaptive-cols-3 p-1"
                   style={{
                     backgroundColor: colors.surfaceVariant,
                     borderRadius: `${tokens.controlRadiusPx}px`,
@@ -540,7 +540,7 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                   </span>
                 </div>
 
-                <div className="es-scroll-row gap-2 pb-1">
+                <div className="es-wrap-actions pb-1">
                   {THEME_CATEGORY_OPTIONS.map((cat) => {
                     const selected = selectedCategory === cat.id;
                     return (
@@ -690,7 +690,7 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                 >
                   Text Scaling &amp; Accessibility
                 </span>
-                <div className="es-scroll-row gap-2 pb-1">
+                <div className="es-wrap-actions pb-1">
                   {FONT_SCALE_OPTIONS.map((opt) => {
                     const selected = draftFontScaleMode === opt.mode;
                     const shortLabel = opt.label.split(' (')[0];
@@ -724,7 +724,7 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                 >
                   Content Density
                 </span>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="es-adaptive-cols-3">
                   {DENSITY_OPTIONS.map((opt) => {
                     const selected = draftAppearance.density === opt.id;
                     return (
@@ -756,7 +756,7 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                 >
                   Card Surface Style
                 </span>
-                <div className="es-scroll-row gap-2 pb-1">
+                <div className="es-wrap-actions pb-1">
                   {CARD_STYLE_OPTIONS.map((opt) => {
                     const selected = draftAppearance.cardStyle === opt.id;
                     return (
@@ -788,7 +788,7 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                 >
                   Corner Radius
                 </span>
-                <div className="es-scroll-row gap-2 pb-1">
+                <div className="es-wrap-actions pb-1">
                   {CORNER_RADIUS_OPTIONS.map((opt) => {
                     const selected = draftAppearance.cornerRadius === opt.id;
                     return (
@@ -820,7 +820,7 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                 >
                   Navigation Layout
                 </span>
-                <div className="es-scroll-row gap-2 pb-1">
+                <div className="es-wrap-actions pb-1">
                   {NAV_LAYOUT_OPTIONS.map((opt) => {
                     const selected = draftAppearance.navigationLayout === opt.id;
                     return (
@@ -853,7 +853,7 @@ export const ThemePaletteModal: React.FC<ThemePaletteModalProps> = ({ isOpen, on
                 >
                   Animation Intensity
                 </span>
-                <div className="es-scroll-row gap-2 pb-1">
+                <div className="es-wrap-actions pb-1">
                   {ANIMATION_INTENSITY_OPTIONS.map((opt) => {
                     const selected = draftAppearance.animationIntensity === opt.id;
                     return (

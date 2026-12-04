@@ -2801,7 +2801,7 @@ fun BulkMergeAnswersDialog(
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.95f)
-                .widthIn(max = 680.dp)
+                .widthIn(max = ExamTheme.adaptive.dialogMaxWidthDp)
                 .heightIn(max = 750.dp)
                 .imePadding()
                 .testTag("bulk_merge_answers_dialog"),

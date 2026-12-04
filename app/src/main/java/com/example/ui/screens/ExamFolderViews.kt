@@ -1039,9 +1039,9 @@ fun PaperExamCard(
                         containerColor = primaryBtnContainer,
                         contentColor = primaryBtnContent
                     ),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                     modifier = Modifier
-                        .widthIn(min = 160.dp)
+                        .weight(1f, fill = false)
                         .heightIn(min = 48.dp)
                 ) {
                     Icon(
@@ -1059,7 +1059,8 @@ fun PaperExamCard(
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
-                        softWrap = false
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -1337,7 +1338,7 @@ fun LazyListScope.renderRootExaminationLibrary(
         OutlinedTextField(
             value = searchQuery,
             onValueChange = onSearchQueryChange,
-            placeholder = { Text("Search exams, test sets, or subjects...", fontSize = 13.sp) },
+            placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("Search exams, test sets, or subjects...", fontSizeSp = 13f) },
             leadingIcon = {
                 Icon(
                     imageVector = Icons.Default.Search,
@@ -1368,7 +1369,7 @@ fun LazyListScope.renderRootExaminationLibrary(
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp)
+                .heightIn(min = 56.dp)
                 .testTag("dashboard_search_bar")
         )
     }
