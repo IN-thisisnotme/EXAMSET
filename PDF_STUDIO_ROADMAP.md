@@ -1,1988 +1,564 @@
 # MASTER ENGINEERING AND PRODUCT DEVELOPMENT PROMPT
-## EXAMSET PDF STUDIO — STAGE 4A THROUGH STAGE 7F
-### Complete Android + Web Development Roadmap | Flexcil-Inspired Professional PDF Study Environment
+## EXAMSET PDF STUDIO — STAGE 4A THROUGH STAGE 7F (REVISION 3: FLEXCIL-FIDELITY + MULTI-FORMAT EDITION)
+### Complete Android + Web Development Roadmap | Flexcil-Inspired Professional PDF & Document Study Environment
+
+---
+
+# REVISION 3 SUMMARY (OPTION 1 MERGED SPECIFICATION)
+
+This specification consolidates Revision 2 with screenshot-verified Flexcil UI refinements, the dark thumbnail Library, multi-format support (`.pdf`, `.epub`/eBooks, `.md`), and cross-platform pressure-sensitive pen annotations:
+
+| Update | Where |
+|---|---|
+| Chrome budget: max two persistent bars (`<= 12%` height) + unified `v` collapse mode (`>= 95%` canvas) | Section 3.6, 4B, 4B-1b |
+| Strict icon-only discipline everywhere (`Icon + Text` allowed in Navigation Sidebar only) | Section 3.2, 3.5, 4B-3 |
+| Feature-weight rule & Flexcil visual-fidelity gate (`>= 9/10` average, no item `< 8`) | Section 3.7, 3.8, 4L |
+| Chunk-size cap (`<= ~8` top-level sub-items per chunk) | Section 3.9 |
+| Android true full-screen immersion (status + nav bar hidden, preserved across `Dialog`/`ModalBottomSheet`) + honest Web `100dvh`/Fullscreen API parity | 4B-1b |
+| Exact Tab Switcher sheet (`^ Hide Tab Bar`, thumbnails, clean titles, `Close Other Tabs`, `Close all tabs`) | 4B-1b |
+| Dark Flexcil Documents Library (3-col thumbnails, favorite star, mic badge, extensionless titles, `All v`, Sort, Grid/List, Speed-Dial `+` FAB) | 4B-3 |
+| Scrollable/collapsible 2D XY Floating Capsule (presets + `+ Add` + direct icons) with Top-Bar `Undo` | 4C, 4F-1 |
+| Multi-format reader support: `.md` Markdown, `.epub` & open eBooks (cover thumbnails, ZIP-slip/bomb protection, XSS sanitization, clear DRM notice) | 4D-2 |
+| Cross-platform Flexcil Pressure & Velocity-Taper Ink Engine (Android + Web hardware stylus pressure + smooth velocity taper fallback) | 4E, 4F-1, 7A |
+| `4B-1` split into `4B-1a`, `4B-1b`, `4B-1c`, `4B-2`; `4F` split into `4F-1`, `4F-2`, `4F-3` | Stage 4 |
+| Secondary PDF popup consolidated into `4K` (extending existing Stage 2E `PdfStudioSecondarySplitPane`) | 4D-1, 4K |
+| OCR-to-flashcard/MCQ contradiction resolved; Follow Mode default OFF; `11–12sp` HUD minimum | 4B-1a, 4B-2, 4I, 4J |
+
+**Stage 4 Order:** `4A` → `4B` → `4B-1a` → `4B-1b` → `4B-1c` → `4B-2` → `4B-3` → `4C` → `4D-1` → `4D-2` → `4E` → `4F-1` → `4F-2` → `4F-3` → `4G` → `4H` → `4I` → `4J` → `4K` → `4L`.
 
 ---
 
 # 1. YOUR ROLE AND OVERALL OBJECTIVE
 
-Act as a senior cross-platform software architect, Android Jetpack Compose engineer, React/TypeScript engineer, PDF rendering specialist, UX/UI designer, database engineer, security engineer, and quality assurance specialist.
+Act as a senior cross-platform software architect, Android Jetpack Compose engineer, React/TypeScript engineer, PDF/document rendering specialist, UX/UI designer, database engineer, security engineer, and quality assurance specialist.
 
-Your responsibility is to develop ExamSet PDF Studio into a modern, professional, feature-rich PDF reading, annotation, audio-study, and knowledge-management environment.
+Your responsibility is to develop ExamSet PDF Studio into a modern, minimal, high-workability reading, annotation, audio-study, and knowledge-management environment across Android and Web.
 
-The supplied Flexcil screenshot is the primary visual reference for the reader experience.
+The supplied Flexcil reference screenshots are the primary visual reference for both the **Reader** and the **Documents Library**:
 
-The objective is to achieve the following characteristics:
-
-- Minimalistic, distraction-free interface.
-- Maximum available PDF viewing area.
-- Compact top and bottom utility bars.
-- Icon-oriented navigation rather than unnecessary textual labels.
-- Elegant charcoal reader chrome.
-- Floating annotation tools.
-- Intuitive document tab management.
-- Integrated audio recording and playback.
-- Advanced PDF annotation and document management.
-- Deep integration with ExamSet's existing study ecosystem.
-- Consistent Android and Web experience.
-
-Do not interpret this project as simply adding features to an existing PDF viewer. The objective is to create a complete PDF-based study workspace.
+- Minimalistic, distraction-free interface with maximum document canvas.
+- Compact top utility bar (`44dp`) and document tabs (`36dp`), plus one-tap full collapse (`v`) into translucent corner controls.
+- Icon-only primary controls everywhere (`Icon + Text` permitted in the Navigation Sidebar/Drawer only).
+- Elegant dark charcoal reader chrome (`#14161A` / `#1B1F26`) with restrained amber accent (`#F59E0B`).
+- True full-screen Android reading (status bar with clock/battery/Wi-Fi completely hidden even during sheets/dialogs).
+- Freely movable 2D XY floating annotation capsule with Flexcil-style pressure-sensitive pens.
+- Dark thumbnail Documents Library displaying clean titles without file extensions (`.pdf`, `.epub`, `.md`).
+- Integrated audio recording and playback linked to documents and annotations.
+- Deep integration with ExamSet's existing UPSC/study ecosystem and Stage 2E split-screen notes.
 
 ## 1.1 Existing technical architecture
 
-Use the actual supplied ZIP and inspect the existing codebase before implementing anything.
-
-The currently documented architecture includes:
+Inspect the actual repository before implementing any chunk. Verify actual versions, dependencies, schemas, and tests on disk rather than assuming proposed files exist.
 
 **Android**
-- Kotlin.
-- Jetpack Compose.
-- Room database.
-- PdfRenderer.
-- PdfStructureParser.
-- ML Kit OCR.
-- Existing document and annotation persistence.
-- Roborazzi visual testing.
+- Kotlin, Jetpack Compose (Material 3), Room database (v15+), `PdfRenderer`, `PdfStructureParser`, ML Kit OCR, existing Stage 4A/4B components (`PdfReaderTheme.kt`, `PdfStudioReaderSlots.kt`, `PdfStudioTabStrip.kt`, `PdfStudioToolbars.kt`, `PdfStudioFloatingPageHud.kt`, `PdfStudioCanvasView.kt`, `PdfStudioNavigationDrawer.kt`, `PdfStudioScreen.kt`).
 
 **Web**
-- React 18.
-- TypeScript.
-- pdfjs-dist.
-- IndexedDB.
-- Tailwind CSS.
-- Existing PDF Studio components and document-management utilities.
-
-These are initial architectural references, not permission to assume that every proposed class, file, API, or dependency exists in the supplied codebase.
-
-Verify the actual versions, dependencies, modules, schemas, and implementation before making technical decisions.
+- React 18, TypeScript, `pdfjs-dist`, IndexedDB (`studyDocsIdbStore.ts`), Tailwind CSS, existing Stage 2E/4A/4B components (`PdfStudioTab.tsx`, `PdfStudioLibraryView.tsx`, `PdfStudioTabStrip.tsx`, `PdfStudioToolbars.tsx`, `PdfStudioFloatingPageHud.tsx`, `PdfStudioSecondarySplitPane.tsx`, `PdfStudioAnnotationCanvas.tsx`, `pdfReaderTheme.ts`).
 
 ## 1.2 Mandatory engineering principles
 
-1. Preserve existing working functionality.
+1. Preserve existing working functionality (including all ExamSet Question Set, Exam, MCQ, Vocabulary, and Stage 2E Split Pane flows).
 2. Do not duplicate existing functionality unnecessarily.
-3. Maintain Android and Web parity.
-4. Prefer additive, backward-compatible changes.
-5. Avoid unnecessary dependencies.
-6. Keep original PDF binaries protected.
-7. Use background processing for expensive operations.
-8. Never block the Android main thread or browser UI thread with heavy processing.
-9. Maintain offline-first functionality wherever possible.
-10. Never introduce hardcoded API keys, credentials, or secrets.
-11. Maintain accessibility without sacrificing visual minimalism.
-12. Verify actual implementation results rather than reporting assumed success.
+3. Maintain Android and Web parity; explicitly document honest platform differences where browser/OS APIs differ.
+4. Prefer additive, backward-compatible changes and database migrations.
+5. Avoid unnecessary dependencies; validate any new library (such as EPUB parsing) for license, security, and APK/bundle size first.
+6. Keep original PDF/eBook/Markdown source files protected.
+7. Run heavy parsing, thumbnailing, rendering, and ZIP extraction off the main/UI thread.
+8. Maintain offline-first functionality wherever possible.
+9. Never introduce hardcoded API keys, credentials, or secrets; never log or persist document passwords.
+10. Maintain WCAG 2.2 AA accessibility without sacrificing visual minimalism.
+11. Verify actual implementation results (builds, unit/UI tests, screenshots) before reporting success.
 
 ---
 
 # 2. MASTER DEVELOPMENT ARCHITECTURE
 
-The development programme consists of four major stages.
-
 | Stage | Main objective | Chunks |
 |---|---|---|
-| Stage 4 | Flexcil-grade reader, annotations, audio and study workspace | 4A–4L |
-| Stage 5 | PDF management, export, redaction and printing | 5A–5E |
-| Stage 6 | ExamSet integration, Revision Book and backup infrastructure | 6A–6E |
-| Stage 7 | AI-assisted study, stylus, spaced repetition and knowledge graph | 7A–7F |
+| Stage 4 | Flexcil-grade reader, dark thumbnail library, multi-format (`.pdf`/`.epub`/`.md`), pressure-sensitive annotations, audio, split workspace | `4A`, `4B`, `4B-1a–c`, `4B-2`, `4B-3`, `4C`, `4D-1`, `4D-2`, `4E`, `4F-1–3`, `4G–4L` |
+| Stage 5 | PDF management, multi-format export, true redaction, and printing | `5A–5E` |
+| Stage 6 | ExamSet UPSC integration, Revision Book analytics, cross-platform Backup Vault, golden parity | `6A–6E` |
+| Stage 7 | Advanced stylus tilt/hover, offline summariser, SM-2 spaced repetition, knowledge graph, voice/TTS, diagnostics | `7A–7F` |
 
 ## Sequential implementation rule
 
-Implement only one chunk at a time.
+Treat Stage 4A and Stage 4B as the existing baseline. Verify their actual code and tests, applying Revision 3 adjustments only where the baseline differs, and reporting differences before changing code. Implement **only one chunk at a time**, beginning with `4B-1a`:
 
-For every chunk:
-
-1. Inspect the relevant existing implementation.
-2. Identify dependencies and architectural constraints.
-3. Prepare a concise implementation plan.
-4. Implement the approved scope.
-5. Run relevant automated tests.
-6. Run available Android and Web builds.
-7. Inspect screenshots and responsive layouts where applicable.
-8. Report modified files and unresolved issues.
-9. Stop and wait for explicit approval.
-
-Do not automatically proceed to another chunk.
-
-Do not describe unimplemented functionality as completed.
+1. Inspect existing Android and Web code for the chunk.
+2. Prepare a concise plan (files, DB impact, risks, tests) and wait for explicit **"Approved"**.
+3. Implement only the approved chunk scope.
+4. Run automated tests and builds for Android and Web.
+5. Verify responsive visuals and Flexcil visual-fidelity score (`>= 9/10`).
+6. Report modified files, honest scores, and any limitations; stop and wait for approval before the next chunk.
 
 ---
 
-# STAGE 4 — FLEXCIL-GRADE PDF READER, ADVANCED ANNOTATIONS AND AUDIO STUDY WORKSPACE
+# STAGE 4 — FLEXCIL-GRADE READER, LIBRARY, MULTI-FORMAT, PRESSURE ANNOTATIONS & AUDIO WORKSPACE
 
-## CHUNK 4A — Independent Full-Bleed Reader Shell and Charcoal Design System
+Every chunk in Stage 4 must satisfy Sections `3.6–3.9` (chrome budget, feature-weight rule, Flexcil fidelity gate `>= 9/10`, and chunk-size cap).
 
-**Objective:** Establish a dedicated PDF reading environment that maximises the available screen area and removes unnecessary workspace interface elements while a document is open.
+## CHUNK 4A — Independent Full-Bleed Reader Shell and Charcoal Design System (Baseline + Density Retrofit)
+
+**Objective:** Establish a dedicated reading environment that maximizes screen area and removes global ExamSet navigation chrome while a document is open.
 
 ### A. Independent reader shell
+- **Android:** Use authoritative active-document state to hide ExamSet top bar, bottom navigation, navigation rail, and outer card framing; restore standard ExamSet chrome on returning to Library.
+- **Web:** Hide `AppTopHeader`, `DesktopNavigationRail`, `MobileBottomNav`, and outer framing in a full-viewport (`100dvh`) layout; restore cleanly on exit.
 
-Android:
-- Identify active PDF reader state using the authoritative document state.
-- Hide the global ExamSet top bar while actively reading.
-- Hide global bottom navigation.
-- Hide navigation rail.
-- Remove unnecessary outer card padding, borders and drawer interference.
-- Preserve the standard ExamSet navigation when returning to the PDF Library.
+### B. Charcoal reader design system & density tokens
+| Token | Charcoal (Default) | Light Chrome (Optional, off by default) |
+|---|---|---|
+| Reader background | `#14161A` | `#F4F5F7` |
+| Elevated surfaces | `#1B1F26` | `#FFFFFF` |
+| Borders and dividers | `#282E38` | `#DDE1E7` |
+| Primary text | `#F3F5F8` | `#14161A` |
+| Secondary text | `#A8B1BF` | `#5B6472` |
+| Active accent | `#F59E0B` / `#FBBF24` | Accessible amber (`>= 3:1` UI, `>= 4.5:1` text) |
 
-Web:
-- Hide AppTopHeader.
-- Hide DesktopNavigationRail.
-- Hide MobileBottomNav.
-- Hide unnecessary footer and outer card framing.
-- Use an independent full-viewport reader layout.
-- Restore normal workspace navigation immediately when leaving the reader.
+Density tokens (single source of truth):
+- `topBarHeight = 44dp`, `tabStripHeight = 36dp`, `iconSize = 22dp`, `minTouchTarget = 48dp`, `spacingUnit = 4dp`, `overlayMinTextSize = 11sp`.
+- Reader chrome preference (`Charcoal`, `Light`, `Follow system`) affects chrome only—never PDF/eBook page appearances (`LIGHT`, `SEPIA`, `DARK`, `HIGH_CONTRAST`).
 
-Use a single authoritative source of navigation state. Avoid multiple independently maintained reader-active booleans.
-
-### B. Charcoal reader design system
-
-Create dedicated design tokens.
-
-| Token | Colour |
-|---|---|
-| Primary reader background | #14161A |
-| Elevated surfaces | #1B1F26 |
-| Borders and dividers | #282E38 |
-| Primary text | #F3F5F8 |
-| Secondary text | #A8B1BF |
-| Active accent | Amber / warm yellow |
-| Disabled elements | Accessible muted grey |
-
-Implement equivalent design tokens for Android and Web.
-
-The reader chrome must remain visually consistent regardless of the global ExamSet theme.
-
-Important: PDF page appearance must remain independent of reader chrome.
-
-Maintain existing reading appearances:
-
-- LIGHT
-- SEPIA
-- DARK
-- HIGH_CONTRAST
-
-### C. System insets and navigation
-
-Android:
-- Handle status-bar and navigation-bar insets.
-- Maintain correct system icon contrast.
-- Use appropriate edge-to-edge layout.
-- Prevent content from overlapping system navigation controls.
-
-Web:
-- Use 100dvh.
-- Respect env(safe-area-inset-top), env(safe-area-inset-bottom), and horizontal safe areas where applicable.
-- Use flex layouts with min-h-0 and overflow handling.
-- Remove restrictive reader-height clamps that unnecessarily reduce document space.
-
-### D. Back navigation
-
-Implement reliable Back-to-Library behaviour.
-
-Prioritise closing open panels, sheets and presentation modes before closing the active document.
-
-Android BackHandler and Web browser/navigation handlers must not conflict.
-
-### E. Future layout architecture
-
-Prepare clear layout slots for:
-
-- TopChromeSlot.
-- DocumentTabsSlot.
-- StageOverlayContainer.
-- FloatingPageHudSlot.
-- BottomDockSlot.
-
-These are architectural foundations, not permission to prematurely implement later-stage features.
+### C. System insets, back navigation & layout slots
+- Maintain `TopChromeSlot`, `DocumentTabsSlot`, `StageOverlayContainer`, `FloatingPageHudSlot`, `BottomDockSlot`.
+- Deterministic Back priority closes presentation mode, drawers, rails, and open panels before closing the document.
 
 ### Verification
-
-- Android compilation.
-- Web TypeScript verification.
-- Web production build.
-- Reader navigation tests.
-- Portrait, landscape and tablet screenshots.
-- System-bar and safe-area verification.
-- Back navigation verification.
-
-No database migration should be introduced unless an independently demonstrated requirement exists.
+- Android & Web compilation, Back/slot tests, portrait/landscape/tablet check, persistent chrome `<= 12%` of portrait phone height with tabs visible, fidelity score `>= 9/10`.
 
 ---
 
-## CHUNK 4B — Flexcil-Inspired Icon-Only Toolbar, Document Tabs and Compact Utility Dock
+## CHUNK 4B — Flexcil-Minimal Icon Toolbar, Document Tabs & Compact Utility Dock (Baseline + Alignment)
 
-**Objective:** Transform the reader into a visually minimalistic, icon-oriented PDF workspace.
+**Objective:** Deliver an icon-first reader workspace matching the supplied Flexcil screenshots.
 
-This is a critical product-design chunk.
+### A. Top utility toolbar (`44dp` visual height, `48dp` hit targets, icon-only)
+- **Left:** Back to Library (`<-`), Grid / Page Overview (`:::`), Read / Annotation Mode toggle (`Book-eye`), Undo (`↶` when in annotation mode or undo available).
+- **Right:** Audio Study (`Mic`), Collapse Chrome (`v`), Reader Settings (`Book-Gear` / `⚙`).
+- Search lives cleanly inside the bottom-sheet Inspector / Library (`Screenshot 125652`) rather than crowding the top bar.
+- Remove ExamSet title, reader hamburger icon, global study timer, and all unnecessary text labels. Every icon carries an accessible description.
 
-### A. Top utility toolbar
+### B. Document tab strip (`36dp` visual height)
+- Horizontal scrollable tabs with amber active-document underline/text, compact circled `×`, clean extensionless title, and optional pin/lock glyph only when set.
+- Preserve existing ExamSet tab capabilities (rename, duplicate, pin/unpin, lock, color tag, tab groups, reopen closed tab, move to split view) via long-press / context menu and the Tab Switcher sheet.
+- Library / `+` control at end of strip.
 
-Create a compact top toolbar.
+### C. Compact 4-icon utility dock
+- Overlay/docked compact dark bar with 4 uncluttered icon slots matching Flexcil (`Layers/Outline/Bookmarks/Annotations Inspector`, `Export & Print`, `Recall Cover`, `More Drawer` — no duplicate Grid button), collapsible completely via the unified `v` collapse toggle (`4B-1b`) or auto-hide option.
 
-Target visual height: approximately 44dp, with sufficiently large interactive hit areas.
-
-Left-side controls:
-
-- Back to Library.
-- Grid / Page Overview.
-- Quick Annotation.
-
-Right-side controls:
-
-- Search.
-- Audio Study.
-- Split View / More.
-- Reader Settings.
-
-Remove:
-- Redundant ExamSet title.
-- Hamburger menu from the active reader.
-- Unnecessary textual navigation labels.
-- Oversized toolbar elements.
-- Redundant global study timer.
-
-Every icon must have an appropriate accessibility description, even though its visible presentation is icon-only.
-
-### B. Document tab strip
-
-Implement a compact horizontal document tab strip.
-
-Requirements:
-- Scrollable tabs.
-- Minimal separators.
-- Amber active-document indicator.
-- Compact close button.
-- Pin and lock indicators.
-- New-document or Library access.
-- Overflow tab manager on narrow screens.
-- Rename and duplicate.
-- Group management.
-- Reopen recently closed documents.
-- Split-document functionality.
-
-Preserve existing document-tab functionality.
-
-### C. Bottom utility dock
-
-Implement a compact dark bottom dock containing:
-
-1. Page Overview / Grid.
-2. Layers and Notes.
-3. Export and Print.
-4. Bookmarks and Outline.
-5. Recall Cover.
-
-Allow users to customise pinned tools using existing configuration mechanisms.
-
-Maintain appropriate interactive target sizes without increasing the visible bar height unnecessarily.
-
-### D. Floating page indicator
-
-Replace the permanently visible full-width page scrubber with a compact floating page indicator.
-
-Example:
-
-`14 / 128`
-
-On tapping:
-- Expand a compact page navigation control.
-- Show a slider.
-- Provide First Page and Last Page.
-- Support direct page-number entry.
-- Display relevant chapter information where available.
-
-Automatically collapse the expanded control when appropriate.
-
-### E. Visual quality requirements
-
-The result must follow the supplied Flexcil reference.
-
-Avoid visual clutter, excessive borders, oversized text, unnecessary labels and redundant navigation.
-
-Use consistent icon sizing, spacing, alignment, contrast and active-state indicators.
+### D. Floating page indicator (`14 / 128`)
+- Compact translucent bottom-right pill (`11–12sp` text, `48dp` hit target). Tapping expands compact slider, First/Prev/Next/Last, direct numeric entry, and chapter label; collapses automatically on outside tap or idle.
 
 ### Verification
-
-Test all toolbar controls, document tabs, page navigation, phone responsiveness and accessibility labels.
-
----
-
-## CHUNK 4C — Free 2D Floating Annotation Capsule
-
-**Objective:** Provide a freely movable annotation toolbar similar to the floating tool capsule in the Flexcil reference.
-
-### A. Positioning model
-
-Extend the existing toolbar configuration with:
-
-- floatingToolbarXNorm.
-- floatingToolbarYNorm.
-- floatingToolbarOrientation.
-- floatingToolbarSnapEnabled.
-- Existing collapsed and visibility preferences.
-
-Use normalised coordinates between 0 and 1.
-
-Preserve existing preferences through a deterministic backward-compatible migration.
-
-### B. Drag behaviour
-
-Support:
-- Free horizontal movement.
-- Free vertical movement.
-- Dragging across the reading stage.
-- Rotation and resize reflow.
-- Safe boundary clamping.
-- Optional magnetic snapping.
-- Corner positioning.
-
-Measure the actual container and capsule dimensions.
-
-Never allow the toolbar to become inaccessible outside the screen.
-
-### C. Gesture separation
-
-Use a dedicated drag handle.
-
-Dragging the capsule must not accidentally create PDF ink strokes.
-
-Ensure that:
-- Tool buttons remain independently clickable.
-- PDF scrolling remains functional.
-- Pinch-to-zoom remains functional.
-- Stylus input does not conflict with toolbar movement.
-- Pointer capture and event consumption are correctly scoped.
-
-### D. Accessibility
-
-Provide alternatives to dragging:
-
-- Top-left snap.
-- Top-right snap.
-- Bottom-left snap.
-- Bottom-right snap.
-- Directional nudge.
-- Reset position.
-- Horizontal/vertical orientation switching.
-
-Support keyboard positioning on Web.
-
-### E. Contextual popovers
-
-Tool settings must intelligently open in the available direction.
-
-Automatically flip left/right and top/bottom when approaching screen edges.
-
-### Verification
-
-Test drag accuracy, screen rotation, split-screen resizing, accessibility alternatives and gesture conflicts on both platforms.
+- Toolbar controls, tab persistence, HUD jump, phone/tablet responsiveness, persistent chrome `<= 12%`, fidelity score `>= 9/10`.
 
 ---
 
-## CHUNK 4D — Immersive Reading Modes, Thumbnail Manager and Advanced Viewing
+## CHUNK 4B-1a — Reader Continuity, Navigator Reliability & Scroll/HUD Correctness
 
-**Objective:** Provide flexible reading layouts for phones, tablets and desktops.
+**Objective:** Fix high-impact reader continuity issues without changing existing document IDs or schemas.
 
-### A. Reading modes
+### A. Direct document opening & session restoration
+- Open directly onto the document page—never auto-expanding Navigation Drawer, Outline, Bookmarks, or Tab Manager on open.
+- Restore last valid page, continuous scroll offset, zoom, and rotation per document tab/session; clamp out-of-range page numbers safely.
+- Persist progress on checkpoints and lifecycle transitions (not every scroll pixel); prevent delayed renders or thumbnails from resetting page index to 1.
+- Trace `DocumentSessionModel` / `PdfWorkspaceSessionController` / `PdfStudioScreen` (Android) and `usePdfWorkspaceSessions` / `PdfStudioTab` (Web) with a single authoritative current-page source.
 
-Implement three modes:
+### B. Document Navigator & overlay dismissal reliability
+- Deterministic open/close; Back dismisses topmost visible panel first; scoped per reader session; guard against stale coroutine/effect callbacks reopening panels after dismissal; restore focus cleanly.
 
-1. STANDARD — reader controls remain visible.
-2. IMMERSIVE — controls automatically hide after a configurable idle interval.
-3. FOCUS PRESENTATION — maximum document visibility with a minimal exit control.
+### C. Continuous scroll correctness & auto-fading page HUD
+- Attach pages in one continuous, aspect-ratio-safe, virtualized vertical feed without gaps, overlaps, or active-page oscillation.
+- Preserve current page when switching between Continuous, Single-Page, and Two-Page Spread modes.
+- Page HUD uses `11–12sp` text (`22–24dp` visual pill, `48dp` touch target), shows on meaningful scroll deltas/jumps, fades out after idle, and never permanently reserves page space.
 
-Support tap-to-reveal controls.
+### D. Global font-size & typography preservation (strict non-regression)
+- Never alter global ExamSet font-scale preferences, user reading typography tokens, or document text sizes to make chrome smaller. Use dedicated icon/density tokens only.
 
-Ensure the system status and navigation bars remain usable.
-
-### B. Visual page overview
-
-Implement a thumbnail-based page manager.
-
-Requirements:
-- Virtualised thumbnail rendering.
-- Page numbers.
-- Bookmark indicators.
-- Annotation counts.
-- Audio cue indicators.
-- Quick page jumping.
-- Search-aware navigation.
-
-Use bounded bitmap caches.
-
-### C. Secondary PDF popup
-
-Support a movable and resizable secondary PDF window inside the reader.
-
-Use cases:
-- Viewing an answer key.
-- Comparing reference material.
-- Keeping a syllabus PDF open.
-- Comparing two study documents.
-
-Provide a clean fallback on smaller screens.
-
-### D. Reading layouts
-
-Support:
-- Single Page.
-- Continuous Vertical.
-- Two-Page Spread.
-- Crop Margin Preview.
-- Reading Ruler.
-
-The Reading Ruler should support:
-- Adjustable height.
-- Configurable tint.
-- Movement controls.
-- Keyboard and accessibility alternatives.
+### E. Verification & gate
+- Unit, Robolectric/Compose UI, and Web tests for session restore, clamping, HUD threshold, drawer dismissal, and font-scale non-regression; fidelity `>= 9/10`.
 
 ---
 
-## CHUNK 4E — Versioned Annotation Schema v2 and Safe Migration
+## CHUNK 4B-1b — True Full-Screen Immersion, Collapse Mode, Reading Modes & Tab Switcher Sheet
 
-**Objective:** Expand annotation capabilities without losing existing user annotations.
+**Objective:** Achieve distraction-free Flexcil immersion across bars, tabs, and modal sheets.
 
-### A. Schema definition
+### A. True full-screen immersion & unified `v` Collapse Mode
+- **Android:** Hide OS status bar (clock, battery, Wi-Fi) and navigation bar via `WindowInsetsCompat.Type.statusBars()` / `systemBars()` with `BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE` and `LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES` inside PDF Studio. **Critically, propagate these system-bar flags to all `Dialog` and `ModalBottomSheet` windows** so the status bar stays hidden even when Pen Config, Tab Switcher, or Inspector opens. Preserve system Back/gestures/IME/accessibility. Do not force immersion outside PDF Studio unless explicitly configured.
+- **Web:** Full `100dvh` viewport with safe-area padding and optional user-gesture Fullscreen API (`requestFullscreen`). Clearly state that browsers cannot hide OS status bars without user-triggered Fullscreen API.
+- **Unified `v` Collapse-to-Corner-Pills State (`Screenshots 125702 & 125700`):** Tapping `v` hides Top Bar, Tab Strip, and Bottom Dock simultaneously, leaving only tiny translucent floating corner buttons (`<-`, `::`/pen launcher, `Book-eye` top-left; `Mic` badge + expand chevron top-right; `Page X of Y` pill bottom-right) for `>= 95%` pure document area.
 
-Introduce a versioned annotation payload with schemaVersion = 2.
+### B. Three explicit, independent reading modes
+1. **Reading + Annotation:** Annotations visible; floating capsule active; full editing enabled.
+2. **Reading Only — Annotation Locked:** Annotations visible; capsule hidden; mutations disabled (no accidental strokes/deletes).
+3. **Reading — Hide Annotations:** Annotation rendering hidden completely without deleting or mutating stored data; minimal restore affordance shown.
 
-Support:
+### C. Tab Switcher sheet & Hide Tab Bar (`Screenshot 125714`)
+- Preserve existing horizontal tab strip and add the Flexcil-style Tab Switcher sheet:
+  - Top row: **`^ Hide Tab Bar`** toggle (hides/shows tab strip independently without closing tabs).
+  - Bulk actions: `Close Other Tabs` and `Close all tabs` (with undo/reopen-closed-tab safety).
+  - Scrollable rows showing cover thumbnail + extensionless title + amber active highlight + `×` close per tab.
+- Retain tiny discoverable Tab Switcher handle when tab bar is hidden.
 
-**Text markup**
-- Highlight.
-- Underline.
-- Strikethrough.
-- Squiggly underline.
+### D. Compact audio entry point
+- Single top-bar `Mic` icon launches recording/playback sheet; explicit permission + clear live elapsed timer pill (`00:02`) without adding a new persistent bar or Dictate tab.
 
-Store normalised glyph or text-region geometry where available.
-
-**Pen and ink**
-- Fountain pen.
-- Ballpoint.
-- Pencil.
-- Highlighter pen.
-- Opacity.
-- Stroke width.
-- Input source.
-- Optional pressure profile.
-- Rendering blend mode.
-
-**Shapes**
-- Straight connectors.
-- Elbow connectors.
-- Curved connectors.
-- Polygons.
-- Callout bubbles.
-- Numbered markers.
-
-**Sticky notes**
-- Anchored notes.
-- Floating notes.
-- Topic tags.
-- Backlinks.
-- Linked audio cue identifiers.
-
-### B. Migration engine
-
-Implement AnnotationSchemaMigrator.
-
-Requirements:
-- Detect old or missing schema versions.
-- Upgrade old payloads safely.
-- Make migration idempotent.
-- Preserve original data.
-- Preserve unknown fields where technically feasible.
-- Validate coordinates and numerical values.
-- Prevent malformed JSON from crashing the reader.
-
-Do not rewrite the entire database unnecessarily.
-
-Use backup-safe persistence.
-
-### C. Stylus input policy
-
-Add configurable:
-- Stylus-only inking.
-- Palm rejection.
-- Touch input permission.
-- Input-source detection.
-
-Provide a graceful fallback when hardware does not expose pressure or stylus information.
+### E. Verification & gate
+- Android immersive + dialog window verification, Web viewport/fullscreen tests, mode independence, tab hide/switch preservation, fidelity `>= 9/10`.
 
 ---
 
-## CHUNK 4F — Advanced Drawing Toolkit, Lasso Selection and Undo/Redo
+## CHUNK 4B-1c — Password-Protected PDF Recovery & Render Failure Diagnostics
 
-**Objective:** Deliver a complete professional annotation editing experience.
+**Objective:** Unlock encrypted PDFs safely and make malformed/blank page errors visible and recoverable.
 
-### A. Text selection and markup
-
-Web:
-- Use available PDF text geometry from pdfjs-dist.
-- Map text selections to page coordinates.
-- Support word and line-level markup.
-
-Android:
-- Reuse existing PDF text indexing, structure parsing and OCR geometry.
-- Use OCR word boxes where native text geometry is unavailable.
-- Provide a visually consistent fallback for scanned documents.
-
-### B. Drawing tools
-
-Implement:
-- Smooth pen.
-- Pencil.
-- Fountain pen.
-- Highlighter.
-- Eraser.
-- Straight line.
-- Shapes.
-- Connectors.
-- Callouts.
-
-Maintain vector-based annotation storage where possible.
-
-### C. Lasso selection
-
-Allow users to:
-- Select multiple annotations.
-- Move selected objects.
-- Resize.
-- Recolour.
-- Change stroke width.
-- Copy and paste.
-- Delete selected objects.
-
-Preserve anchor geometry.
-
-### D. Undo and redo
-
-Implement isolated undo/redo histories.
-
-Requirements:
-- Per-document.
-- Per-tab.
-- Per-page.
-- Maximum bounded history.
-- Safe tab switching.
-- Correct persistence after document reopening.
-
-### E. Save-state indication
-
-Show a subtle status indicator:
-
-- Saved.
-- Saving.
-- Unsaved.
-
-Do not allow silent data loss when the user closes a document.
+- Detect encryption via actual renderer/import result; show focused password modal keeping tab/session intact; retry without losing state; distinguish bad password, unsupported encryption, malformed PDF, missing file, and renderer crash.
+- **Security:** Never persist or log passwords; clear input on unlock/cancel/error; keep unlocked handle in memory only for session.
+- **Render recovery:** Never show silent white pages on render failure—render explicit per-page diagnostic + Retry action, preserving document and annotations; compare Android (`PdfRenderer`) and Web (`pdfjs-dist` worker/CORS) diagnostics safely.
 
 ---
 
-## CHUNK 4G — Annotation Inspector and Advanced Filtering
+## CHUNK 4B-2 — Scope Cleanup: OCR Bridge Removal, Dictate Removal & User-Controlled Folders
 
-**Objective:** Turn annotations into a structured study index.
+**Objective:** Remove non-core reader clutter and enforce explicit user folder ownership.
 
-### A. Adaptive inspector
-
-On larger screens:
-- Docked side panel.
-- Approximately 320dp width where appropriate.
-
-On phones:
-- Bottom sheet or slide-over panel.
-
-### B. Filters
-
-Support:
-- Highlight.
-- Underline.
-- Strikethrough.
-- Ink.
-- Shapes.
-- Sticky notes.
-- Masks.
-- Colour.
-- Page range.
-- Topic tags.
-- Audio-linked annotations.
-- Notes with backlinks.
-
-### C. Sorting
-
-Provide:
-- Page order.
-- Recently modified.
-- Annotation type.
-- Topic.
-
-### D. Navigation
-
-Tapping an annotation must:
-- Navigate to its page.
-- Scroll to its location.
-- Highlight its bounding region temporarily.
-- Offer relevant editing actions.
-
-Actions include:
-- Edit.
-- Delete.
-- Copy snippet.
-- Edit topic.
-- Convert to flashcard.
-- Jump to linked audio.
+- **Decision Record:** Remove direct OCR-to-MCQ / question-creator workflow from PDF Studio reader (preserving standalone ExamSet MCQ creator and optional user-invoked scanned-PDF text search/accessibility if still used after audit). Keep OCR removed across Stage 4 including `4J`.
+- Remove Dictate tab from PDF Studio dock/navigation without breaking unrelated ExamSet voice tools.
+- Enforce user-controlled subject folders (explicit assign, move, rename, sort, unfile to Library; never auto-mix documents by generic dictation).
 
 ---
 
-## CHUNK 4H — Independent Audio Study and Recording System
+## CHUNK 4B-3 — Flexcil Dark Thumbnail Library & Clean Extensionless Naming
 
-**Objective:** Implement a complete audio-study environment linked to PDF documents.
+**Objective:** Align the Documents Library screen (`Screenshots 141204 & 141206`) with the dark, low-clutter, thumbnail-first workspace across Android and Web.
 
-This is a major product feature and must receive proper attention.
+### A. Minimal dark Library chrome
+- Pure dark background (`#14161A` / `#1B1F26`), clean header (`Documents`, Search `🔍`, Multi-select `✓`), centered category/folder filter pill (`All v`), Sort (`≡`), and Grid/List toggle (`☷`).
+- Bottom navigation / Navigation Sidebar may use `Icon + Text` (`Documents`, `Recents`, `Folders/Favorites`, `Settings`); action icons elsewhere remain icon-only with accessible labels.
 
-### A. Independent audio architecture
+### B. Cover thumbnails & metadata cards
+- 3-column adaptive grid (expanding cleanly on tablets/Web) + toggleable list view.
+- Each card renders:
+  - Actual cached page-1 / cover thumbnail (PDF page 1, eBook cover image, or Markdown preview card) with bounded LRU thumbnail cache.
+  - Subtle Favorite star (`★`) top-right and Audio indicator (`🎙`) bottom-right when document-linked recordings exist.
+  - **Clean filename without file extension:** Automatically strip `.pdf`, `.epub`, `.md`, `.txt`, `.azw3`, etc. from visible Library cards and reader tab titles (while retaining exact extension/MIME internally in metadata & Doc Info).
+  - Compact `v` quick-action anchor + `size · YYYY.MM.DD` row (`390.71 KB · 2026.12.10`).
 
-Audio recordings must be stored separately from original PDF files.
-
-Do not rewrite the PDF binary to attach recordings.
-
-Create appropriate recording and audio-cue models.
-
-Android:
-- Add Room migration only after verifying the existing schema version.
-- Introduce study_audio_recordings and study_audio_cues.
-- Use foreign-key relationships and appropriate indexes.
-- Store audio files inside app-private storage.
-- Support safe deletion and orphan cleanup.
-
-Web:
-- Add corresponding IndexedDB stores.
-- Store audio blobs independently.
-- Use chunked persistence for longer recordings.
-- Maintain document relationships.
-
-### B. Recording controls
-
-Provide:
-- Start Recording.
-- Pause.
-- Resume.
-- Stop.
-- Cancel.
-- Rename.
-- Delete.
-- Playback.
-
-### C. Audio interface
-
-Implement:
-- Compact floating audio controller.
-- Expanded recording sheet.
-- Waveform visualisation.
-- Recording duration.
-- Playback position.
-- Playback speed.
-- Seek controls.
-
-Playback speeds:
-- 0.75x.
-- 1.0x.
-- 1.25x.
-- 1.5x.
-- 2.0x.
-
-Provide:
-- Rewind 10 seconds.
-- Forward 10 seconds.
-- Timestamp bookmarks.
-
-### D. Android audio requirements
-
-- Request microphone permission only when required.
-- Explain permission denial.
-- Use appropriate audio focus.
-- Use atomic file-writing.
-- Recover or clean incomplete recordings.
-- Stop recording resources when the relevant session ends.
-- Use app-private storage.
-
-### E. Web audio requirements
-
-- Use getUserMedia.
-- Use MediaRecorder.
-- Detect supported MIME formats.
-- Stop microphone tracks after recording.
-- Persist recordings progressively.
-- Handle browser interruption and storage failures.
-
-### F. Privacy
-
-Never activate microphone recording without an explicit user action.
-
-Provide clear recording indicators.
-
-Never upload recordings automatically.
+### C. Speed-Dial `+` FAB & Library actions
+- Amber floating `+` Speed Dial expanding to: `New Folder`, `Quick Note`, `New Note` (Markdown/blank notebook), and `Files` (import PDF / EPUB / eBook / `.md`).
+- Verification: Thumbnails never block UI thread, extension stripping does not corrupt stored filenames or exports, accessibility labels intact, fidelity `>= 9/10`.
 
 ---
 
-## CHUNK 4I — Bidirectional Audio and PDF Synchronisation
+## CHUNK 4C — Free 2D XY Floating Annotation Capsule
 
-**Objective:** Provide timestamp-based audio navigation similar to advanced PDF study applications.
+**Objective:** Replace edge-locked vertical-only toolbars with a freely draggable 2D XY floating Flexcil capsule.
 
-### A. Automatic audio cues
+### A. Positioning & collapsed launcher
+- Normalized `[0..1]` XY coordinates (`floatingToolbarXNorm`, `floatingToolbarYNorm`), `floatingToolbarOrientation` (Vertical/Horizontal), `floatingToolbarSnapEnabled`, and `isCollapsed` persisted per device class/orientation with safe clamping so it never moves off-screen on rotation or split resize.
+- **Collapsed launcher:** Single compact amber-outlined pen circle/pill (`<= 40dp` visual, `48dp` hit target).
+- **Expanded capsule (`Screenshots 125641 & 125809`):** Sleek scrollable dark pill anchored by top amber pen collapse toggle, showing customizable user pen presets (angled tool-tip graphic + numeric thickness like `0.5`, `4.2`), `+` Add Preset icon right below presets, subtle dashed divider, and direct icon tools (`Eraser`, `Shapes`, `Lasso`, `Sticker`, `Sticky Note`, `Laser`, `TT` Text Box, `Image`, `Area Capture`). Undo (`↶`) stays in the Top Bar to avoid capsule bloat.
 
-During recording, create timestamped events when:
-- Page changes.
-- Bookmark is added.
-- Annotation is completed.
-- User explicitly adds an audio cue.
-
-Store:
-- Recording ID.
-- Timestamp.
-- Document ID.
-- Page number.
-- Annotation ID where available.
-- Relevant scroll position.
-- Optional anchor geometry.
-
-### B. Follow mode
-
-During playback:
-- Automatically navigate to the corresponding page.
-- Highlight the associated annotation.
-- Synchronise page transitions with audio timestamps.
-
-### C. Annotation-linked playback
-
-Tapping an audio indicator on an annotation should jump to the corresponding recording timestamp.
-
-Use a configurable pre-roll, initially 1.5 seconds where possible.
-
-### D. Reliability
-
-Handle:
-- Deleted annotations.
-- Renamed recordings.
-- Missing audio files.
-- Changed page positions.
-- Interrupted playback.
-
-Maintain stable cue references.
+### B. Gesture separation, smart popovers & accessibility
+- Dedicated drag handle + pointer consumption so dragging never creates ink strokes or blocks pinch-zoom/scroll.
+- Tool popovers/sheets flip intelligently into available screen space near edges.
+- Non-drag accessibility menu: 4 corner snaps, directional nudges, orientation flip, reset position, and Web keyboard controls.
 
 ---
 
-## CHUNK 4J — Recall Cover Enhancement and Flashcard/MCQ Conversion
+## CHUNK 4D-1 — Presentation Presets, Slim Page Overview & Reading Layouts
 
-**Objective:** Convert PDF reading into active recall and examination preparation.
+**Objective:** Provide flexible layouts and thumbnail page overview (`Screenshot 66e5de33`) without persistent chrome.
 
-### A. Recall Cover
-
-Enhance existing concealment functionality.
-
-Support:
-- Reveal All.
-- Hide All.
-- Temporarily Disable All.
-- Per-document reopen policy.
-- Floating cover handles.
-- Resizing and repositioning.
-
-Reopen policies:
-- Keep Last State.
-- Reset All Hidden.
-- Reset All Revealed.
-
-### B. PDF-to-flashcard conversion
-
-Allow users to select:
-- Highlighted text.
-- Masked answers.
-- Text regions.
-- OCR regions.
-
-Extract text and provide an editable conversion dialog.
-
-Fields:
-- Question.
-- Answer.
-- Explanation.
-- Source document.
-- Source page.
-- Optional UPSC topic.
-
-### C. MCQ conversion
-
-Support:
-- Question.
-- Four or more configurable options.
-- Correct answer.
-- Explanation.
-- Source reference.
-
-Preserve backlinks to the originating PDF.
-
-Do not silently generate or assume missing answers.
+- Integrate `Reading + Annotation`, `Reading Only (Locked)`, and `Reading (Hide Annotations)` cleanly with `STANDARD`, `IMMERSIVE`, and `FOCUS PRESENTATION` modes.
+- Full-screen / slim modal **Page Overview Grid** (`ALL` amber tab / `ANNOTATED` tab, page cards with amber active outline, bookmark/audio badges, quick jump, and `+` insert blank page hook for Stage 5A).
+- Core layouts: Single Page, Continuous Vertical, Two-Page Spread.
+- Optional Reading Aids (off by default, inside Reader Settings only): Crop Margin Preview and accessible Reading Ruler.
 
 ---
 
-## CHUNK 4K — Split-Screen PDF and StudyNote Workspace
+## CHUNK 4D-2 — Multi-Format Document Engine (`.md` Markdown, `.epub` & Open eBooks)
 
-**Objective:** Enable users to study PDFs alongside structured notes.
+**Objective:** Extend PDF Studio cleanly beyond PDFs to support Markdown (`.md`) and open eBooks (`.epub`, `.txt`, and vetted open reflowable formats) with dark Library cover thumbnails and extensionless titles.
 
-### A. Secondary pane
+### A. Supported formats & honest scope
+- **Markdown (`.md`, `.markdown`):** Native fast reader & optional editor on both Android and Web; auto-generated Outline from headings (`#`, `##`, `###`); supports highlights, bookmarks, audio cues, StudyNote linking, and `4K` split view.
+- **EPUB & Open eBooks (`.epub`, `.txt`, and open reflowable formats after dependency/license/APK-size check):** Reflowable paginated reading with configurable font size (local eBook typography only, respecting global accessibility), chapter TOC, cover-image thumbnail extraction, and Light/Sepia/Dark/High-Contrast appearance parity.
+- **Honest format & DRM boundary:** Proprietary DRM-locked eBooks (e.g., encrypted Kindle `.kfx`/`.azw3` or Adobe ADEPT DRM `.epub`) cannot be decrypted; detect DRM cleanly and show a clear `"DRM-protected format not supported"` message instead of failing silently.
 
-Allow the secondary pane to display:
-- Another PDF.
-- ExamSet StudyNote.
-- Markdown notebook.
-
-### B. Selection transfer
-
-Support sending:
-- Selected text.
-- Screenshot crop.
-- Page reference.
-- Annotation.
-- Citation link.
-
-### C. Markdown references
-
-Use a stable document-reference format.
-
-Example:
-
-`[[pdf:documentId#p=14&rect=...]]`
-
-### D. Backlinks
-
-Clicking a reference in a StudyNote must:
-- Open the correct document.
-- Navigate to the correct page.
-- Locate the referenced region.
-- Highlight the corresponding passage where possible.
-
-Handle missing documents gracefully.
+### B. Security & archive safety (mandatory)
+- `.epub` archives are ZIP containers of XHTML/CSS/SVG: enforce strict **ZIP-slip canonical path checks**, **uncompressed byte & entry count limits** (zip-bomb defense), and **XSS/script sanitization** before rendering chapter HTML (no arbitrary JS execution in Web DOM or Android WebView).
+- Extract chapter thumbnails and cover bitmaps asynchronously off the UI thread.
 
 ---
 
-## CHUNK 4L — Stage 4 Integration, Testing and Acceptance Gate
+## CHUNK 4E — Versioned Annotation Schema v2 & Safe Migration
 
-**Objective:** Verify all Stage 4 functionality before beginning Stage 5.
+**Objective:** Upgrade annotation persistence (`schemaVersion = 2`) with zero data loss and full pressure-stroke metadata.
 
-### Required verification
+### A. Schema definition (`Kotlin` & `TypeScript` JSON parity)
+- **Text markup:** Highlight, Underline, Strikethrough, Squiggly underline (normalized quad/text-region geometry).
+- **Pen & ink (Flexcil-parity + pressure):** Ballpoint, Fountain Pen, Highlighter, Rounded Marker, Pencil, Mask Tape; stores `opacity`, `strokeWidthNorm`, `lineStyle` (`solid`/`dashed`/`dotted`), `blendMode`, `inputSource` (`stylus`/`touch`/`mouse`), `pressureSensitivityEnabled`, and per-point normalized `pressure` (`0f..1f` optional) + `timestampsMs` for variable-width rendering. Legacy `{x, y}` v1 strokes upgrade idempotently with uniform width.
+- **Sticky notes:** Anchored & floating notes with topic tags, backlinks, and linked audio cue IDs.
+- **Reserved extensible schema types (implemented in `4F-2`):** Straight, elbow, and curved connectors, triangles, ellipses, custom polygons, callout bubbles, numbered markers, stickers, text boxes, and image annotations.
 
-1. Annotation schema migration.
-2. Kotlin and TypeScript JSON parity.
-3. Audio recording persistence.
-4. Audio cue synchronisation.
-5. Recall Cover persistence.
-6. Annotation undo/redo isolation.
-7. Document tab persistence.
-8. Floating toolbar geometry.
-9. Accessibility verification.
-10. Android and Web performance.
-
-### Visual testing
-
-Capture:
-- Phone portrait.
-- Phone landscape.
-- Tablet.
-- Desktop Web.
-- Light and dark PDF appearances.
-- Reader with audio controller.
-- Reader with annotation inspector.
-- Reader with split screen.
-
-### Stress testing
-
-Test:
-- Large documents.
-- Rapid page switching.
-- Hundreds of annotations.
-- Long audio recordings.
-- Repeated opening and closing.
-- Backgrounding and restoring.
-
-### Acceptance gate
-
-Do not begin Stage 5 until Stage 4L has passed the required verification and the user has explicitly approved it.
+### B. Safe `AnnotationSchemaMigrator`
+- Idempotent upgrade, unknown-field tolerance, numeric/coordinate `[0..1]` validation, malformed-JSON resilience, and backup-safe writes.
 
 ---
 
-# STAGE 5 — ADVANCED PDF MANAGEMENT, EXPORT, REDACTION AND PRINTING
+## CHUNK 4F-1 — Core Pens, User Presets, Pressure & Velocity Sensitivity, and Eraser
+
+**Objective:** Deliver Flexcil-grade handwriting feel, pen presets, Pen Config sheet (`Screenshot e2a2c3ee`), and eraser controls on Android and Web.
+
+### A. Cross-platform Flexcil pressure & velocity-taper ink engine
+- **Android (`PdfStudioCanvasView.kt`):** Capture `PointerInputChange.pressure`, `PointerType` (`Stylus` vs `Touch` vs `Mouse`), and `uptimeMillis`. When active stylus supplies real variable pressure, smooth it (EMA filter) into stroke width/opacity; when passive touch/mouse reports flat pressure, synthesize natural **velocity-based pressure tapering** (slower = fuller stroke, fast flick = crisp Flexcil nib taper) whenever `Pressure sensitivity` is active.
+- **Web (`PdfStudioAnnotationCanvas.tsx`):** Capture `PointerEvent.pressure`, `pointerType`, and `getCoalescedEvents()`. Use hardware pen pressure for `"pen"`, and smooth velocity-based taper fallback for mouse/touch.
+- **Variable-width rendering:** Midpoint quadratic ribbon/polygon rendering for Fountain Pen (high taper), Ballpoint (subtle response), and Pencil (pressure-to-opacity/grain), while Highlighter and Mask Tape remain uniform-width.
+
+### B. User-defined pen presets & Pen Config sheet (`Screenshot e2a2c3ee`)
+- Customizable preset slots in the capsule with `+ Add Preset`; tapping active preset opens the compact bottom sheet:
+  - 5 visual tool-family nibs (`Ballpoint`, `Fountain`, `Chisel Highlighter`, `Rounded Marker`, `Mask Tape`).
+  - `Pen thickness` `- / slider / +` control, **`Straight line`** toggle, **`Pressure sensitivity`** toggle, `Line Type` (`solid`, `dashed`, `dotted`), paginated `Basic colors`, `Recent colors`, red `Delete` preset button (with Undo safety), and `Close` bar.
+- Editing a preset updates future strokes only; never mutates existing strokes.
+
+### C. Text markup & Eraser / Clear Page
+- Word/line Highlight, Underline, Strikethrough, Squiggly on PDF text layers (`pdfjs-dist` / `PdfStructureParser`), Markdown, and EPUB text.
+- Eraser distinguishes **Stroke Eraser** (entire object) vs **Partial/Segment Eraser** + thickness slider.
+- `Clear Page` sub-action scopes to `Document · Page N` with per-layer toggles (`Ink`, `Highlighter`, `Shapes`, `Text`, `Stickers`, `Mask Tape`), immediate Undo, and never touches underlying PDF content.
+
+---
+
+## CHUNK 4F-2 — Shapes, Connectors, Callouts, Text Box & Auxiliary Objects
+
+**Objective:** Implement smart shape recognition, manual shapes, Text Box editor, Stickers, Images, and Presentation Laser.
+
+- **Auto-Shape Recognition + Manual Shape Mode:** Circle/ellipse, triangle, rectangle/rounded rect, polygons, straight/curved/arrow lines, straight/elbow/curved connectors, callout bubbles; stroke thickness, opacity, solid/dashed/dotted, fill color, and 4 no-fill color quick presets.
+- **Focused `TT` Text Box editor:** Local font family, `- size +` stepper, color/recent colors, multiline/IME support, `Done` / `Cancel` (never alters global ExamSet font scale).
+- **Auxiliary tools:** Sticky notes, Stickers, Image insertion (via zero-permission Photo Picker), and ephemeral Presentation Laser (auto-fades, not persisted unless converted). Move, resize, rotate, duplicate, delete aligned with page rotation.
+
+---
+
+## CHUNK 4F-3 — Lasso Selection, Isolated Undo/Redo & Save-State
+
+**Objective:** Complete precision editing and zero-data-loss state management.
+
+- **Lasso selection:** Multi-select across strokes/shapes/text/stickers; move, scale, recolor, resize stroke width, copy/paste, delete while preserving normalized geometry.
+- **Isolated Undo/Redo:** Bounded stacks isolated per document, per tab, and per page; safe across tab switches and document reopening; top-bar Undo (`↶`) + transient bottom `Undo` feedback pill.
+- **Save-state indicator:** Subtle `Saved` / `Saving` / `Unsaved` state preventing silent loss on close.
+
+---
+
+## CHUNK 4G — Annotation Inspector & Unified 5-Tab Bottom Sheet (`Screenshot 74d6aa5a`)
+
+**Objective:** Organize annotations, search, grid, outline, and bookmarks into a clean adaptive inspector.
+
+- **Adaptive layout:** `~320dp` docked side panel on tablets/Web; peek/half/full dark bottom sheet on phones.
+- **5 compact icon tabs:** Search, Pages Grid, Outline, Bookmarks, Annotations (`All`, `Annotations`, `Maskings`, `Links` sub-pills + Type/Color/Page filters; `Advanced` filters for Topic, Audio-linked, Backlinks).
+- **One-tap jump:** Navigates to page, scrolls to bounding rect, briefly pulses highlight, collapses phone sheet to peek; long-press/swipe reveals Edit, Delete, Copy, Edit Topic, Jump to Audio, Convert to Flashcard.
+
+---
+
+## CHUNK 4H — Independent Audio Study & Recording System (`Screenshot fc69a12d`)
+
+**Objective:** Document-linked audio study without modifying original PDF binaries.
+
+- **Storage:** Separate Room tables (`study_audio_recordings`, `study_audio_cues`) + app-private audio files on Android; IndexedDB chunked blobs on Web. Atomic write, orphan cleanup, crash recovery.
+- **UI:** Draggable compact live audio pill (`00:02` + pulsing mic + Stop, zero persistent bar) + expanded sheet (waveform, seek, `-10s`/`+10s`, speeds `0.75x–2.0x`, timestamp bookmarks, multi-recording list, rename, delete).
+- **Privacy:** Microphone activates only after explicit tap and runtime permission; visible active indicator; never auto-uploads.
+
+---
+
+## CHUNK 4I — Bidirectional Audio & PDF Synchronisation
+
+**Objective:** Timestamp-locked study playback and annotation jump.
+
+- Auto-create cues during recording on page changes, bookmarks, annotations, or explicit cue drops.
+- **Follow Mode:** Per-document toggle in expanded audio sheet (**default OFF**); manual scroll pauses following with subtle `Resume follow` pill.
+- **Annotation-linked playback:** Compact `<= 12dp` audio badge on linked annotations (hidden in `Hide Annotations` mode); tapping seeks with configurable `1.5s` pre-roll; resilient to deleted annotations/missing files.
+
+---
+
+## CHUNK 4J — Recall Cover & Flashcard/MCQ Conversion
+
+**Objective:** Active recall directly from study material.
+
+- **Recall Cover:** Reveal All, Hide All, Temporarily Disable All, draggable/resizable covers, per-document reopen policy (`Keep Last State`, `Reset All Hidden`, `Reset All Revealed`).
+- **Flashcard & MCQ conversion:** Entered via long-press / context menu on highlights, masked answers, or text selections (no primary chrome icon).
+- **OCR consistency:** Strictly respects Chunk `4B-2`—works from text layers (PDF/Markdown/EPUB), highlights, masks, or manual entry; on image-only pages without text layer, offers `"No selectable text on this page — type manually"` without invoking OCR.
+
+---
+
+## CHUNK 4K — Split-Screen Workspace, Quick Notes & Floating Secondary Window (`Screenshot a9a74dcd`)
+
+**Objective:** Extend the existing Stage 2E `PdfStudioSecondarySplitPane` for seamless dual-pane study.
+
+- **Secondary pane:** Displays another PDF/eBook/Markdown doc, ExamSet StudyNote, or cream/sepia quick scratchpad (`Untitled note` selector + split expand/close divider `50/50`, `30/70`, `70/30`).
+- **Floating secondary PDF window (desktop/tablet):** Movable/resizable reference popup sharing split-pane infrastructure (falls back to split pane/sheet on small phones).
+- **Selection transfer & deep backlinks:** Send selected text, cropped image, or `[[pdf:documentId#p=14&rect=...]]` reference; tapping backlink opens target doc/page/region and handles missing docs gracefully.
+
+---
+
+## CHUNK 4L — Stage 4 Integration, Visual Fidelity Gate & Acceptance Gate
+
+**Objective:** Full cross-platform verification before Stage 5.
+
+- Verify schema v2 migration, Kotlin/TS JSON parity, pressure-stroke serialization, `.md`/`.epub` archive safety & sanitization, audio persistence/sync, Recall Cover, undo/redo isolation, tab state, 2D capsule clamping, and font-scale non-regression.
+- **Mandatory Visual Fidelity Report (Section 3.8):** Side-by-side phone portrait, phone landscape, tablet, and Web screenshots scoring `>= 9/10` average (no criterion `< 8`) across all Stage 4 chunks before Stage 5 begins.
+
+---
+
+# STAGE 5 — ADVANCED DOCUMENT MANAGEMENT, EXPORT, REDACTION AND PRINTING
 
 ## CHUNK 5A — Document Metadata Inspector and Page Management Engine
-
-**Objective:** Provide professional document-management functionality.
-
-### A. Metadata inspector
-
-Display actual PDF metadata where available:
-
-- Author.
-- Creator.
-- Producer.
-- PDF version.
-- Creation date.
-- Modification date.
-- Encryption status.
-- Page count.
-- Physical page dimensions.
-- Rotation.
-- Bookmark count.
-- Annotation count.
-- Audio-linked content.
-
-Distinguish unavailable metadata from empty metadata.
-
-### B. Thumbnail page manager
-
-Implement a visual page grid.
-
-Support:
-- Reordering.
-- Rotating.
-- Duplicating.
-- Extracting.
-- Deleting.
-- Inserting blank pages.
-- Inserting images.
-- Importing pages from another PDF.
-
-### C. Page operation engine
-
-Create a dedicated PDF page-manipulation abstraction.
-
-Operations must support transactional processing.
-
-### D. Data remapping
-
-Whenever pages change, correctly remap:
-- Annotations.
-- Bookmarks.
-- Audio cues.
-- Reading history.
-- Search indexes.
-- Page references.
-- Knowledge links.
-
-Maintain an explicit old-page-to-new-page mapping.
-
-### E. Source protection
-
-Default to Save as Copy.
-
-Do not modify the original PDF unless the user explicitly chooses to overwrite it.
-
-Use temporary files, atomic replacement where supported, and recoverable backups.
-
-### Important technical requirement
-
-Do not assume PdfRenderer or pdfjs-dist provides complete PDF writing capabilities.
-
-Select and justify a suitable PDF manipulation strategy based on actual platform support, licensing, security, document fidelity, and project dependencies.
-
----
+- Display actual PDF/eBook/Markdown metadata (author, creator, producer, version, dates, encryption, page count, dimensions, rotation, counts), clearly separating unavailable vs empty fields.
+- Thumbnail Page Manager: reorder, rotate, duplicate, extract, delete, insert blank pages, insert images, import pages from another PDF.
+- Transactional page engine with explicit old-to-new page mapping updating annotations, bookmarks, audio cues, reading history, search index, and backlinks.
+- **Source protection:** Default to `Save as Copy`; atomic temp writes; justify platform PDF-writing strategy before adding dependencies.
 
 ## CHUNK 5B — Multi-Format Export Engine
-
-**Objective:** Provide professional export options for studying, printing, archiving and sharing.
-
-### A. Annotated PDF
-
-Support:
-- Visible annotations.
-- Shapes.
-- Highlights.
-- Sticky-note indicators.
-- Optional masks.
-- Page selection.
-- Flattening options.
-
-### B. Editable annotation package
-
-Export:
-- Original PDF reference or selected source PDF.
-- Editable annotation JSON.
-- Document metadata.
-- Page references.
-- Related notes.
-
-### C. Image export
-
-Support:
-- PNG.
-- Single page.
-- Multiple pages.
-- 150 DPI.
-- 300 DPI.
-
-Provide appropriate memory limits.
-
-### D. Markdown study export
-
-Export:
-- Bookmarks.
-- Notes.
-- Highlights.
-- Extracted text.
-- Audio timestamps.
-- Backlinks.
-- Source-page references.
-
-### E. Sharing
-
-Use native Android sharing facilities and standard Web download mechanisms.
-
-Provide clear export progress and error handling.
-
----
+- Annotated PDF (visible/flattened strokes including variable-width pressure ink, shapes, highlights, sticky notes, optional masks, page selection).
+- Editable annotation JSON bundle, PNG export (`150`/`300` DPI with memory bounds), and Markdown study summary export (bookmarks, notes, highlights, audio timestamps, backlinks) via native Share / Web download.
 
 ## CHUNK 5C — Permanent Redaction and Document Sanitisation
-
-**Objective:** Implement genuine, irreversible redaction rather than merely placing black rectangles over readable text.
-
-### A. Two-step redaction workflow
-
-Step 1:
-- Mark areas for redaction.
-- Display affected pages.
-- Preview the result.
-
-Step 2:
-- Explicitly confirm permanent redaction.
-- Default to creating a new redacted copy.
-- Allow original replacement only after a clear irreversible warning.
-
-### B. Redaction processing
-
-Remove or permanently obscure the underlying content.
-
-The implementation must address:
-- Original text operators.
-- Embedded images.
-- Page annotations.
-- Searchable text.
-- Metadata.
-- Relevant cached OCR data.
-
-A raster-based approach may be used where justified, but document quality and accessibility trade-offs must be explained.
-
-### C. Verification
-
-After redaction:
-- Reopen the generated PDF.
-- Extract text.
-- Inspect page content.
-- Verify that redacted information cannot be recovered through ordinary PDF text extraction or visual inspection.
-- Check metadata and related search indexes.
-
-OCR can be used as an additional check but must not be treated as definitive proof that all hidden PDF content has been removed.
-
-### D. Failure handling
-
-If verification fails:
-- Reject the output.
-- Preserve the original.
-- Report the issue.
-- Do not claim redaction success.
-
----
+- Two-step workflow: mark + preview → explicit irreversible confirmation (defaults to new copy).
+- Strip underlying PDF text operators, embedded images, annotations, search index text, metadata, and cached OCR text—never mere black overlay boxes.
+- Automated post-redaction verification (reopen, extract text, inspect); reject output and preserve original if verification fails.
 
 ## CHUNK 5D — Native Printing and Print Layout
-
-**Objective:** Deliver reliable printing on Android and Web.
-
-### Android
-
-Use the appropriate Android printing framework.
-
-Implement:
-- Print original.
-- Print annotated.
-- Include sticky-note appendix.
-- Select page ranges.
-- Conceal or reveal answer covers.
-- Stream large documents page by page.
-
-### Web
-
-Support:
-- Browser print.
-- Print-specific layouts.
-- Page-range selection.
-- Annotation inclusion.
-- Clean PDF printing.
-- Two-pages-per-sheet study handouts.
-
-Avoid disrupting the main reader's scroll position or application state.
-
----
+- **Android:** `PrintManager` / `PrintDocumentAdapter` streaming original or annotated pages, sticky-note appendix, page range, cover-reveal toggle.
+- **Web:** Clean print CSS layouts, page range, optional 2-up study handouts without altering active reader scroll/state.
 
 ## CHUNK 5E — Integrity, Recovery and Export Verification
-
-**Objective:** Ensure PDF operations never silently corrupt user documents.
-
-### Required testing
-
-- SHA-256 integrity checks.
-- Atomic-save verification.
-- Interrupted page-operation recovery.
-- Export cancellation.
-- Storage failure handling.
-- Redaction verification.
-- Annotation remapping.
-- Bookmark remapping.
-- Audio cue remapping.
-- Crash recovery.
-
-Use fault-injection tests where practical.
-
-Create test PDFs containing identifiable sentinel content for redaction tests.
-
-Verify that original files remain intact when an operation fails.
-
-### Acceptance gate
-
-Stage 5 must not be approved until the page operations, export, redaction and recovery tests pass.
+- SHA-256 checks, atomic-save & fault-injection recovery tests, sentinel-content redaction verification, and remapping tests. Acceptance gate required before Stage 6.
 
 ---
 
 # STAGE 6 — EXAMSET ECOSYSTEM INTEGRATION, REVISION BOOK AND BACKUP VAULT
 
 ## CHUNK 6A — UPSC CSE Workspace Integration
-
-**Objective:** Connect PDF Studio with the existing ExamSet UPSC preparation environment.
-
-### A. Syllabus classification
-
-Support structured associations with:
-
-- GS Paper I.
-- GS Paper II.
-- GS Paper III.
-- GS Paper IV.
-- Essay.
-- Prelims.
-- CSAT.
-- Optional subjects.
-- Current Affairs.
-- Previous Year Questions.
-
-Allow more granular topic and subtopic tagging.
-
-### B. Document relationships
-
-Allow users to tag:
-- Documents.
-- Bookmarks.
-- Annotations.
-- Highlights.
-- Sticky notes.
-- Audio recordings.
-
-### C. UPSC dashboard
-
-Display related PDFs and pinned passages.
-
-Allow one-tap navigation to the original PDF page and relevant passage.
-
-### D. Data integrity
-
-Reuse existing UPSC data models and classification logic wherever possible.
-
-Do not create a parallel syllabus database without a demonstrated need.
-
----
+- Reuse existing ExamSet UPSC syllabus models (`GS I–IV`, `Essay`, `Prelims`, `CSAT`, `Optional`, `Current Affairs`, `PYQs`) for tagging documents, bookmarks, annotations, notes, and audio recordings, with one-tap dashboard deep-links.
 
 ## CHUNK 6B — Revision Book Telemetry and Study Analytics
-
-**Objective:** Integrate genuine PDF study activity into ExamSet's analytics without distorting examination performance or completion metrics.
-
-### A. Three independent metrics
-
-**1. Visited Pages**
-
-Count unique pages viewed for at least three seconds.
-
-**2. Completed Pages / Revision Passes**
-
-Only increase when:
-- The user explicitly marks a page or chapter revised.
-- A configured Recall Cover self-test is successfully completed.
-
-Merely opening a page must not mark it completed.
-
-**3. Real Study Time**
-
-Track active foreground reading time.
-
-Pause appropriately when:
-- Application enters the background.
-- Device screen is off.
-- User is idle beyond the configured threshold.
-- Reader is no longer actively in use.
-
-### B. Analytics integration
-
-Integrate with existing DailyStudyAnalytics models.
-
-Display:
-- Daily PDF study time.
-- Visited pages.
-- Completed revisions.
-- Document-wise progress.
-- UPSC topic breakdown.
-- General study breakdown.
-
-### C. Strict semantic separation
-
-Do not inflate:
-- Exam completion.
-- MCQ accuracy.
-- Test performance.
-- Revision completion.
-
-PDF activity must remain distinguishable from examination activity.
-
----
+- Track three strictly separated metrics: **Visited Pages** (`>= 3s`), **Completed Revision Passes** (explicit mark or Recall Cover test completion only), and **Real Active Study Time** (pauses on idle/background/screen-off). Never inflate exam/MCQ accuracy metrics.
 
 ## CHUNK 6C — Backup Vault and Cross-Platform Data Portability
-
-**Objective:** Provide a complete backup and restore mechanism for PDF Studio.
-
-### A. Archive structure
-
-Extend the existing backup architecture with a versioned StudyDocumentsBundle.
-
-Include:
-- Document metadata.
-- PDF binaries.
-- Annotations.
-- Hierarchical bookmarks.
-- Document sessions.
-- Tab groups.
-- Workspace preferences.
-- Audio recordings.
-- Audio cues.
-- Optional search indexes.
-
-### B. Deduplication
-
-Use SHA-256-based file identification and deduplication.
-
-Do not store duplicate copies of identical files unnecessarily.
-
-### C. Backup manifest
-
-Include:
-- Archive version.
-- File inventory.
-- Checksums.
-- Document relationships.
-- Schema versions.
-- Creation timestamp.
-- Optional feature selection.
-
-### D. Security
-
-Implement:
-- ZIP-slip protection.
-- Canonical destination validation.
-- File-size limits.
-- Entry-count limits.
-- Path validation.
-- Checksum verification.
-- Safe extraction.
-- Transactional restoration.
-
-### E. Restore modes
-
-Provide:
-
-1. Merge and Keep Newest.
-2. Replace Existing Data.
-3. Preview Restore.
-
-Display the number of documents, annotations, bookmarks and recordings affected before committing.
-
-### F. Cross-platform compatibility
-
-Verify:
-- Android export to Web restore.
-- Web export to Android restore.
-
-Do not require mandatory cloud authentication for local backup functionality.
-
----
+- Extend `VaultArchiveEngine` / Web backup with versioned `StudyDocumentsBundle` (PDF/eBook/Markdown binaries, v2 annotations, bookmarks, sessions, tab groups, prefs, audio recordings/cues) with SHA-256 deduplication.
+- Enforce ZIP-slip protection, canonical path checks, entry/size limits, checksum validation, and `Merge Keep Newest` / `Replace` / `Preview Restore` modes compatible Android <-> Web offline.
 
 ## CHUNK 6D — Cross-Platform Automated Testing and Golden Parity
-
-**Objective:** Verify that Android and Web maintain equivalent data behaviour.
-
-### A. Shared test fixtures
-
-Create shared fixtures for:
-- Annotation schema.
-- Floating capsule coordinates.
-- Audio cues.
-- UPSC associations.
-- Revision metrics.
-- Backup manifest.
-- Document relationships.
-
-### B. Golden parity tests
-
-Verify that equivalent Kotlin and TypeScript models produce compatible serialised representations.
-
-### C. Integration testing
-
-Test:
-- Backup and restore.
-- Cross-platform document opening.
-- Annotation persistence.
-- Audio references.
-- Page remapping.
-- Revision analytics.
-
-### D. Visual regression
-
-Run available automated screenshot tests for:
-- Phone.
-- Tablet.
-- Desktop.
-
-Report any platform-specific visual differences.
-
----
+- Shared JSON fixtures + Kotlin/TypeScript parity tests for v2 annotations, pressure points, 2D capsule coordinates, audio cues, UPSC tags, revision metrics, and backup manifests, plus multi-form-factor visual regression.
 
 ## CHUNK 6E — Production Release Candidate Hardening
-
-**Objective:** Prepare the complete PDF Studio feature set for production-level reliability.
-
-### A. Android
-
-Verify:
-- ProGuard/R8 rules.
-- Room migrations.
-- Coroutine dispatchers.
-- Background processing.
-- File permissions.
-- Storage cleanup.
-- Memory management.
-- Application lifecycle handling.
-
-### B. Web
-
-Verify:
-- Production build.
-- Bundle splitting.
-- Lazy-loaded PDF Studio.
-- IndexedDB quota handling.
-- Storage recovery.
-- Browser compatibility.
-- Worker lifecycle.
-- Memory usage.
-
-### C. Security
-
-Verify:
-- No hardcoded secrets.
-- No unnecessary storage permissions.
-- No automatic microphone access.
-- Safe file imports.
-- Safe archive extraction.
-- Proper document access controls.
-
-### D. Release verification
-
-Provide:
-- Build results.
-- Test results.
-- Known issues.
-- Performance observations.
-- Dependency inventory.
-- Release-readiness assessment.
-
-### Acceptance gate
-
-Stage 6 must be approved before beginning Stage 7.
+- Verify ProGuard/R8 rules, Room migrations, dispatcher/worker lifecycle, Web lazy bundle splitting, IndexedDB quota recovery, and full security checklist before Stage 7.
 
 ---
 
-# STAGE 7 — ADVANCED INTELLIGENCE, STYLUS, SPACED REPETITION AND KNOWLEDGE GRAPH
+# STAGE 7 — ADVANCED STYLUS, INTELLIGENCE, SPACED REPETITION AND KNOWLEDGE GRAPH
 
-## CHUNK 7A — Advanced Pressure and Tilt Stylus Engine
-
-**Objective:** Deliver a natural handwriting experience for supported stylus devices.
-
-### A. Android input
-
-Capture available:
-- Pressure.
-- Tilt.
-- Orientation.
-- Stylus type.
-- Eraser input.
-- Hover events.
-
-### B. Web input
-
-Use supported Pointer Events capabilities.
-
-Detect:
-- Pen input.
-- Pressure.
-- Tilt.
-- Pointer type.
-- Eraser capabilities where exposed.
-
-### C. Stroke engine
-
-Implement:
-- Pressure-sensitive strokes.
-- Fountain pen.
-- Pencil texture.
-- Smooth curves.
-- Stroke tapering.
-- Point interpolation.
-- Bezier or equivalent smoothing.
-
-### D. Palm rejection
-
-Respect configurable stylus-only inking.
-
-Prevent accidental touch input when stylus operation is active.
-
-### E. Graceful fallback
-
-When hardware does not support pressure or tilt, provide standard pen behaviour.
-
-Never make basic annotation dependent on advanced hardware.
-
----
+## CHUNK 7A — Advanced Hardware Stylus Tilt, Hover & Palm Rejection
+- Extend the `4F-1` pressure/velocity ink engine with hardware stylus **tilt/azimuth shading**, **stylus hover cursor preview**, **barrel/eraser tail-button detection**, **240Hz/prediction low-latency path** where supported on Android, and configurable **stylus-only palm rejection** (preserving fallback for non-stylus devices).
 
 ## CHUNK 7B — Offline Study Summariser and Concept Extractor
-
-**Objective:** Generate useful study summaries directly from PDF content.
-
-### A. Offline summarisation
-
-Implement deterministic extractive summarisation.
-
-Use:
-- TF-IDF sentence ranking.
-- Document headings.
-- Paragraph structure.
-- User highlights.
-- Sticky notes.
-- Important definitions.
-- Configurable subject keywords.
-
-### B. Output types
-
-Generate:
-- Chapter summaries.
-- Page summaries.
-- Key definitions.
-- Important facts.
-- Revision bullets.
-- High-yield concepts.
-- Important terminology.
-
-### C. UPSC integration
-
-Allow optional topic-aware prioritisation using existing UPSC classification.
-
-### D. Optional AI provider
-
-Create an abstract summarisation provider interface.
-
-The default implementation must work offline.
-
-Cloud AI must:
-- Be optional.
-- Require explicit activation.
-- Use user-configured credentials or an approved provider integration.
-- Never contain hardcoded API keys.
-- Explain privacy implications before sending document content externally.
-
-### E. Accuracy
-
-Distinguish extracted facts from generated summaries.
-
-Preserve source-page references.
-
-Do not fabricate content when the document contains insufficient information.
-
----
+- Deterministic offline extractive summarisation (TF-IDF, headings, highlights, notes, definitions, UPSC keyword weighting) with an optional opt-in cloud AI interface (explicit consent, privacy notice, zero hardcoded keys, never fabricates facts).
 
 ## CHUNK 7C — SM-2 Spaced Repetition Integration
-
-**Objective:** Convert PDF annotations and study material into a spaced-repetition revision system.
-
-### A. Integration
-
-Reuse the existing ExamSet SpacedRepetitionEngine wherever possible.
-
-Support conversion from:
-- Highlights.
-- Recall Cover regions.
-- Sticky notes.
-- Important passages.
-- Extracted definitions.
-
-### B. Review interface
-
-Create a PDF Active Recall Queue.
-
-Allow users to review cards using:
-
-- Again.
-- Hard.
-- Good.
-- Easy.
-
-### C. Scheduling
-
-Use the existing SM-2 implementation and its established data semantics.
-
-Do not create a competing scheduling engine.
-
-### D. Revision Book integration
-
-Only successfully completed review sessions should contribute to the appropriate revision metrics.
-
-Preserve document and page backlinks.
-
----
+- Reuse ExamSet's existing `SpacedRepetitionEngine` (`Again` / `Hard` / `Good` / `Easy`) for Active Recall Queue cards converted from highlights, Recall Covers, notes, and definitions with preserved PDF/eBook/Markdown page backlinks.
 
 ## CHUNK 7D — Bidirectional Cross-Asset Knowledge Graph
-
-**Objective:** Connect PDF knowledge with the broader ExamSet learning ecosystem.
-
-### A. Asset relationships
-
-Connect:
-
-- PDF documents.
-- PDF passages.
-- Annotations.
-- Bookmarks.
-- Audio timestamps.
-- StudyNotes.
-- MCQ questions.
-- Flashcards.
-- Vocabulary entries.
-- UPSC syllabus topics.
-
-### B. Reference system
-
-Use stable document and asset identifiers.
-
-Example:
-
-`examset://pdf/{documentId}#p={page}&ann={annotationId}`
-
-### C. Backlink inspector
-
-Every connected asset should be able to display its related references.
-
-Example:
-- Related PDF.
-- Referenced page.
-- Linked annotation.
-- Associated audio.
-- Related MCQ.
-- Related StudyNote.
-
-### D. Page remapping
-
-When PDF pages are reordered, update dependent references through the established page-mapping mechanism.
-
-### E. Performance
-
-Avoid loading the entire knowledge graph into memory unnecessarily.
-
-Use indexed lookups and incremental updates.
-
----
+- Indexed, incremental cross-links (`examset://pdf/{documentId}#p={page}&ann={annotationId}`) connecting documents, passages, annotations, audio timestamps, StudyNotes, MCQs, flashcards, vocabulary, and UPSC topics; updates automatically on page remapping.
 
 ## CHUNK 7E — Voice Navigation, Read-Aloud and Accessibility
-
-**Objective:** Enable hands-free interaction and accessible PDF study.
-
-### A. Text-to-speech
-
-Android:
-- Use the native TextToSpeech framework.
-
-Web:
-- Use supported SpeechSynthesis APIs.
-
-### B. Read-aloud
-
-Support:
-- Selected text.
-- Current page.
-- Page range.
-- Chapter.
-- Document sections where available.
-
-### C. Reading synchronisation
-
-Highlight the current word or sentence during playback where the underlying platform exposes sufficient timing information.
-
-Allow the Reading Ruler to follow speech progression.
-
-### D. Voice commands
-
-Support available commands such as:
-
-- Next Page.
-- Previous Page.
-- Bookmark This Page.
-- Drop Audio Cue.
-- Search Current Document.
-- Open Reading Mode.
-
-### E. Accessibility
-
-Support:
-- TalkBack.
-- Screen readers.
-- Keyboard navigation.
-- Accessible annotation actions.
-- Reveal Cover.
-- Read Annotation.
-- Open Audio.
-- Accessible modal controls.
-
-### F. Privacy and compatibility
-
-Voice recognition must require explicit user activation.
-
-Feature-detect platform support.
-
-Do not assume all browsers support equivalent speech functionality.
-
-Provide manual alternatives for unsupported environments.
-
----
+- Native Android `TextToSpeech` & Web `SpeechSynthesis` read-aloud (selection/page/chapter + Reading Ruler sync), opt-in voice commands with feature detection & manual fallbacks, full TalkBack/screen-reader/keyboard navigation.
 
 ## CHUNK 7F — Performance Diagnostics, Cache Management and Crash Recovery
-
-**Objective:** Provide a reliable maintenance and diagnostic environment.
-
-### A. Reader diagnostics sheet
-
-Display local diagnostic information:
-
-- PDF bitmap cache usage.
-- Cache budget.
-- Page render duration.
-- OCR queue progress.
-- Annotation persistence latency.
-- Audio storage usage.
-- Temporary-file cleanup status.
-- Document integrity status.
-
-### B. Maintenance actions
-
-Provide:
-- Flush Render Cache.
-- Verify Document Integrity.
-- Clean Orphaned Temporary Files.
-- Retry Failed OCR.
-- Inspect Storage Usage.
-
-Require confirmation for destructive maintenance operations.
-
-### C. Performance testing
-
-Test:
-- Large PDFs.
-- Hundreds of pages.
-- Thousands of annotations.
-- Rapid page switching.
-- Long recording sessions.
-- Repeated document opening.
-- Memory pressure.
-- Background and foreground transitions.
-
-### D. Telemetry policy
-
-Diagnostics must remain local by default.
-
-Do not introduce external user-tracking telemetry or transmit document content, filenames, annotations, or audio recordings without explicit consent.
-
-### E. Final optimisation
-
-Use measured performance data to optimise:
-- Bitmap caching.
-- Page rendering.
-- Annotation rendering.
-- OCR scheduling.
-- Audio playback.
-- IndexedDB access.
-- Android background processing.
-
-### Final acceptance gate
-
-Stage 7F is the final technical verification and optimisation milestone.
-
-Produce a complete release-readiness report.
+- Local-only diagnostics sheet (bitmap/render cache usage, render timings, persistence latency, audio storage, orphan file cleanup, integrity verify) and large-document stress testing for final release readiness.
 
 ---
 
 # 3. GLOBAL UI/UX DESIGN REQUIREMENTS
 
-These requirements apply throughout all stages.
+## 3.1 Flexcil-inspired visual hierarchy
+1. **Document page** — primary focus (`>= 88%` with tabs, `>= 95%` when collapsed via `v`).
+2. **Annotation tools** — immediately accessible via compact 2D floating capsule.
+3. **Document tabs** — compact `36dp` strip, hideable via `^ Hide Tab Bar` without closing docs.
+4. **Page navigation** — minimal bottom-right `14 / 128` pill.
+5. **Secondary functions** — behind clean icons, inspector sheet, or Settings.
 
-## 3.1 Flexcil-inspired design philosophy
-
-The PDF reader must retain the design characteristics of the supplied Flexcil screenshot.
-
-The visual hierarchy must be:
-
-1. PDF page — primary focus.
-2. Annotation tools — immediately accessible.
-3. Document tabs — compact and unobtrusive.
-4. Page navigation — minimal.
-5. Secondary functions — accessible through icon-based controls and contextual panels.
-
-## 3.2 Interface rules
-
-- Avoid unnecessary textual navigation labels.
-- Avoid oversized title bars.
-- Avoid unnecessary hamburger menus inside the active reader.
-- Avoid redundant global navigation.
-- Use compact icons.
-- Use consistent icon families.
-- Use clear active-state indicators.
-- Use subtle dividers.
-- Use a restrained accent colour.
-- Avoid excessive card-based UI.
-- Avoid unnecessary gradients and decorative effects.
-- Preserve readable PDF content.
-- Maintain appropriate touch targets.
-- Respect safe areas.
+## 3.2 Interface & Minimal-Text Rules
+- **Sidebar / Navigation Drawer only** may use `Icon + Text` labels (`Pages`, `Outline`, `Bookmarks`, `Annotations`, folders).
+- **Every other surface** (top bar, bottom dock, floating capsule, library toolbar icons, tabs) stays strictly icon-only or clean extensionless title—zero decorative text, zero redundant ExamSet titles, zero excessive card borders/gradients, and `48dp` minimum touch targets everywhere.
 
 ## 3.3 Responsive design
+- Adapt natively across **Phones**, **Tablets** (split pane, docked `~320dp` inspector), and **Desktop Web** (keyboard shortcuts, context menus, docked panels)—never just scaled phone UI.
 
-The interface must adapt to:
+## 3.4 Accessibility (WCAG 2.2 AA & Android)
+- Non-null `contentDescription` / `aria-label` on every icon, keyboard navigation, high contrast, `>= 48dp` interactive hit areas, `>= 11sp` overlay text, and non-drag positioning controls for all floating elements.
 
-**Phones**
-- Compact toolbars.
-- Horizontal scrollable document tabs.
-- Bottom utility dock.
-- Floating annotation capsule.
-- Adaptive bottom sheets.
+## 3.5 Reader interaction and data invariants
+- Document opens directly on the reading page—never auto-opening drawers/navigators.
+- Reading position persists per document tab/session.
+- Annotation tool visibility, annotation editability, and annotation layer visibility are 3 independent states; hiding annotations never deletes data.
+- Tab-strip visibility is independent from open tab existence.
+- Display filenames strip file extensions (`.pdf`, `.epub`, `.md`, etc.) while keeping true MIME/format metadata intact.
+- Audio recording is explicit, document-linked, and separate from removed Dictate tabs; folders are strictly user-controlled.
+- Passwords are never persisted or logged; failed renders display diagnosable errors instead of blank pages.
+- Global ExamSet font-scale preferences and typography tokens remain untouched by reader chrome density tokens.
+- Reproduce Flexcil interaction hierarchy using ExamSet's own icons/assets—never copy proprietary assets.
 
-**Tablets**
-- More available tool controls.
-- Optional side inspector.
-- Split-screen support.
-- Larger document workspace.
+## 3.6 Chrome budget (mandatory)
+- Maximum **two persistent bars** in standard mode (`44dp` top bar + `36dp` tab strip `<= 12%` of portrait phone height; `>= 88%` document area).
+- Unified `v` Collapse Mode hides Top Bar, Tab Strip, and Bottom Dock into tiny corner floating circles (`>= 95%` document area).
+- Everything else (page HUD, audio pill, capsule, inspector, overview) is floating, on-demand, or dismissible. Minimum overlay text is `11sp`.
 
-**Desktop Web**
-- Efficient keyboard interaction.
-- Docked inspector.
-- Responsive toolbars.
-- Multi-document workspace.
+## 3.7 Feature-weight rule
+- Primary chrome stays strictly focused; secondary ExamSet tools (Recall Cover, export, reading aids, flashcard conversion) stay within two taps in `More`, Inspector, or Reader Settings.
 
-Do not simply scale the phone layout to fit a tablet or desktop.
+## 3.8 Flexcil visual-fidelity gate
+Score phone portrait, phone landscape, tablet, and Web screenshots from `0–10` across:
+1. Document dominance (`>= 88%` standard, `>= 95%` collapsed).
+2. Bar heights (`<= 4dp` variance from `44dp`/`36dp` tokens).
+3. Icon consistency (`22dp` uniform family, `48dp` targets, icon-only outside sidebar).
+4. Accent restraint (amber for active state/CTA only).
+5. Spacing & `4dp` grid.
+6. Label discipline (extensionless clean names, no redundant text clutter).
+**Pass rule:** average `>= 9.0` and no criterion `< 8`.
 
-## 3.4 Accessibility
-
-Follow applicable WCAG 2.2 AA requirements and Android accessibility practices.
-
-Ensure:
-- Meaningful icon descriptions.
-- Keyboard navigation.
-- Screen-reader support.
-- Appropriate contrast.
-- Adequate interactive targets.
-- Non-drag alternatives.
-- Accessible focus indicators.
-- Accessible modal and popover behaviour.
-
-Minimal visual design must never mean inaccessible interaction.
+## 3.9 Chunk-size cap
+- No chunk may exceed ~8 top-level sub-items; larger work splits sequentially before coding.
 
 ---
 
 # 4. GLOBAL SECURITY, DATA INTEGRITY AND PERFORMANCE REQUIREMENTS
 
-Apply these principles across all chunks.
-
-### Data integrity
-- Preserve original PDF files.
-- Use transactional operations.
-- Validate imported content.
-- Preserve user annotations.
-- Maintain referential integrity.
-- Avoid silent overwrites.
-- Support recovery after interrupted operations.
-
-### Database integrity
-- Use explicit migration versions.
-- Test migrations from real previous schemas.
-- Maintain backward-compatible backup formats.
-- Avoid unnecessary schema changes.
-
-### Security
-- Validate all imported files.
-- Prevent archive path traversal.
-- Validate coordinates and numerical input.
-- Protect app-private files.
-- Request permissions only when needed.
-- Keep credentials outside source code.
-- Avoid unnecessary external data transmission.
-
-### Performance
-- Use bounded caches.
-- Process large files incrementally.
-- Use cancellable background tasks.
-- Avoid loading entire large documents into memory.
-- Recycle or release resources appropriately.
-- Monitor memory usage.
-- Avoid unnecessary UI recompositions and React renders.
-
-### Platform parity
-Maintain equivalent functionality wherever technically possible.
-
-Where platform capabilities differ, explain the limitation and implement the best appropriate fallback.
-
-Never claim identical support when the underlying platform APIs differ.
+- **Data & DB Integrity:** Original files immutable by default; transactional atomic writes; explicit tested Room/IndexedDB migrations; SHA-256 verification.
+- **Security:** Magic-byte validation; ZIP-slip & zip-bomb limits on `.epub` and `.zip` backups; sanitized Markdown/XHTML rendering (XSS-safe); zero hardcoded secrets; least-privilege permissions (`PickVisualMedia`, explicit mic/storage access).
+- **Performance:** Bounded LRU caches; off-main-thread rendering/thumbnailing/parsing; cancellable jobs; zero memory leaks on fast scrolling/tab switches.
+- **Platform Parity:** Never claim identical behavior where Android and Web APIs differ (e.g., Android status-bar immersion vs Web `100dvh`/Fullscreen API; hardware stylus pressure vs non-stylus velocity tapering).
 
 ---
 
 # 5. MANDATORY IMPLEMENTATION AND REPORTING FORMAT
 
-For every individual chunk, follow this workflow.
-
-## Before implementation
-
-Provide:
-
-1. Chunk objective.
-2. Existing architecture inspection.
-3. Relevant files.
-4. Dependencies.
-5. Existing functionality that must remain unchanged.
-6. Proposed modifications.
-7. Database or storage impact.
-8. Risks.
-9. Test plan.
-
-Do not modify unrelated modules.
-
-## During implementation
-
-- Make focused changes.
-- Maintain consistent naming.
-- Reuse existing abstractions.
-- Avoid duplicate implementations.
-- Keep Android and Web models aligned.
-- Preserve existing test identifiers.
-- Do not introduce unnecessary dependencies.
-
-## After implementation
-
-Provide a detailed completion report containing:
-
-| Item | Required information |
-|---|---|
-| Implementation | What was actually completed |
-| Android files | Modified and created files |
-| Web files | Modified and created files |
-| Database | Migration and compatibility status |
-| Tests | Actual executed test results |
-| Build | Actual compilation/build status |
-| UI | Screenshots and visual observations |
-| Security | Relevant validation results |
-| Performance | Measured results where available |
-| Limitations | Unresolved problems |
-| Recommendation | Whether the chunk is ready for approval |
-
-Clearly distinguish:
-
-- Implemented.
-- Tested successfully.
-- Tested with limitations.
-- Not tested.
-- Not implemented.
-
-Never report a successful build or test without executing it.
-
-## Honest scoring
-
-Provide scores from 1 to 5 for:
-
-1. Correctness.
-2. Security.
-3. Maintainability.
-4. Long-term scalability.
-5. Performance.
-6. Android and Web compatibility.
-7. Ease of reverting.
-8. Usability.
-9. Accessibility.
-
-Explain any score below 5.
-
-These scores must reflect actual implementation and verification, not projected quality.
+For every chunk:
+1. **Before implementation:** Inspect actual files, list dependencies, unchanged modules, proposed edits, DB impact, risks, and tests; **wait for explicit approval**.
+2. **During implementation:** Focused cross-platform edits preserving existing tests and architecture.
+3. **After implementation:** Report verified Android & Web files changed, DB status, actual test/build outputs, visual screenshots, security/performance checks, limitations, and honest 1–5 engineering scores + 0–10 Flexcil visual-fidelity score. Never report unverified results.
 
 ---
 
 # 6. STRICT DEVELOPMENT APPROVAL POLICY
 
-This project must follow sequential development.
+Sequential order: `4A` → `4B` → `4B-1a` → `4B-1b` → `4B-1c` → `4B-2` → `4B-3` → `4C` → `4D-1` → `4D-2` → `4E` → `4F-1` → `4F-2` → `4F-3` → `4G` → `4H` → `4I` → `4J` → `4K` → `4L` → `Stage 5` → `Stage 6` → `Stage 7`.
 
-The implementation order is:
-
-**Stage 4:** 4A → 4B → 4C → 4D → 4E → 4F → 4G → 4H → 4I → 4J → 4K → 4L.
-
-**Stage 5:** 5A → 5B → 5C → 5D → 5E.
-
-**Stage 6:** 6A → 6B → 6C → 6D → 6E.
-
-**Stage 7:** 7A → 7B → 7C → 7D → 7E → 7F.
-
-The user must inspect and explicitly approve every completed chunk before the next chunk begins.
-
-If a chunk fails verification:
-- Do not proceed.
-- Explain the failure.
-- Identify the responsible files or modules.
-- Propose a correction.
-- Re-test the corrected implementation.
-
-Do not combine multiple chunks simply to save time.
-
-Do not silently change the agreed roadmap.
-
-If an architectural issue requires changing the roadmap, explain the reason and obtain approval.
+Do not combine chunks or skip verification gates. Wait for explicit approval between chunks.
 
 ---
 
-# 7. IMMEDIATE EXECUTION INSTRUCTION
+# 7. IMMEDIATE NEXT ACTION
 
-Begin with **Stage 4A only**.
+Stage `4A` and Stage `4B` are treated as the existing baseline on disk. Next step: inspect **Chunk 4B-1a** (reader startup, session/scroll continuity, navigator dismissal, continuous scroll, `11–12sp` floating HUD, and font-scale preservation across Android and Web) and present the concise Chunk `4B-1a` implementation plan for Krishna's approval before modifying any application code.
 
-First inspect the actual supplied project ZIP and establish the current Android and Web architecture.
-
-Confirm the existing navigation state, PDF reader lifecycle, system insets, global workspace chrome, document persistence, and relevant tests.
-
-Then provide the Stage 4A implementation plan.
-
-Wait for explicit approval before modifying files.
-
-After completing Stage 4A, provide the implementation report and wait for inspection and approval.
-
-Do not start Stage 4B automatically.
-
-The ultimate objective is to deliver a premium, minimalistic, highly functional PDF study environment that feels natural to modern users, follows the supplied Flexcil visual reference, and integrates deeply with ExamSet's broader examination-preparation ecosystem.
-
-**Product principle: The document must remain the centre of attention. Every interface element must justify its presence through usefulness, accessibility, or necessary functionality.**
+**Product principle:** *The document must remain the center of attention. Every interface element must justify its presence through usefulness, accessibility, or extreme clarity.*
