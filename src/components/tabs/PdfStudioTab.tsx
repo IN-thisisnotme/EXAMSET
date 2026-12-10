@@ -22,7 +22,6 @@ import {
   Ruler,
   ScrollText,
   Search,
-  ShieldAlert,
   Sparkles,
   Square,
   Trash2,
@@ -89,14 +88,18 @@ import {
   type VisiblePageIntersection,
 } from '../../utils/pdfWorkspaceSessions';
 import {
+  buildWebRenderDiagnostic,
   createDocumentRenderCache,
+  createWebSessionPasswordVault,
   extractStudyDocPageTextWithFallback,
   openPdfDocumentHandle,
   probeStudyDocument,
   renderImageBytesToCanvas,
   renderStudyDocumentPage,
+  sanitizeWebErrorNoSecrets,
   StudyDocRenderError,
   type OpenStudyPdfHandle,
+  type StudyDocRenderDiagnostic,
 } from '../../utils/pdfRendererAdapter';
 import {
   computeWebIndexSummary,
@@ -189,6 +192,10 @@ import {
   PdfStudioAudioMiniSheet,
   type WebPdfAudioClip,
 } from '../pdfstudio/PdfStudioAudioMiniSheet';
+import {
+  PdfStudioPageDiagnosticCard,
+  PdfStudioPasswordModal,
+} from '../pdfstudio/PdfStudioDiagnosticUi';
 
 interface PdfStudioTabProps {
   documents: StudyDocumentRecord[];
@@ -286,6 +293,11 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
   const forwardStackBySessionRef = useRef<Map<string, number[]>>(new Map());
   const searchQueryBySessionRef = useRef<Map<string, string>>(new Map());
   const searchResultsBySessionRef = useRef<Map<string, StudyDocSearchMatch[]>>(new Map());
+  // Chunk 4B-1c: process-memory-only password vault (never persisted or logged)
+  const sessionPasswordsRef = useRef<ReturnType<typeof createWebSessionPasswordVault>>(
+    createWebSessionPasswordVault()
+  );
+  const unlockPromptSuppressedRef = useRef<Set<string>>(new Set());
 
   const [activeDoc, setActiveDoc] = useState<StudyDocumentRecord | null>(null);
   const colors = activeDoc ? PDF_READER_CHARCOAL_PALETTE : outerColors;
@@ -326,6 +338,26 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
   const [visibleContinuousPages, setVisibleContinuousPages] = useState<number[]>([0]);
   const [renderingPage, setRenderingPage] = useState<boolean>(false);
   const [renderError, setRenderError] = useState<string | null>(null);
+  const [docDiagnostic, setDocDiagnostic] = useState<StudyDocRenderDiagnostic | null>(null);
+  const [pageDiagnostics, setPageDiagnostics] = useState<Record<number, StudyDocRenderDiagnostic>>({});
+  const [renderingPagesSet, setRenderingPagesSet] = useState<Record<number, boolean>>({});
+  const [renderRetryNonce, setRenderRetryNonce] = useState<number>(0);
+  const [pendingSessionUnlock, setPendingSessionUnlock] = useState<{
+    doc: StudyDocumentRecord;
+    pageNumber?: number;
+    message: string;
+    isBadPassword: boolean;
+    attemptNonce: number;
+    busy?: boolean;
+  } | null>(null);
+  const [pendingReaderImportPassword, setPendingReaderImportPassword] = useState<{
+    bytes: Uint8Array;
+    file: File;
+    message: string;
+    isBadPassword: boolean;
+    attemptNonce: number;
+    busy?: boolean;
+  } | null>(null);
 
   const [embeddedOutline, setEmbeddedOutline] = useState<DocumentOutlineNode[]>([]);
   const [linksByPage, setLinksByPage] = useState<Record<number, PdfLinkHitbox[]>>({});
@@ -1121,14 +1153,41 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
     setActiveDoc(null);
     setDocBytes(null);
     setRenderError(null);
+    setDocDiagnostic(null);
+    setPageDiagnostics({});
+    setRenderingPagesSet({});
+    setPendingSessionUnlock(null);
+    setPendingReaderImportPassword(null);
     setHistoryByPage({});
     setAnnotationsByPage(new Map());
     void pdfHandleRef.current?.dispose().catch(() => undefined);
     pdfHandleRef.current = null;
   }, [cancelActiveSearch, saveCurrentSessionTransientState]);
 
+  // Wipe session passwords from memory when tabs close or document deletes or component unmounts
   useEffect(() => {
+    const openDocIds = new Set(workspaceSessions.openSessions.map((s) => s.documentId));
+    const existingIds = new Set(documents.map((d) => d.id));
+    for (const d of documents) {
+      if (!openDocIds.has(d.id)) {
+        sessionPasswordsRef.current.clearDocument(d.id);
+        unlockPromptSuppressedRef.current.delete(d.id);
+      }
+    }
+    if (activeDoc && !existingIds.has(activeDoc.id)) {
+      sessionPasswordsRef.current.clearDocument(activeDoc.id);
+    }
+  }, [workspaceSessions.openSessions, documents, activeDoc]);
+
+  useEffect(() => {
+    const clearPasswords = () => {
+      sessionPasswordsRef.current.clearAll();
+      unlockPromptSuppressedRef.current.clear();
+    };
+    window.addEventListener('beforeunload', clearPasswords);
     return () => {
+      window.removeEventListener('beforeunload', clearPasswords);
+      clearPasswords();
       flushReadingCheckpointRef.current();
       if (scrollSaveTimerRef.current !== null) window.clearTimeout(scrollSaveTimerRef.current);
       if (historySaveTimerRef.current !== null) window.clearTimeout(historySaveTimerRef.current);
@@ -1160,6 +1219,15 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
 
   const executeReaderBackStep = useCallback((): boolean => {
     if (!activeDoc) return false;
+    if (pendingSessionUnlock !== null) {
+      unlockPromptSuppressedRef.current.add(pendingSessionUnlock.doc.id);
+      setPendingSessionUnlock(null);
+      return true;
+    }
+    if (pendingReaderImportPassword !== null) {
+      setPendingReaderImportPassword(null);
+      return true;
+    }
     const action = resolveWebPdfReaderBackAction({
       isPresentationMode,
       showAudioSheet,
@@ -1350,6 +1418,9 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
       setShowCoverPanel(false);
       setRequestedDrawerTab(null);
       setRenderError(null);
+      setDocDiagnostic(null);
+      setPageDiagnostics({});
+      setRenderingPagesSet({});
       // [DEPRECATED 2026-12-10] Reason: Stage 4B-1a direct opening & session restoration must never auto-expand Search/NavDrawer/HUD overlays on open or restore. Restore if: per-tab auto-open overlay restoration is re-enabled.
       // setShowSearchPanel(Boolean(searchQueryBySessionRef.current.get(session.sessionId) || session.searchQuery));
       // setShowNavDrawer(Boolean(session.sidebarOpen));
@@ -1451,7 +1522,13 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
         const storedBlob = await StudyDocsIdbStore.getDocumentBlob(doc.storageRef);
         if (bindGenerationRef.current !== bindGen) return;
         if (!storedBlob || !storedBlob.bytes || storedBlob.bytes.byteLength === 0) {
-          setRenderError('Stored binary file could not be loaded from IndexedDB.');
+          const missingErr = new StudyDocRenderError(
+            'MISSING_FILE',
+            'Stored binary file could not be loaded from IndexedDB.'
+          );
+          const diag = buildWebRenderDiagnostic(missingErr);
+          setDocDiagnostic(diag);
+          setRenderError(diag.message);
           setActiveDoc(normalizedDoc);
           setRenderingPage(false);
           restoreTargetRef.current = null;
@@ -1459,8 +1536,9 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
         }
         const safeBytes = new Uint8Array(storedBlob.bytes);
         let handle: OpenStudyPdfHandle | null = null;
+        const sessionPw = sessionPasswordsRef.current.get(doc.id);
         if (doc.mimeType === 'application/pdf') {
-          handle = await openPdfDocumentHandle(safeBytes);
+          handle = await openPdfDocumentHandle(safeBytes, sessionPw);
           if (bindGenerationRef.current !== bindGen) {
             void handle.dispose().catch(() => undefined);
             return;
@@ -1503,6 +1581,8 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
         setDocBytes(safeBytes);
         setAnnotationsByPage(map);
         setPageDimsMap(initialDims);
+        setDocDiagnostic(null);
+        setPageDiagnostics({});
         setActiveDoc(normalizedDoc);
         setCurrentPage(safePage);
         setVisibleContinuousPages([safePage]);
@@ -1520,16 +1600,29 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
         }).then(() => refreshReadingHistory());
       } catch (err) {
         if (bindGenerationRef.current !== bindGen) return;
-        const msg =
-          err instanceof StudyDocRenderError
-            ? err.message
-            : err instanceof Error
-            ? err.message
-            : 'Unable to open document in Studio.';
-        setRenderError(msg);
+        const sessionPw = sessionPasswordsRef.current.get(doc.id);
+        const diag = buildWebRenderDiagnostic(err, {
+          passwordSupplied: Boolean(sessionPw),
+          pageNumber: safePage,
+          secretCandidates: [sessionPw],
+        });
+        if (diag.kind === 'BAD_PASSWORD') {
+          sessionPasswordsRef.current.clearDocument(doc.id);
+        }
+        setDocDiagnostic(diag);
+        setRenderError(diag.message);
         setActiveDoc(normalizedDoc);
         setRenderingPage(false);
         restoreTargetRef.current = null;
+        if (diag.isUnlockable && !unlockPromptSuppressedRef.current.has(doc.id)) {
+          setPendingSessionUnlock({
+            doc: normalizedDoc,
+            pageNumber: safePage,
+            message: diag.message,
+            isBadPassword: diag.isBadPassword,
+            attemptNonce: Date.now(),
+          });
+        }
       }
     },
     [cancelActiveSearch, refreshReadingHistory, refreshStage3Stores, saveCurrentSessionTransientState]
@@ -1540,9 +1633,13 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
     async (
       doc: StudyDocumentRecord,
       overrideStartPage?: number,
-      options?: { duplicateView?: boolean }
+      options?: { duplicateView?: boolean; sessionPassword?: string }
     ) => {
       userClosedToLibraryRef.current = false;
+      if (options?.sessionPassword) {
+        sessionPasswordsRef.current.set(doc.id, options.sessionPassword);
+        unlockPromptSuppressedRef.current.delete(doc.id);
+      }
       const targetSession = await workspaceSessions.openOrActivateDocument(doc, {
         duplicateView: options?.duplicateView,
         startPageOverride: overrideStartPage,
@@ -1725,7 +1822,15 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
 
       for (const p of ordered) {
         if (!mounted || controller.signal.aborted) return;
+        setRenderingPagesSet((prev) => ({ ...prev, [p]: true }));
+        setPageDiagnostics((prev) => {
+          if (!prev[p]) return prev;
+          const next = { ...prev };
+          delete next[p];
+          return next;
+        });
         try {
+          const sessionPw = sessionPasswordsRef.current.get(activeDoc.id);
           const res = await renderStudyDocumentPage({
             docId: activeDoc.id,
             bytes: docBytes,
@@ -1734,6 +1839,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
             targetWidthPx,
             cache: renderCacheRef.current,
             pdfHandle: handle,
+            password: sessionPw,
             signal: controller.signal,
           });
           if (!mounted || controller.signal.aborted) return;
@@ -1761,11 +1867,29 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
         } catch (err) {
           if (!mounted || controller.signal.aborted) return;
           if (err instanceof StudyDocRenderError && err.code === 'CANCELLED') return;
+          const sessionPw = sessionPasswordsRef.current.get(activeDoc.id);
+          const diag = buildWebRenderDiagnostic(err, {
+            passwordSupplied: Boolean(sessionPw),
+            pageNumber: p,
+            secretCandidates: [sessionPw],
+          });
+          setPageDiagnostics((prev) => ({ ...prev, [p]: diag }));
           if (p === currentPage) {
-            setRenderError(
-              err instanceof Error ? err.message : 'Unable to render this page cleanly.'
-            );
+            setRenderError(diag.message);
             setRenderingPage(false);
+          }
+          if (diag.isUnlockable && !unlockPromptSuppressedRef.current.has(activeDoc.id)) {
+            setPendingSessionUnlock({
+              doc: activeDoc,
+              pageNumber: p,
+              message: diag.message,
+              isBadPassword: diag.isBadPassword,
+              attemptNonce: Date.now(),
+            });
+          }
+        } finally {
+          if (mounted && !controller.signal.aborted) {
+            setRenderingPagesSet((prev) => ({ ...prev, [p]: false }));
           }
         }
       }
@@ -1788,6 +1912,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
             targetWidthPx,
             cache: renderCacheRef.current,
             pdfHandle: handle,
+            password: sessionPasswordsRef.current.get(activeDoc.id),
             signal: controller.signal,
           });
           if (!mounted || controller.signal.aborted) return;
@@ -1813,6 +1938,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
     currentPage,
     baseStageWidthPx,
     effectiveZoomScale,
+    renderRetryNonce,
   ]);
 
   // Deterministic post-bind / mode-switch scroll restoration guard
@@ -2665,7 +2791,10 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
             }
             if (!targetBytes) continue;
             if (tDoc.mimeType === 'application/pdf' && !handle) {
-              tempHandle = await openPdfDocumentHandle(targetBytes);
+              tempHandle = await openPdfDocumentHandle(
+                targetBytes,
+                sessionPasswordsRef.current.get(tDoc.id)
+              );
               handle = tempHandle;
             }
             const pageNumbers =
@@ -2697,6 +2826,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
                   mimeType: tDoc.mimeType,
                   pageNumber: pageIdx,
                   pdfHandle: safeHandle,
+                  password: sessionPasswordsRef.current.get(tDoc.id),
                   signal: sig,
                 }),
               onProgress: (prog) => {
@@ -2720,7 +2850,9 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
       if ((err as { name?: string })?.name === 'AbortError' || controller.signal.aborted) {
         setIsIndexingPaused(true);
       } else {
-        onNotify?.(err instanceof Error ? err.message : 'Search failed.');
+        onNotify?.(
+          err instanceof Error ? sanitizeWebErrorNoSecrets(err.message) : 'Search failed.'
+        );
       }
     } finally {
       if (searchAbortRef.current === controller) {
@@ -2772,7 +2904,10 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
       let handle = pdfHandleRef.current;
       let tempHandle: OpenStudyPdfHandle | null = null;
       if (!handle) {
-        tempHandle = await openPdfDocumentHandle(docBytes);
+        tempHandle = await openPdfDocumentHandle(
+          docBytes,
+          sessionPasswordsRef.current.get(activeDoc.id)
+        );
         handle = tempHandle;
       }
       try {
@@ -2788,7 +2923,9 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
     } catch (err) {
       setOcrBridgeState((prev) => (prev ? { ...prev, extracting: false } : null));
       onNotify?.(
-        err instanceof Error ? err.message : 'Could not extract text from selected region.'
+        err instanceof Error
+          ? sanitizeWebErrorNoSecrets(err.message)
+          : 'Could not extract text from selected region.'
       );
     }
   };
@@ -2819,7 +2956,10 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
         renderBasePage: async (pageIdx, widthPx) => {
           if (activeDoc.mimeType === 'application/pdf') {
             if (!pdfHandleRef.current) {
-              pdfHandleRef.current = await openPdfDocumentHandle(docBytes);
+              pdfHandleRef.current = await openPdfDocumentHandle(
+                docBytes,
+                sessionPasswordsRef.current.get(activeDoc.id)
+              );
             }
             return pdfHandleRef.current.renderPage(pageIdx, widthPx);
           }
@@ -2945,10 +3085,24 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
         onNotify?.(`Imported "${res.record.title}" (${res.record.pageCount}p)`);
         await openDocument(res.record);
       } catch (err) {
-        if (err instanceof StudyDocRenderError && err.code === 'PASSWORD_PROTECTED') {
-          onNotify?.('Encrypted PDF — import from Library view to enter its unlock password.');
+        if (
+          err instanceof StudyDocRenderError &&
+          (err.code === 'PASSWORD_PROTECTED' || err.code === 'BAD_PASSWORD')
+        ) {
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          setPendingReaderImportPassword({
+            bytes,
+            file,
+            message: err.message,
+            isBadPassword: err.code === 'BAD_PASSWORD',
+            attemptNonce: Date.now(),
+          });
         } else {
-          onNotify?.(err instanceof Error ? err.message : `Failed to import "${file.name}".`);
+          onNotify?.(
+            err instanceof Error
+              ? sanitizeWebErrorNoSecrets(err.message)
+              : `Failed to import "${file.name}".`
+          );
         }
       } finally {
         if (importDeviceFileInputRef.current) {
@@ -2957,6 +3111,170 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
       }
     },
     [onNotify, onRefreshDocuments, openDocument]
+  );
+
+  const handleRequestUnlockDocument = useCallback(
+    (docId: string, pageNumber?: number, message?: string) => {
+      const targetDoc =
+        (activeDoc && activeDoc.id === docId ? activeDoc : undefined) ??
+        documents.find((d) => d.id === docId);
+      if (!targetDoc) return;
+      unlockPromptSuppressedRef.current.delete(docId);
+      setPendingSessionUnlock({
+        doc: targetDoc,
+        pageNumber,
+        message: message || 'Enter the PDF password to unlock this document for the current session.',
+        isBadPassword: false,
+        attemptNonce: Date.now(),
+      });
+    },
+    [activeDoc, documents]
+  );
+
+  const handleRetryRenderOrReload = useCallback(
+    (pageNumber?: number) => {
+      if (!activeDoc) return;
+      if (docDiagnostic || !docBytes) {
+        const currentSess = workspaceSessions.activeSession;
+        if (currentSess) {
+          void bindSessionToReader(currentSess, activeDoc);
+        }
+        return;
+      }
+      if (typeof pageNumber === 'number') {
+        setPageDiagnostics((prev) => {
+          const next = { ...prev };
+          delete next[pageNumber];
+          return next;
+        });
+      } else {
+        setPageDiagnostics({});
+      }
+      setRenderError(null);
+      setRenderRetryNonce((n) => n + 1);
+    },
+    [activeDoc, bindSessionToReader, docBytes, docDiagnostic, workspaceSessions.activeSession]
+  );
+
+  const handleSubmitSessionUnlockPassword = useCallback(
+    async (candidatePassword: string) => {
+      const target = pendingSessionUnlock;
+      if (!target || !candidatePassword) return;
+      setPendingSessionUnlock((prev) => (prev ? { ...prev, busy: true } : null));
+      try {
+        const stored = await StudyDocsIdbStore.getDocumentBlob(target.doc.storageRef);
+        if (!stored || !stored.bytes || stored.bytes.byteLength === 0) {
+          throw new StudyDocRenderError('MISSING_FILE', 'Stored PDF binary could not be located.');
+        }
+        const verifyHandle = await openPdfDocumentHandle(
+          new Uint8Array(stored.bytes),
+          candidatePassword
+        );
+        await verifyHandle.dispose().catch(() => undefined);
+
+        sessionPasswordsRef.current.set(target.doc.id, candidatePassword);
+        unlockPromptSuppressedRef.current.delete(target.doc.id);
+        setPendingSessionUnlock(null);
+
+        if (activeDoc && target.doc.id === activeDoc.id) {
+          const sess = workspaceSessions.activeSession;
+          if (sess) {
+            await bindSessionToReader(sess, target.doc);
+          }
+        } else {
+          setRenderRetryNonce((n) => n + 1);
+        }
+        onNotify?.(`Unlocked "${target.doc.title}" for active session`);
+      } catch (err) {
+        const diag = buildWebRenderDiagnostic(err, {
+          passwordSupplied: true,
+          pageNumber: target.pageNumber,
+          secretCandidates: [candidatePassword],
+        });
+        if (diag.kind === 'BAD_PASSWORD' || diag.kind === 'PASSWORD_REQUIRED') {
+          setPendingSessionUnlock((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  message: diag.message,
+                  isBadPassword: true,
+                  attemptNonce: prev.attemptNonce + 1,
+                  busy: false,
+                }
+              : null
+          );
+        } else {
+          setPendingSessionUnlock(null);
+          if (activeDoc && target.doc.id === activeDoc.id) {
+            setDocDiagnostic(diag);
+            setRenderError(diag.message);
+          } else {
+            onNotify?.(diag.message);
+          }
+        }
+      }
+    },
+    [activeDoc, bindSessionToReader, onNotify, pendingSessionUnlock, workspaceSessions.activeSession]
+  );
+
+  const handleSubmitReaderImportPassword = useCallback(
+    async (candidatePassword: string) => {
+      const target = pendingReaderImportPassword;
+      if (!target || !candidatePassword) return;
+      setPendingReaderImportPassword((prev) => (prev ? { ...prev, busy: true } : null));
+      try {
+        const refreshedQuota = getPdfImportQuotaState();
+        const probe = await probeStudyDocument(
+          target.bytes,
+          'application/pdf',
+          candidatePassword
+        );
+        const cap = getPresetLimitBytes(
+          refreshedQuota.policyPreset,
+          refreshedQuota.customPerFileLimitBytes
+        );
+        const res = await StudyDocsIdbStore.importDocumentBytes({
+          bytes: target.bytes,
+          fileName: target.file.name,
+          declaredMimeType: 'application/pdf',
+          pageCount: probe.pageCount,
+          allowDuplicate: false,
+          maxBytes: Math.max(cap, target.bytes.byteLength),
+        });
+        setPendingReaderImportPassword(null);
+        if (res.status === 'DUPLICATE') {
+          onNotify?.(`Opened existing document "${res.existing.title}" in tab.`);
+          await openDocument(res.existing, undefined, { sessionPassword: candidatePassword });
+          return;
+        }
+        setQuotaState(commitQuotaUsageBytes(res.record.byteSize));
+        await onRefreshDocuments();
+        onNotify?.(`Imported "${res.record.title}" (${res.record.pageCount}p)`);
+        await openDocument(res.record, undefined, { sessionPassword: candidatePassword });
+      } catch (err) {
+        const diag = buildWebRenderDiagnostic(err, {
+          passwordSupplied: true,
+          secretCandidates: [candidatePassword],
+        });
+        if (diag.kind === 'BAD_PASSWORD' || diag.kind === 'PASSWORD_REQUIRED') {
+          setPendingReaderImportPassword((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  message: diag.message,
+                  isBadPassword: true,
+                  attemptNonce: prev.attemptNonce + 1,
+                  busy: false,
+                }
+              : null
+          );
+        } else {
+          setPendingReaderImportPassword(null);
+          onNotify?.(diag.message);
+        }
+      }
+    },
+    [onNotify, onRefreshDocuments, openDocument, pendingReaderImportPassword]
   );
 
   const updateSplitScratchNotes = useCallback((nextText: string) => {
@@ -3085,7 +3403,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
         />
         <PdfStudioLibraryView
           documents={documents}
-          onOpenDocument={(d) => void openDocument(d)}
+          onOpenDocument={(d, opts) => void openDocument(d, undefined, opts)}
           onRefreshDocuments={onRefreshDocuments}
           onNotify={onNotify}
           openTabCount={workspaceSessions.openSessions.length}
@@ -3150,16 +3468,45 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
 
   const renderSingleStagePage = (pageIdx: number, slotWidthPx: number) => {
     const rendered = renderedPages[pageIdx];
+    const pageDiag = pageDiagnostics[pageIdx];
+    const isPageLoading = Boolean(renderingPagesSet[pageIdx]) || (renderingPage && pageIdx === currentPage);
     const dims = pageDimsMap[pageIdx] || { w: rendered?.width || 760, h: rendered?.height || 1075 };
     const pageRec =
       annotationsByPage.get(pageIdx) ?? emptyAnnotationRecord(activeDoc.id, pageIdx);
     const rot = normalizeRotationDegrees(viewerPrefs.pageRotations?.[pageIdx] ?? 0);
 
-    if (!rendered && activeMaterializedPages.includes(pageIdx) && renderError && pageIdx === currentPage) {
-      return null;
+    if (pageDiag) {
+      return (
+        <PdfStudioPageDiagnosticCard
+          diagnostic={pageDiag}
+          pageTagSuffix={String(pageIdx)}
+          onRetryRender={() => handleRetryRenderOrReload(pageIdx)}
+          onUnlockDocument={
+            pageDiag.isUnlockable
+              ? () => handleRequestUnlockDocument(activeDoc.id, pageIdx, pageDiag.message)
+              : undefined
+          }
+        />
+      );
     }
 
     if (!rendered) {
+      if (!isPageLoading && activeMaterializedPages.includes(pageIdx)) {
+        const emptyDiag = buildWebRenderDiagnostic(
+          new StudyDocRenderError(
+            'RENDER_FAILED',
+            `Page ${pageIdx + 1} failed to produce a rendered canvas.`
+          ),
+          { pageNumber: pageIdx }
+        );
+        return (
+          <PdfStudioPageDiagnosticCard
+            diagnostic={emptyDiag}
+            pageTagSuffix={String(pageIdx)}
+            onRetryRender={() => handleRetryRenderOrReload(pageIdx)}
+          />
+        );
+      }
       const swaps = rot === 90 || rot === 270;
       const ratio = swaps ? dims.w / Math.max(1, dims.h) : dims.h / Math.max(1, dims.w);
       const w = Math.max(220, Math.round(slotWidthPx * effectiveZoomScale));
@@ -3175,7 +3522,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
             color: colors.muted,
           }}
         >
-          <span>Page {pageIdx + 1}</span>
+          <span>{isPageLoading ? `Rendering page ${pageIdx + 1}…` : `Page ${pageIdx + 1}`}</span>
         </div>
       );
     }
@@ -4256,29 +4603,49 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
             }}
             className={`h-full w-full overflow-auto p-2.5 sm:p-5 flex justify-center items-start ${appearancePalette.stageBgClass}`}
           >
-            {renderError ? (
-              <div className="max-w-md my-10 p-5 border text-center space-y-2" style={resolveCardSurfaceCss(colors, tokens)}>
-                <ShieldAlert className="w-7 h-7 mx-auto" style={{ color: colors.red }} />
-                <div className="text-sm font-black" style={{ color: colors.inkBold }}>
-                  Cannot Render Document
-                </div>
-                <p className="text-xs" style={{ color: colors.muted }}>
-                  {renderError}
-                </p>
-                <button
-                  type="button"
-                  onClick={closeActiveDocument}
-                  className="min-h-[40px] px-4 py-1.5 text-xs font-extrabold"
-                  style={{
-                    backgroundColor: colors.teal,
-                    color: colors.onAccentText,
-                    borderRadius: `${tokens.controlRadiusPx}px`,
-                  }}
-                >
-                  Back to Studio Library
-                </button>
-              </div>
-            ) : renderingPage && !renderedPages[currentPage] ? (
+            {docDiagnostic ? (
+              <PdfStudioPageDiagnosticCard
+                diagnostic={docDiagnostic}
+                pageTagSuffix="document"
+                onRetryRender={() => handleRetryRenderOrReload()}
+                onUnlockDocument={
+                  docDiagnostic.isUnlockable
+                    ? () =>
+                        handleRequestUnlockDocument(
+                          activeDoc.id,
+                          currentPage,
+                          docDiagnostic.message
+                        )
+                    : undefined
+                }
+                onBackToLibrary={closeActiveDocument}
+              />
+            ) : readingMode === 'SINGLE_PAGE' && pageDiagnostics[currentPage] ? (
+              <PdfStudioPageDiagnosticCard
+                diagnostic={pageDiagnostics[currentPage]}
+                pageTagSuffix={String(currentPage)}
+                onRetryRender={() => handleRetryRenderOrReload(currentPage)}
+                onUnlockDocument={
+                  pageDiagnostics[currentPage].isUnlockable
+                    ? () =>
+                        handleRequestUnlockDocument(
+                          activeDoc.id,
+                          currentPage,
+                          pageDiagnostics[currentPage].message
+                        )
+                    : undefined
+                }
+              />
+            ) : readingMode === 'SINGLE_PAGE' && renderError && !renderedPages[currentPage] ? (
+              <PdfStudioPageDiagnosticCard
+                diagnostic={buildWebRenderDiagnostic(new StudyDocRenderError('RENDER_FAILED', renderError), {
+                  pageNumber: currentPage,
+                })}
+                pageTagSuffix={String(currentPage)}
+                onRetryRender={() => handleRetryRenderOrReload(currentPage)}
+                onBackToLibrary={closeActiveDocument}
+              />
+            ) : renderingPage && !renderedPages[currentPage] && readingMode === 'SINGLE_PAGE' ? (
               <div className="py-20 text-xs font-bold" style={{ color: colors.muted }}>
                 Rendering page {currentPage + 1}...
               </div>
@@ -4598,6 +4965,8 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
                         }
                       }}
                       onOpenExternalUri={(uri) => setPendingExternalUri(uri)}
+                      sessionPassword={sessionPasswordsRef.current.get(secDoc.id)}
+                      onRequestUnlockDocument={handleRequestUnlockDocument}
                     />
                   );
                 }
@@ -5489,6 +5858,44 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
           </div>
         </div>
       )}
+      <PdfStudioPasswordModal
+        isOpen={pendingSessionUnlock !== null}
+        title="Unlock Encrypted PDF"
+        documentName={pendingSessionUnlock?.doc.title || activeDoc.title}
+        message={
+          pendingSessionUnlock?.message ||
+          'Enter the PDF password to unlock this document for your active reading session.'
+        }
+        isBadPassword={Boolean(pendingSessionUnlock?.isBadPassword)}
+        attemptNonce={pendingSessionUnlock?.attemptNonce ?? 0}
+        confirmLabel="Unlock Session"
+        busy={Boolean(pendingSessionUnlock?.busy)}
+        tagPrefix="pdf-reader-unlock"
+        onSubmitPassword={(pw) => handleSubmitSessionUnlockPassword(pw)}
+        onDismiss={() => {
+          if (pendingSessionUnlock) {
+            unlockPromptSuppressedRef.current.add(pendingSessionUnlock.doc.id);
+          }
+          setPendingSessionUnlock(null);
+        }}
+      />
+
+      <PdfStudioPasswordModal
+        isOpen={pendingReaderImportPassword !== null}
+        title="Unlock Password-Protected PDF"
+        documentName={pendingReaderImportPassword?.file.name || 'Encrypted PDF'}
+        message={
+          pendingReaderImportPassword?.message ||
+          'Enter the password to validate and open this PDF inside the studio.'
+        }
+        isBadPassword={Boolean(pendingReaderImportPassword?.isBadPassword)}
+        attemptNonce={pendingReaderImportPassword?.attemptNonce ?? 0}
+        confirmLabel="Unlock & Import"
+        busy={Boolean(pendingReaderImportPassword?.busy)}
+        tagPrefix="pdf-reader-import-password"
+        onSubmitPassword={(pw) => handleSubmitReaderImportPassword(pw)}
+        onDismiss={() => setPendingReaderImportPassword(null)}
+      />
     </div>
     </PdfReaderThemeScope>
   );

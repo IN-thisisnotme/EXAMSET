@@ -24,9 +24,13 @@ import kotlinx.coroutines.withContext
 enum class StudyDocRenderErrorReason {
     CORRUPTED,
     PASSWORD_PROTECTED,
+    BAD_PASSWORD,
+    UNSUPPORTED_ENCRYPTION,
+    MISSING_FILE,
     ZERO_PAGES,
     UNSUPPORTED,
-    IO_ERROR
+    IO_ERROR,
+    RENDERER_CRASH
 }
 
 class StudyDocumentRenderException(
@@ -287,21 +291,104 @@ object StudyDocumentRenderer {
         pageAspectCache["$docId:$pageNumber"] = (width.toFloat() / height.toFloat()).coerceIn(0.25f, 4.0f)
     }
 
+    internal fun openNativePdfRenderer(
+        descriptor: ParcelFileDescriptor,
+        password: String?
+    ): PdfRenderer {
+        return try {
+            if (!password.isNullOrBlank()) {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                    val loadParams = android.graphics.pdf.LoadParams.Builder()
+                        .setPassword(password)
+                        .build()
+                    PdfRenderer(descriptor, loadParams)
+                } else {
+                    throw StudyDocumentRenderException(
+                        StudyDocRenderErrorReason.UNSUPPORTED_ENCRYPTION,
+                        "Encrypted PDF decryption requires Android 15+ (API 35+) on this device."
+                    )
+                }
+            } else {
+                PdfRenderer(descriptor)
+            }
+        } catch (already: StudyDocumentRenderException) {
+            throw already
+        } catch (sec: SecurityException) {
+            val lowerMsg = sec.message.orEmpty().lowercase()
+            when {
+                lowerMsg.contains("unsupported encryption") ||
+                    lowerMsg.contains("cipher") ||
+                    lowerMsg.contains("security handler") -> {
+                    throw StudyDocumentRenderException(
+                        StudyDocRenderErrorReason.UNSUPPORTED_ENCRYPTION,
+                        "This PDF uses an encryption cipher unsupported by Android PdfRenderer.",
+                        sec
+                    )
+                }
+                !password.isNullOrBlank() -> {
+                    throw StudyDocumentRenderException(
+                        StudyDocRenderErrorReason.BAD_PASSWORD,
+                        "Incorrect PDF password. Please verify and try again.",
+                        sec
+                    )
+                }
+                else -> {
+                    throw StudyDocumentRenderException(
+                        StudyDocRenderErrorReason.PASSWORD_PROTECTED,
+                        "This PDF is password-protected. Enter the password to unlock it for this session.",
+                        sec
+                    )
+                }
+            }
+        } catch (io: IOException) {
+            val lowerMsg = io.message.orEmpty().lowercase()
+            if (lowerMsg.contains("password")) {
+                throw StudyDocumentRenderException(
+                    if (!password.isNullOrBlank()) StudyDocRenderErrorReason.BAD_PASSWORD else StudyDocRenderErrorReason.PASSWORD_PROTECTED,
+                    if (!password.isNullOrBlank()) "Incorrect PDF password." else "This PDF requires a password to unlock.",
+                    io
+                )
+            }
+            throw StudyDocumentRenderException(
+                StudyDocRenderErrorReason.CORRUPTED,
+                "PDF file appears corrupted or malformed.",
+                io
+            )
+        } catch (oom: OutOfMemoryError) {
+            throw StudyDocumentRenderException(
+                StudyDocRenderErrorReason.RENDERER_CRASH,
+                "PdfRenderer ran out of memory opening this PDF.",
+                oom
+            )
+        } catch (t: Throwable) {
+            throw StudyDocumentRenderException(
+                StudyDocRenderErrorReason.RENDERER_CRASH,
+                StudyDocumentDiagnostics.sanitizeNoSecrets(t.message, password)
+                    .ifBlank { "Native PdfRenderer failed unexpectedly." },
+                t
+            )
+        }
+    }
+
     suspend fun readPageAspectRatio(
         docId: String,
         file: File,
         mimeType: String,
-        pageNumber: Int
+        pageNumber: Int,
+        password: String? = null
     ): Float? {
         pageAspectCache["$docId:$pageNumber"]?.let { return it }
         coroutineContext.ensureActive()
         val ratio = withContext(Dispatchers.IO) {
             if (!file.exists() || file.length() <= 0L) return@withContext null
             if (mimeType.equals("application/pdf", ignoreCase = true)) {
+                if (password.isNullOrBlank() && PdfStructureParser.detectEncryption(file)) {
+                    return@withContext null
+                }
                 pdfMutex.withLock {
                     runCatching {
                         ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
-                            PdfRenderer(pfd).use { renderer ->
+                            openNativePdfRenderer(pfd, password).use { renderer ->
                                 val total = renderer.pageCount
                                 if (total <= 0) return@use null
                                 val safeIdx = pageNumber.coerceIn(0, total - 1)
@@ -408,7 +495,8 @@ object StudyDocumentRenderer {
         mimeType: String,
         pageNumber: Int,
         targetWidthPx: Int,
-        cache: AndroidBitmapPageCache? = null
+        cache: AndroidBitmapPageCache? = null,
+        password: String? = null
     ): Bitmap {
         val bucketW = quantizeWidthBucket(targetWidthPx)
         cache?.get(docId, pageNumber, bucketW)?.let { return it }
@@ -417,20 +505,27 @@ object StudyDocumentRenderer {
 
         val rendered = withContext(Dispatchers.IO) {
             coroutineContext.ensureActive()
-            if (!file.exists() || file.length() <= 0L) {
+            if (!file.exists() || !file.isFile) {
                 throw StudyDocumentRenderException(
-                    StudyDocRenderErrorReason.IO_ERROR,
-                    "Study document file could not be read from private storage."
+                    StudyDocRenderErrorReason.MISSING_FILE,
+                    "Study document file could not be located in private storage."
+                )
+            }
+            if (file.length() <= 0L) {
+                throw StudyDocumentRenderException(
+                    StudyDocRenderErrorReason.CORRUPTED,
+                    "Study document file is empty (0 bytes) and appears damaged."
                 )
             }
             if (mimeType.equals("application/pdf", ignoreCase = true)) {
-                renderPdfPageInternal(file, pageNumber, bucketW)
+                renderPdfPageInternal(file, pageNumber, bucketW, password)
             } else {
                 renderImageInternal(file, mimeType, bucketW)
             }
         }
 
         coroutineContext.ensureActive()
+        StudyDocumentDiagnostics.validateRenderedBitmap(rendered, pageNumber)
         recordPageAspectRatio(docId, pageNumber, rendered.width, rendered.height)
         cache?.put(docId, pageNumber, bucketW, rendered)
         return rendered
@@ -439,11 +534,24 @@ object StudyDocumentRenderer {
     private suspend fun renderPdfPageInternal(
         file: File,
         pageNumber: Int,
-        targetWidthPx: Int
+        targetWidthPx: Int,
+        password: String?
     ): Bitmap = pdfMutex.withLock {
         coroutineContext.ensureActive()
+        if (password.isNullOrBlank() && PdfStructureParser.detectEncryption(file)) {
+            throw StudyDocumentRenderException(
+                StudyDocRenderErrorReason.PASSWORD_PROTECTED,
+                "This PDF is password-protected. Enter its password to unlock it in memory."
+            )
+        }
         val pfd = try {
             ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+        } catch (e: java.io.FileNotFoundException) {
+            throw StudyDocumentRenderException(
+                StudyDocRenderErrorReason.MISSING_FILE,
+                "Document file is missing from private storage.",
+                e
+            )
         } catch (e: IOException) {
             throw StudyDocumentRenderException(
                 StudyDocRenderErrorReason.IO_ERROR,
@@ -453,22 +561,7 @@ object StudyDocumentRenderer {
         }
 
         pfd.use { descriptor ->
-            val renderer = try {
-                PdfRenderer(descriptor)
-            } catch (e: SecurityException) {
-                throw StudyDocumentRenderException(
-                    StudyDocRenderErrorReason.PASSWORD_PROTECTED,
-                    "This PDF is password-protected. Unlock it before importing.",
-                    e
-                )
-            } catch (e: IOException) {
-                throw StudyDocumentRenderException(
-                    StudyDocRenderErrorReason.CORRUPTED,
-                    "PDF file appears corrupted or unsupported.",
-                    e
-                )
-            }
-
+            val renderer = openNativePdfRenderer(descriptor, password)
             renderer.use { r ->
                 val total = r.pageCount
                 if (total <= 0) {
@@ -478,18 +571,41 @@ object StudyDocumentRenderer {
                     )
                 }
                 val safeIndex = pageNumber.coerceIn(0, total - 1)
-                r.openPage(safeIndex).use { page ->
-                    val srcW = page.width.coerceAtLeast(1)
-                    val srcH = page.height.coerceAtLeast(1)
-                    val scale = (targetWidthPx.toFloat() / srcW.toFloat()).coerceIn(0.20f, 3.2f)
-                    val outW = (srcW * scale).toInt().coerceIn(48, 2400)
-                    val outH = (srcH * scale).toInt().coerceIn(48, 3400)
+                try {
+                    r.openPage(safeIndex).use { page ->
+                        val srcW = page.width
+                        val srcH = page.height
+                        if (srcW <= 0 || srcH <= 0) {
+                            throw StudyDocumentRenderException(
+                                StudyDocRenderErrorReason.CORRUPTED,
+                                "Page ${safeIndex + 1} has invalid zero dimensions."
+                            )
+                        }
+                        val scale = (targetWidthPx.toFloat() / srcW.toFloat()).coerceIn(0.20f, 3.2f)
+                        val outW = (srcW * scale).toInt().coerceIn(48, 2400)
+                        val outH = (srcH * scale).toInt().coerceIn(48, 3400)
 
-                    val bmp = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
-                    val canvas = Canvas(bmp)
-                    canvas.drawColor(Color.WHITE)
-                    page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    bmp
+                        val bmp = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+                        val canvas = Canvas(bmp)
+                        canvas.drawColor(Color.WHITE)
+                        page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        StudyDocumentDiagnostics.validateRenderedBitmap(bmp, safeIndex)
+                    }
+                } catch (known: StudyDocumentRenderException) {
+                    throw known
+                } catch (oom: OutOfMemoryError) {
+                    throw StudyDocumentRenderException(
+                        StudyDocRenderErrorReason.RENDERER_CRASH,
+                        "Out of memory while rendering page ${safeIndex + 1}.",
+                        oom
+                    )
+                } catch (t: Throwable) {
+                    throw StudyDocumentRenderException(
+                        StudyDocRenderErrorReason.RENDERER_CRASH,
+                        StudyDocumentDiagnostics.sanitizeNoSecrets(t.message, password)
+                            .ifBlank { "Renderer failed while drawing page ${safeIndex + 1}." },
+                        t
+                    )
                 }
             }
         }

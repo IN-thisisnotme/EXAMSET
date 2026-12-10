@@ -49,10 +49,17 @@ import com.example.model.ZoomMode
 import com.example.util.AndroidBitmapPageCache
 import com.example.util.AnnotatedDocumentExporter
 import com.example.util.AppPrivateDocumentStore
+import com.example.util.DefaultAndroidDocumentProber
 import com.example.util.DocumentImportOutcome
 import com.example.util.DocumentImportProgress
 import com.example.util.PdfStructureParser
+import com.example.util.SessionPasswordVault
+import com.example.util.StudyDocDiagnosticKind
 import com.example.util.StudyDocOcrEngine
+import com.example.util.StudyDocPageRenderResult
+import com.example.util.StudyDocRenderDiagnostic
+import com.example.util.StudyDocumentDiagnostics
+import com.example.util.StudyDocumentKind
 import com.example.util.StudyDocumentRenderer
 import java.util.Locale
 import java.util.UUID
@@ -90,7 +97,18 @@ data class PendingPasswordPdf(
     val linkedSubject: String,
     val allowDuplicate: Boolean,
     val allowOneTimeOverride: Boolean,
-    val message: String
+    val message: String,
+    val isBadPassword: Boolean = false,
+    val attemptNonce: Long = System.nanoTime()
+)
+
+data class PendingDocumentUnlock(
+    val documentId: String,
+    val displayName: String,
+    val message: String,
+    val isBadPassword: Boolean = false,
+    val targetPage: Int? = null,
+    val attemptNonce: Long = System.nanoTime()
 )
 
 data class PageAnnotationSnapshot(
@@ -163,6 +181,13 @@ class StudyDocumentCoordinator(
 
     private val _pendingPasswordPdf = MutableStateFlow<PendingPasswordPdf?>(null)
     val pendingPasswordPdf: StateFlow<PendingPasswordPdf?> = _pendingPasswordPdf.asStateFlow()
+
+    private val _pendingDocumentUnlock = MutableStateFlow<PendingDocumentUnlock?>(null)
+    val pendingDocumentUnlock: StateFlow<PendingDocumentUnlock?> = _pendingDocumentUnlock.asStateFlow()
+
+    // Strictly process-memory-only passwords for active encrypted PDFs (zeroed on close/delete/clear).
+    private val sessionPasswordVault = SessionPasswordVault()
+    private val unlockPromptSuppressedDocs = HashSet<String>()
 
     val readingHistory: StateFlow<List<ReadingHistoryEntity>> = dao.observeRecentReadingHistory(60)
         .catch { emit(emptyList()) }
@@ -271,6 +296,12 @@ class StudyDocumentCoordinator(
 
     private val _renderError = MutableStateFlow<String?>(null)
     val renderError: StateFlow<String?> = _renderError.asStateFlow()
+
+    private val _renderDiagnostic = MutableStateFlow<StudyDocRenderDiagnostic?>(null)
+    val renderDiagnostic: StateFlow<StudyDocRenderDiagnostic?> = _renderDiagnostic.asStateFlow()
+
+    private val _renderRetryNonce = MutableStateFlow(0)
+    val renderRetryNonce: StateFlow<Int> = _renderRetryNonce.asStateFlow()
 
     private val _isImporting = MutableStateFlow(false)
     val isImporting: StateFlow<Boolean> = _isImporting.asStateFlow()
@@ -602,6 +633,100 @@ class StudyDocumentCoordinator(
         _pendingPasswordPdf.value = null
     }
 
+    fun requestUnlockDocument(documentId: String, pageNumber: Int? = null, reasonMessage: String? = null) {
+        val doc = documentsFlow.value.firstOrNull { it.id == documentId } ?: activeDocument.value
+        val displayTitle = doc?.title ?: "Encrypted PDF"
+        unlockPromptSuppressedDocs.remove(documentId)
+        _pendingDocumentUnlock.value = PendingDocumentUnlock(
+            documentId = documentId,
+            displayName = displayTitle,
+            message = reasonMessage ?: "This PDF is encrypted. Enter its password to unlock it in session memory.",
+            isBadPassword = false,
+            targetPage = pageNumber
+        )
+    }
+
+    fun dismissDocumentUnlockPrompt() {
+        val pending = _pendingDocumentUnlock.value
+        if (pending != null) {
+            unlockPromptSuppressedDocs.add(pending.documentId)
+        }
+        _pendingDocumentUnlock.value = null
+    }
+
+    fun submitDocumentUnlockPassword(password: String) {
+        val pending = _pendingDocumentUnlock.value ?: return
+        if (password.isBlank()) {
+            _pendingDocumentUnlock.value = pending.copy(
+                message = "Please enter the document password.",
+                isBadPassword = true,
+                attemptNonce = System.nanoTime()
+            )
+            return
+        }
+        val doc = documentsFlow.value.firstOrNull { it.id == pending.documentId }
+            ?: activeDocument.value?.takeIf { it.id == pending.documentId }
+        if (doc == null) {
+            _pendingDocumentUnlock.value = null
+            return
+        }
+        scope.launch {
+            try {
+                val file = withContext(Dispatchers.IO) {
+                    AppPrivateDocumentStore.resolvePrivateFile(application, doc.storageRef)
+                }
+                val kind = StudyDocumentKind.fromMimeOrExtension(doc.mimeType, file.extension)
+                    ?: StudyDocumentKind.PDF
+                withContext(Dispatchers.IO) {
+                    DefaultAndroidDocumentProber.probeWithPassword(file, kind, password)
+                }
+                // Password verified: keep ONLY in active session memory vault, never persisted or logged.
+                sessionPasswordVault.put(doc.id, password)
+                unlockPromptSuppressedDocs.remove(doc.id)
+                _pendingDocumentUnlock.value = null
+                bitmapCache.invalidateDocument(doc.id)
+                _renderDiagnostic.value = null
+                _renderError.value = null
+                _renderRetryNonce.value = _renderRetryNonce.value + 1
+                if (_activeDocumentId.value == doc.id) {
+                    requestRenderPage(pending.targetPage ?: _currentPage.value, lastRenderTargetWidthPx, doc)
+                }
+                onStatusMessage("Unlocked \"${doc.title}\" for active session")
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                val diag = StudyDocumentDiagnostics.classifyThrowable(
+                    throwable = e,
+                    pageNumber = pending.targetPage,
+                    passwordSupplied = true
+                )
+                if (diag.kind == StudyDocDiagnosticKind.BAD_PASSWORD ||
+                    diag.kind == StudyDocDiagnosticKind.PASSWORD_REQUIRED
+                ) {
+                    _pendingDocumentUnlock.value = pending.copy(
+                        message = "Incorrect password. Please check and try again.",
+                        isBadPassword = true,
+                        attemptNonce = System.nanoTime()
+                    )
+                } else {
+                    _pendingDocumentUnlock.value = null
+                    _renderDiagnostic.value = diag
+                    _renderError.value = diag.message
+                    onStatusMessage(diag.message)
+                }
+            }
+        }
+    }
+
+    fun hasSessionPasswordInMemory(documentId: String): Boolean =
+        sessionPasswordVault.hasPassword(documentId)
+
+    fun lockDocumentSession(documentId: String) {
+        sessionPasswordVault.clearDocument(documentId)
+        bitmapCache.invalidateDocument(documentId)
+        thumbnailCache.invalidateDocument(documentId)
+        _renderRetryNonce.value = _renderRetryNonce.value + 1
+    }
+
     fun importFromUri(
         uri: Uri,
         linkedSubject: String,
@@ -647,6 +772,9 @@ class StudyDocumentCoordinator(
                     is DocumentImportOutcome.Imported -> {
                         _pendingDuplicate.value = null
                         _pendingPasswordPdf.value = null
+                        if (!password.isNullOrBlank()) {
+                            sessionPasswordVault.put(outcome.document.id, password)
+                        }
                         val nextQuota = appPreferences.recordSuccessfulPdfImportBytes(outcome.document.byteSize)
                         _importQuotaState.value = nextQuota
                         val relinkTargetId = pendingRelinkMissingDocId
@@ -661,6 +789,9 @@ class StudyDocumentCoordinator(
                         }
                     }
                     is DocumentImportOutcome.DuplicateDetected -> {
+                        if (!password.isNullOrBlank()) {
+                            sessionPasswordVault.put(outcome.existingDocument.id, password)
+                        }
                         _pendingDuplicate.value = PendingStudyDocDuplicate(
                             sourceUri = uri,
                             displayName = outcome.proposedTitle,
@@ -680,13 +811,19 @@ class StudyDocumentCoordinator(
                             linkedSubject = linkedSubject,
                             allowDuplicate = allowDuplicate,
                             allowOneTimeOverride = allowOneTimeOverride,
-                            message = outcome.message
+                            message = outcome.message,
+                            isBadPassword = outcome.isBadPassword
                         )
                     }
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                val msg = e.message ?: "Unable to validate or import the selected document."
+                val diag = StudyDocumentDiagnostics.classifyThrowable(
+                    throwable = e,
+                    passwordSupplied = !password.isNullOrBlank()
+                )
+                val msg = StudyDocumentDiagnostics.sanitizeNoSecrets(diag.message, password)
+                    .ifBlank { "Unable to validate or import the selected document." }
                 _importError.value = msg
                 onStatusMessage(msg)
             } finally {
@@ -842,6 +979,8 @@ class StudyDocumentCoordinator(
         _searchProgress.value = StudyDocSearchProgress(0, doc.pageCount)
         _isPresentationMode.value = false
         _renderError.value = null
+        _renderDiagnostic.value = null
+        unlockPromptSuppressedDocs.remove(doc.id)
         _isRunningOcr.value = false
         _ocrResult.value = null
         _ocrError.value = null
@@ -865,9 +1004,10 @@ class StudyDocumentCoordinator(
         scope.launch(Dispatchers.IO) {
             val file = runCatching { AppPrivateDocumentStore.resolvePrivateFile(application, doc.storageRef) }.getOrNull()
                 ?: return@launch
+            val sessionPw = sessionPasswordVault.getOrNull(doc.id)
             val probePages = (-2..2).map { (startPage + it).coerceIn(0, (doc.pageCount - 1).coerceAtLeast(0)) }.distinct()
             probePages.forEach { p ->
-                StudyDocumentRenderer.readPageAspectRatio(doc.id, file, doc.mimeType, p)
+                StudyDocumentRenderer.readPageAspectRatio(doc.id, file, doc.mimeType, p, password = sessionPw)
             }
         }
         if (!sameDocument) {
@@ -926,6 +1066,8 @@ class StudyDocumentCoordinator(
         _embeddedOutlines.value = emptyList()
         _pdfLinksByPage.value = emptyMap()
         _renderError.value = null
+        _renderDiagnostic.value = null
+        _pendingDocumentUnlock.value = null
         _searchQuery.value = ""
         _searchResults.value = emptyList()
         _activeSearchMatchIndex.value = -1
@@ -937,6 +1079,8 @@ class StudyDocumentCoordinator(
         _ocrError.value = null
         historyByPage.value = emptyMap()
         if (clearSessions) {
+            sessionPasswordVault.clearAll()
+            unlockPromptSuppressedDocs.clear()
             sessionController.closeAllSessions(includePinned = true)
         }
     }
@@ -1051,29 +1195,55 @@ class StudyDocumentCoordinator(
         }
     }
 
-    suspend fun loadPageBitmapForViewport(
+    suspend fun loadPageBitmapWithDiagnostic(
         doc: StudyDocumentEntity,
         pageNumber: Int,
         targetWidthPx: Int
-    ): Bitmap? {
+    ): StudyDocPageRenderResult {
         val clampedW = targetWidthPx.coerceIn(320, 2000)
         val clampedPage = pageNumber.coerceIn(0, (doc.pageCount - 1).coerceAtLeast(0))
+        val sessionPw = sessionPasswordVault.getOrNull(doc.id)
         return try {
             val file = AppPrivateDocumentStore.resolvePrivateFile(application, doc.storageRef)
-            StudyDocumentRenderer.renderPage(
+            val bmp = StudyDocumentRenderer.renderPage(
                 docId = doc.id,
                 file = file,
                 mimeType = doc.mimeType,
                 pageNumber = clampedPage,
                 targetWidthPx = clampedW,
-                cache = bitmapCache
+                cache = bitmapCache,
+                password = sessionPw
             )
+            StudyDocPageRenderResult(bitmap = bmp, diagnostic = null)
         } catch (ce: CancellationException) {
             throw ce
-        } catch (_: Exception) {
-            null
+        } catch (e: Exception) {
+            val diag = StudyDocumentDiagnostics.classifyThrowable(
+                throwable = e,
+                pageNumber = clampedPage,
+                passwordSupplied = !sessionPw.isNullOrBlank()
+            )
+            if (diag.isUnlockable &&
+                _pendingDocumentUnlock.value == null &&
+                doc.id !in unlockPromptSuppressedDocs
+            ) {
+                _pendingDocumentUnlock.value = PendingDocumentUnlock(
+                    documentId = doc.id,
+                    displayName = doc.title,
+                    message = diag.message,
+                    isBadPassword = diag.kind == StudyDocDiagnosticKind.BAD_PASSWORD,
+                    targetPage = clampedPage
+                )
+            }
+            StudyDocPageRenderResult(bitmap = null, diagnostic = diag)
         }
     }
+
+    suspend fun loadPageBitmapForViewport(
+        doc: StudyDocumentEntity,
+        pageNumber: Int,
+        targetWidthPx: Int
+    ): Bitmap? = loadPageBitmapWithDiagnostic(doc, pageNumber, targetWidthPx).bitmap
 
     fun getCachedPageAspectRatio(docId: String, pageNumber: Int): Float? =
         StudyDocumentRenderer.getCachedPageAspectRatio(docId, pageNumber)
@@ -1082,7 +1252,13 @@ class StudyDocumentCoordinator(
         val clampedPage = pageNumber.coerceIn(0, (doc.pageCount - 1).coerceAtLeast(0))
         return try {
             val file = AppPrivateDocumentStore.resolvePrivateFile(application, doc.storageRef)
-            StudyDocumentRenderer.readPageAspectRatio(doc.id, file, doc.mimeType, clampedPage)
+            StudyDocumentRenderer.readPageAspectRatio(
+                docId = doc.id,
+                file = file,
+                mimeType = doc.mimeType,
+                pageNumber = clampedPage,
+                password = sessionPasswordVault.getOrNull(doc.id)
+            )
         } catch (ce: CancellationException) {
             throw ce
         } catch (_: Exception) {
@@ -1100,7 +1276,8 @@ class StudyDocumentCoordinator(
                 mimeType = doc.mimeType,
                 pageNumber = clampedPage,
                 targetWidthPx = 240,
-                cache = thumbnailCache
+                cache = thumbnailCache,
+                password = sessionPasswordVault.getOrNull(doc.id)
             )
         } catch (ce: CancellationException) {
             throw ce
@@ -1127,6 +1304,7 @@ class StudyDocumentCoordinator(
             val file = runCatching {
                 AppPrivateDocumentStore.resolvePrivateFile(application, doc.storageRef)
             }.getOrNull() ?: return@launch
+            val sessionPw = sessionPasswordVault.getOrNull(doc.id)
             for (p in order) {
                 ensureActive()
                 if (_activeDocumentId.value != doc.id) break
@@ -1137,7 +1315,8 @@ class StudyDocumentCoordinator(
                         mimeType = doc.mimeType,
                         pageNumber = p,
                         targetWidthPx = bucketW,
-                        cache = bitmapCache
+                        cache = bitmapCache,
+                        password = sessionPw
                     )
                 }
             }
@@ -1157,6 +1336,8 @@ class StudyDocumentCoordinator(
         renderJob = scope.launch {
             _isRenderingPage.value = true
             _renderError.value = null
+            _renderDiagnostic.value = null
+            val sessionPw = sessionPasswordVault.getOrNull(doc.id)
             try {
                 val file = AppPrivateDocumentStore.resolvePrivateFile(application, doc.storageRef)
                 val bmp = StudyDocumentRenderer.renderPage(
@@ -1165,17 +1346,38 @@ class StudyDocumentCoordinator(
                     mimeType = doc.mimeType,
                     pageNumber = clampedPage,
                     targetWidthPx = lastRenderTargetWidthPx,
-                    cache = bitmapCache
+                    cache = bitmapCache,
+                    password = sessionPw
                 )
                 if (_activeDocumentId.value == doc.id && _currentPage.value == clampedPage) {
                     _pageBitmap.value = bmp
+                    _renderDiagnostic.value = null
+                    _renderError.value = null
                 }
                 schedulePrefetchAdjacentPages(doc, clampedPage, lastRenderTargetWidthPx)
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
                 if (_activeDocumentId.value == doc.id) {
-                    _renderError.value = e.message ?: "Failed to render page ${clampedPage + 1}."
+                    val diag = StudyDocumentDiagnostics.classifyThrowable(
+                        throwable = e,
+                        pageNumber = clampedPage,
+                        passwordSupplied = !sessionPw.isNullOrBlank()
+                    )
+                    _renderDiagnostic.value = diag
+                    _renderError.value = diag.message
+                    if (diag.isUnlockable &&
+                        _pendingDocumentUnlock.value == null &&
+                        doc.id !in unlockPromptSuppressedDocs
+                    ) {
+                        _pendingDocumentUnlock.value = PendingDocumentUnlock(
+                            documentId = doc.id,
+                            displayName = doc.title,
+                            message = diag.message,
+                            isBadPassword = diag.kind == StudyDocDiagnosticKind.BAD_PASSWORD,
+                            targetPage = clampedPage
+                        )
+                    }
                 }
             } finally {
                 if (_activeDocumentId.value == doc.id) {
@@ -1961,7 +2163,8 @@ class StudyDocumentCoordinator(
                     mimeType = doc.mimeType,
                     docId = doc.id,
                     pageNumber = page,
-                    normRect = normRect
+                    normRect = normRect,
+                    password = sessionPasswordVault.getOrNull(doc.id)
                 )
                 if (_activeDocumentId.value == doc.id) {
                     _ocrResult.value = StudyDocOcrCropResult(
@@ -2165,6 +2368,11 @@ class StudyDocumentCoordinator(
     }
 
     fun deleteDocumentCascade(documentId: String) {
+        sessionPasswordVault.clearDocument(documentId)
+        unlockPromptSuppressedDocs.remove(documentId)
+        if (_pendingDocumentUnlock.value?.documentId == documentId) {
+            _pendingDocumentUnlock.value = null
+        }
         sessionController.purgeSessionsForDeletedDocument(documentId)
         if (_activeDocumentId.value == documentId) {
             syncReaderToControllerActiveSession()
@@ -2183,6 +2391,7 @@ class StudyDocumentCoordinator(
 
     fun exportAnnotatedPdfToUri(destinationUri: Uri) {
         val doc = activeDocument.value ?: return
+        val sessionPw = sessionPasswordVault.getOrNull(doc.id)
         scope.launch {
             _isExporting.value = true
             try {
@@ -2190,12 +2399,12 @@ class StudyDocumentCoordinator(
                     dao.getAnnotationsForDocumentOnce(doc.id).associateBy { it.pageNumber }
                 }
                 application.contentResolver.openOutputStream(destinationUri)?.use { out ->
-                    AnnotatedDocumentExporter.exportToStream(application, doc, annMap, out)
+                    AnnotatedDocumentExporter.exportToStream(application, doc, annMap, out, password = sessionPw)
                 } ?: throw IllegalStateException("Unable to open destination file for PDF export.")
                 onStatusMessage("Exported annotated PDF copy (original untouched)")
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                onStatusMessage(e.message ?: "Failed to export annotated PDF.")
+                onStatusMessage(StudyDocumentDiagnostics.sanitizeNoSecrets(e.message, sessionPw).ifBlank { "Failed to export annotated PDF." })
             } finally {
                 _isExporting.value = false
             }
@@ -2204,17 +2413,18 @@ class StudyDocumentCoordinator(
 
     fun createAnnotatedPdfShareUri(onReady: (Uri) -> Unit) {
         val doc = activeDocument.value ?: return
+        val sessionPw = sessionPasswordVault.getOrNull(doc.id)
         scope.launch {
             _isExporting.value = true
             try {
                 val annMap = withContext(Dispatchers.IO) {
                     dao.getAnnotationsForDocumentOnce(doc.id).associateBy { it.pageNumber }
                 }
-                val uri = AnnotatedDocumentExporter.exportToShareUri(application, doc, annMap)
+                val uri = AnnotatedDocumentExporter.exportToShareUri(application, doc, annMap, password = sessionPw)
                 onReady(uri)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                onStatusMessage(e.message ?: "Failed to prepare annotated PDF share.")
+                onStatusMessage(StudyDocumentDiagnostics.sanitizeNoSecrets(e.message, sessionPw).ifBlank { "Failed to prepare annotated PDF share." })
             } finally {
                 _isExporting.value = false
             }
@@ -2231,6 +2441,10 @@ class StudyDocumentCoordinator(
         searchJob?.cancel()
         indexingJob?.cancel()
         ocrJob?.cancel()
+        sessionPasswordVault.clearAll()
+        unlockPromptSuppressedDocs.clear()
+        _pendingPasswordPdf.value = null
+        _pendingDocumentUnlock.value = null
         bitmapCache.clear()
         thumbnailCache.clear()
     }

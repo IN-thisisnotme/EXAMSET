@@ -87,6 +87,7 @@ import com.example.ui.coordinators.PaperEditorCoordinator
 import com.example.ui.coordinators.PlannerCountdownCoordinator
 import com.example.ui.coordinators.PromptPresetCoordinator
 import com.example.ui.coordinators.StudyDocumentCoordinator
+import com.example.ui.coordinators.PendingDocumentUnlock
 import com.example.ui.coordinators.PendingPasswordPdf
 import com.example.ui.coordinators.PendingStudyDocDuplicate
 import com.example.ui.coordinators.PageAnnotationSnapshot
@@ -1199,6 +1200,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val activeStudyDocBitmap: StateFlow<android.graphics.Bitmap?> get() = studyDocumentCoordinator.pageBitmap
     val isRenderingStudyDocPage: StateFlow<Boolean> get() = studyDocumentCoordinator.isRenderingPage
     val studyDocRenderError: StateFlow<String?> get() = studyDocumentCoordinator.renderError
+    val studyDocRenderDiagnostic: StateFlow<com.example.util.StudyDocRenderDiagnostic?>
+        get() = studyDocumentCoordinator.renderDiagnostic
+    val studyDocRenderRetryNonce: StateFlow<Int>
+        get() = studyDocumentCoordinator.renderRetryNonce
     val isImportingStudyDoc: StateFlow<Boolean> get() = studyDocumentCoordinator.isImporting
     val studyDocImportProgress: StateFlow<com.example.util.DocumentImportProgress?>
         get() = studyDocumentCoordinator.importProgress
@@ -1212,6 +1217,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         get() = studyDocumentCoordinator.limitExceededDetails
     val pendingStudyDocPassword: StateFlow<PendingPasswordPdf?>
         get() = studyDocumentCoordinator.pendingPasswordPdf
+    val pendingStudyDocUnlock: StateFlow<PendingDocumentUnlock?>
+        get() = studyDocumentCoordinator.pendingDocumentUnlock
     val studyDocReadingHistory: StateFlow<List<com.example.data.ReadingHistoryEntity>>
         get() = studyDocumentCoordinator.readingHistory
     val studyDocBackPageStack: StateFlow<List<Int>> get() = studyDocumentCoordinator.backPageStack
@@ -1256,6 +1263,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun confirmOneTimeStudyDocLimitOverride() = studyDocumentCoordinator.confirmOneTimeLimitOverride()
     fun submitStudyDocPassword(password: String) = studyDocumentCoordinator.submitPasswordForPendingImport(password)
     fun dismissStudyDocPasswordPrompt() = studyDocumentCoordinator.dismissPasswordPrompt()
+    fun requestUnlockStudyDoc(documentId: String, pageNumber: Int? = null, reasonMessage: String? = null) =
+        studyDocumentCoordinator.requestUnlockDocument(documentId, pageNumber, reasonMessage)
+    fun submitStudyDocSessionUnlockPassword(password: String) =
+        studyDocumentCoordinator.submitDocumentUnlockPassword(password)
+    fun dismissStudyDocSessionUnlockPrompt() = studyDocumentCoordinator.dismissDocumentUnlockPrompt()
+    suspend fun loadStudyDocPageWithDiagnostic(
+        doc: StudyDocumentEntity,
+        pageNumber: Int,
+        targetWidthPx: Int
+    ): com.example.util.StudyDocPageRenderResult =
+        studyDocumentCoordinator.loadPageBitmapWithDiagnostic(doc, pageNumber, targetWidthPx)
     fun updatePdfImportQuotaSettings(
         preset: com.example.model.ImportPolicyPreset,
         customPerFileLimitMb: Int,

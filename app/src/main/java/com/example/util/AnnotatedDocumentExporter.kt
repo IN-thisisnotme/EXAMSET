@@ -243,7 +243,8 @@ object AnnotatedDocumentExporter {
         document: StudyDocumentEntity,
         annotationsByPage: Map<Int, DocumentAnnotationEntity>,
         output: OutputStream,
-        targetWidthPx: Int = 1200
+        targetWidthPx: Int = 1200,
+        password: String? = null
     ) = withContext(Dispatchers.IO) {
         val file = AppPrivateDocumentStore.resolvePrivateFile(context, document.storageRef)
         val viewerPrefs = StudyDocumentJsonCodec.parseViewerPrefs(document.viewerPrefsJson)
@@ -257,7 +258,8 @@ object AnnotatedDocumentExporter {
                     mimeType = document.mimeType,
                     pageNumber = pageIdx,
                     targetWidthPx = targetWidthPx,
-                    cache = null
+                    cache = null,
+                    password = password
                 )
                 try {
                     val pageInfo = PdfDocument.PageInfo.Builder(
@@ -293,7 +295,8 @@ object AnnotatedDocumentExporter {
     suspend fun exportToShareUri(
         context: Context,
         document: StudyDocumentEntity,
-        annotationsByPage: Map<Int, DocumentAnnotationEntity>
+        annotationsByPage: Map<Int, DocumentAnnotationEntity>,
+        password: String? = null
     ): Uri = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "annotated_exports")
         if (!dir.exists()) dir.mkdirs()
@@ -305,7 +308,7 @@ object AnnotatedDocumentExporter {
             .take(64)
         val outFile = File(dir, "${safeBase}_annotated_${System.currentTimeMillis()}.pdf")
         FileOutputStream(outFile).use { fos ->
-            exportToStream(context, document, annotationsByPage, fos)
+            exportToStream(context, document, annotationsByPage, fos, password = password)
         }
         FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", outFile)
     }

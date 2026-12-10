@@ -1,10 +1,37 @@
 export type StudyDocRenderErrorCode =
   | 'CORRUPTED'
   | 'PASSWORD_PROTECTED'
+  | 'BAD_PASSWORD'
+  | 'UNSUPPORTED_ENCRYPTION'
+  | 'MISSING_FILE'
+  | 'WORKER_OR_CORS_ERROR'
   | 'ZERO_PAGES'
   | 'UNSUPPORTED'
   | 'CANCELLED'
   | 'RENDER_FAILED';
+
+export type StudyDocDiagnosticKind =
+  | 'PASSWORD_REQUIRED'
+  | 'BAD_PASSWORD'
+  | 'UNSUPPORTED_ENCRYPTION'
+  | 'MALFORMED_PDF'
+  | 'MISSING_FILE'
+  | 'WORKER_OR_CORS_ERROR'
+  | 'ZERO_PAGES'
+  | 'UNSUPPORTED_FORMAT'
+  | 'RENDERER_CRASH';
+
+export interface StudyDocRenderDiagnostic {
+  kind: StudyDocDiagnosticKind;
+  badgeLabel: string;
+  title: string;
+  message: string;
+  platformHint: string;
+  pageNumber?: number;
+  isUnlockable: boolean;
+  isBadPassword: boolean;
+  canRetry: boolean;
+}
 
 export class StudyDocRenderError extends Error {
   readonly code: StudyDocRenderErrorCode;
@@ -19,6 +46,18 @@ export class StudyDocRenderError extends Error {
 export interface RenderedSurfaceLike {
   width: number;
   height: number;
+}
+
+export function validateRenderedCanvasSurface(
+  surface: RenderedSurfaceLike | null | undefined
+): surface is RenderedSurfaceLike {
+  return Boolean(
+    surface &&
+      Number.isFinite(surface.width) &&
+      Number.isFinite(surface.height) &&
+      surface.width > 0 &&
+      surface.height > 0
+  );
 }
 
 interface CacheNode<T extends RenderedSurfaceLike> {

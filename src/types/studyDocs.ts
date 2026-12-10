@@ -633,13 +633,15 @@ export function getStudyDocProgressPercent(doc: {
   return Math.min(100, Math.max(0, Math.round(((maxPageIdx + 1) / count) * 100)));
 }
 
-export function getEffectiveLayerVisibility(prefs: DocumentViewerPrefs): {
+export interface EffectiveLayerVisibility {
   highlights: boolean;
   ink: boolean;
   textNotes: boolean;
   shapes: boolean;
   masks: boolean;
-} {
+}
+
+export function getEffectiveLayerVisibility(prefs: DocumentViewerPrefs): EffectiveLayerVisibility {
   const norm = normalizeDocumentViewerPrefs(prefs);
   if (!norm.showAllAnnotations) {
     return {
@@ -1040,7 +1042,7 @@ export function resolveWebPdfInteractionBehavior(
       },
     };
   }
-  const baseVis = resolveEffectiveLayerVisibility(viewerPrefs);
+  const baseVis = getEffectiveLayerVisibility(viewerPrefs);
   if (mode === 'READING_ONLY_LOCKED') {
     return {
       mode,

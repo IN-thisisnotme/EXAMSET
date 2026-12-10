@@ -435,7 +435,10 @@ internal fun PdfStudioSecondaryDocumentPane(
     onUpdateReadingRuler: (com.example.model.ReadingRulerState) -> Unit,
     onOpenExternalUri: (String) -> Unit,
     modifier: Modifier = Modifier,
-    interactionBehavior: com.example.model.PdfInteractionBehavior? = null
+    interactionBehavior: com.example.model.PdfInteractionBehavior? = null,
+    loadPageResult: (suspend (StudyDocumentEntity, Int, Int) -> com.example.util.StudyDocPageRenderResult)? = null,
+    retrySignal: Int = 0,
+    onRequestUnlockDocument: ((String, Int?, String?) -> Unit)? = null
 ) {
     val colors = ExamTheme.colors
     val currentPage = session.currentPage.coerceIn(0, (document.pageCount - 1).coerceAtLeast(0))
@@ -447,17 +450,34 @@ internal fun PdfStudioSecondaryDocumentPane(
     var singleBitmap by remember(document.id, currentPage, targetWidthPx, readingMode) { mutableStateOf<Bitmap?>(null) }
     var isLoadingSingle by remember(document.id, currentPage, targetWidthPx, readingMode) { mutableStateOf(false) }
     var singleError by remember(document.id, currentPage, targetWidthPx, readingMode) { mutableStateOf<String?>(null) }
+    var singleDiagnostic by remember(document.id, currentPage, targetWidthPx, readingMode) {
+        mutableStateOf<com.example.util.StudyDocRenderDiagnostic?>(null)
+    }
     var retryNonce by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(document.id, currentPage, targetWidthPx, readingMode, retryNonce) {
+    LaunchedEffect(document.id, currentPage, targetWidthPx, readingMode, retryNonce, retrySignal) {
         if (readingMode == ReadingMode.SINGLE_PAGE) {
             isLoadingSingle = true
             singleError = null
-            val bmp = loadPageBitmap(document, currentPage, targetWidthPx)
-            singleBitmap = bmp
-            if (bmp == null) {
-                singleError = "Failed to render page ${currentPage + 1}."
+            singleDiagnostic = null
+            val res = if (loadPageResult != null) {
+                loadPageResult.invoke(document, currentPage, targetWidthPx)
+            } else {
+                val bmp = loadPageBitmap(document, currentPage, targetWidthPx)
+                com.example.util.StudyDocPageRenderResult(
+                    bitmap = bmp,
+                    diagnostic = if (bmp == null) {
+                        com.example.util.StudyDocRenderDiagnostic(
+                            kind = com.example.util.StudyDocDiagnosticKind.RENDERER_CRASH,
+                            message = "Failed to render page ${currentPage + 1}.",
+                            pageNumber = currentPage
+                        )
+                    } else null
+                )
             }
+            singleBitmap = res.bitmap
+            singleDiagnostic = res.diagnostic
+            singleError = res.diagnostic?.message
             isLoadingSingle = false
         }
     }
@@ -594,6 +614,10 @@ internal fun PdfStudioSecondaryDocumentPane(
                         onUpdateCoverSheet = onUpdateCoverSheet,
                         onOcrCropSelected = {},
                         interactionBehavior = interactionBehavior,
+                        renderDiagnostic = singleDiagnostic,
+                        onUnlockDocument = onRequestUnlockDocument?.let { unlock ->
+                            { unlock(document.id, currentPage, singleDiagnostic?.message) }
+                        },
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -630,6 +654,9 @@ internal fun PdfStudioSecondaryDocumentPane(
                         onOcrCropSelected = { _, _ -> },
                         sessionKey = "sec_${session.sessionId}",
                         interactionBehavior = interactionBehavior,
+                        loadPageResult = loadPageResult,
+                        renderRetrySignal = retrySignal,
+                        onRequestUnlockDocument = onRequestUnlockDocument,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -663,6 +690,9 @@ internal fun PdfStudioSecondaryDocumentPane(
                         onZoomChange = { nextScale -> onZoomChange(ZoomMode.CUSTOM, nextScale) },
                         onOcrCropSelected = { _, _ -> },
                         interactionBehavior = interactionBehavior,
+                        loadPageResult = loadPageResult,
+                        renderRetrySignal = retrySignal,
+                        onRequestUnlockDocument = onRequestUnlockDocument,
                         modifier = Modifier.fillMaxSize()
                     )
                 }

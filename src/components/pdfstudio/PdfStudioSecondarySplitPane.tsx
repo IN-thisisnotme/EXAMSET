@@ -32,10 +32,12 @@ import {
   createEmptyPageAnnotations,
   getTwoPageSpreadPairs,
 } from '../../types/studyDocs';
-import type { PageRenderLruCache } from '../../utils/pageRenderCache';
+import type { PageRenderLruCache, StudyDocRenderDiagnostic } from '../../utils/pageRenderCache';
 import {
+  buildWebRenderDiagnostic,
   openPdfDocumentHandle,
   renderStudyDocumentPage,
+  StudyDocRenderError,
   type OpenStudyPdfHandle,
 } from '../../utils/pdfRendererAdapter';
 import { StudyDocsIdbStore } from '../../data/studyDocsIdbStore';
@@ -46,6 +48,7 @@ import {
   type HighlightVariant,
   type ShapeVariant,
 } from './PdfStudioAnnotationCanvas';
+import { PdfStudioPageDiagnosticCard } from './PdfStudioDiagnosticUi';
 
 const APPEARANCE_ORDER: ReadingAppearance[] = ['LIGHT', 'DARK', 'SEPIA', 'PAPER'];
 
@@ -469,6 +472,8 @@ interface PdfStudioSecondarySplitPaneProps {
   ) => void;
   onDocumentAnnotationsChanged: (docId: string) => void;
   onOpenExternalUri: (uri: string) => void;
+  sessionPassword?: string;
+  onRequestUnlockDocument?: (docId: string, pageNumber?: number, message?: string) => void;
 }
 
 export const PdfStudioSecondarySplitPane: React.FC<PdfStudioSecondarySplitPaneProps> = ({
@@ -485,6 +490,8 @@ export const PdfStudioSecondarySplitPane: React.FC<PdfStudioSecondarySplitPanePr
   onUpdateSession,
   onDocumentAnnotationsChanged,
   onOpenExternalUri,
+  sessionPassword,
+  onRequestUnlockDocument,
 }) => {
   const { colors, tokens } = useTheme();
   const stageContainerRef = useRef<HTMLDivElement | null>(null);
@@ -498,7 +505,10 @@ export const PdfStudioSecondarySplitPane: React.FC<PdfStudioSecondarySplitPanePr
     Map<number, DocumentAnnotationRecord>
   >(() => new Map());
   const [linksByPage, setLinksByPage] = useState<Record<number, PdfLinkHitbox[]>>({});
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [docDiagnostic, setDocDiagnostic] = useState<StudyDocRenderDiagnostic | null>(null);
+  const [pageDiagnostics, setPageDiagnostics] = useState<Record<number, StudyDocRenderDiagnostic>>({});
+  const [renderingPages, setRenderingPages] = useState<Record<number, boolean>>({});
+  const [retryNonce, setRetryNonce] = useState<number>(0);
   const [loadingDoc, setLoadingDoc] = useState<boolean>(true);
 
   const safePage = Math.max(0, Math.min(Math.max(0, doc.pageCount - 1), session.currentPage));
@@ -530,7 +540,8 @@ export const PdfStudioSecondarySplitPane: React.FC<PdfStudioSecondarySplitPanePr
   useEffect(() => {
     let cancelled = false;
     setLoadingDoc(true);
-    setLoadError(null);
+    setDocDiagnostic(null);
+    setPageDiagnostics({});
     setRenderedPages({});
     setLinksByPage({});
     void pdfHandleRef.current?.dispose().catch(() => undefined);
@@ -541,13 +552,20 @@ export const PdfStudioSecondarySplitPane: React.FC<PdfStudioSecondarySplitPanePr
         const stored = await StudyDocsIdbStore.getDocumentBlob(doc.storageRef);
         if (cancelled) return;
         if (!stored || !stored.bytes || stored.bytes.byteLength === 0) {
-          setLoadError('Could not load secondary PDF bytes.');
+          setDocDiagnostic(
+            buildWebRenderDiagnostic(
+              new StudyDocRenderError(
+                'MISSING_FILE',
+                'Could not locate secondary PDF bytes in local offline storage.'
+              )
+            )
+          );
           setLoadingDoc(false);
           return;
         }
         const safeBytes = new Uint8Array(stored.bytes);
         if (doc.mimeType === 'application/pdf') {
-          const handle = await openPdfDocumentHandle(safeBytes);
+          const handle = await openPdfDocumentHandle(safeBytes, sessionPassword);
           if (cancelled) {
             await handle.dispose().catch(() => undefined);
             return;
@@ -563,7 +581,12 @@ export const PdfStudioSecondarySplitPane: React.FC<PdfStudioSecondarySplitPanePr
         setLoadingDoc(false);
       } catch (err) {
         if (!cancelled) {
-          setLoadError(err instanceof Error ? err.message : 'Unable to load secondary pane.');
+          setDocDiagnostic(
+            buildWebRenderDiagnostic(err, {
+              passwordSupplied: Boolean(sessionPassword),
+              secretCandidates: [sessionPassword],
+            })
+          );
           setLoadingDoc(false);
         }
       }
@@ -575,7 +598,7 @@ export const PdfStudioSecondarySplitPane: React.FC<PdfStudioSecondarySplitPanePr
       void pdfHandleRef.current?.dispose().catch(() => undefined);
       pdfHandleRef.current = null;
     };
-  }, [doc.id, doc.storageRef, doc.mimeType]);
+  }, [doc.id, doc.storageRef, doc.mimeType, sessionPassword, retryNonce]);
 
   // Reload annotations cleanly when Pane 1 edits the same document (Duplicate View sync)
   useEffect(() => {
@@ -615,6 +638,13 @@ export const PdfStudioSecondarySplitPane: React.FC<PdfStudioSecondarySplitPanePr
     const run = async () => {
       for (const p of targetPages) {
         if (cancelled || controller.signal.aborted) return;
+        setRenderingPages((prev) => ({ ...prev, [p]: true }));
+        setPageDiagnostics((prev) => {
+          if (!prev[p]) return prev;
+          const next = { ...prev };
+          delete next[p];
+          return next;
+        });
         try {
           const res = await renderStudyDocumentPage({
             docId: doc.id,
@@ -624,6 +654,7 @@ export const PdfStudioSecondarySplitPane: React.FC<PdfStudioSecondarySplitPanePr
             targetWidthPx,
             cache: renderCache,
             pdfHandle: pdfHandleRef.current,
+            password: sessionPassword,
             signal: controller.signal,
           });
           if (cancelled || controller.signal.aborted) return;
@@ -638,8 +669,19 @@ export const PdfStudioSecondarySplitPane: React.FC<PdfStudioSecondarySplitPanePr
               }
             });
           }
-        } catch {
-          // Ignore cancellations during fast page/zoom changes
+        } catch (err) {
+          if (cancelled || controller.signal.aborted) return;
+          if (err instanceof StudyDocRenderError && err.code === 'CANCELLED') return;
+          const diag = buildWebRenderDiagnostic(err, {
+            passwordSupplied: Boolean(sessionPassword),
+            pageNumber: p,
+            secretCandidates: [sessionPassword],
+          });
+          setPageDiagnostics((prev) => ({ ...prev, [p]: diag }));
+        } finally {
+          if (!cancelled && !controller.signal.aborted) {
+            setRenderingPages((prev) => ({ ...prev, [p]: false }));
+          }
         }
       }
     };
@@ -649,7 +691,7 @@ export const PdfStudioSecondarySplitPane: React.FC<PdfStudioSecondarySplitPanePr
       cancelled = true;
       controller.abort();
     };
-  }, [doc.id, doc.mimeType, docBytes, targetPages, paneWidthPx, zoomScale, renderCache]);
+  }, [doc.id, doc.mimeType, docBytes, targetPages, paneWidthPx, zoomScale, renderCache, sessionPassword, retryNonce]);
 
   const persistSecondaryPage = (
     pageNumber: number,
@@ -842,19 +884,65 @@ export const PdfStudioSecondarySplitPane: React.FC<PdfStudioSecondarySplitPanePr
         ref={stageContainerRef}
         className={`flex-1 overflow-auto p-3 flex justify-center items-start min-h-[260px] max-h-[72dvh] ${palette.stageBgClass}`}
       >
-        {loadError ? (
-          <div className="py-12 text-xs font-bold text-center" style={{ color: colors.red }}>
-            {loadError}
-          </div>
-        ) : loadingDoc || !renderedPages[safePage] ? (
+        {docDiagnostic ? (
+          <PdfStudioPageDiagnosticCard
+            diagnostic={docDiagnostic}
+            pageTagSuffix={`secondary_doc`}
+            compact={true}
+            onRetryRender={() => setRetryNonce((n) => n + 1)}
+            onUnlockDocument={
+              docDiagnostic.isUnlockable && onRequestUnlockDocument
+                ? () => onRequestUnlockDocument(doc.id, safePage, docDiagnostic.message)
+                : undefined
+            }
+          />
+        ) : loadingDoc ? (
           <div className="py-12 text-xs font-bold" style={{ color: colors.muted }}>
             Rendering page {safePage + 1}…
           </div>
         ) : (
           <div className="flex flex-wrap items-start justify-center gap-3">
             {targetPages.map((p) => {
+              const diag = pageDiagnostics[p];
               const rendered = renderedPages[p];
-              if (!rendered) return null;
+              const isRenderingPage = Boolean(renderingPages[p]);
+              if (diag) {
+                return (
+                  <PdfStudioPageDiagnosticCard
+                    key={`sec_diag_${p}`}
+                    diagnostic={diag}
+                    pageTagSuffix={`secondary_${p}`}
+                    compact={true}
+                    onRetryRender={() => setRetryNonce((n) => n + 1)}
+                    onUnlockDocument={
+                      diag.isUnlockable && onRequestUnlockDocument
+                        ? () => onRequestUnlockDocument(doc.id, p, diag.message)
+                        : undefined
+                    }
+                  />
+                );
+              }
+              if (!rendered) {
+                if (isRenderingPage) {
+                  return (
+                    <div key={`sec_loading_${p}`} className="py-12 text-xs font-bold" style={{ color: colors.muted }}>
+                      Rendering page {p + 1}…
+                    </div>
+                  );
+                }
+                return (
+                  <PdfStudioPageDiagnosticCard
+                    key={`sec_empty_${p}`}
+                    diagnostic={buildWebRenderDiagnostic(
+                      new StudyDocRenderError('RENDER_FAILED', `Page ${p + 1} rendered as an empty surface.`),
+                      { pageNumber: p }
+                    )}
+                    pageTagSuffix={`secondary_${p}`}
+                    compact={true}
+                    onRetryRender={() => setRetryNonce((n) => n + 1)}
+                  />
+                );
+              }
               const pageRec = annotationsByPage.get(p) ?? emptySecAnnotationRecord(doc.id, p);
               const rot = normalizeRotationDegrees(session.viewRotationByPage[p] ?? 0);
               return (

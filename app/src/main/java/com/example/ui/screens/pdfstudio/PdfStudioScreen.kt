@@ -122,7 +122,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -168,6 +167,9 @@ import com.example.ui.components.rememberStableSafeDrawingPadding
 import com.example.ui.theme.ExamTheme
 import com.example.ui.theme.PdfReaderCharcoalTheme
 import com.example.ui.theme.contrastOn
+import com.example.util.StudyDocDiagnosticKind
+import com.example.util.StudyDocPageRenderResult
+import com.example.util.StudyDocRenderDiagnostic
 import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -242,7 +244,6 @@ private fun PdfStudioLibraryScreen(
     var showSettingsDialog by remember { mutableStateOf(false) }
     var showGroupsPresetsDialog by remember { mutableStateOf(false) }
     var pendingRelinkImportOldDocId by remember { mutableStateOf<String?>(null) }
-    var passwordInput by remember(pendingPassword) { mutableStateOf("") }
 
     var defaultSubjectTag by rememberSaveable { mutableStateOf("") }
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -1028,55 +1029,17 @@ private fun PdfStudioLibraryScreen(
 
     // Password-Protected PDF Unlock Prompt
     pendingPassword?.let { prompt ->
-        AlertDialog(
-            onDismissRequest = { viewModel.dismissStudyDocPasswordPrompt() },
-            containerColor = colors.surface,
-            title = {
-                Text(
-                    text = "Unlock Password-Protected PDF",
-                    fontWeight = FontWeight.Bold,
-                    color = colors.inkBold
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "${prompt.displayName}: ${prompt.message}",
-                        fontSize = 12.sp,
-                        color = colors.inkMuted
-                    )
-                    OutlinedTextField(
-                        value = passwordInput,
-                        onValueChange = { passwordInput = it },
-                        label = { Text("Document password") },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("pdf_password_unlock_input")
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = { viewModel.submitStudyDocPassword(passwordInput) },
-                    enabled = passwordInput.isNotEmpty(),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.teal),
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("pdf_password_unlock_submit_btn")
-                ) {
-                    Text("Unlock & Import", fontWeight = FontWeight.Bold, color = contrastOn(colors.teal))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { viewModel.dismissStudyDocPasswordPrompt() },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text("Cancel", color = colors.inkMuted)
-                }
-            }
+        PdfPasswordUnlockDialog(
+            title = "Unlock Password-Protected PDF",
+            documentName = prompt.displayName,
+            message = prompt.message,
+            isBadPassword = prompt.isBadPassword,
+            confirmLabel = "Unlock & Import",
+            attemptNonce = prompt.attemptNonce,
+            syncSystemBarsForReader = false,
+            tagPrefix = "pdf_password_unlock",
+            onSubmitPassword = { password -> viewModel.submitStudyDocPassword(password) },
+            onDismiss = { viewModel.dismissStudyDocPasswordPrompt() }
         )
     }
 
@@ -1287,6 +1250,10 @@ private fun PdfStudioReaderScreen(
     val bitmap by viewModel.activeStudyDocBitmap.collectAsStateWithLifecycle()
     val isRendering by viewModel.isRenderingStudyDocPage.collectAsStateWithLifecycle()
     val renderError by viewModel.studyDocRenderError.collectAsStateWithLifecycle()
+    val renderDiagnostic by viewModel.studyDocRenderDiagnostic.collectAsStateWithLifecycle()
+    val renderRetryNonce by viewModel.studyDocRenderRetryNonce.collectAsStateWithLifecycle()
+    val pendingImportPassword by viewModel.pendingStudyDocPassword.collectAsStateWithLifecycle()
+    val pendingDocUnlock by viewModel.pendingStudyDocUnlock.collectAsStateWithLifecycle()
     val isExporting by viewModel.isExportingStudyDoc.collectAsStateWithLifecycle()
     val annotationsByPage by viewModel.activeStudyDocAnnotationsByPage.collectAsStateWithLifecycle()
     val canUndo by viewModel.canUndoStudyDocPage.collectAsStateWithLifecycle()
@@ -2589,6 +2556,7 @@ private fun PdfStudioReaderScreen(
                                     bitmap = bitmap,
                                     isRendering = isRendering,
                                     renderError = renderError,
+                                    renderDiagnostic = renderDiagnostic,
                                     zoomScale = zoomScale,
                                     initialScrollOffset = currentScrollOffset,
                                     activeTool = activeTool,
@@ -2613,6 +2581,13 @@ private fun PdfStudioReaderScreen(
                                     onRetryRender = {
                                         val targetW = (paneWidthPx * zoomScale).roundToInt()
                                         viewModel.requestRenderStudyDocPage(currentPage, targetW)
+                                    },
+                                    onUnlockDocument = {
+                                        viewModel.requestUnlockStudyDoc(
+                                            documentId = document.id,
+                                            pageNumber = currentPage,
+                                            reasonMessage = renderDiagnostic?.message
+                                        )
                                     },
                                     onScrollOffsetChanged = { viewModel.updateStudyDocScrollOffset(it) },
                                     onMutatePage = { nextPayload, nextMasks ->
@@ -2651,6 +2626,11 @@ private fun PdfStudioReaderScreen(
                                         pdfLinksByPage = pdfLinksByPage,
                                         screenWidthPx = paneWidthPx,
                                         loadPageBitmap = { doc, page, targetW -> viewModel.loadStudyDocPageBitmap(doc, page, targetW) },
+                                        loadPageResult = { doc, page, targetW -> viewModel.loadStudyDocPageWithDiagnostic(doc, page, targetW) },
+                                        renderRetrySignal = renderRetryNonce,
+                                        onRequestUnlockDocument = { docId, page, msg ->
+                                            viewModel.requestUnlockStudyDoc(docId, page, msg)
+                                        },
                                         getCachedAspectRatio = { docId, page -> viewModel.getCachedStudyDocPageAspectRatio(docId, page) },
                                         loadAspectRatio = { doc, page -> viewModel.loadStudyDocPageAspectRatio(doc, page) },
                                         onVisiblePageTracked = { page, targetW, scrollOff ->
@@ -2695,6 +2675,11 @@ private fun PdfStudioReaderScreen(
                                     pdfLinksByPage = pdfLinksByPage,
                                     screenWidthPx = paneWidthPx,
                                     loadPageBitmap = { doc, page, targetW -> viewModel.loadStudyDocPageBitmap(doc, page, targetW) },
+                                    loadPageResult = { doc, page, targetW -> viewModel.loadStudyDocPageWithDiagnostic(doc, page, targetW) },
+                                    renderRetrySignal = renderRetryNonce,
+                                    onRequestUnlockDocument = { docId, page, msg ->
+                                        viewModel.requestUnlockStudyDoc(docId, page, msg)
+                                    },
                                     onMutatePage = { page, nextPayload, nextMasks -> viewModel.mutateStudyDocPage(page, nextPayload, nextMasks) },
                                     onToggleMaskRevealOnPage = { page, maskId -> viewModel.toggleStudyDocMaskRevealOnPage(page, maskId) },
                                     onUpdateCoverSheet = { viewModel.updateStudyDocCoverSheet(it) },
@@ -2816,6 +2801,11 @@ private fun PdfStudioReaderScreen(
                                             activeColorHex = activeColorHex,
                                             strokeWidthNorm = strokeWidthNorm,
                                             loadPageBitmap = { d, p, w -> viewModel.loadStudyDocPageBitmap(d, p, w) },
+                                            loadPageResult = { d, p, w -> viewModel.loadStudyDocPageWithDiagnostic(d, p, w) },
+                                            retrySignal = renderRetryNonce,
+                                            onRequestUnlockDocument = { docId, page, msg ->
+                                                viewModel.requestUnlockStudyDoc(docId, page, msg)
+                                            },
                                             onSelectPage = { p -> viewModel.selectPdfSessionPage(secSess.sessionId, p) },
                                             onZoomChange = { mode, scale -> viewModel.setPdfSessionZoom(secSess.sessionId, mode, scale) },
                                             onCycleAppearance = { app -> viewModel.setPdfSessionReadingAppearance(secSess.sessionId, app) },
@@ -3912,6 +3902,36 @@ private fun PdfStudioReaderScreen(
             }
         )
     }
+
+    pendingDocUnlock?.let { unlock ->
+        PdfPasswordUnlockDialog(
+            title = "Unlock Encrypted PDF",
+            documentName = unlock.displayName,
+            message = unlock.message,
+            isBadPassword = unlock.isBadPassword,
+            confirmLabel = "Unlock Session",
+            attemptNonce = unlock.attemptNonce,
+            syncSystemBarsForReader = true,
+            tagPrefix = "pdf_reader_unlock",
+            onSubmitPassword = { password -> viewModel.submitStudyDocSessionUnlockPassword(password) },
+            onDismiss = { viewModel.dismissStudyDocSessionUnlockPrompt() }
+        )
+    }
+
+    pendingImportPassword?.let { prompt ->
+        PdfPasswordUnlockDialog(
+            title = "Unlock Password-Protected PDF",
+            documentName = prompt.displayName,
+            message = prompt.message,
+            isBadPassword = prompt.isBadPassword,
+            confirmLabel = "Unlock & Import",
+            attemptNonce = prompt.attemptNonce,
+            syncSystemBarsForReader = true,
+            tagPrefix = "pdf_reader_import_password",
+            onSubmitPassword = { password -> viewModel.submitStudyDocPassword(password) },
+            onDismiss = { viewModel.dismissStudyDocPasswordPrompt() }
+        )
+    }
 }
 
 @Composable
@@ -3949,6 +3969,9 @@ internal fun ContinuousPdfViewport(
     loadAspectRatio: suspend (StudyDocumentEntity, Int) -> Float? = { _, _ -> null },
     onMeaningfulScrollDelta: () -> Unit = {},
     interactionBehavior: PdfInteractionBehavior? = null,
+    loadPageResult: (suspend (StudyDocumentEntity, Int, Int) -> StudyDocPageRenderResult)? = null,
+    renderRetrySignal: Int = 0,
+    onRequestUnlockDocument: ((String, Int?, String?) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val maxPageIdx = (document.pageCount - 1).coerceAtLeast(0)
@@ -4063,7 +4086,10 @@ internal fun ContinuousPdfViewport(
                 onZoomChange = onZoomChange,
                 onOcrCropSelected = { rect -> onOcrCropSelected(pageIdx, rect) },
                 onStageSingleTap = onStageSingleTap,
-                interactionBehavior = interactionBehavior
+                interactionBehavior = interactionBehavior,
+                loadPageResult = loadPageResult,
+                renderRetrySignal = renderRetrySignal,
+                onRequestUnlockDocument = onRequestUnlockDocument
             )
         }
     }
@@ -4099,6 +4125,9 @@ internal fun TwoPageSpreadViewport(
     onOcrCropSelected: (Int, com.example.model.NormalizedRect) -> Unit,
     onStageSingleTap: (() -> Unit)? = null,
     interactionBehavior: PdfInteractionBehavior? = null,
+    loadPageResult: (suspend (StudyDocumentEntity, Int, Int) -> StudyDocPageRenderResult)? = null,
+    renderRetrySignal: Int = 0,
+    onRequestUnlockDocument: ((String, Int?, String?) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val spreads = remember(document.pageCount) {
@@ -4155,7 +4184,10 @@ internal fun TwoPageSpreadViewport(
                         onOcrCropSelected = { rect -> onOcrCropSelected(spread.leftPage, rect) },
                         maxAvailableWidthDp = colMaxW,
                         onStageSingleTap = onStageSingleTap,
-                        interactionBehavior = interactionBehavior
+                        interactionBehavior = interactionBehavior,
+                        loadPageResult = loadPageResult,
+                        renderRetrySignal = renderRetrySignal,
+                        onRequestUnlockDocument = onRequestUnlockDocument
                     )
                 }
                 Box(modifier = Modifier.weight(1f)) {
@@ -4187,7 +4219,10 @@ internal fun TwoPageSpreadViewport(
                         onOcrCropSelected = { rect -> onOcrCropSelected(spread.rightPage, rect) },
                         maxAvailableWidthDp = colMaxW,
                         onStageSingleTap = onStageSingleTap,
-                        interactionBehavior = interactionBehavior
+                        interactionBehavior = interactionBehavior,
+                        loadPageResult = loadPageResult,
+                        renderRetrySignal = renderRetrySignal,
+                        onRequestUnlockDocument = onRequestUnlockDocument
                     )
                 }
             }
@@ -4223,7 +4258,10 @@ internal fun TwoPageSpreadViewport(
                     onZoomChange = onZoomChange,
                     onOcrCropSelected = { rect -> onOcrCropSelected(spread.leftPage, rect) },
                     onStageSingleTap = onStageSingleTap,
-                    interactionBehavior = interactionBehavior
+                    interactionBehavior = interactionBehavior,
+                    loadPageResult = loadPageResult,
+                    renderRetrySignal = renderRetrySignal,
+                    onRequestUnlockDocument = onRequestUnlockDocument
                 )
                 spread.rightPage?.let { rp ->
                     ContinuousOrSpreadPageItem(
@@ -4253,7 +4291,10 @@ internal fun TwoPageSpreadViewport(
                         onZoomChange = onZoomChange,
                         onOcrCropSelected = { rect -> onOcrCropSelected(rp, rect) },
                         onStageSingleTap = onStageSingleTap,
-                        interactionBehavior = interactionBehavior
+                        interactionBehavior = interactionBehavior,
+                        loadPageResult = loadPageResult,
+                        renderRetrySignal = renderRetrySignal,
+                        onRequestUnlockDocument = onRequestUnlockDocument
                     )
                 }
             }
@@ -4292,30 +4333,53 @@ private fun ContinuousOrSpreadPageItem(
     onStageSingleTap: (() -> Unit)? = null,
     getCachedAspectRatio: (String, Int) -> Float? = { _, _ -> null },
     loadAspectRatio: suspend (StudyDocumentEntity, Int) -> Float? = { _, _ -> null },
-    interactionBehavior: PdfInteractionBehavior? = null
+    interactionBehavior: PdfInteractionBehavior? = null,
+    loadPageResult: (suspend (StudyDocumentEntity, Int, Int) -> StudyDocPageRenderResult)? = null,
+    renderRetrySignal: Int = 0,
+    onRequestUnlockDocument: ((String, Int?, String?) -> Unit)? = null
 ) {
     val colors = ExamTheme.colors
     var pageBitmap by remember(document.id, pageIndex, targetWidthPx) { mutableStateOf<Bitmap?>(null) }
     var isLoading by remember(document.id, pageIndex, targetWidthPx) { mutableStateOf(true) }
     var loadError by remember(document.id, pageIndex, targetWidthPx) { mutableStateOf<String?>(null) }
+    var pageDiagnostic by remember(document.id, pageIndex, targetWidthPx) {
+        mutableStateOf<StudyDocRenderDiagnostic?>(null)
+    }
     var retryCounter by remember(document.id, pageIndex) { mutableIntStateOf(0) }
     var cachedAspectRatio by remember(document.id, pageIndex) {
         mutableStateOf(getCachedAspectRatio(document.id, pageIndex))
     }
 
-    LaunchedEffect(document.id, pageIndex) {
+    LaunchedEffect(document.id, pageIndex, renderRetrySignal) {
         if (cachedAspectRatio == null) {
             cachedAspectRatio = loadAspectRatio(document, pageIndex)
         }
     }
 
-    LaunchedEffect(document.id, pageIndex, targetWidthPx, retryCounter) {
+    LaunchedEffect(document.id, pageIndex, targetWidthPx, retryCounter, renderRetrySignal) {
         isLoading = true
         loadError = null
-        val loaded = loadPageBitmap(document, pageIndex, targetWidthPx)
+        pageDiagnostic = null
+        val res = if (loadPageResult != null) {
+            loadPageResult.invoke(document, pageIndex, targetWidthPx)
+        } else {
+            val loaded = loadPageBitmap(document, pageIndex, targetWidthPx)
+            StudyDocPageRenderResult(
+                bitmap = loaded,
+                diagnostic = if (loaded == null) {
+                    StudyDocRenderDiagnostic(
+                        kind = StudyDocDiagnosticKind.RENDERER_CRASH,
+                        message = "Unable to render page ${pageIndex + 1}.",
+                        pageNumber = pageIndex
+                    )
+                } else null
+            )
+        }
+        val loaded = res.bitmap
         pageBitmap = loaded
+        pageDiagnostic = res.diagnostic
         if (loaded == null) {
-            loadError = "Unable to render page ${pageIndex + 1}."
+            loadError = res.diagnostic?.message ?: "Unable to render page ${pageIndex + 1}."
         } else if (cachedAspectRatio == null && loaded.height > 0) {
             cachedAspectRatio = loaded.width.toFloat() / loaded.height.toFloat()
         }
@@ -4338,6 +4402,7 @@ private fun ContinuousOrSpreadPageItem(
             bitmap = pageBitmap,
             isRendering = isLoading,
             renderError = loadError,
+            renderDiagnostic = pageDiagnostic,
             zoomScale = zoomScale,
             initialScrollOffset = 0f,
             activeTool = activeTool,
@@ -4360,6 +4425,9 @@ private fun ContinuousOrSpreadPageItem(
             onOpenExternalUri = onOpenExternalUri,
             onZoomChange = onZoomChange,
             onRetryRender = { retryCounter++ },
+            onUnlockDocument = onRequestUnlockDocument?.let { unlock ->
+                { unlock(document.id, pageIndex, pageDiagnostic?.message) }
+            },
             onScrollOffsetChanged = {},
             onMutatePage = onMutatePage,
             onToggleMaskReveal = onToggleMaskReveal,

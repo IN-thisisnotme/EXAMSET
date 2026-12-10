@@ -104,6 +104,8 @@ import com.example.model.ZoomMode
 import com.example.model.resolvePdfInteractionBehavior
 import com.example.ui.theme.ExamTheme
 import com.example.ui.theme.contrastOn
+import com.example.util.StudyDocDiagnosticKind
+import com.example.util.StudyDocRenderDiagnostic
 import com.example.util.StudyDocumentRenderer
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -225,7 +227,9 @@ internal fun PdfStudioCanvasView(
     onStageSingleTap: (() -> Unit)? = null,
     cachedAspectRatio: Float? = null,
     onMeaningfulScrollDelta: (() -> Unit)? = null,
-    interactionBehavior: PdfInteractionBehavior? = null
+    interactionBehavior: PdfInteractionBehavior? = null,
+    renderDiagnostic: StudyDocRenderDiagnostic? = null,
+    onUnlockDocument: (() -> Unit)? = null
 ) {
     val colors = ExamTheme.colors
     val tokens = ExamTheme.tokens
@@ -394,29 +398,54 @@ internal fun PdfStudioCanvasView(
         val stageWidthDp = fitBaseWidthDp * effectiveZoom
         val stageHeightDp = stageWidthDp / displayAspect
 
-        if (renderError != null) {
-            Column(
+        val effectiveDiagnostic: StudyDocRenderDiagnostic? = when {
+            renderDiagnostic != null -> renderDiagnostic
+            renderError != null -> StudyDocRenderDiagnostic(
+                kind = StudyDocDiagnosticKind.RENDERER_CRASH,
+                message = renderError
+            )
+            !isRendering && rotatedDisplayBitmap == null -> StudyDocRenderDiagnostic(
+                kind = StudyDocDiagnosticKind.RENDERER_CRASH,
+                message = "Renderer returned an empty page surface instead of readable content."
+            )
+            else -> null
+        }
+
+        val pageTagSuffix = remember(documentKey) {
+            documentKey.replace(Regex("""[^A-Za-z0-9_-]"""), "_")
+        }
+
+        val hasPageAnnotations = remember(payload, masks) {
+            payload.inkStrokes.isNotEmpty() ||
+                payload.highlights.isNotEmpty() ||
+                payload.textNotes.isNotEmpty() ||
+                payload.shapes.isNotEmpty() ||
+                masks.isNotEmpty()
+        }
+
+        if (effectiveDiagnostic != null && !hasPageAnnotations) {
+            Box(
                 modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .then(
+                        if (embeddedInScrollFeed) {
+                            Modifier
+                                .width(stageWidthDp)
+                                .heightIn(min = 240.dp)
+                                .background(colors.background)
+                        } else {
+                            Modifier.fillMaxSize()
+                        }
+                    ),
+                contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = renderError,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.red,
-                    textAlign = TextAlign.Center
+                PdfPageDiagnosticCard(
+                    diagnostic = effectiveDiagnostic,
+                    pageTagSuffix = pageTagSuffix,
+                    onRetryRender = onRetryRender,
+                    onUnlockDocument = onUnlockDocument
                 )
-                OutlinedButton(
-                    onClick = onRetryRender,
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    Text("Retry Page Render", fontWeight = FontWeight.Bold)
-                }
             }
-        } else if (rotatedDisplayBitmap == null) {
+        } else if (rotatedDisplayBitmap == null && effectiveDiagnostic == null) {
             Box(
                 modifier = Modifier
                     .then(
@@ -460,10 +489,19 @@ internal fun PdfStudioCanvasView(
                     .padding(8.dp)
             }
 
-            Box(
+            Column(
                 modifier = scrollWrapperModifier,
-                contentAlignment = if (embeddedInScrollFeed) Alignment.Center else Alignment.TopCenter
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                if (effectiveDiagnostic != null) {
+                    PdfPageDiagnosticCard(
+                        diagnostic = effectiveDiagnostic,
+                        pageTagSuffix = pageTagSuffix,
+                        onRetryRender = onRetryRender,
+                        onUnlockDocument = onUnlockDocument
+                    )
+                }
                 Box(
                     modifier = Modifier
                         .width(stageWidthDp)
@@ -668,13 +706,15 @@ internal fun PdfStudioCanvasView(
                         .testTag("pdf_studio_canvas_stage")
                 ) {
                     // 1. Rendered base bitmap (with appearance & rotation already applied)
-                    Image(
-                        bitmap = rotatedDisplayBitmap,
-                        contentDescription = "Rendered document page",
-                        contentScale = ContentScale.FillBounds,
-                        colorFilter = appearanceFilter,
-                        modifier = Modifier.matchParentSize()
-                    )
+                    if (rotatedDisplayBitmap != null) {
+                        Image(
+                            bitmap = rotatedDisplayBitmap,
+                            contentDescription = "Rendered document page",
+                            contentScale = ContentScale.FillBounds,
+                            colorFilter = appearanceFilter,
+                            modifier = Modifier.matchParentSize()
+                        )
+                    }
 
                     // 2. Non-destructive vector annotations + live stroke preview (display-rotated coordinates)
                     Canvas(modifier = Modifier.matchParentSize()) {

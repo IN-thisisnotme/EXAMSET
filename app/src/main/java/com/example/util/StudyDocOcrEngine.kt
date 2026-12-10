@@ -123,7 +123,8 @@ object StudyDocOcrEngine {
         mimeType: String,
         docId: String,
         pageNumber: Int,
-        normRect: NormalizedRect
+        normRect: NormalizedRect,
+        password: String? = null
     ): String {
         val pageBmp = StudyDocumentRenderer.renderPage(
             docId = docId,
@@ -131,7 +132,8 @@ object StudyDocOcrEngine {
             mimeType = mimeType,
             pageNumber = pageNumber,
             targetWidthPx = 1440,
-            cache = null
+            cache = null,
+            password = password
         )
         var cropBmp: Bitmap? = null
         return try {
@@ -163,11 +165,15 @@ object StudyDocOcrEngine {
     }
 
     @RequiresApi(Build.VERSION_CODES.VANILLA_ICE_CREAM)
-    private fun extractNativeTextViaPdfRendererApi35(file: File, pageNumber: Int): String {
+    private fun extractNativeTextViaPdfRendererApi35(
+        file: File,
+        pageNumber: Int,
+        password: String? = null
+    ): String {
         if (!file.exists() || !file.isFile || file.length() <= 0L) return ""
         return runCatching {
             ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
-                PdfRenderer(pfd).use { renderer ->
+                StudyDocumentRenderer.openNativePdfRenderer(pfd, password).use { renderer ->
                     if (pageNumber !in 0 until renderer.pageCount) return@use ""
                     renderer.openPage(pageNumber).use { page ->
                         page.textContents
@@ -184,11 +190,12 @@ object StudyDocOcrEngine {
         file: File,
         mimeType: String,
         pageNumber: Int,
-        preParsedNativeTexts: Map<Int, String>? = null
+        preParsedNativeTexts: Map<Int, String>? = null,
+        password: String? = null
     ): String {
         if (!mimeType.equals("application/pdf", ignoreCase = true)) return ""
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-            val api35Text = extractNativeTextViaPdfRendererApi35(file, pageNumber)
+            val api35Text = extractNativeTextViaPdfRendererApi35(file, pageNumber, password)
             if (api35Text.isNotBlank()) return api35Text
         }
         val cached = preParsedNativeTexts?.get(pageNumber)

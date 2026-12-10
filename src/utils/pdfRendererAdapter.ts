@@ -12,6 +12,10 @@ import {
   PageRenderLruCache,
   releaseHtmlCanvasElement,
   StudyDocRenderError,
+  validateRenderedCanvasSurface,
+  type StudyDocDiagnosticKind,
+  type StudyDocRenderDiagnostic,
+  type StudyDocRenderErrorCode,
 } from './pageRenderCache';
 
 export {
@@ -20,6 +24,10 @@ export {
   PageRenderLruCache,
   releaseHtmlCanvasElement,
   StudyDocRenderError,
+  validateRenderedCanvasSurface,
+  type StudyDocDiagnosticKind,
+  type StudyDocRenderDiagnostic,
+  type StudyDocRenderErrorCode,
 };
 
 let workerInitialized = false;
@@ -64,21 +72,80 @@ export function createDocumentRenderCache(
   });
 }
 
-function classifyPdfJsError(err: unknown): StudyDocRenderError {
-  if (err instanceof StudyDocRenderError) return err;
+export function sanitizeWebErrorNoSecrets(
+  raw: string | null | undefined,
+  secretCandidates?: Array<string | undefined | null>
+): string {
+  let cleaned = (raw || '').replace(/[\r\n\t]+/g, ' ').trim();
+  if (Array.isArray(secretCandidates)) {
+    for (const secret of secretCandidates) {
+      if (secret && secret.length > 0 && cleaned.includes(secret)) {
+        cleaned = cleaned.split(secret).join('[redacted]');
+      }
+    }
+  }
+  cleaned = cleaned.replace(/(password\s*[:=]\s*)(\S+)/gi, '$1[redacted]');
+  if (cleaned.length > 260) {
+    cleaned = `${cleaned.slice(0, 257)}…`;
+  }
+  return cleaned;
+}
+
+export interface WebSessionPasswordVault {
+  set: (docId: string, password: string) => void;
+  get: (docId: string) => string | undefined;
+  has: (docId: string) => boolean;
+  clearDocument: (docId: string) => void;
+  clearAll: () => void;
+  size: () => number;
+}
+
+export function createWebSessionPasswordVault(): WebSessionPasswordVault {
+  const map = new Map<string, string>();
+  return {
+    set(docId: string, password: string) {
+      if (!docId || !password) return;
+      map.set(docId, password);
+    },
+    get(docId: string) {
+      return map.get(docId);
+    },
+    has(docId: string) {
+      return map.has(docId);
+    },
+    clearDocument(docId: string) {
+      map.delete(docId);
+    },
+    clearAll() {
+      map.clear();
+    },
+    size() {
+      return map.size;
+    },
+  };
+}
+
+export interface ClassifyWebPdfErrorOptions {
+  passwordSupplied?: boolean;
+  pageNumber?: number;
+  secretCandidates?: Array<string | undefined | null>;
+}
+
+export function classifyPdfJsError(
+  err: unknown,
+  options?: ClassifyWebPdfErrorOptions
+): StudyDocRenderError {
+  if (err instanceof StudyDocRenderError) {
+    const safeMsg = sanitizeWebErrorNoSecrets(err.message, options?.secretCandidates);
+    if (safeMsg === err.message) return err;
+    return new StudyDocRenderError(err.code, safeMsg);
+  }
   const name = (err as { name?: string })?.name || '';
   const code = (err as { code?: number })?.code;
-  const msg = ((err as { message?: string })?.message || String(err || '')).trim();
+  const rawMsg = ((err as { message?: string })?.message || String(err || '')).trim();
+  const msg = sanitizeWebErrorNoSecrets(rawMsg, options?.secretCandidates);
   const lower = `${name} ${msg}`.toLowerCase();
-  if (name === 'PasswordException' || lower.includes('password') || code === 1 || code === 2) {
-    const incorrect = code === 2 || lower.includes('incorrect');
-    return new StudyDocRenderError(
-      'PASSWORD_PROTECTED',
-      incorrect
-        ? 'Incorrect PDF password. Please verify and try again.'
-        : 'This PDF is password-protected or encrypted. Enter the password to unlock and import.'
-    );
-  }
+
   if (
     name === 'RenderingCancelledException' ||
     name === 'AbortException' ||
@@ -87,21 +154,210 @@ function classifyPdfJsError(err: unknown): StudyDocRenderError {
   ) {
     return new StudyDocRenderError('CANCELLED', 'Render task cancelled.');
   }
+
+  if (
+    lower.includes('unsupported security') ||
+    lower.includes('unsupported encrypt') ||
+    lower.includes('encryption algorithm') ||
+    lower.includes('unknown security handler') ||
+    (lower.includes('crypt') && lower.includes('unsupported'))
+  ) {
+    return new StudyDocRenderError(
+      'UNSUPPORTED_ENCRYPTION',
+      'This PDF uses an unsupported encryption algorithm or security handler that pdfjs-dist cannot decrypt.'
+    );
+  }
+
+  if (name === 'PasswordException' || lower.includes('password') || code === 1 || code === 2) {
+    const incorrect =
+      code === 2 ||
+      lower.includes('incorrect') ||
+      lower.includes('wrong password') ||
+      Boolean(options?.passwordSupplied);
+    if (incorrect) {
+      return new StudyDocRenderError(
+        'BAD_PASSWORD',
+        'Incorrect PDF password. Please verify the password and try again.'
+      );
+    }
+    return new StudyDocRenderError(
+      'PASSWORD_PROTECTED',
+      'This PDF is password-protected or encrypted. Enter the password to unlock it in memory for this session.'
+    );
+  }
+
+  if (
+    name === 'UnexpectedResponseException' ||
+    lower.includes('worker') ||
+    lower.includes('cors') ||
+    lower.includes('cross-origin') ||
+    lower.includes('failed to fetch') ||
+    lower.includes('networkerror') ||
+    lower.includes('importscripts')
+  ) {
+    return new StudyDocRenderError(
+      'WORKER_OR_CORS_ERROR',
+      'PDF.js worker or resource loading failed due to a worker/CORS/network error. Retry rendering or reload the app.'
+    );
+  }
+
+  if (
+    lower.includes('missing file') ||
+    lower.includes('not found in indexeddb') ||
+    lower.includes('empty (0 bytes)') ||
+    lower.includes('enoent')
+  ) {
+    return new StudyDocRenderError(
+      'MISSING_FILE',
+      'The underlying document binary could not be located in local offline storage.'
+    );
+  }
+
   if (
     name === 'InvalidPDFException' ||
+    name === 'FormatError' ||
     lower.includes('invalid pdf') ||
+    lower.includes('bad xref') ||
+    lower.includes('malformed') ||
     lower.includes('unexpected') ||
-    lower.includes('corrupt')
+    lower.includes('corrupt') ||
+    lower.includes('truncated')
   ) {
     return new StudyDocRenderError(
       'CORRUPTED',
-      'The selected PDF file appears corrupted or malformed and cannot be parsed safely.'
+      'The selected PDF or image appears malformed or corrupted and cannot be parsed safely.'
     );
   }
+
   return new StudyDocRenderError(
     'RENDER_FAILED',
     msg || 'Failed to decode or render the document page.'
   );
+}
+
+const WEB_PDFJS_PLATFORM_HINT =
+  'Web renderer uses pdfjs-dist worker & HTML5 canvas; worker/CORS issues or damaged page streams never discard your annotations.';
+
+export function buildWebRenderDiagnostic(
+  err: unknown,
+  options?: ClassifyWebPdfErrorOptions
+): StudyDocRenderDiagnostic {
+  const classified = classifyPdfJsError(err, options);
+  const pageNumber = options?.pageNumber;
+  switch (classified.code) {
+    case 'PASSWORD_PROTECTED':
+      return {
+        kind: 'PASSWORD_REQUIRED',
+        badgeLabel: 'PASSWORD REQUIRED',
+        title: 'Encrypted PDF Locked',
+        message: classified.message,
+        platformHint:
+          'Unlock decrypts via pdfjs-dist in process memory for this active session only (no password persistence).',
+        pageNumber,
+        isUnlockable: true,
+        isBadPassword: false,
+        canRetry: true,
+      };
+    case 'BAD_PASSWORD':
+      return {
+        kind: 'BAD_PASSWORD',
+        badgeLabel: 'INCORRECT PASSWORD',
+        title: 'Password Rejected',
+        message: classified.message,
+        platformHint:
+          'Previous password input was cleared automatically. Tap Unlock PDF to retry with the correct password.',
+        pageNumber,
+        isUnlockable: true,
+        isBadPassword: true,
+        canRetry: true,
+      };
+    case 'UNSUPPORTED_ENCRYPTION':
+      return {
+        kind: 'UNSUPPORTED_ENCRYPTION',
+        badgeLabel: 'UNSUPPORTED ENCRYPTION',
+        title: 'Unsupported PDF Security Handler',
+        message: classified.message,
+        platformHint: WEB_PDFJS_PLATFORM_HINT,
+        pageNumber,
+        isUnlockable: false,
+        isBadPassword: false,
+        canRetry: false,
+      };
+    case 'WORKER_OR_CORS_ERROR':
+      return {
+        kind: 'WORKER_OR_CORS_ERROR',
+        badgeLabel: 'WORKER / CORS ERROR',
+        title: 'PDF.js Worker or Resource Blocked',
+        message: classified.message,
+        platformHint: WEB_PDFJS_PLATFORM_HINT,
+        pageNumber,
+        isUnlockable: false,
+        isBadPassword: false,
+        canRetry: true,
+      };
+    case 'MISSING_FILE':
+      return {
+        kind: 'MISSING_FILE',
+        badgeLabel: 'MISSING FILE',
+        title: 'Document Binary Unavailable',
+        message: classified.message,
+        platformHint: WEB_PDFJS_PLATFORM_HINT,
+        pageNumber,
+        isUnlockable: false,
+        isBadPassword: false,
+        canRetry: true,
+      };
+    case 'CORRUPTED':
+      return {
+        kind: 'MALFORMED_PDF',
+        badgeLabel: 'MALFORMED PDF',
+        title: 'Malformed or Damaged Document',
+        message: classified.message,
+        platformHint: WEB_PDFJS_PLATFORM_HINT,
+        pageNumber,
+        isUnlockable: false,
+        isBadPassword: false,
+        canRetry: true,
+      };
+    case 'ZERO_PAGES':
+      return {
+        kind: 'ZERO_PAGES',
+        badgeLabel: 'ZERO PAGES',
+        title: 'No Readable Pages Found',
+        message: classified.message,
+        platformHint: WEB_PDFJS_PLATFORM_HINT,
+        pageNumber,
+        isUnlockable: false,
+        isBadPassword: false,
+        canRetry: false,
+      };
+    case 'UNSUPPORTED':
+      return {
+        kind: 'UNSUPPORTED_FORMAT',
+        badgeLabel: 'UNSUPPORTED FORMAT',
+        title: 'Unsupported Document Format',
+        message: classified.message,
+        platformHint: WEB_PDFJS_PLATFORM_HINT,
+        pageNumber,
+        isUnlockable: false,
+        isBadPassword: false,
+        canRetry: false,
+      };
+    case 'CANCELLED':
+    case 'RENDER_FAILED':
+    default:
+      return {
+        kind: 'RENDERER_CRASH',
+        badgeLabel: 'RENDERER FAILURE',
+        title: pageNumber !== undefined ? `Page ${pageNumber + 1} Render Failed` : 'Document Render Failed',
+        message: classified.message,
+        platformHint: WEB_PDFJS_PLATFORM_HINT,
+        pageNumber,
+        isUnlockable: false,
+        isBadPassword: false,
+        canRetry: true,
+      };
+  }
 }
 
 function buildSafePdfLoadParams(bytes: Uint8Array, password?: string) {
@@ -168,6 +424,9 @@ export async function probeStudyDocument(
   mimeType: StudyDocMimeType,
   password?: string
 ): Promise<ProbedDocumentInfo> {
+  if (!bytes || bytes.byteLength === 0) {
+    throw new StudyDocRenderError('MISSING_FILE', 'Document binary is missing or empty (0 bytes).');
+  }
   if (mimeType === 'application/pdf') {
     ensurePdfJsWorkerConfigured();
     const loadingTask = pdfjsLib.getDocument(buildSafePdfLoadParams(bytes, password));
@@ -180,6 +439,9 @@ export async function probeStudyDocument(
       const firstPage = await pdfDoc.getPage(1);
       try {
         const vp = firstPage.getViewport({ scale: 1 });
+        if (!Number.isFinite(vp.width) || !Number.isFinite(vp.height) || vp.width <= 0 || vp.height <= 0) {
+          throw new StudyDocRenderError('CORRUPTED', 'First PDF page has invalid zero dimensions.');
+        }
         return {
           pageCount: pdfDoc.numPages,
           widthPx: Math.max(1, Math.round(vp.width)),
@@ -189,7 +451,10 @@ export async function probeStudyDocument(
         firstPage.cleanup();
       }
     } catch (err) {
-      throw classifyPdfJsError(err);
+      throw classifyPdfJsError(err, {
+        passwordSupplied: Boolean(password),
+        secretCandidates: [password],
+      });
     } finally {
       await loadingTask.destroy().catch(() => undefined);
     }
@@ -344,13 +609,19 @@ export async function openPdfDocumentHandle(
   bytes: Uint8Array,
   password?: string
 ): Promise<OpenStudyPdfHandle> {
+  if (!bytes || bytes.byteLength === 0) {
+    throw new StudyDocRenderError('MISSING_FILE', 'Document binary is missing or empty.');
+  }
   ensurePdfJsWorkerConfigured();
   const loadingTask = pdfjsLib.getDocument(buildSafePdfLoadParams(bytes, password));
   let pdfDoc: pdfjsLib.PDFDocumentProxy;
   try {
     pdfDoc = await loadingTask.promise;
   } catch (err) {
-    throw classifyPdfJsError(err);
+    throw classifyPdfJsError(err, {
+      passwordSupplied: Boolean(password),
+      secretCandidates: [password],
+    });
   }
   if (!pdfDoc || pdfDoc.numPages <= 0) {
     await loadingTask.destroy().catch(() => undefined);
@@ -473,13 +744,25 @@ export async function openPdfDocumentHandle(
 
       try {
         const baseViewport = page.getViewport({ scale: 1 });
+        if (
+          !Number.isFinite(baseViewport.width) ||
+          !Number.isFinite(baseViewport.height) ||
+          baseViewport.width <= 0 ||
+          baseViewport.height <= 0
+        ) {
+          throw new StudyDocRenderError('CORRUPTED', `Page ${zeroIdxClamped + 1} reports invalid zero dimensions.`);
+        }
         const clampedTargetW = Math.max(180, Math.min(2600, Math.round(targetWidthPx)));
         const scale = Math.max(0.2, Math.min(4.0, clampedTargetW / Math.max(1, baseViewport.width)));
         const viewport = page.getViewport({ scale });
 
         const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(viewport.width));
-        canvas.height = Math.max(1, Math.round(viewport.height));
+        canvas.width = Math.max(0, Math.round(viewport.width));
+        canvas.height = Math.max(0, Math.round(viewport.height));
+        if (!validateRenderedCanvasSurface(canvas)) {
+          releaseHtmlCanvasElement(canvas);
+          throw new StudyDocRenderError('RENDER_FAILED', `Allocated surface for page ${zeroIdxClamped + 1} has zero dimensions.`);
+        }
         const ctx = canvas.getContext('2d', { alpha: false });
         if (!ctx) {
           releaseHtmlCanvasElement(canvas);
@@ -505,9 +788,14 @@ export async function openPdfDocumentHandle(
           throw new StudyDocRenderError('CANCELLED', 'Render cancelled.');
         }
 
+        if (!validateRenderedCanvasSurface(canvas)) {
+          releaseHtmlCanvasElement(canvas);
+          throw new StudyDocRenderError('RENDER_FAILED', `Rendered canvas for page ${zeroIdxClamped + 1} is empty.`);
+        }
+
         return canvas;
       } catch (err) {
-        throw classifyPdfJsError(err);
+        throw classifyPdfJsError(err, { pageNumber: zeroIdxClamped, secretCandidates: [password] });
       } finally {
         signal?.removeEventListener('abort', abortListener);
         page.cleanup();
@@ -609,6 +897,7 @@ export async function extractStudyDocPageTextWithFallback(params: {
   mimeType: StudyDocMimeType;
   pageNumber: number;
   pdfHandle?: OpenStudyPdfHandle | null;
+  password?: string;
   signal?: AbortSignal;
   onCanvasOcrPage?: (canvas: HTMLCanvasElement, pageNumber: number) => Promise<string>;
 }): Promise<PageTextExtractionResult> {
@@ -619,7 +908,8 @@ export async function extractStudyDocPageTextWithFallback(params: {
   let nativeText = '';
   let tempHandle: OpenStudyPdfHandle | null = null;
   if (params.mimeType === 'application/pdf') {
-    const handle = params.pdfHandle ?? (tempHandle = await openPdfDocumentHandle(params.bytes));
+    const handle =
+      params.pdfHandle ?? (tempHandle = await openPdfDocumentHandle(params.bytes, params.password));
     try {
       nativeText = (await handle.extractPageText(params.pageNumber, params.signal)).trim();
       if (nativeText.length > 0) {
@@ -700,6 +990,7 @@ export async function searchStudyDocumentText(params: {
   annotationsByPage: Map<number, DocumentAnnotationRecord>;
   query: string;
   pdfHandle?: OpenStudyPdfHandle | null;
+  password?: string;
   pageTextCache?: Map<number, string>;
   signal?: AbortSignal;
   onProgress?: (scannedPages: number, totalPages: number) => void;
@@ -737,7 +1028,7 @@ export async function searchStudyDocumentText(params: {
     let tempHandle: OpenStudyPdfHandle | null = null;
     const handle =
       params.pdfHandle ??
-      (tempHandle = await openPdfDocumentHandle(params.bytes));
+      (tempHandle = await openPdfDocumentHandle(params.bytes, params.password));
     try {
       for (let p = 0; p < totalPages; p++) {
         if (params.signal?.aborted) {
@@ -850,12 +1141,16 @@ export async function renderStudyDocumentPage(params: {
   targetWidthPx: number;
   cache?: PageRenderLruCache<HTMLCanvasElement>;
   pdfHandle?: OpenStudyPdfHandle | null;
+  password?: string;
   signal?: AbortSignal;
 }): Promise<RenderedPageResult> {
+  if (!params.bytes || params.bytes.byteLength === 0) {
+    throw new StudyDocRenderError('MISSING_FILE', 'Document binary is missing or empty.');
+  }
   const bucketW = Math.max(240, Math.round(params.targetWidthPx / 120) * 120);
   const key = makePageRenderCacheKey(params.docId, params.pageNumber, bucketW);
   const cached = params.cache?.get(key);
-  if (cached && cached.width > 0 && cached.height > 0) {
+  if (cached && validateRenderedCanvasSurface(cached)) {
     return { canvas: cached, width: cached.width, height: cached.height, fromCache: true };
   }
 
@@ -864,7 +1159,7 @@ export async function renderStudyDocumentPage(params: {
     if (params.pdfHandle) {
       canvas = await params.pdfHandle.renderPage(params.pageNumber, bucketW, params.signal);
     } else {
-      const tempHandle = await openPdfDocumentHandle(params.bytes);
+      const tempHandle = await openPdfDocumentHandle(params.bytes, params.password);
       try {
         canvas = await tempHandle.renderPage(params.pageNumber, bucketW, params.signal);
       } finally {
@@ -873,6 +1168,11 @@ export async function renderStudyDocumentPage(params: {
     }
   } else {
     canvas = await renderImageBytesToCanvas(params.bytes, params.mimeType, bucketW, params.signal);
+  }
+
+  if (!validateRenderedCanvasSurface(canvas)) {
+    releaseHtmlCanvasElement(canvas);
+    throw new StudyDocRenderError('RENDER_FAILED', `Page ${params.pageNumber + 1} rendered as an empty surface.`);
   }
 
   params.cache?.set(key, canvas);

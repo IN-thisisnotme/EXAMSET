@@ -7,7 +7,6 @@ import {
   FileText,
   FolderOpen,
   Layers,
-  Lock,
   Search,
   Settings,
   Tag,
@@ -29,7 +28,11 @@ import {
   type StudyDocumentRecord,
 } from '../../types/studyDocs';
 import { StudyDocsIdbStore } from '../../data/studyDocsIdbStore';
-import { probeStudyDocument, StudyDocRenderError } from '../../utils/pdfRendererAdapter';
+import {
+  probeStudyDocument,
+  sanitizeWebErrorNoSecrets,
+  StudyDocRenderError,
+} from '../../utils/pdfRendererAdapter';
 import {
   checkImportPreflight,
   commitQuotaUsageBytes,
@@ -51,6 +54,7 @@ import { useTheme } from '../../theme/ThemeProvider';
 import { resolveCardSurfaceCss } from '../../theme/colors';
 import { PdfStudioSettingsModal } from './PdfStudioSettingsModal';
 import { PdfStudioLimitModal } from './PdfStudioLimitModal';
+import { PdfStudioPasswordModal } from './PdfStudioDiagnosticUi';
 
 interface PendingDuplicateImport {
   bytes: Uint8Array;
@@ -65,11 +69,13 @@ interface PendingPasswordImport {
   file: File;
   mimeType: 'application/pdf';
   errorMsg?: string;
+  isBadPassword: boolean;
+  attemptNonce: number;
 }
 
 interface PdfStudioLibraryViewProps {
   documents: StudyDocumentRecord[];
-  onOpenDocument: (doc: StudyDocumentRecord) => void;
+  onOpenDocument: (doc: StudyDocumentRecord, options?: { sessionPassword?: string }) => void;
   onRefreshDocuments: () => Promise<void>;
   onNotify?: (msg: string) => void;
   openTabCount?: number;
@@ -170,7 +176,6 @@ export const PdfStudioLibraryView: React.FC<PdfStudioLibraryViewProps> = ({
   const [importSubject, setImportSubject] = useState<string>('');
   const [pendingDuplicate, setPendingDuplicate] = useState<PendingDuplicateImport | null>(null);
   const [pendingPassword, setPendingPassword] = useState<PendingPasswordImport | null>(null);
-  const [pdfPasswordDraft, setPdfPasswordDraft] = useState('');
 
   // Stage 1: Import Policy & Quota state
   const [quotaState, setQuotaState] = useState<ImportQuotaState>(() => getPdfImportQuotaState());
@@ -285,7 +290,7 @@ export const PdfStudioLibraryView: React.FC<PdfStudioLibraryViewProps> = ({
     setQuotaState(commitQuotaUsageBytes(updatedRec.byteSize));
     await onRefreshDocuments();
     onNotify?.(`Imported "${updatedRec.title}" (${updatedRec.pageCount}p)`);
-    onOpenDocument(updatedRec);
+    onOpenDocument(updatedRec, password ? { sessionPassword: password } : undefined);
   };
 
   const processImportedFile = async (file: File, allowOneTimeOverride = false) => {
@@ -350,13 +355,18 @@ export const PdfStudioLibraryView: React.FC<PdfStudioLibraryViewProps> = ({
           signal: abortController.signal,
         });
       } catch (err) {
-        if (err instanceof StudyDocRenderError && err.code === 'PASSWORD_PROTECTED' && sig.mimeType === 'application/pdf') {
-          setPdfPasswordDraft('');
+        if (
+          err instanceof StudyDocRenderError &&
+          (err.code === 'PASSWORD_PROTECTED' || err.code === 'BAD_PASSWORD') &&
+          sig.mimeType === 'application/pdf'
+        ) {
           setPendingPassword({
             bytes,
             file,
             mimeType: 'application/pdf',
-            errorMsg: undefined,
+            errorMsg: err.message,
+            isBadPassword: err.code === 'BAD_PASSWORD',
+            attemptNonce: Date.now(),
           });
           return;
         }
@@ -368,7 +378,9 @@ export const PdfStudioLibraryView: React.FC<PdfStudioLibraryViewProps> = ({
         return;
       }
       setImportError(
-        err instanceof Error ? err.message : `Failed to validate and import "${file.name}".`
+        err instanceof Error
+          ? sanitizeWebErrorNoSecrets(err.message)
+          : `Failed to validate and import "${file.name}".`
       );
     } finally {
       if (importAbortRef.current === abortController) {
@@ -379,28 +391,39 @@ export const PdfStudioLibraryView: React.FC<PdfStudioLibraryViewProps> = ({
     }
   };
 
-  const handleUnlockEncryptedPdf = async () => {
-    if (!pendingPassword) return;
-    if (!pdfPasswordDraft) return;
+  const handleUnlockEncryptedPdf = async (candidatePassword: string) => {
+    if (!pendingPassword || !candidatePassword) return;
     setImporting(true);
     try {
       await finalizeBytesImport({
         bytes: pendingPassword.bytes,
         file: pendingPassword.file,
         mimeType: 'application/pdf',
-        password: pdfPasswordDraft,
+        password: candidatePassword,
       });
       setPendingPassword(null);
-      setPdfPasswordDraft('');
     } catch (err) {
-      if (err instanceof StudyDocRenderError && err.code === 'PASSWORD_PROTECTED') {
-        setPendingPassword({
-          ...pendingPassword,
-          errorMsg: err.message,
-        });
+      if (
+        err instanceof StudyDocRenderError &&
+        (err.code === 'PASSWORD_PROTECTED' || err.code === 'BAD_PASSWORD')
+      ) {
+        setPendingPassword((prev) =>
+          prev
+            ? {
+                ...prev,
+                errorMsg: sanitizeWebErrorNoSecrets(err.message, [candidatePassword]),
+                isBadPassword: true,
+                attemptNonce: prev.attemptNonce + 1,
+              }
+            : null
+        );
       } else {
         setPendingPassword(null);
-        setImportError(err instanceof Error ? err.message : 'Unable to unlock PDF.');
+        setImportError(
+          err instanceof Error
+            ? sanitizeWebErrorNoSecrets(err.message, [candidatePassword])
+            : 'Unable to unlock PDF.'
+        );
       }
     } finally {
       setImporting(false);
@@ -755,104 +778,22 @@ export const PdfStudioLibraryView: React.FC<PdfStudioLibraryViewProps> = ({
       </div>
 
       {/* Password-Protected PDF Unlock Modal */}
-      {pendingPassword && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ backgroundColor: 'rgba(15, 23, 42, 0.6)' }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            className="w-full max-w-sm p-4 border space-y-3 shadow-2xl"
-            style={{
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-              borderRadius: `${tokens.dialogRadiusPx}px`,
-            }}
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Lock className="w-4 h-4" style={{ color: colors.teal }} />
-                <h3 className="text-sm font-black" style={{ color: colors.inkBold }}>
-                  Unlock Protected PDF
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPendingPassword(null)}
-                className="min-w-[36px] min-h-[36px] flex items-center justify-center"
-                aria-label="Cancel password unlock"
-              >
-                <X className="w-4 h-4" style={{ color: colors.muted }} />
-              </button>
-            </div>
-            <p className="text-xs" style={{ color: colors.ink }}>
-              <strong>&ldquo;{pendingPassword.file.name}&rdquo;</strong> is encrypted. Enter its password to validate and import it offline.
-            </p>
-            {pendingPassword.errorMsg && (
-              <div
-                className="p-2 border text-xs font-semibold"
-                style={{
-                  backgroundColor: colors.redLight,
-                  borderColor: colors.red,
-                  color: colors.red,
-                  borderRadius: `${tokens.controlRadiusPx}px`,
-                }}
-              >
-                {pendingPassword.errorMsg}
-              </div>
-            )}
-            <input
-              type="password"
-              autoFocus
-              value={pdfPasswordDraft}
-              onChange={(e) => setPdfPasswordDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  void handleUnlockEncryptedPdf();
-                }
-              }}
-              placeholder="Enter PDF password…"
-              className="w-full min-h-[42px] px-3 py-1.5 text-xs border"
-              style={{
-                backgroundColor: colors.surfaceVariant,
-                borderColor: colors.border,
-                color: colors.inkBold,
-                borderRadius: `${tokens.controlRadiusPx}px`,
-              }}
-            />
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setPendingPassword(null)}
-                className="min-h-[40px] px-3 py-1.5 text-xs font-bold border"
-                style={{
-                  backgroundColor: colors.surfaceVariant,
-                  borderColor: colors.border,
-                  color: colors.inkBold,
-                  borderRadius: `${tokens.controlRadiusPx}px`,
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={!pdfPasswordDraft || importing}
-                onClick={() => void handleUnlockEncryptedPdf()}
-                className="min-h-[40px] px-4 py-1.5 text-xs font-extrabold disabled:opacity-50"
-                style={{
-                  backgroundColor: colors.teal,
-                  color: colors.onAccentText,
-                  borderRadius: `${tokens.controlRadiusPx}px`,
-                }}
-              >
-                Unlock &amp; Import
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <PdfStudioPasswordModal
+        isOpen={pendingPassword !== null}
+        title="Unlock Protected PDF"
+        documentName={pendingPassword?.file.name || 'Encrypted PDF'}
+        message={
+          pendingPassword?.errorMsg ||
+          'This PDF is encrypted. Enter its password to validate and open it offline in process memory.'
+        }
+        isBadPassword={Boolean(pendingPassword?.isBadPassword)}
+        attemptNonce={pendingPassword?.attemptNonce ?? 0}
+        confirmLabel="Unlock & Import"
+        busy={importing}
+        tagPrefix="pdf-library-password"
+        onSubmitPassword={(pw) => handleUnlockEncryptedPdf(pw)}
+        onDismiss={() => setPendingPassword(null)}
+      />
 
       {/* Duplicate Detection Prompt */}
       {pendingDuplicate && (

@@ -62,7 +62,8 @@ data class DocumentImportProgress(
 )
 
 class DocumentPasswordRequiredException(
-    message: String = "This PDF is password-protected."
+    message: String = "This PDF is password-protected.",
+    val isBadPassword: Boolean = false
 ) : SecurityException(message)
 
 interface DocumentIntegrityProber {
@@ -80,12 +81,31 @@ object DefaultAndroidDocumentProber : DocumentIntegrityProber {
         expectedKind: StudyDocumentKind,
         password: String?
     ): DocumentProbeResult {
-        if (!file.exists() || file.length() <= 0L) {
-            throw IllegalArgumentException("Document file is empty or unreadable.")
+        if (!file.exists() || !file.isFile) {
+            throw StudyDocumentRenderException(
+                StudyDocRenderErrorReason.MISSING_FILE,
+                "Document file is missing or unreadable."
+            )
+        }
+        if (file.length() <= 0L) {
+            throw StudyDocumentRenderException(
+                StudyDocRenderErrorReason.CORRUPTED,
+                "Document file is empty (0 bytes) and appears malformed."
+            )
         }
         return if (expectedKind == StudyDocumentKind.PDF) {
-            if (password.isNullOrBlank() && PdfStructureParser.detectEncryption(file)) {
-                throw DocumentPasswordRequiredException("This PDF requires a password to open.")
+            val hasEncryptMarker = PdfStructureParser.detectEncryption(file)
+            if (password.isNullOrBlank() && hasEncryptMarker) {
+                throw DocumentPasswordRequiredException(
+                    message = "This PDF requires a password to unlock.",
+                    isBadPassword = false
+                )
+            }
+            if (!password.isNullOrBlank() && hasEncryptMarker && Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                throw StudyDocumentRenderException(
+                    StudyDocRenderErrorReason.UNSUPPORTED_ENCRYPTION,
+                    "Encrypted PDF decryption requires Android 15+ (API 35+) on this device."
+                )
             }
             val pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
             pfd.use { descriptor ->
@@ -97,22 +117,51 @@ object DefaultAndroidDocumentProber : DocumentIntegrityProber {
                         PdfRenderer(descriptor)
                     }
                 } catch (sec: SecurityException) {
-                    throw DocumentPasswordRequiredException(
-                        if (password.isNullOrBlank()) {
-                            "This PDF is password-protected. Enter the password to unlock and import."
-                        } else {
-                            "Incorrect PDF password or encrypted PDF requires unlocking on Android 15+."
+                    val lowerMsg = sec.message.orEmpty().lowercase(Locale.ROOT)
+                    when {
+                        lowerMsg.contains("unsupported encryption") ||
+                            lowerMsg.contains("cipher") ||
+                            lowerMsg.contains("security handler") -> {
+                            throw StudyDocumentRenderException(
+                                StudyDocRenderErrorReason.UNSUPPORTED_ENCRYPTION,
+                                "This PDF uses an unsupported encryption scheme.",
+                                sec
+                            )
                         }
-                    )
+                        !password.isNullOrBlank() && Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM -> {
+                            throw StudyDocumentRenderException(
+                                StudyDocRenderErrorReason.UNSUPPORTED_ENCRYPTION,
+                                "Encrypted PDF decryption requires Android 15+ (API 35+) on this device.",
+                                sec
+                            )
+                        }
+                        else -> {
+                            val bad = !password.isNullOrBlank()
+                            throw DocumentPasswordRequiredException(
+                                message = if (bad) {
+                                    "Incorrect PDF password. Please verify and try again."
+                                } else {
+                                    "This PDF is password-protected. Enter the password to unlock and import."
+                                },
+                                isBadPassword = bad
+                            )
+                        }
+                    }
                 }
                 renderer.use { r ->
                     val count = r.pageCount
                     if (count <= 0) {
-                        throw IllegalArgumentException("PDF document contains zero readable pages.")
+                        throw StudyDocumentRenderException(
+                            StudyDocRenderErrorReason.ZERO_PAGES,
+                            "PDF document contains zero readable pages."
+                        )
                     }
                     r.openPage(0).use { page ->
                         if (page.width <= 0 || page.height <= 0) {
-                            throw IllegalArgumentException("PDF first page has invalid dimensions.")
+                            throw StudyDocumentRenderException(
+                                StudyDocRenderErrorReason.CORRUPTED,
+                                "PDF first page has invalid zero dimensions."
+                            )
                         }
                     }
                     DocumentProbeResult(pageCount = count, kind = StudyDocumentKind.PDF)
@@ -122,7 +171,10 @@ object DefaultAndroidDocumentProber : DocumentIntegrityProber {
             val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(file.absolutePath, opts)
             if (opts.outWidth <= 0 || opts.outHeight <= 0) {
-                throw IllegalArgumentException("Image file is corrupted or unsupported.")
+                throw StudyDocumentRenderException(
+                    StudyDocRenderErrorReason.CORRUPTED,
+                    "Image file is corrupted or unsupported."
+                )
             }
             DocumentProbeResult(pageCount = 1, kind = expectedKind)
         }
@@ -141,7 +193,8 @@ sealed class DocumentImportOutcome {
         val displayName: String,
         val uriString: String,
         val declaredMimeType: String?,
-        val message: String
+        val message: String,
+        val isBadPassword: Boolean = false
     ) : DocumentImportOutcome()
 }
 
@@ -416,7 +469,8 @@ object AppPrivateDocumentStore {
                 displayName = cleanName,
                 uriString = uri.toString(),
                 declaredMimeType = declaredMimeType,
-                message = pw.message ?: "This PDF is password-protected."
+                message = pw.message ?: "This PDF is password-protected.",
+                isBadPassword = pw.isBadPassword
             )
         }
     }
