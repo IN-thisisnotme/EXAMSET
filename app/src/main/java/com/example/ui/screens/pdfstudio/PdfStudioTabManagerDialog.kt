@@ -151,6 +151,7 @@ internal fun PdfStudioTabManagerDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        SyncPdfDialogSystemBars(enabled = true)
         Surface(
             shape = RoundedCornerShape(tokens.cardRadius),
             color = colors.background,
@@ -549,7 +550,12 @@ internal fun PdfStudioTabManagerDialog(
         AlertDialog(
             onDismissRequest = { showNewGroupDialog = false },
             containerColor = colors.surface,
-            title = { Text("Create Tab Group", fontWeight = FontWeight.ExtraBold, color = colors.inkBold) },
+            title = {
+                Column {
+                    SyncPdfDialogSystemBars(enabled = true)
+                    Text("Create Tab Group", fontWeight = FontWeight.ExtraBold, color = colors.inkBold)
+                }
+            },
             text = {
                 OutlinedTextField(
                     value = newGroupName,
@@ -795,11 +801,14 @@ internal fun PdfStudioRenameTabLabelDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.surface,
         title = {
-            Text(
-                text = stringResource(R.string.pdf_tab_rename),
-                fontWeight = FontWeight.ExtraBold,
-                color = colors.inkBold
-            )
+            Column {
+                SyncPdfDialogSystemBars(enabled = true)
+                Text(
+                    text = stringResource(R.string.pdf_tab_rename),
+                    fontWeight = FontWeight.ExtraBold,
+                    color = colors.inkBold
+                )
+            }
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -853,11 +862,14 @@ internal fun PdfStudioColorTagDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.surface,
         title = {
-            Text(
-                text = stringResource(R.string.pdf_tab_color_tag),
-                fontWeight = FontWeight.ExtraBold,
-                color = colors.inkBold
-            )
+            Column {
+                SyncPdfDialogSystemBars(enabled = true)
+                Text(
+                    text = stringResource(R.string.pdf_tab_color_tag),
+                    fontWeight = FontWeight.ExtraBold,
+                    color = colors.inkBold
+                )
+            }
         },
         text = {
             FlowRow(
@@ -925,7 +937,12 @@ internal fun PdfStudioMoveToGroupDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.surface,
-        title = { Text(title, fontWeight = FontWeight.ExtraBold, color = colors.inkBold) },
+        title = {
+            Column {
+                SyncPdfDialogSystemBars(enabled = true)
+                Text(title, fontWeight = FontWeight.ExtraBold, color = colors.inkBold)
+            }
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Surface(
@@ -1022,11 +1039,14 @@ internal fun PdfStudioDocumentInfoDialog(
         containerColor = colors.surface,
         modifier = Modifier.testTag("pdf_document_info_dialog"),
         title = {
-            Text(
-                text = stringResource(R.string.pdf_tab_doc_info),
-                fontWeight = FontWeight.ExtraBold,
-                color = colors.inkBold
-            )
+            Column {
+                SyncPdfDialogSystemBars(enabled = true)
+                Text(
+                    text = stringResource(R.string.pdf_tab_doc_info),
+                    fontWeight = FontWeight.ExtraBold,
+                    color = colors.inkBold
+                )
+            }
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1087,7 +1107,12 @@ internal fun PdfStudioPendingCloseConfirmDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.surface,
         modifier = Modifier.testTag("pdf_pending_tab_close_dialog"),
-        title = { Text(request.title, fontWeight = FontWeight.ExtraBold, color = colors.inkBold) },
+        title = {
+            Column {
+                SyncPdfDialogSystemBars(enabled = true)
+                Text(request.title, fontWeight = FontWeight.ExtraBold, color = colors.inkBold)
+            }
+        },
         text = { Text(request.message, fontSize = 12.5.sp, color = colors.inkMuted) },
         confirmButton = {
             Button(

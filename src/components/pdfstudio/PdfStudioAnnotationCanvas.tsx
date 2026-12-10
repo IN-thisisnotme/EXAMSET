@@ -3,8 +3,8 @@ import { GripHorizontal, GripVertical, X } from 'lucide-react';
 import {
   getAppearanceFilterCss,
   getAppearanceSurfacePalette,
-  getEffectiveLayerVisibility,
   normalizeRotationDegrees,
+  resolveWebPdfInteractionBehavior,
   rotateNormPoint,
   unrotateNormPoint,
   type CoverSheetState,
@@ -15,6 +15,7 @@ import {
   type NormalizedPoint,
   type NormalizedRect,
   type PageAnnotationsPayload,
+  type PdfInteractionBehavior,
   type PdfLinkHitbox,
   type ReadingAppearance,
   type ShapeBoxAnnotation,
@@ -48,6 +49,7 @@ interface PdfStudioAnnotationCanvasProps {
   payload: PageAnnotationsPayload;
   masks: MaskTapeBox[];
   viewerPrefs: DocumentViewerPrefs;
+  interactionBehavior?: PdfInteractionBehavior;
   onMutatePage: (
     nextPayload: PageAnnotationsPayload,
     nextMasks: MaskTapeBox[]
@@ -158,6 +160,7 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
   payload,
   masks,
   viewerPrefs,
+  interactionBehavior,
   onMutatePage,
   onToggleMaskReveal,
   onUpdateCoverSheet,
@@ -179,7 +182,12 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
   const [noteDraftText, setNoteDraftText] = useState<string>('');
 
-  const vis = getEffectiveLayerVisibility(viewerPrefs);
+  const resolvedBehavior =
+    interactionBehavior ??
+    resolveWebPdfInteractionBehavior('READING_ANNOTATION', viewerPrefs, activeTool);
+  const vis = resolvedBehavior.effectiveVisibility;
+  const effectiveTool = resolvedBehavior.effectiveCanvasTool;
+  const annotationsEditable = resolvedBehavior.annotationsEditable;
   const normRot = normalizeRotationDegrees(rotationDeg);
   const swapsAxes = normRot === 90 || normRot === 270;
 
@@ -232,6 +240,7 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
   };
 
   const eraseAtPoint = (pt: NormalizedPoint) => {
+    if (!annotationsEditable) return;
     // Priority top-to-bottom: masks -> textNotes -> shapes -> ink -> highlights
     const maskIdx = masks.findIndex((m) => pointNearRect(pt, m.rect, 0.015));
     if (maskIdx >= 0) {
@@ -305,7 +314,7 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
   };
 
   const handleStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (activeTool === 'PAN_ZOOM') {
+    if (effectiveTool === 'PAN_ZOOM') {
       const now = Date.now();
       if (e.button === 0 && now - lastTapTimeRef.current < 280) {
         lastTapTimeRef.current = 0;
@@ -321,18 +330,19 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
       }
       return;
     }
+    if (!annotationsEditable) return;
     tapCandidateRef.current = null;
     if (e.button === 2) return;
     const pt = getNormalizedPoint(e.clientX, e.clientY);
 
-    if (activeTool === 'ERASER') {
+    if (effectiveTool === 'ERASER') {
       e.currentTarget.setPointerCapture(e.pointerId);
       setDragStart(pt);
       eraseAtPoint(pt);
       return;
     }
 
-    if (activeTool === 'TEXT_NOTE') {
+    if (effectiveTool === 'TEXT_NOTE') {
       setEditingNoteId(null);
       setPendingNotePos(pt);
       setNoteDraftText('');
@@ -342,7 +352,7 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
     e.currentTarget.setPointerCapture(e.pointerId);
     setDragStart(pt);
     setDragCurrent(pt);
-    if (activeTool === 'INK' || (activeTool === 'HIGHLIGHT' && highlightVariant === 'FREEHAND')) {
+    if (effectiveTool === 'INK' || (effectiveTool === 'HIGHLIGHT' && highlightVariant === 'FREEHAND')) {
       setLivePoints([pt]);
     } else {
       setLivePoints([]);
@@ -350,16 +360,16 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
   };
 
   const handleStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragStart) return;
+    if (!dragStart || !annotationsEditable) return;
     const pt = getNormalizedPoint(e.clientX, e.clientY);
     setDragCurrent(pt);
 
-    if (activeTool === 'ERASER') {
+    if (effectiveTool === 'ERASER') {
       eraseAtPoint(pt);
       return;
     }
 
-    if (activeTool === 'INK' || (activeTool === 'HIGHLIGHT' && highlightVariant === 'FREEHAND')) {
+    if (effectiveTool === 'INK' || (effectiveTool === 'HIGHLIGHT' && highlightVariant === 'FREEHAND')) {
       setLivePoints((prev) => {
         const last = prev[prev.length - 1];
         if (!last || Math.hypot(pt.x - last.x, pt.y - last.y) >= 0.004) {
@@ -371,7 +381,7 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
   };
 
   const finishStroke = (e?: React.PointerEvent<HTMLDivElement>) => {
-    if (activeTool === 'PAN_ZOOM') {
+    if (effectiveTool === 'PAN_ZOOM') {
       const candidate = tapCandidateRef.current;
       tapCandidateRef.current = null;
       if (
@@ -392,9 +402,15 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
       return;
     }
     if (!dragStart) return;
+    if (!annotationsEditable) {
+      setDragStart(null);
+      setDragCurrent(null);
+      setLivePoints([]);
+      return;
+    }
     const endPt = dragCurrent || dragStart;
 
-    if (activeTool === 'INK') {
+    if (effectiveTool === 'INK') {
       const pts = livePoints.length > 0 ? livePoints : [dragStart, endPt];
       const nextStroke: InkStrokeAnnotation = {
         id: makeUid('ink'),
@@ -404,7 +420,7 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
         createdAt: Date.now(),
       };
       onMutatePage({ ...payload, inkStrokes: [...payload.inkStrokes, nextStroke] }, masks);
-    } else if (activeTool === 'HIGHLIGHT') {
+    } else if (effectiveTool === 'HIGHLIGHT') {
       if (highlightVariant === 'FREEHAND') {
         const pts = livePoints.length > 0 ? livePoints : [dragStart, endPt];
         const nextHl: HighlightAnnotation = {
@@ -431,7 +447,7 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
           onMutatePage({ ...payload, highlights: [...payload.highlights, nextHl] }, masks);
         }
       }
-    } else if (activeTool === 'SHAPE_BOX') {
+    } else if (effectiveTool === 'SHAPE_BOX') {
       const dist = Math.hypot(endPt.x - dragStart.x, endPt.y - dragStart.y);
       if (dist >= 0.012) {
         const r = rectFromPoints(dragStart, endPt);
@@ -447,7 +463,7 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
         };
         onMutatePage({ ...payload, shapes: [...payload.shapes, nextShape] }, masks);
       }
-    } else if (activeTool === 'MASK_TAPE') {
+    } else if (effectiveTool === 'MASK_TAPE') {
       const r = rectFromPoints(dragStart, endPt);
       if (r.width >= 0.02 && r.height >= 0.015) {
         const nextMask: MaskTapeBox = {
@@ -460,7 +476,7 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
         };
         onMutatePage(payload, [...masks, nextMask]);
       }
-    } else if (activeTool === 'OCR_CROP') {
+    } else if (effectiveTool === 'OCR_CROP') {
       const r = rectFromPoints(dragStart, endPt);
       if (r.width >= 0.025 && r.height >= 0.018) {
         const screenR = rotateNormRect(r, normRot);
@@ -495,6 +511,11 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
   };
 
   const handleSaveTextNote = () => {
+    if (!annotationsEditable) {
+      setPendingNotePos(null);
+      setEditingNoteId(null);
+      return;
+    }
     const trimmed = noteDraftText.trim();
     if (editingNoteId) {
       if (!trimmed) {
@@ -593,13 +614,13 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
           height: `${cssHeight}px`,
           backgroundColor: palette.paperBgHex,
           borderColor: colors.border,
-          touchAction: activeTool === 'PAN_ZOOM' ? 'pan-x pan-y pinch-zoom' : 'none',
+          touchAction: effectiveTool === 'PAN_ZOOM' ? 'pan-x pan-y pinch-zoom' : 'none',
           cursor:
-            activeTool === 'PAN_ZOOM'
+            effectiveTool === 'PAN_ZOOM'
               ? 'grab'
-              : activeTool === 'ERASER'
+              : effectiveTool === 'ERASER'
               ? 'cell'
-              : activeTool === 'TEXT_NOTE'
+              : effectiveTool === 'TEXT_NOTE'
               ? 'text'
               : 'crosshair',
         }}
@@ -753,18 +774,18 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
             })}
 
           {/* Live Drag Preview */}
-          {dragStart && dragCurrent && (
+          {annotationsEditable && dragStart && dragCurrent && (
             <>
-              {(activeTool === 'INK' ||
-                (activeTool === 'HIGHLIGHT' && highlightVariant === 'FREEHAND')) &&
+              {(effectiveTool === 'INK' ||
+                (effectiveTool === 'HIGHLIGHT' && highlightVariant === 'FREEHAND')) &&
                 livePoints.length > 0 && (
                   <polyline
                     points={toSvgPoints(livePoints)}
                     fill="none"
                     stroke={activeColorHex}
-                    strokeOpacity={activeTool === 'HIGHLIGHT' ? 0.38 : 0.95}
+                    strokeOpacity={effectiveTool === 'HIGHLIGHT' ? 0.38 : 0.95}
                     strokeWidth={
-                      activeTool === 'HIGHLIGHT'
+                      effectiveTool === 'HIGHLIGHT'
                         ? Math.max(10, strokeWidthNorm * 4.5 * svgViewW)
                         : Math.max(1.8, strokeWidthNorm * svgViewW)
                     }
@@ -772,7 +793,7 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
                     strokeLinejoin="round"
                   />
                 )}
-              {activeTool === 'HIGHLIGHT' && highlightVariant === 'BOX' && (() => {
+              {effectiveTool === 'HIGHLIGHT' && highlightVariant === 'BOX' && (() => {
                 const r = rotateNormRect(rectFromPoints(dragStart, dragCurrent), normRot);
                 return (
                   <rect
@@ -785,7 +806,7 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
                   />
                 );
               })()}
-              {activeTool === 'MASK_TAPE' && (() => {
+              {effectiveTool === 'MASK_TAPE' && (() => {
                 const r = rotateNormRect(rectFromPoints(dragStart, dragCurrent), normRot);
                 return (
                   <rect
@@ -801,7 +822,7 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
                   />
                 );
               })()}
-              {activeTool === 'OCR_CROP' && (() => {
+              {effectiveTool === 'OCR_CROP' && (() => {
                 const r = rotateNormRect(rectFromPoints(dragStart, dragCurrent), normRot);
                 return (
                   <rect
@@ -818,7 +839,7 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
                   />
                 );
               })()}
-              {activeTool === 'SHAPE_BOX' && (() => {
+              {effectiveTool === 'SHAPE_BOX' && (() => {
                 const r = rotateNormRect(rectFromPoints(dragStart, dragCurrent), normRot);
                 const sw = Math.max(2, strokeWidthNorm * svgViewW);
                 if (shapeVariant === 'RECT') {
@@ -871,7 +892,7 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
         </svg>
 
         {/* Interactive PDF Hyperlink Overlays (visible in Pan & Read mode) */}
-        {activeTool === 'PAN_ZOOM' &&
+        {effectiveTool === 'PAN_ZOOM' &&
           linkHitboxes.map((lnk, idx) => {
             const rr = rotateNormRect(lnk.rect, normRot);
             return (
@@ -912,7 +933,8 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={(e) => {
                   e.stopPropagation();
-                  if (activeTool === 'ERASER') {
+                  if (!annotationsEditable) return;
+                  if (effectiveTool === 'ERASER') {
                     onMutatePage(
                       {
                         ...payload,
@@ -935,7 +957,7 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
                   color: '#1E293B',
                   borderRadius: '6px',
                 }}
-                title="Click to edit sticky note"
+                title={annotationsEditable ? 'Click to edit sticky note' : note.text}
               >
                 {note.text}
               </button>
@@ -951,13 +973,14 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
                 key={mask.id}
                 type="button"
                 onPointerDown={(e) => {
-                  if (activeTool === 'PAN_ZOOM' || activeTool === 'MASK_TAPE') {
+                  if (effectiveTool === 'PAN_ZOOM' || effectiveTool === 'MASK_TAPE') {
                     e.stopPropagation();
                   }
                 }}
                 onClick={(e) => {
                   e.stopPropagation();
-                  if (activeTool === 'ERASER') {
+                  if (!annotationsEditable) return;
+                  if (effectiveTool === 'ERASER') {
                     onMutatePage(
                       payload,
                       masks.filter((m) => m.id !== mask.id)
@@ -1042,7 +1065,7 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
       </div>
 
       {/* Inline Text Note Editor Popover */}
-      {(pendingNotePos || editingNoteId) && (
+      {annotationsEditable && (pendingNotePos || editingNoteId) && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4"
           style={{ backgroundColor: 'rgba(15, 23, 42, 0.48)' }}

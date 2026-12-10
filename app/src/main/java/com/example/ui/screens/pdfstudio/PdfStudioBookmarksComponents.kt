@@ -512,11 +512,14 @@ internal fun PdfStudioHierarchicalBookmarksPane(
             onDismissRequest = { confirmDeleteFolder = null },
             containerColor = colors.surface,
             title = {
-                Text(
-                    text = "Delete Folder \"${folder.title}\"?",
-                    fontWeight = FontWeight.ExtraBold,
-                    color = colors.inkBold
-                )
+                Column {
+                    SyncPdfDialogSystemBars(enabled = true)
+                    Text(
+                        text = "Delete Folder \"${folder.title}\"?",
+                        fontWeight = FontWeight.ExtraBold,
+                        color = colors.inkBold
+                    )
+                }
             },
             text = {
                 Text(
@@ -631,16 +634,19 @@ internal fun PdfStudioBookmarkEditorDialog(
         containerColor = colors.surface,
         modifier = Modifier.testTag("pdf_bookmark_editor_dialog"),
         title = {
-            Text(
-                text = when {
-                    initialItem != null && isFolder -> "Edit Bookmark Folder"
-                    initialItem != null -> "Edit Bookmark"
-                    isFolder -> "New Bookmark Folder"
-                    else -> "Save Bookmark"
-                },
-                fontWeight = FontWeight.ExtraBold,
-                color = colors.inkBold
-            )
+            Column {
+                SyncPdfDialogSystemBars(enabled = true)
+                Text(
+                    text = when {
+                        initialItem != null && isFolder -> "Edit Bookmark Folder"
+                        initialItem != null -> "Edit Bookmark"
+                        isFolder -> "New Bookmark Folder"
+                        else -> "Save Bookmark"
+                    },
+                    fontWeight = FontWeight.ExtraBold,
+                    color = colors.inkBold
+                )
+            }
         },
         text = {
             Column(
@@ -871,11 +877,14 @@ internal fun PdfStudioBookmarkImportDialog(
         containerColor = colors.surface,
         modifier = Modifier.testTag("pdf_bookmark_import_dialog"),
         title = {
-            Text(
-                text = "Import Bookmarks (JSON / Markdown)",
-                fontWeight = FontWeight.ExtraBold,
-                color = colors.inkBold
-            )
+            Column {
+                SyncPdfDialogSystemBars(enabled = true)
+                Text(
+                    text = "Import Bookmarks (JSON / Markdown)",
+                    fontWeight = FontWeight.ExtraBold,
+                    color = colors.inkBold
+                )
+            }
         },
         text = {
             Column(

@@ -21,6 +21,7 @@ import {
   type DocumentSession,
   type MaskTapeBox,
   type PageAnnotationsPayload,
+  type PdfInteractionBehavior,
   type PdfLinkHitbox,
   type ReadingAppearance,
   type SplitDirection,
@@ -460,6 +461,7 @@ interface PdfStudioSecondarySplitPaneProps {
   activeColorHex: string;
   strokeWidthNorm: number;
   annotationSyncVersion: number;
+  interactionBehavior?: PdfInteractionBehavior;
   onUpdateSession: (
     sessionId: string,
     updater: (cur: DocumentSession) => DocumentSession,
@@ -479,6 +481,7 @@ export const PdfStudioSecondarySplitPane: React.FC<PdfStudioSecondarySplitPanePr
   activeColorHex,
   strokeWidthNorm,
   annotationSyncVersion,
+  interactionBehavior,
   onUpdateSession,
   onDocumentAnnotationsChanged,
   onOpenExternalUri,
@@ -893,6 +896,7 @@ export const PdfStudioSecondarySplitPane: React.FC<PdfStudioSecondarySplitPanePr
                   payload={pageRec.annotations}
                   masks={pageRec.masks}
                   viewerPrefs={basePrefs}
+                  interactionBehavior={interactionBehavior}
                   onMutatePage={(nextPayload, nextMasks) =>
                     persistSecondaryPage(p, nextPayload, nextMasks)
                   }

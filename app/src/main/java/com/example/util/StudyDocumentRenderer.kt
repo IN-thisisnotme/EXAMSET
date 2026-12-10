@@ -13,6 +13,7 @@ import android.os.ParcelFileDescriptor
 import com.example.model.ReadingAppearance
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -273,6 +274,60 @@ class AndroidBitmapPageCache(
  */
 object StudyDocumentRenderer {
     private val pdfMutex = Mutex()
+    private val pageAspectCache = ConcurrentHashMap<String, Float>()
+
+    fun getCachedPageAspectRatio(docId: String, pageNumber: Int): Float? =
+        pageAspectCache["$docId:$pageNumber"]
+
+    private fun recordPageAspectRatio(docId: String, pageNumber: Int, width: Int, height: Int) {
+        if (width <= 0 || height <= 0) return
+        if (pageAspectCache.size > 2048) {
+            pageAspectCache.clear()
+        }
+        pageAspectCache["$docId:$pageNumber"] = (width.toFloat() / height.toFloat()).coerceIn(0.25f, 4.0f)
+    }
+
+    suspend fun readPageAspectRatio(
+        docId: String,
+        file: File,
+        mimeType: String,
+        pageNumber: Int
+    ): Float? {
+        pageAspectCache["$docId:$pageNumber"]?.let { return it }
+        coroutineContext.ensureActive()
+        val ratio = withContext(Dispatchers.IO) {
+            if (!file.exists() || file.length() <= 0L) return@withContext null
+            if (mimeType.equals("application/pdf", ignoreCase = true)) {
+                pdfMutex.withLock {
+                    runCatching {
+                        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+                            PdfRenderer(pfd).use { renderer ->
+                                val total = renderer.pageCount
+                                if (total <= 0) return@use null
+                                val safeIdx = pageNumber.coerceIn(0, total - 1)
+                                renderer.openPage(safeIdx).use { page ->
+                                    val w = page.width
+                                    val h = page.height
+                                    if (w > 0 && h > 0) (w.toFloat() / h.toFloat()).coerceIn(0.25f, 4.0f) else null
+                                }
+                            }
+                        }
+                    }.getOrNull()
+                }
+            } else {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(file.absolutePath, bounds)
+                if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+                    (bounds.outWidth.toFloat() / bounds.outHeight.toFloat()).coerceIn(0.25f, 4.0f)
+                } else null
+            }
+        }
+        if (ratio != null) {
+            if (pageAspectCache.size > 2048) pageAspectCache.clear()
+            pageAspectCache["$docId:$pageNumber"] = ratio
+        }
+        return ratio
+    }
 
     fun quantizeWidthBucket(targetWidthPx: Int): Int =
         ((targetWidthPx.coerceIn(200, 2200) + 119) / 120) * 120
@@ -376,6 +431,7 @@ object StudyDocumentRenderer {
         }
 
         coroutineContext.ensureActive()
+        recordPageAspectRatio(docId, pageNumber, rendered.width, rendered.height)
         cache?.put(docId, pageNumber, bucketW, rendered)
         return rendered
     }

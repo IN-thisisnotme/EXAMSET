@@ -205,6 +205,12 @@ class PdfWorkspaceSessionController(
     private val _restoreWorkspaceOnStartup = MutableStateFlow(appPreferences.getPdfRestoreWorkspaceOnStartup())
     val restoreWorkspaceOnStartup: StateFlow<Boolean> = _restoreWorkspaceOnStartup.asStateFlow()
 
+    private val _tabBarHidden = MutableStateFlow(appPreferences.getPdfTabBarHidden())
+    val tabBarHidden: StateFlow<Boolean> = _tabBarHidden.asStateFlow()
+
+    private val _interactionMode = MutableStateFlow(appPreferences.getPdfInteractionMode())
+    val interactionMode: StateFlow<com.example.model.PdfAnnotationInteractionMode> = _interactionMode.asStateFlow()
+
     private val _pendingTabCloseConfirmation = MutableStateFlow<PendingTabCloseRequest?>(null)
     val pendingTabCloseConfirmation: StateFlow<PendingTabCloseRequest?> = _pendingTabCloseConfirmation.asStateFlow()
 
@@ -232,7 +238,14 @@ class PdfWorkspaceSessionController(
             _hasCompletedInitialRestore.value = true
             return
         }
-        val persistedOpen = normalizeSessionOrder(dao.getOpenDocumentSessionsOnce().map { it.toModel() })
+        val docsById = documentsFlow.value.associateBy { it.id }
+        val persistedOpen = normalizeSessionOrder(
+            dao.getOpenDocumentSessionsOnce().map { entity ->
+                val raw = entity.toModel()
+                val doc = docsById[raw.documentId]
+                normalizeSessionForContinuity(raw, doc?.pageCount ?: Int.MAX_VALUE)
+            }
+        )
         val persistedClosed = dao.getClosedDocumentSessionsOnce(20).map { it.toModel() }
         if (_openSessions.value.isEmpty()) {
             _openSessions.value = persistedOpen
@@ -254,6 +267,22 @@ class PdfWorkspaceSessionController(
         _closedSessions.value = persistedClosed
         evictUnusedDocumentResources()
         _hasCompletedInitialRestore.value = true
+    }
+
+    internal fun normalizeSessionForContinuity(
+        session: DocumentSessionModel,
+        pageCount: Int = Int.MAX_VALUE
+    ): DocumentSessionModel {
+        val (safePage, safeOffset) = com.example.model.clampPageAndScrollOffset(
+            page = session.currentPage,
+            scrollOffset = session.scrollOffset,
+            pageCount = pageCount.coerceAtLeast(1)
+        )
+        return session.copy(
+            currentPage = safePage,
+            scrollOffset = safeOffset,
+            sidebarOpen = false
+        )
     }
 
     private fun normalizeSessionOrder(list: List<DocumentSessionModel>): List<DocumentSessionModel> {
@@ -290,11 +319,19 @@ class PdfWorkspaceSessionController(
         if (!duplicateView) {
             val existing = current.firstOrNull { it.documentId == doc.id }
             if (existing != null) {
+                val maxIdx = (doc.pageCount - 1).coerceAtLeast(0)
                 val updated = if (startPageOverride != null) {
-                    val safePage = startPageOverride.coerceIn(0, (doc.pageCount - 1).coerceAtLeast(0))
-                    existing.copy(currentPage = safePage, lastActiveAt = System.currentTimeMillis())
+                    val safePage = startPageOverride.coerceIn(0, maxIdx)
+                    existing.copy(
+                        currentPage = safePage,
+                        scrollOffset = 0f,
+                        sidebarOpen = false,
+                        lastActiveAt = System.currentTimeMillis()
+                    )
                 } else {
-                    existing.copy(lastActiveAt = System.currentTimeMillis())
+                    normalizeSessionForContinuity(existing, doc.pageCount).copy(
+                        lastActiveAt = System.currentTimeMillis()
+                    )
                 }
                 val nextList = current.map { if (it.sessionId == existing.sessionId) updated else it }
                 _openSessions.value = nextList
@@ -397,6 +434,32 @@ class PdfWorkspaceSessionController(
         if (persistNow) {
             scope.launch { dao.upsertDocumentSession(next.toEntity(isClosed = false)) }
         }
+    }
+
+    fun flushSessionProgress(
+        sessionId: String,
+        page: Int,
+        scrollOffset: Float,
+        pageCount: Int? = null
+    ) {
+        val list = _openSessions.value
+        val target = list.firstOrNull { it.sessionId == sessionId } ?: return
+        val resolvedPageCount = pageCount
+            ?: documentsFlow.value.firstOrNull { it.id == target.documentId }?.pageCount
+            ?: Int.MAX_VALUE
+        val (clampedPage, clampedOffset) = com.example.model.clampPageAndScrollOffset(
+            page = page,
+            scrollOffset = scrollOffset,
+            pageCount = resolvedPageCount.coerceAtLeast(1)
+        )
+        val next = target.copy(
+            currentPage = clampedPage,
+            scrollOffset = clampedOffset,
+            sidebarOpen = false,
+            lastActiveAt = System.currentTimeMillis()
+        )
+        _openSessions.value = list.map { if (it.sessionId == sessionId) next else it }
+        scope.launch { dao.upsertDocumentSession(next.toEntity(isClosed = false)) }
     }
 
     fun requestCloseSession(sessionId: String, force: Boolean = false) {
@@ -679,14 +742,18 @@ class PdfWorkspaceSessionController(
 
     fun openWorkspacePreset(presetId: String) {
         val preset = workspacePresets.value.firstOrNull { it.id == presetId } ?: return
-        val existingDocIds = documentsFlow.value.map { it.id }.toSet()
-        val validTabs = preset.tabs.filter { it.documentId in existingDocIds }
-        val missingTabs = preset.tabs.filter { it.documentId !in existingDocIds }
+        val docsById = documentsFlow.value.associateBy { it.id }
+        val validTabs = preset.tabs.filter { it.documentId in docsById }
+        val missingTabs = preset.tabs.filter { it.documentId !in docsById }
 
         if (validTabs.isNotEmpty()) {
             val now = System.currentTimeMillis()
             val restoredTabs = normalizeSessionOrder(
-                validTabs.mapIndexed { idx, t -> t.copy(tabOrder = idx, lastActiveAt = now) }
+                validTabs.mapIndexed { idx, t ->
+                    val doc = docsById[t.documentId]
+                    normalizeSessionForContinuity(t, doc?.pageCount ?: Int.MAX_VALUE)
+                        .copy(tabOrder = idx, lastActiveAt = now)
+                }
             )
             _openSessions.value = restoredTabs
             val targetActive = preset.activeSessionId?.takeIf { id -> restoredTabs.any { it.sessionId == id } }
@@ -769,6 +836,24 @@ class PdfWorkspaceSessionController(
     fun setRestoreWorkspaceOnStartup(enabled: Boolean) {
         _restoreWorkspaceOnStartup.value = enabled
         appPreferences.setPdfRestoreWorkspaceOnStartup(enabled)
+    }
+
+    fun setTabBarHidden(hidden: Boolean) {
+        _tabBarHidden.value = hidden
+        appPreferences.setPdfTabBarHidden(hidden)
+    }
+
+    fun toggleTabBarHidden() {
+        setTabBarHidden(!_tabBarHidden.value)
+    }
+
+    fun setInteractionMode(mode: com.example.model.PdfAnnotationInteractionMode) {
+        _interactionMode.value = mode
+        appPreferences.setPdfInteractionMode(mode)
+    }
+
+    fun cycleInteractionMode() {
+        setInteractionMode(_interactionMode.value.next())
     }
 
     fun updateQuickActionConfig(config: BottomQuickActionConfig) {

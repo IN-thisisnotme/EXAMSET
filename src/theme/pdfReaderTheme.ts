@@ -115,6 +115,8 @@ export function resolveIsPdfReaderShellActive(
 
 export type WebPdfReaderBackAction =
   | 'EXIT_PRESENTATION'
+  | 'CLOSE_AUDIO_SHEET'
+  | 'CLOSE_TAB_SWITCHER'
   | 'CLOSE_JUMP_MODAL'
   | 'CLOSE_SETTINGS_MODAL'
   | 'CLOSE_TAB_MANAGER'
@@ -132,11 +134,14 @@ export type WebPdfReaderBackAction =
   | 'CLOSE_VIEW_PANEL'
   | 'CLOSE_LAYER_PANEL'
   | 'CLOSE_COVER_PANEL'
+  | 'EXPAND_COLLAPSED_CHROME'
   | 'EXIT_VISIBILITY_MODE'
   | 'CLOSE_DOCUMENT';
 
 export interface WebPdfReaderBackPriorityState {
   isPresentationMode: boolean;
+  showAudioSheet?: boolean;
+  showTabSwitcher?: boolean;
   showJumpModal: boolean;
   showSettingsModal: boolean;
   showTabManagerModal: boolean;
@@ -154,6 +159,7 @@ export interface WebPdfReaderBackPriorityState {
   showViewPanel: boolean;
   showLayerPanel: boolean;
   showCoverPanel: boolean;
+  isChromeCollapsed?: boolean;
   workspaceVisibility: 'STANDARD' | 'IMMERSIVE' | 'DISTRACTION_FREE';
 }
 
@@ -161,6 +167,8 @@ export function resolveWebPdfReaderBackAction(
   state: WebPdfReaderBackPriorityState
 ): WebPdfReaderBackAction {
   if (state.isPresentationMode) return 'EXIT_PRESENTATION';
+  if (state.showAudioSheet) return 'CLOSE_AUDIO_SHEET';
+  if (state.showTabSwitcher) return 'CLOSE_TAB_SWITCHER';
   if (state.showJumpModal) return 'CLOSE_JUMP_MODAL';
   if (state.showSettingsModal) return 'CLOSE_SETTINGS_MODAL';
   if (state.showTabManagerModal) return 'CLOSE_TAB_MANAGER';
@@ -178,6 +186,7 @@ export function resolveWebPdfReaderBackAction(
   if (state.showViewPanel) return 'CLOSE_VIEW_PANEL';
   if (state.showLayerPanel) return 'CLOSE_LAYER_PANEL';
   if (state.showCoverPanel) return 'CLOSE_COVER_PANEL';
+  if (state.isChromeCollapsed) return 'EXPAND_COLLAPSED_CHROME';
   if (state.workspaceVisibility !== 'STANDARD') return 'EXIT_VISIBILITY_MODE';
   return 'CLOSE_DOCUMENT';
 }

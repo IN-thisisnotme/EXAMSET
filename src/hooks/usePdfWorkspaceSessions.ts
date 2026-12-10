@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type BottomQuickActionConfig,
   createDefaultBottomQuickActionConfig,
+  cyclePdfInteractionMode,
   type DocumentSession,
+  type PdfAnnotationInteractionMode,
   type PdfWorkspacePolicyPrefs,
   type SplitDirection,
   type StudyDocumentRecord,
@@ -18,9 +20,11 @@ import {
 } from '../utils/pdfImportPolicy';
 import {
   applyPresetResolution,
+  clampSessionForContinuity,
   closeSessionsTransition,
   duplicateTabSessionTransition,
   normalizeOrderedSessions,
+  normalizeRestoredSessionsWithDocs,
   openOrActivateTabTransition,
   resolveActiveWorkspaceDocIds,
 } from '../utils/pdfWorkspaceSessions';
@@ -61,6 +65,8 @@ export function usePdfWorkspaceSessions(params: {
   closedSessionsRef.current = closedSessions;
   const policyPrefsRef = useRef<PdfWorkspacePolicyPrefs>(policyPrefs);
   policyPrefsRef.current = policyPrefs;
+  const documentsRef = useRef<StudyDocumentRecord[]>(documents);
+  documentsRef.current = documents;
 
   const updatePolicy = useCallback(
     (updater: (cur: PdfWorkspacePolicyPrefs) => PdfWorkspacePolicyPrefs) => {
@@ -105,8 +111,13 @@ export function usePdfWorkspaceSessions(params: {
           return;
         }
 
-        const storedOpen = normalizeOrderedSessions(await StudyDocsIdbStore.listOpenSessions());
+        const docsMap = new Map(documentsRef.current.map((d) => [d.id, d]));
+        const storedOpen = normalizeRestoredSessionsWithDocs(
+          await StudyDocsIdbStore.listOpenSessions(),
+          docsMap
+        );
         if (cancelled) return;
+        openSessionsRef.current = storedOpen;
         setOpenSessions(storedOpen);
         const validActive =
           prefs.activeSessionId && storedOpen.some((s) => s.sessionId === prefs.activeSessionId)
@@ -188,8 +199,12 @@ export function usePdfWorkspaceSessions(params: {
     async (sessionId: string) => {
       const target = openSessionsRef.current.find((s) => s.sessionId === sessionId);
       if (!target) return;
-      const updated = { ...target, lastActiveAt: Date.now() };
+      const updated = clampSessionForContinuity(
+        { ...target, lastActiveAt: Date.now() },
+        documentsRef.current.find((d) => d.id === target.documentId)?.pageCount
+      );
       const next = openSessionsRef.current.map((s) => (s.sessionId === sessionId ? updated : s));
+      openSessionsRef.current = next;
       setOpenSessions(next);
       updatePolicy((c) => ({ ...c, activeSessionId: sessionId }));
       await StudyDocsIdbStore.upsertSession(updated);
@@ -207,6 +222,7 @@ export function usePdfWorkspaceSessions(params: {
       if (!existing) return;
       const nextItem = { ...updater(existing), lastActiveAt: Date.now() };
       const nextList = openSessionsRef.current.map((s) => (s.sessionId === sessionId ? nextItem : s));
+      openSessionsRef.current = nextList;
       setOpenSessions(nextList);
       if (persist) {
         await StudyDocsIdbStore.upsertSession(nextItem);
@@ -222,6 +238,34 @@ export function usePdfWorkspaceSessions(params: {
       await updateSessionById(actId, updater, persist);
     },
     [updateSessionById]
+  );
+
+  const flushSessionProgress = useCallback(
+    async (sessionId: string, page: number, scrollOffset: number, pageCount?: number) => {
+      const existing = openSessionsRef.current.find((s) => s.sessionId === sessionId);
+      if (!existing) return;
+      const maxPage =
+        typeof pageCount === 'number' && Number.isFinite(pageCount) && pageCount > 0
+          ? Math.max(0, Math.floor(pageCount) - 1)
+          : Number.MAX_SAFE_INTEGER;
+      const clampedPage = Math.max(0, Math.min(maxPage, Math.floor(page || 0)));
+      const safeOffset = Number.isFinite(scrollOffset)
+        ? Math.max(0, Math.round(scrollOffset))
+        : 0;
+      const nextItem: DocumentSession = {
+        ...existing,
+        currentPage: clampedPage,
+        scrollOffset: safeOffset,
+        lastActiveAt: Date.now(),
+      };
+      const nextList = openSessionsRef.current.map((s) =>
+        s.sessionId === sessionId ? nextItem : s
+      );
+      openSessionsRef.current = nextList;
+      setOpenSessions(nextList);
+      await StudyDocsIdbStore.upsertSession(nextItem);
+    },
+    []
   );
 
   const duplicateSessionView = useCallback(
@@ -501,15 +545,17 @@ export function usePdfWorkspaceSessions(params: {
       if (!rec) return;
       const tpl = rec.missingTemplates.find((m) => m.documentId === missingDocumentId);
       if (!tpl) return;
-      const newSess: DocumentSession = {
-        ...tpl,
-        sessionId: `sess_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-        documentId: replacementDoc.id,
-        tabOrder: openSessionsRef.current.length,
-        currentPage: Math.min(Math.max(0, replacementDoc.pageCount - 1), tpl.currentPage),
-        lastActiveAt: Date.now(),
-        isClosed: false,
-      };
+      const newSess: DocumentSession = clampSessionForContinuity(
+        {
+          ...tpl,
+          sessionId: `sess_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          documentId: replacementDoc.id,
+          tabOrder: openSessionsRef.current.length,
+          lastActiveAt: Date.now(),
+          isClosed: false,
+        },
+        replacementDoc.pageCount
+      );
       const nextOpen = normalizeOrderedSessions([...openSessionsRef.current, newSess]);
       setOpenSessions(nextOpen);
       updatePolicy((c) => ({ ...c, activeSessionId: newSess.sessionId }));
@@ -606,6 +652,31 @@ export function usePdfWorkspaceSessions(params: {
     [activateSession]
   );
 
+  const setTabBarHidden = useCallback(
+    (hidden: boolean) => {
+      updatePolicy((c) => ({ ...c, tabBarHidden: hidden }));
+    },
+    [updatePolicy]
+  );
+
+  const toggleTabBarHidden = useCallback(() => {
+    updatePolicy((c) => ({ ...c, tabBarHidden: !c.tabBarHidden }));
+  }, [updatePolicy]);
+
+  const setInteractionMode = useCallback(
+    (mode: PdfAnnotationInteractionMode) => {
+      updatePolicy((c) => ({ ...c, interactionMode: mode }));
+    },
+    [updatePolicy]
+  );
+
+  const cycleInteractionMode = useCallback(() => {
+    updatePolicy((c) => ({
+      ...c,
+      interactionMode: cyclePdfInteractionMode(c.interactionMode ?? 'READING_ANNOTATION'),
+    }));
+  }, [updatePolicy]);
+
   return {
     initialized,
     policyPrefs,
@@ -621,6 +692,7 @@ export function usePdfWorkspaceSessions(params: {
     activateSession,
     updateActiveSession,
     updateSessionById,
+    flushSessionProgress,
     duplicateSessionView,
     requestCloseSession,
     requestCloseBulkSessions,
@@ -653,5 +725,9 @@ export function usePdfWorkspaceSessions(params: {
     setSplitScreen,
     swapSplitPanes,
     switchToAdjacentTab,
+    setTabBarHidden,
+    toggleTabBarHidden,
+    setInteractionMode,
+    cycleInteractionMode,
   };
 }

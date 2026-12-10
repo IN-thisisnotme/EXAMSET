@@ -7,6 +7,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -29,6 +31,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Download
@@ -39,9 +42,13 @@ import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PushPin
@@ -53,6 +60,7 @@ import androidx.compose.material.icons.filled.Splitscreen
 import androidx.compose.material.icons.filled.Tab
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.UploadFile
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Workspaces
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -82,8 +90,10 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.StudyDocumentEntity
 import com.example.model.DocumentSessionModel
+import com.example.model.PdfAnnotationInteractionMode
 import com.example.model.PdfResponsiveWorkspaceMetrics
 import com.example.model.TabGroupModel
+import com.example.model.formatElapsedMmSs
 import com.example.ui.theme.ExamTheme
 import com.example.ui.theme.LocalPdfReaderTokens
 
@@ -144,10 +154,20 @@ internal fun PdfStudioTopCommandBar(
     onSetWorkspaceVisibility: (com.example.model.WorkspaceVisibility) -> Unit = {},
     isAnnotationActive: Boolean = false,
     onOpenPageOverview: () -> Unit = onToggleNavDrawer,
-    onToggleQuickAnnotation: () -> Unit = {}
+    onToggleQuickAnnotation: () -> Unit = {},
+    interactionMode: PdfAnnotationInteractionMode = PdfAnnotationInteractionMode.READING_ANNOTATION,
+    onSetInteractionMode: (PdfAnnotationInteractionMode) -> Unit = {},
+    tabBarHidden: Boolean = false,
+    onToggleTabBarHidden: () -> Unit = {},
+    onOpenTabSwitcher: () -> Unit = onOpenTabManager,
+    onOpenAudioRecorder: () -> Unit = {},
+    isRecordingAudio: Boolean = false,
+    recordingElapsedSec: Int = 0,
+    onToggleChromeCollapsed: () -> Unit = {}
 ) {
     val charcoal = LocalPdfReaderTokens.current
     var showOverflowMenu by remember { mutableStateOf(false) }
+    var showReadingModeMenu by remember { mutableStateOf(false) }
 
     Surface(
         color = charcoal.surfaceElevated,
@@ -156,263 +176,449 @@ internal fun PdfStudioTopCommandBar(
             .testTag("pdf_top_command_bar")
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp)
-                    .padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val barMinWidth = maxWidth
                 Row(
+                    modifier = Modifier
+                        .horizontalScroll(rememberScrollState())
+                        .widthIn(min = barMinWidth)
+                        .height(48.dp)
+                        .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    IconButton(
-                        onClick = onBackToLibrary,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("pdf_reader_back_btn")
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back to document library",
-                            tint = charcoal.textPrimary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    IconButton(
-                        onClick = onOpenPageOverview,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("pdf_reader_drawer_btn")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.GridView,
-                            contentDescription = "Page overview grid, outline, and bookmarks",
-                            tint = charcoal.textPrimary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    IconButton(
-                        onClick = onToggleQuickAnnotation,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("pdf_top_quick_annotate_btn")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Edit,
-                            contentDescription = if (isAnnotationActive) {
-                                "Hide floating annotation toolbar"
-                            } else {
-                                "Show floating annotation toolbar"
-                            },
-                            tint = if (isAnnotationActive) charcoal.accentAmber else charcoal.textPrimary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.weight(1f))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    IconButton(
-                        onClick = onToggleSearch,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("pdf_in_doc_search_toggle_btn")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = "Search inside document",
-                            tint = if (showSearchPanel) charcoal.accentAmber else charcoal.textPrimary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    IconButton(
-                        onClick = onToggleSplitScreen,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("pdf_top_split_btn")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Splitscreen,
-                            contentDescription = if (isSplitActive) {
-                                "Exit split screen comparison"
-                            } else {
-                                "Split screen comparison"
-                            },
-                            tint = if (isSplitActive) charcoal.accentAmber else charcoal.textPrimary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    Box {
                         IconButton(
-                            onClick = { showOverflowMenu = true },
+                            onClick = onBackToLibrary,
                             modifier = Modifier
                                 .size(48.dp)
-                                .testTag("pdf_three_dot_overflow_btn")
+                                .testTag("pdf_reader_back_btn")
                         ) {
                             Icon(
-                                imageVector = Icons.Default.MoreVert,
-                                contentDescription = stringResource(R.string.pdf_more_options),
-                                tint = if (showViewPanel) charcoal.accentAmber else charcoal.textPrimary,
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back to document library",
+                                tint = charcoal.textPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
-                        DropdownMenu(
-                            expanded = showOverflowMenu,
-                            onDismissRequest = { showOverflowMenu = false }
+
+                        IconButton(
+                            onClick = onOpenPageOverview,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("pdf_reader_drawer_btn")
                         ) {
-                            DropdownMenuItem(
-                                leadingIcon = { Icon(Icons.Default.Tune, contentDescription = null) },
-                                text = { Text(if (showViewPanel) "Hide View & Appearance" else "View Modes & Appearance") },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    onToggleViewPanel()
-                                }
+                            Icon(
+                                imageVector = Icons.Default.GridView,
+                                contentDescription = "Page overview grid, outline, and bookmarks",
+                                tint = charcoal.textPrimary,
+                                modifier = Modifier.size(20.dp)
                             )
-                            DropdownMenuItem(
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = if (isCurrentBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                                        contentDescription = null
-                                    )
+                        }
+
+                        IconButton(
+                            onClick = onToggleQuickAnnotation,
+                            enabled = interactionMode == PdfAnnotationInteractionMode.READING_ANNOTATION,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("pdf_top_quick_annotate_btn")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = if (isAnnotationActive) {
+                                    "Hide floating annotation toolbar"
+                                } else {
+                                    "Show floating annotation toolbar"
                                 },
-                                text = { Text(if (isCurrentBookmarked) "Manage Page Bookmark" else "Bookmark Page ${currentPage + 1}") },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    onToggleBookmarkDialog()
-                                }
+                                tint = when {
+                                    interactionMode != PdfAnnotationInteractionMode.READING_ANNOTATION -> charcoal.disabled
+                                    isAnnotationActive -> charcoal.accentAmber
+                                    else -> charcoal.textPrimary
+                                },
+                                modifier = Modifier.size(20.dp)
                             )
-                            DropdownMenuItem(
-                                leadingIcon = { Icon(Icons.Default.Tab, contentDescription = null) },
-                                text = { Text("Tab Manager (${openSessions.size.coerceAtLeast(1)} open)") },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    onOpenTabManager()
+                        }
+
+                        // Compact Tab Switcher handle (`Tabs (N)`) prominently shown when tab bar is hidden
+                        if (tabBarHidden || openSessions.size > 1) {
+                            Surface(
+                                onClick = onOpenTabSwitcher,
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (tabBarHidden) charcoal.accentAmber.copy(alpha = 0.16f) else Color.Transparent,
+                                border = if (tabBarHidden) BorderStroke(1.dp, charcoal.accentAmber.copy(alpha = 0.5f)) else null,
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("pdf_tab_switcher_handle_btn")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Tab,
+                                        contentDescription = "Open tab switcher (${openSessions.size.coerceAtLeast(1)} tabs)",
+                                        tint = if (tabBarHidden) charcoal.accentWarmYellow else charcoal.textSecondary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "${openSessions.size.coerceAtLeast(1)}",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (tabBarHidden) charcoal.accentWarmYellow else charcoal.textPrimary,
+                                        style = TextStyle(fontFeatureSettings = "tnum")
+                                    )
                                 }
-                            )
-                            DropdownMenuItem(
-                                leadingIcon = { Icon(Icons.Default.FolderOpen, contentDescription = null) },
-                                text = { Text("Open from Library") },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    onAddFromLibrary()
-                                }
-                            )
-                            DropdownMenuItem(
-                                leadingIcon = { Icon(Icons.Default.UploadFile, contentDescription = null) },
-                                text = { Text("Import from Device") },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    onImportFromDevice()
-                                }
-                            )
-                            DropdownMenuItem(
-                                leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
-                                text = { Text(stringResource(R.string.pdf_duplicate_view)) },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    onDuplicateCurrentView()
-                                }
-                            )
-                            if (closedSessionsCount > 0) {
-                                DropdownMenuItem(
-                                    leadingIcon = { Icon(Icons.Default.Restore, contentDescription = null) },
-                                    text = { Text("Reopen Last Closed ($closedSessionsCount)") },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        onReopenLastClosedTab()
-                                    }
-                                )
                             }
-                            DropdownMenuItem(
-                                leadingIcon = { Icon(Icons.Default.History, contentDescription = null) },
-                                text = { Text("Recent History") },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    onOpenRecentHistory()
-                                }
-                            )
-                            DropdownMenuItem(
-                                leadingIcon = { Icon(Icons.Default.Fullscreen, contentDescription = null) },
-                                text = { Text("Presentation Mode") },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    onEnterPresentationMode()
-                                }
-                            )
-                            com.example.model.WorkspaceVisibility.entries.forEach { vis ->
-                                DropdownMenuItem(
-                                    leadingIcon = { Icon(Icons.Default.Tune, contentDescription = null) },
-                                    text = {
-                                        Text(
-                                            text = if (workspaceVisibility == vis) "✓ Mode: ${vis.label}" else "Mode: ${vis.label}"
-                                        )
-                                    },
-                                    onClick = {
-                                        showOverflowMenu = false
-                                        onSetWorkspaceVisibility(vis)
-                                    }
-                                )
-                            }
-                            DropdownMenuItem(
-                                leadingIcon = { Icon(Icons.Default.Workspaces, contentDescription = null) },
-                                text = { Text("Tab Groups & Presets") },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    onOpenGroupsAndPresets()
-                                }
-                            )
-                            DropdownMenuItem(
-                                leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) },
-                                text = { Text(stringResource(R.string.pdf_tab_doc_info)) },
-                                onClick = {
-                                    showOverflowMenu = false
-                                    onShowDocumentInfo()
-                                }
-                            )
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                leadingIcon = { Icon(Icons.Default.Download, contentDescription = null) },
-                                text = { Text(stringResource(R.string.pdf_studio_export_pdf)) },
-                                enabled = !isExporting,
-                                onClick = {
-                                    showOverflowMenu = false
-                                    onExportAnnotatedPdf()
-                                }
-                            )
-                            DropdownMenuItem(
-                                leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
-                                text = { Text(stringResource(R.string.pdf_studio_share_pdf)) },
-                                enabled = !isExporting,
-                                onClick = {
-                                    showOverflowMenu = false
-                                    onShareAnnotatedPdf()
-                                }
-                            )
                         }
                     }
 
-                    IconButton(
-                        onClick = onOpenSettings,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("pdf_top_settings_btn")
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = "Reader settings",
-                            tint = charcoal.textPrimary,
-                            modifier = Modifier.size(20.dp)
-                        )
+                        // Reading Mode (`Book-eye`) selector
+                        Box {
+                            val modeHighlighted = interactionMode != PdfAnnotationInteractionMode.READING_ANNOTATION
+                            IconButton(
+                                onClick = { showReadingModeMenu = true },
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("pdf_reading_mode_btn")
+                            ) {
+                                Icon(
+                                    imageVector = when (interactionMode) {
+                                        PdfAnnotationInteractionMode.READING_ANNOTATION -> Icons.Default.MenuBook
+                                        PdfAnnotationInteractionMode.READING_ONLY_LOCKED -> Icons.Default.Lock
+                                        PdfAnnotationInteractionMode.READING_HIDE_ANNOTATIONS -> Icons.Default.VisibilityOff
+                                    },
+                                    contentDescription = "Reading mode: ${interactionMode.label}",
+                                    tint = if (modeHighlighted) charcoal.accentAmber else charcoal.textPrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = showReadingModeMenu,
+                                onDismissRequest = { showReadingModeMenu = false }
+                            ) {
+                                PdfAnnotationInteractionMode.entries.forEach { mode ->
+                                    val selected = interactionMode == mode
+                                    DropdownMenuItem(
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = when (mode) {
+                                                    PdfAnnotationInteractionMode.READING_ANNOTATION -> Icons.Default.Edit
+                                                    PdfAnnotationInteractionMode.READING_ONLY_LOCKED -> Icons.Default.Lock
+                                                    PdfAnnotationInteractionMode.READING_HIDE_ANNOTATIONS -> Icons.Default.VisibilityOff
+                                                },
+                                                contentDescription = null,
+                                                tint = if (selected) charcoal.accentAmber else charcoal.textSecondary
+                                            )
+                                        },
+                                        trailingIcon = if (selected) {
+                                            {
+                                                Icon(
+                                                    imageVector = Icons.Default.Check,
+                                                    contentDescription = "Selected",
+                                                    tint = charcoal.accentAmber
+                                                )
+                                            }
+                                        } else null,
+                                        text = {
+                                            Column {
+                                                Text(mode.label, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+                                                Text(mode.subtitle, fontSize = 11.sp, color = charcoal.textSecondary)
+                                            }
+                                        },
+                                        onClick = {
+                                            showReadingModeMenu = false
+                                            onSetInteractionMode(mode)
+                                        },
+                                        modifier = Modifier.testTag("pdf_reading_mode_item_${mode.wireName}")
+                                    )
+                                }
+                            }
+                        }
+
+                        // Compact Audio Entry (`Mic` + live timer badge while recording)
+                        Surface(
+                            onClick = onOpenAudioRecorder,
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isRecordingAudio) Color(0xFFDC2626).copy(alpha = 0.2f) else Color.Transparent,
+                            border = if (isRecordingAudio) BorderStroke(1.dp, Color(0xFFEF4444)) else null,
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .widthIn(min = 48.dp)
+                                .testTag("pdf_audio_entry_btn")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = if (isRecordingAudio) 8.dp else 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Mic,
+                                    contentDescription = if (isRecordingAudio) {
+                                        "Recording voice note (${formatElapsedMmSs(recordingElapsedSec)})"
+                                    } else {
+                                        "Voice notes recorder"
+                                    },
+                                    tint = if (isRecordingAudio) Color(0xFFFCA5A5) else charcoal.textPrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                if (isRecordingAudio) {
+                                    Text(
+                                        text = formatElapsedMmSs(recordingElapsedSec),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFFFCA5A5),
+                                        style = TextStyle(fontFeatureSettings = "tnum"),
+                                        modifier = Modifier.testTag("pdf_audio_timer_pill")
+                                    )
+                                }
+                            }
+                        }
+
+                        IconButton(
+                            onClick = onToggleSearch,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("pdf_in_doc_search_toggle_btn")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = "Search inside document",
+                                tint = if (showSearchPanel) charcoal.accentAmber else charcoal.textPrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        IconButton(
+                            onClick = onToggleSplitScreen,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("pdf_top_split_btn")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Splitscreen,
+                                contentDescription = if (isSplitActive) {
+                                    "Exit split screen comparison"
+                                } else {
+                                    "Split screen comparison"
+                                },
+                                tint = if (isSplitActive) charcoal.accentAmber else charcoal.textPrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        Box {
+                            IconButton(
+                                onClick = { showOverflowMenu = true },
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("pdf_three_dot_overflow_btn")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.MoreVert,
+                                    contentDescription = stringResource(R.string.pdf_more_options),
+                                    tint = if (showViewPanel) charcoal.accentAmber else charcoal.textPrimary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = showOverflowMenu,
+                                onDismissRequest = { showOverflowMenu = false }
+                            ) {
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Default.Tune, contentDescription = null) },
+                                    text = { Text(if (showViewPanel) "Hide View & Appearance" else "View Modes & Appearance") },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        onToggleViewPanel()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = if (isCurrentBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                                            contentDescription = null
+                                        )
+                                    },
+                                    text = { Text(if (isCurrentBookmarked) "Manage Page Bookmark" else "Bookmark Page ${currentPage + 1}") },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        onToggleBookmarkDialog()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Default.Tab, contentDescription = null) },
+                                    text = { Text("Tab Switcher (${openSessions.size.coerceAtLeast(1)} open)") },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        onOpenTabSwitcher()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = if (tabBarHidden) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowUp,
+                                            contentDescription = null
+                                        )
+                                    },
+                                    text = { Text(if (tabBarHidden) "Show Tab Bar" else "Hide Tab Bar") },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        onToggleTabBarHidden()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Default.Mic, contentDescription = null) },
+                                    text = { Text("Voice Notes Recorder") },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        onOpenAudioRecorder()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Default.Tab, contentDescription = null) },
+                                    text = { Text("Full Tab Manager") },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        onOpenTabManager()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Default.FolderOpen, contentDescription = null) },
+                                    text = { Text("Open from Library") },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        onAddFromLibrary()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Default.UploadFile, contentDescription = null) },
+                                    text = { Text("Import from Device") },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        onImportFromDevice()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
+                                    text = { Text(stringResource(R.string.pdf_duplicate_view)) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        onDuplicateCurrentView()
+                                    }
+                                )
+                                if (closedSessionsCount > 0) {
+                                    DropdownMenuItem(
+                                        leadingIcon = { Icon(Icons.Default.Restore, contentDescription = null) },
+                                        text = { Text("Reopen Last Closed ($closedSessionsCount)") },
+                                        onClick = {
+                                            showOverflowMenu = false
+                                            onReopenLastClosedTab()
+                                        }
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Default.History, contentDescription = null) },
+                                    text = { Text("Recent History") },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        onOpenRecentHistory()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Default.Fullscreen, contentDescription = null) },
+                                    text = { Text("Presentation Mode") },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        onEnterPresentationMode()
+                                    }
+                                )
+                                com.example.model.WorkspaceVisibility.entries.forEach { vis ->
+                                    DropdownMenuItem(
+                                        leadingIcon = { Icon(Icons.Default.Tune, contentDescription = null) },
+                                        text = {
+                                            Text(
+                                                text = if (workspaceVisibility == vis) "✓ Mode: ${vis.label}" else "Mode: ${vis.label}"
+                                            )
+                                        },
+                                        onClick = {
+                                            showOverflowMenu = false
+                                            onSetWorkspaceVisibility(vis)
+                                        }
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Default.Workspaces, contentDescription = null) },
+                                    text = { Text("Tab Groups & Presets") },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        onOpenGroupsAndPresets()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Default.Info, contentDescription = null) },
+                                    text = { Text(stringResource(R.string.pdf_tab_doc_info)) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        onShowDocumentInfo()
+                                    }
+                                )
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Default.Download, contentDescription = null) },
+                                    text = { Text(stringResource(R.string.pdf_studio_export_pdf)) },
+                                    enabled = !isExporting,
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        onExportAnnotatedPdf()
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
+                                    text = { Text(stringResource(R.string.pdf_studio_share_pdf)) },
+                                    enabled = !isExporting,
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        onShareAnnotatedPdf()
+                                    }
+                                )
+                            }
+                        }
+
+                        IconButton(
+                            onClick = onOpenSettings,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("pdf_top_settings_btn")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Settings,
+                                contentDescription = "Reader settings",
+                                tint = charcoal.textPrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        IconButton(
+                            onClick = onToggleChromeCollapsed,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("pdf_collapse_chrome_btn")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.KeyboardArrowDown,
+                                contentDescription = "Collapse reading toolbars",
+                                tint = charcoal.textSecondary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -453,7 +659,8 @@ internal fun PdfStudioDocumentTabStrip(
     onOpenTabManager: () -> Unit = {},
     onImportFromDevice: () -> Unit = {},
     onOpenRecentHistory: () -> Unit = {},
-    onDuplicateCurrentView: () -> Unit = {}
+    onDuplicateCurrentView: () -> Unit = {},
+    onHideTabBar: (() -> Unit)? = null
 ) {
     val charcoal = LocalPdfReaderTokens.current
     val listState = rememberLazyListState()
@@ -732,6 +939,22 @@ internal fun PdfStudioDocumentTabStrip(
                         tint = charcoal.textSecondary,
                         modifier = Modifier.size(18.dp)
                     )
+                }
+
+                if (onHideTabBar != null) {
+                    IconButton(
+                        onClick = onHideTabBar,
+                        modifier = Modifier
+                            .size(width = 42.dp, height = 42.dp)
+                            .testTag("pdf_strip_hide_tab_bar_btn")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowUp,
+                            contentDescription = "Hide tab bar",
+                            tint = charcoal.textSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
             HorizontalDivider(thickness = 0.75.dp, color = charcoal.border)

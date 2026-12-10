@@ -1218,6 +1218,27 @@ class ExamSetPreferences(context: Context) {
         prefs.edit().putString(KEY_PDF_SPLIT_SCRATCH_NOTES, notes).apply()
     }
 
+    fun getPdfTabBarHidden(): Boolean {
+        return prefs.getBoolean(KEY_PDF_TAB_BAR_HIDDEN, false)
+    }
+
+    fun setPdfTabBarHidden(hidden: Boolean) {
+        prefs.edit().putBoolean(KEY_PDF_TAB_BAR_HIDDEN, hidden).apply()
+    }
+
+    fun getPdfInteractionMode(): com.example.model.PdfAnnotationInteractionMode {
+        return com.example.model.PdfAnnotationInteractionMode.fromWire(
+            prefs.getString(
+                KEY_PDF_INTERACTION_MODE,
+                com.example.model.PdfAnnotationInteractionMode.READING_ANNOTATION.wireName
+            )
+        )
+    }
+
+    fun setPdfInteractionMode(mode: com.example.model.PdfAnnotationInteractionMode) {
+        prefs.edit().putString(KEY_PDF_INTERACTION_MODE, mode.wireName).apply()
+    }
+
     companion object {
         private const val KEY_PDF_IMPORT_QUOTA_STATE = "key_pdf_import_quota_state_v1"
         private const val KEY_DEFAULT_PDF_APPEARANCE = "key_default_pdf_appearance_v1"
@@ -1231,6 +1252,8 @@ class ExamSetPreferences(context: Context) {
         private const val KEY_PDF_SPLIT_DIRECTION = "key_pdf_split_direction_v1"
         private const val KEY_PDF_SPLIT_RATIO = "key_pdf_split_ratio_v1"
         private const val KEY_PDF_SPLIT_SCRATCH_NOTES = "key_pdf_split_scratch_notes_v1"
+        private const val KEY_PDF_TAB_BAR_HIDDEN = "key_pdf_tab_bar_hidden_v1"
+        private const val KEY_PDF_INTERACTION_MODE = "key_pdf_interaction_mode_v1"
         private const val KEY_EXAM_MODE = "key_exam_mode_v1"
         private const val KEY_UPSC_PROFILE_STATE = "key_upsc_profile_state_v1"
         private const val KEY_DASHBOARD_PREFERENCES = "key_dashboard_preferences_v1"

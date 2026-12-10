@@ -141,6 +141,8 @@ class StudyDocumentCoordinator(
     val workspaceVisibility: StateFlow<WorkspaceVisibility> get() = sessionController.workspaceVisibility
     val quickActionConfig: StateFlow<com.example.model.BottomQuickActionConfig> get() = sessionController.quickActionConfig
     val restoreWorkspaceOnStartup: StateFlow<Boolean> get() = sessionController.restoreWorkspaceOnStartup
+    val tabBarHidden: StateFlow<Boolean> get() = sessionController.tabBarHidden
+    val interactionMode: StateFlow<com.example.model.PdfAnnotationInteractionMode> get() = sessionController.interactionMode
     val pendingTabCloseConfirmation: StateFlow<PendingTabCloseRequest?> get() = sessionController.pendingTabCloseConfirmation
     val missingPresetRecovery: StateFlow<MissingPresetRecoveryState?> get() = sessionController.missingPresetRecovery
 
@@ -242,6 +244,9 @@ class StudyDocumentCoordinator(
 
     private val _currentPage = MutableStateFlow(0)
     val currentPage: StateFlow<Int> = _currentPage.asStateFlow()
+
+    private val _currentScrollOffset = MutableStateFlow(0f)
+    val currentScrollOffset: StateFlow<Float> = _currentScrollOffset.asStateFlow()
 
     private val _backPageStack = MutableStateFlow<List<Int>>(emptyList())
     val backPageStack: StateFlow<List<Int>> = _backPageStack.asStateFlow()
@@ -791,6 +796,23 @@ class StudyDocumentCoordinator(
     }
 
     private fun bindActiveSessionToReader(session: DocumentSessionModel, doc: StudyDocumentEntity) {
+        val outgoingSessionId = loadedSessionId
+        val outgoingDocId = _activeDocumentId.value
+        if (outgoingSessionId != null && outgoingSessionId != session.sessionId && outgoingDocId != null) {
+            scrollSaveJob?.cancel()
+            val prevPage = _currentPage.value
+            val prevOffset = _currentScrollOffset.value.coerceAtLeast(0f)
+            sessionController.flushSessionProgress(outgoingSessionId, prevPage, prevOffset)
+            scope.launch {
+                val outDoc = documentsFlow.value.firstOrNull { it.id == outgoingDocId }
+                val (clampedOut, safeOffset) = com.example.model.clampPageAndScrollOffset(
+                    prevPage,
+                    prevOffset,
+                    outDoc?.pageCount ?: Int.MAX_VALUE
+                )
+                dao.updateReadingPosition(outgoingDocId, clampedOut, safeOffset)
+            }
+        }
         saveCurrentSessionTransientState()
         val sameDocument = _activeDocumentId.value == doc.id && loadedSessionId != null
         loadedSessionId = session.sessionId
@@ -824,12 +846,30 @@ class StudyDocumentCoordinator(
         _ocrResult.value = null
         _ocrError.value = null
 
-        val startPage = session.currentPage.coerceIn(0, (doc.pageCount - 1).coerceAtLeast(0))
+        val (startPage, startOffset) = com.example.model.clampPageAndScrollOffset(
+            page = session.currentPage,
+            scrollOffset = session.scrollOffset,
+            pageCount = doc.pageCount
+        )
         _activeDocumentId.value = doc.id
         _currentPage.value = startPage
+        _currentScrollOffset.value = startOffset
+        if (startPage != session.currentPage || startOffset != session.scrollOffset || session.sidebarOpen) {
+            sessionController.updateSessionById(session.sessionId, persistNow = true) {
+                it.copy(currentPage = startPage, scrollOffset = startOffset, sidebarOpen = false)
+            }
+        }
         recordHighestPageReached(doc, startPage)
         scheduleRecordReadingHistory(doc, startPage)
         requestRenderPage(startPage, lastRenderTargetWidthPx, doc)
+        scope.launch(Dispatchers.IO) {
+            val file = runCatching { AppPrivateDocumentStore.resolvePrivateFile(application, doc.storageRef) }.getOrNull()
+                ?: return@launch
+            val probePages = (-2..2).map { (startPage + it).coerceIn(0, (doc.pageCount - 1).coerceAtLeast(0)) }.distinct()
+            probePages.forEach { p ->
+                StudyDocumentRenderer.readPageAspectRatio(doc.id, file, doc.mimeType, p)
+            }
+        }
         if (!sameDocument) {
             loadDocumentStructure(doc)
             ensureLegacyBookmarksMigrated(doc)
@@ -866,6 +906,7 @@ class StudyDocumentCoordinator(
 
     fun closeActiveDocument(clearSessions: Boolean = false) {
         userClosedActiveDocToLibrary = true
+        flushReadingPositionCheckpoint()
         saveCurrentSessionTransientState()
         loadedSessionId = null
         renderJob?.cancel()
@@ -935,7 +976,8 @@ class StudyDocumentCoordinator(
             _forwardPageStack.value = emptyList()
         }
         _currentPage.value = clamped
-        sessionController.updateActiveSessionState { it.copy(currentPage = clamped) }
+        _currentScrollOffset.value = 0f
+        sessionController.updateActiveSessionState { it.copy(currentPage = clamped, scrollOffset = 0f) }
         requestRenderPage(clamped, targetWidthPx, doc)
         schedulePrefetchAdjacentPages(doc, clamped, targetWidthPx)
         scope.launch {
@@ -945,19 +987,33 @@ class StudyDocumentCoordinator(
         scheduleRecordReadingHistory(doc, clamped)
     }
 
-    fun onVisiblePageTracked(pageNumber: Int, targetWidthPx: Int = lastRenderTargetWidthPx) {
+    fun onVisiblePageTracked(
+        pageNumber: Int,
+        targetWidthPx: Int = lastRenderTargetWidthPx,
+        scrollOffsetPx: Float? = null
+    ) {
         val doc = activeDocument.value ?: return
         val clamped = pageNumber.coerceIn(0, (doc.pageCount - 1).coerceAtLeast(0))
-        if (_currentPage.value != clamped) {
+        val safeOffset = (scrollOffsetPx ?: _currentScrollOffset.value).coerceAtLeast(0f)
+        val pageChanged = _currentPage.value != clamped
+        val offsetChanged = kotlin.math.abs(_currentScrollOffset.value - safeOffset) >= 2f
+        if (pageChanged || offsetChanged) {
             _currentPage.value = clamped
-            sessionController.updateActiveSessionState(persistNow = false) { it.copy(currentPage = clamped) }
-            recordHighestPageReached(doc, clamped)
-            scheduleRecordReadingHistory(doc, clamped)
+            _currentScrollOffset.value = safeOffset
+            sessionController.updateActiveSessionState(persistNow = false) {
+                it.copy(currentPage = clamped, scrollOffset = safeOffset)
+            }
+            if (pageChanged) {
+                recordHighestPageReached(doc, clamped)
+                scheduleRecordReadingHistory(doc, clamped)
+            }
             scrollSaveJob?.cancel()
             scrollSaveJob = scope.launch {
-                delay(280)
-                dao.updateReadingPosition(doc.id, clamped, 0f)
-                sessionController.updateActiveSessionState { it.copy(currentPage = clamped) }
+                delay(420)
+                dao.updateReadingPosition(doc.id, clamped, safeOffset)
+                sessionController.updateActiveSessionState {
+                    it.copy(currentPage = clamped, scrollOffset = safeOffset)
+                }
             }
         }
         schedulePrefetchAdjacentPages(doc, clamped, targetWidthPx)
@@ -1012,6 +1068,21 @@ class StudyDocumentCoordinator(
                 targetWidthPx = clampedW,
                 cache = bitmapCache
             )
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun getCachedPageAspectRatio(docId: String, pageNumber: Int): Float? =
+        StudyDocumentRenderer.getCachedPageAspectRatio(docId, pageNumber)
+
+    suspend fun loadPageAspectRatio(doc: StudyDocumentEntity, pageNumber: Int): Float? {
+        val clampedPage = pageNumber.coerceIn(0, (doc.pageCount - 1).coerceAtLeast(0))
+        return try {
+            val file = AppPrivateDocumentStore.resolvePrivateFile(application, doc.storageRef)
+            StudyDocumentRenderer.readPageAspectRatio(doc.id, file, doc.mimeType, clampedPage)
         } catch (ce: CancellationException) {
             throw ce
         } catch (_: Exception) {
@@ -1123,16 +1194,35 @@ class StudyDocumentCoordinator(
         val docId = _activeDocumentId.value ?: return
         val page = _currentPage.value
         val clamped = scrollOffset.coerceAtLeast(0f)
+        _currentScrollOffset.value = clamped
         sessionController.updateActiveSessionState(persistNow = false) {
             it.copy(currentPage = page, scrollOffset = clamped)
         }
         scrollSaveJob?.cancel()
         scrollSaveJob = scope.launch {
-            delay(350)
+            delay(420)
             dao.updateReadingPosition(docId, page, clamped)
             sessionController.updateActiveSessionState {
                 it.copy(currentPage = page, scrollOffset = clamped)
             }
+        }
+    }
+
+    fun flushReadingPositionCheckpoint() {
+        val docId = _activeDocumentId.value ?: return
+        val doc = activeDocument.value
+        val (clampedPage, safeOffset) = com.example.model.clampPageAndScrollOffset(
+            page = _currentPage.value,
+            scrollOffset = _currentScrollOffset.value,
+            pageCount = doc?.pageCount ?: Int.MAX_VALUE
+        )
+        scrollSaveJob?.cancel()
+        scrollSaveJob = null
+        loadedSessionId?.let { sessId ->
+            sessionController.flushSessionProgress(sessId, clampedPage, safeOffset, doc?.pageCount)
+        }
+        scope.launch {
+            dao.updateReadingPosition(docId, clampedPage, safeOffset)
         }
     }
 
@@ -1157,9 +1247,17 @@ class StudyDocumentCoordinator(
     }
 
     fun setReadingMode(mode: ReadingMode) {
-        sessionController.updateActiveSessionState { it.copy(readingMode = mode) }
+        val preservedPage = _currentPage.value
+        _currentScrollOffset.value = 0f
+        scrollSaveJob?.cancel()
+        sessionController.updateActiveSessionState {
+            it.copy(readingMode = mode, currentPage = preservedPage, scrollOffset = 0f)
+        }
         if (!hasMultipleViewsForActiveDoc()) {
             updatePrefs { prefs -> prefs.copy(readingMode = mode) }
+        }
+        _activeDocumentId.value?.let { docId ->
+            scope.launch { dao.updateReadingPosition(docId, preservedPage, 0f) }
         }
     }
 

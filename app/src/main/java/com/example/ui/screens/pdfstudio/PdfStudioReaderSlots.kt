@@ -29,6 +29,8 @@ import com.example.ui.theme.ExamTheme
  */
 enum class PdfReaderBackAction {
     EXIT_PRESENTATION,
+    CLOSE_AUDIO_SHEET,
+    CLOSE_TAB_SWITCHER,
     CLOSE_DRAWER,
     CLOSE_EXPANDED_RAIL,
     CLOSE_PAGE_HUD,
@@ -36,6 +38,7 @@ enum class PdfReaderBackAction {
     CLOSE_VIEW_PANEL,
     CLOSE_LAYER_PANEL,
     CLOSE_COVER_PANEL,
+    EXPAND_COLLAPSED_CHROME,
     RESET_VISIBILITY,
     CLOSE_DOCUMENT
 }
@@ -49,9 +52,14 @@ internal fun resolvePdfReaderBackAction(
     showLayerPanel: Boolean,
     showCoverPanel: Boolean,
     workspaceVisibility: WorkspaceVisibility,
-    showFloatingPageHud: Boolean = false
+    showFloatingPageHud: Boolean = false,
+    showTabSwitcherSheet: Boolean = false,
+    showAudioSheet: Boolean = false,
+    isChromeCollapsed: Boolean = false
 ): PdfReaderBackAction = when {
     isPresentationMode -> PdfReaderBackAction.EXIT_PRESENTATION
+    showAudioSheet -> PdfReaderBackAction.CLOSE_AUDIO_SHEET
+    showTabSwitcherSheet -> PdfReaderBackAction.CLOSE_TAB_SWITCHER
     isDrawerOpen -> PdfReaderBackAction.CLOSE_DRAWER
     isExpandedRailOpen -> PdfReaderBackAction.CLOSE_EXPANDED_RAIL
     showFloatingPageHud -> PdfReaderBackAction.CLOSE_PAGE_HUD
@@ -59,6 +67,7 @@ internal fun resolvePdfReaderBackAction(
     showViewPanel -> PdfReaderBackAction.CLOSE_VIEW_PANEL
     showLayerPanel -> PdfReaderBackAction.CLOSE_LAYER_PANEL
     showCoverPanel -> PdfReaderBackAction.CLOSE_COVER_PANEL
+    isChromeCollapsed -> PdfReaderBackAction.EXPAND_COLLAPSED_CHROME
     workspaceVisibility != WorkspaceVisibility.STANDARD -> PdfReaderBackAction.RESET_VISIBILITY
     else -> PdfReaderBackAction.CLOSE_DOCUMENT
 }
@@ -83,7 +92,8 @@ internal fun PdfReaderSlotHost(
     stageContent: @Composable BoxScope.() -> Unit,
     floatingPageHudContent: @Composable BoxScope.() -> Unit,
     bottomDockContent: @Composable ColumnScope.() -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    floatingHudAlignment: Alignment = Alignment.BottomCenter
 ) {
     val colors = ExamTheme.colors
     val layoutDirection = LocalLayoutDirection.current
@@ -127,6 +137,7 @@ internal fun PdfReaderSlotHost(
                     top = if (topChromeVisible) 0.dp else topInset,
                     bottom = if (bottomDockVisible) 0.dp else bottomInset
                 ),
+            floatingHudAlignment = floatingHudAlignment,
             floatingPageHudContent = floatingPageHudContent,
             content = stageContent
         )
@@ -169,6 +180,7 @@ internal fun DocumentTabsSlot(
 @Composable
 internal fun StageOverlayContainer(
     modifier: Modifier = Modifier,
+    floatingHudAlignment: Alignment = Alignment.BottomCenter,
     floatingPageHudContent: @Composable BoxScope.() -> Unit = {},
     content: @Composable BoxScope.() -> Unit
 ) {
@@ -178,8 +190,11 @@ internal fun StageOverlayContainer(
         content()
         FloatingPageHudSlot(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth(),
+                .align(floatingHudAlignment)
+                .then(
+                    if (floatingHudAlignment == Alignment.BottomCenter) Modifier.fillMaxWidth() else Modifier
+                ),
+            contentAlignment = floatingHudAlignment,
             content = floatingPageHudContent
         )
     }
@@ -188,11 +203,12 @@ internal fun StageOverlayContainer(
 @Composable
 internal fun FloatingPageHudSlot(
     modifier: Modifier = Modifier,
+    contentAlignment: Alignment = Alignment.BottomCenter,
     content: @Composable BoxScope.() -> Unit
 ) {
     Box(
         modifier = modifier.testTag("pdf_floating_page_hud_slot"),
-        contentAlignment = Alignment.BottomCenter,
+        contentAlignment = contentAlignment,
         content = content
     )
 }

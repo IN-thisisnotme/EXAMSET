@@ -89,6 +89,8 @@ import com.example.model.MaskTapeBox
 import com.example.model.NormalizedPoint
 import com.example.model.NormalizedRect
 import com.example.model.PageAnnotationsPayload
+import com.example.model.PdfAnnotationInteractionMode
+import com.example.model.PdfInteractionBehavior
 import com.example.model.PdfLinkAction
 import com.example.model.PdfLinkHitbox
 import com.example.model.ReadingAppearance
@@ -99,6 +101,7 @@ import com.example.model.StudioTool
 import com.example.model.StudyDocumentGeometry
 import com.example.model.TextNoteAnnotation
 import com.example.model.ZoomMode
+import com.example.model.resolvePdfInteractionBehavior
 import com.example.ui.theme.ExamTheme
 import com.example.ui.theme.contrastOn
 import com.example.util.StudyDocumentRenderer
@@ -219,11 +222,21 @@ internal fun PdfStudioCanvasView(
     onZoomChange: ((Float) -> Unit)? = null,
     embeddedInScrollFeed: Boolean = false,
     maxAvailableWidthDp: Dp? = null,
-    onStageSingleTap: (() -> Unit)? = null
+    onStageSingleTap: (() -> Unit)? = null,
+    cachedAspectRatio: Float? = null,
+    onMeaningfulScrollDelta: (() -> Unit)? = null,
+    interactionBehavior: PdfInteractionBehavior? = null
 ) {
     val colors = ExamTheme.colors
     val tokens = ExamTheme.tokens
     val density = LocalDensity.current
+    val behavior = interactionBehavior ?: remember(viewerPrefs) {
+        resolvePdfInteractionBehavior(
+            mode = PdfAnnotationInteractionMode.READING_ANNOTATION,
+            viewerPrefs = viewerPrefs
+        )
+    }
+    val effectiveTool = behavior.effectiveCanvasTool(activeTool)
 
     val normRot = StudyDocumentGeometry.normalizeRotationDegrees(rotationDeg)
 
@@ -239,12 +252,20 @@ internal fun PdfStudioCanvasView(
             }
         }
 
+        val deltaThresholdPx = with(density) { 12.dp.toPx() }
         LaunchedEffect(documentKey) {
+            var lastReportedForHud = -1f
             snapshotFlow { vScroll.value.toFloat() }
                 .distinctUntilChanged()
                 .collect { offset ->
                     if (restoredScrollDocKey == documentKey) {
                         onScrollOffsetChanged(offset)
+                        if (lastReportedForHud < 0f) {
+                            lastReportedForHud = offset
+                        } else if (kotlin.math.abs(offset - lastReportedForHud) >= deltaThresholdPx) {
+                            lastReportedForHud = offset
+                            onMeaningfulScrollDelta?.invoke()
+                        }
                     }
                 }
         }
@@ -261,7 +282,8 @@ internal fun PdfStudioCanvasView(
 
     val currentPayload by rememberUpdatedState(payload)
     val currentMasks by rememberUpdatedState(masks)
-    val currentTool by rememberUpdatedState(activeTool)
+    val currentTool by rememberUpdatedState(effectiveTool)
+    val currentAnnotationsEditable by rememberUpdatedState(behavior.annotationsEditable)
     val currentShapeKind by rememberUpdatedState(shapeVariant)
     val currentHighlightKind by rememberUpdatedState(highlightVariant)
     val currentColor by rememberUpdatedState(activeColorHex)
@@ -339,7 +361,7 @@ internal fun PdfStudioCanvasView(
         }
     }
 
-    val vis = viewerPrefs.effectiveVisibility()
+    val vis = behavior.effectiveVisibility
     val cover = viewerPrefs.coverSheet.clamped()
     val ruler = readingRuler.clamped()
     val paperBg = paperSurfaceColorForAppearance(readingAppearance)
@@ -353,7 +375,7 @@ internal fun PdfStudioCanvasView(
         val rawAspect = if (bitmap != null && bitmap.width > 0 && bitmap.height > 0) {
             bitmap.width.toFloat() / bitmap.height.toFloat()
         } else {
-            0.707f
+            cachedAspectRatio?.takeIf { it > 0.1f } ?: 0.707f
         }
         val displayAspect = if (normRot == 90 || normRot == 270) {
             1f / rawAspect.coerceAtLeast(0.1f)
@@ -401,7 +423,7 @@ internal fun PdfStudioCanvasView(
                         if (embeddedInScrollFeed) {
                             Modifier
                                 .width(stageWidthDp)
-                                .height(stageHeightDp.coerceIn(240.dp, 900.dp))
+                                .height(stageHeightDp.coerceAtLeast(180.dp))
                                 .background(paperBg)
                                 .border(1.dp, colors.border)
                         } else {
@@ -424,7 +446,7 @@ internal fun PdfStudioCanvasView(
                 }
             }
         } else {
-            val panEnabled = activeTool == StudioTool.PAN_ZOOM
+            val panEnabled = effectiveTool == StudioTool.PAN_ZOOM
             val scrollWrapperModifier = if (embeddedInScrollFeed) {
                 Modifier
                     .fillMaxWidth()
@@ -468,8 +490,8 @@ internal fun PdfStudioCanvasView(
                                 Modifier
                             }
                         )
-                        .pointerInput(panEnabled, normRot) {
-                            if (panEnabled) return@pointerInput
+                        .pointerInput(panEnabled, normRot, behavior.annotationsEditable) {
+                            if (panEnabled || !currentAnnotationsEditable) return@pointerInput
                             awaitEachGesture {
                                 val down = awaitFirstDown(requireUnconsumed = false)
                                 down.consume()
@@ -858,7 +880,8 @@ internal fun PdfStudioCanvasView(
                             val bg = parsePdfStudioHexColor(note.colorHex, Color(0xFFFEF08A))
                             Surface(
                                 onClick = {
-                                    if (activeTool == StudioTool.ERASER) {
+                                    if (!currentAnnotationsEditable) return@Surface
+                                    if (effectiveTool == StudioTool.ERASER) {
                                         onMutatePage(
                                             payload.copy(textNotes = payload.textNotes.filter { it.id != note.id }),
                                             masks
@@ -911,7 +934,8 @@ internal fun PdfStudioCanvasView(
                             }
                             Surface(
                                 onClick = {
-                                    if (activeTool == StudioTool.ERASER) {
+                                    if (!currentAnnotationsEditable) return@Surface
+                                    if (effectiveTool == StudioTool.ERASER) {
                                         onMutatePage(payload, masks.filter { it.id != mask.id })
                                     } else {
                                         onToggleMaskReveal(mask.id)
@@ -1068,7 +1092,7 @@ internal fun PdfStudioCanvasView(
     }
 
     // Create / Edit / Delete Text Note Dialog
-    if (pendingNotePos != null || editingNoteId != null) {
+    if (behavior.annotationsEditable && (pendingNotePos != null || editingNoteId != null)) {
         AlertDialog(
             onDismissRequest = {
                 pendingNotePos = null
@@ -1076,11 +1100,14 @@ internal fun PdfStudioCanvasView(
             },
             containerColor = colors.surface,
             title = {
-                Text(
-                    text = if (editingNoteId != null) "Edit Text Note" else "Add Text Note",
-                    fontWeight = FontWeight.Bold,
-                    color = colors.inkBold
-                )
+                Column {
+                    SyncPdfDialogSystemBars(enabled = true)
+                    Text(
+                        text = if (editingNoteId != null) "Edit Text Note" else "Add Text Note",
+                        fontWeight = FontWeight.Bold,
+                        color = colors.inkBold
+                    )
+                }
             },
             text = {
                 OutlinedTextField(

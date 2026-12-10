@@ -15,6 +15,8 @@ interface PdfStudioFloatingPageHudProps {
   pageCount: number;
   chapterTitle: string | null;
   expanded: boolean;
+  pillVisible?: boolean;
+  alignCornerEnd?: boolean;
   onExpandedChange: (expanded: boolean) => void;
   onJumpToPage: (pageIndex: number, recordJumpHistory: boolean) => void;
 }
@@ -30,6 +32,8 @@ export const PdfStudioFloatingPageHud: React.FC<PdfStudioFloatingPageHudProps> =
   pageCount,
   chapterTitle,
   expanded,
+  pillVisible = true,
+  alignCornerEnd = false,
   onExpandedChange,
   onJumpToPage,
 }) => {
@@ -78,15 +82,19 @@ export const PdfStudioFloatingPageHud: React.FC<PdfStudioFloatingPageHudProps> =
     onExpandedChange(false);
   };
 
+  const showPill = expanded || pillVisible;
+
   return (
     <div
       ref={containerRef}
-      className="pointer-events-auto flex flex-col items-center gap-2 max-w-[360px] w-full"
+      className={`pointer-events-none flex flex-col gap-2 ${
+        alignCornerEnd ? 'items-end max-w-[340px]' : 'items-center max-w-[360px] w-full'
+      }`}
     >
       {expanded && (
         <div
           data-testid="pdf-floating-page-hud-expanded"
-          className="w-full border p-3 shadow-2xl space-y-2.5"
+          className="pointer-events-auto w-full border p-3 shadow-2xl space-y-2.5"
           style={{
             backgroundColor: colors.surface,
             borderColor: colors.border,
@@ -281,33 +289,46 @@ export const PdfStudioFloatingPageHud: React.FC<PdfStudioFloatingPageHudProps> =
       <button
         type="button"
         data-testid="pdf-floating-page-hud-pill"
-        onClick={() => onExpandedChange(!expanded)}
-        aria-expanded={expanded}
-        aria-label={`Page ${safePage + 1} of ${safePageCount}. Tap to open page navigator`}
-        className="min-h-[36px] rounded-full border px-3.5 py-1 flex items-center gap-1.5 text-xs shadow-xl transition"
-        style={{
-          backgroundColor: colors.surface,
-          borderColor: expanded ? colors.teal : colors.border,
-          color: colors.inkBold,
+        onClick={(e) => {
+          e.stopPropagation();
+          onExpandedChange(!expanded);
         }}
+        aria-expanded={expanded}
+        aria-hidden={!showPill}
+        tabIndex={showPill ? 0 : -1}
+        aria-label={`Page ${safePage + 1} of ${safePageCount}. Tap to open page navigator`}
+        className={`min-w-[48px] min-h-[44px] flex items-center justify-center transition-all duration-200 ${
+          showPill
+            ? 'pointer-events-auto opacity-100 translate-y-0'
+            : 'pointer-events-none opacity-0 translate-y-1'
+        }`}
       >
         <span
-          className="font-extrabold tabular-nums"
-          style={{ color: expanded ? colors.tealDark : colors.inkBold }}
+          className="h-6 rounded-full border px-2.5 flex items-center gap-1 text-[11px] leading-none shadow-lg"
+          style={{
+            backgroundColor: colors.surface,
+            borderColor: expanded ? colors.teal : colors.border,
+            color: colors.inkBold,
+          }}
         >
-          {safePage + 1}
-        </span>
-        <span className="font-medium tabular-nums" style={{ color: colors.inkMuted }}>
-          / {safePageCount}
-        </span>
-        {chapterTitle && !expanded && (
           <span
-            className="hidden sm:inline max-w-[140px] truncate text-[11px]"
-            style={{ color: colors.inkMuted }}
+            className="font-extrabold tabular-nums"
+            style={{ color: expanded ? colors.tealDark : colors.inkBold }}
           >
-            • {chapterTitle}
+            {safePage + 1}
           </span>
-        )}
+          <span className="font-medium tabular-nums" style={{ color: colors.inkMuted }}>
+            / {safePageCount}
+          </span>
+          {chapterTitle && !expanded && (
+            <span
+              className="hidden sm:inline max-w-[130px] truncate text-[10px]"
+              style={{ color: colors.inkMuted }}
+            >
+              • {chapterTitle}
+            </span>
+          )}
+        </span>
       </button>
     </div>
   );

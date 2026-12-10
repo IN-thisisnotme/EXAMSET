@@ -65,6 +65,8 @@ interface PdfStudioNavDrawerProps {
   onOpenSearchPanel: () => void;
   requestedTab?: NavDrawerTab | null;
   onClearRequestedTab?: () => void;
+  sessionKey?: string;
+  returnFocusRef?: React.RefObject<HTMLElement>;
 }
 
 const PageThumbnailCard: React.FC<{
@@ -259,8 +261,11 @@ export const PdfStudioNavDrawer: React.FC<PdfStudioNavDrawerProps> = ({
   onOpenSearchPanel,
   requestedTab,
   onClearRequestedTab,
+  sessionKey,
+  returnFocusRef,
 }) => {
   const { colors, tokens } = useTheme();
+  const effectiveSessionKey = sessionKey || doc.id;
   const [tab, setTab] = useState<NavDrawerTab>('PAGES');
   const [pagesLayout, setPagesLayout] = useState<'GRID' | 'LIST'>('GRID');
   const [newChapterTitle, setNewChapterTitle] = useState('');
@@ -269,12 +274,91 @@ export const PdfStudioNavDrawer: React.FC<PdfStudioNavDrawerProps> = ({
   const [addingSubParentId, setAddingSubParentId] = useState<string | null>(null);
   const [subChapterTitle, setSubChapterTitle] = useState('');
 
+  const asideRef = useRef<HTMLElement | null>(null);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const wasOpenRef = useRef<boolean>(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    setEditingNodeId(null);
+    setEditingTitle('');
+    setAddingSubParentId(null);
+    setSubChapterTitle('');
+    setNewChapterTitle('');
+    if (!requestedTab) {
+      setTab('PAGES');
+    }
+  }, [effectiveSessionKey]);
+
   useEffect(() => {
     if (requestedTab) {
       setTab(requestedTab);
       onClearRequestedTab?.();
     }
   }, [requestedTab, onClearRequestedTab]);
+
+  useEffect(() => {
+    if (isOpen && !wasOpenRef.current) {
+      const active = window.document.activeElement;
+      if (active instanceof HTMLElement && (!asideRef.current || !asideRef.current.contains(active))) {
+        previousFocusRef.current = active;
+      }
+      requestAnimationFrame(() => {
+        if (asideRef.current) {
+          closeBtnRef.current?.focus();
+        }
+      });
+    } else if (!isOpen && wasOpenRef.current) {
+      const candidate =
+        returnFocusRef?.current && window.document.contains(returnFocusRef.current)
+          ? returnFocusRef.current
+          : previousFocusRef.current && window.document.contains(previousFocusRef.current)
+          ? previousFocusRef.current
+          : null;
+      previousFocusRef.current = null;
+      if (candidate) {
+        requestAnimationFrame(() => candidate.focus());
+      }
+    }
+    wasOpenRef.current = isOpen;
+  }, [isOpen, returnFocusRef]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const aside = asideRef.current;
+      if (!aside) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        onCloseRef.current();
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const focusable = Array.from(
+        aside.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((el) => el.offsetParent !== null || el === window.document.activeElement);
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = window.document.activeElement as HTMLElement | null;
+      if (e.shiftKey) {
+        if (!active || !aside.contains(active) || active === first) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (!active || !aside.contains(active) || active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -430,6 +514,9 @@ export const PdfStudioNavDrawer: React.FC<PdfStudioNavDrawerProps> = ({
 
   return (
     <aside
+      ref={asideRef}
+      role="dialog"
+      aria-modal="true"
       aria-label="Document Navigation Drawer"
       data-testid="pdf-nav-drawer"
       className="fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col border-r shadow-2xl md:static md:inset-auto md:z-auto md:h-full md:shadow-none"
@@ -455,10 +542,11 @@ export const PdfStudioNavDrawer: React.FC<PdfStudioNavDrawerProps> = ({
           </div>
         </div>
         <button
+          ref={closeBtnRef}
           type="button"
           onClick={onClose}
           aria-label="Close navigator"
-          className="flex h-9 w-9 items-center justify-center rounded-lg"
+          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg"
           style={{ color: colors.inkMuted }}
         >
           <X className="h-4 w-4" />

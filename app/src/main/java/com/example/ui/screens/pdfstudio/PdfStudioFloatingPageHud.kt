@@ -6,11 +6,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -48,7 +51,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -77,7 +82,9 @@ internal fun PdfStudioFloatingPageHud(
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
     onJumpToPage: (Int, Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    pillVisible: Boolean = true,
+    alignEnd: Boolean = false
 ) {
     val colors = ExamTheme.colors
     val tokens = ExamTheme.tokens
@@ -97,7 +104,7 @@ internal fun PdfStudioFloatingPageHud(
     }
 
     Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
+        horizontalAlignment = if (alignEnd) Alignment.End else Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = modifier.padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
@@ -338,54 +345,71 @@ internal fun PdfStudioFloatingPageHud(
             }
         }
 
-        // Compact Floating Page Indicator Pill (`14 / 128`)
-        Surface(
-            onClick = { onExpandedChange(!expanded) },
-            shape = RoundedCornerShape(50),
-            color = charcoal.surfaceElevated.copy(alpha = 0.94f),
-            border = BorderStroke(
-                1.dp,
-                if (expanded) charcoal.accentAmber else charcoal.border
-            ),
-            shadowElevation = 6.dp,
-            modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .height(36.dp)
-                .semantics {
-                    contentDescription = "Page ${safePage + 1} of $safePageCount. Tap to open page navigator"
-                }
-                .testTag("pdf_floating_page_hud_pill")
+        // Compact 24dp Visual Pill (`14 / 128`) inside accessible 48dp touch container; auto-fades after idle
+        AnimatedVisibility(
+            visible = expanded || pillVisible,
+            enter = fadeIn(),
+            exit = fadeOut()
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClickLabel = if (expanded) "Collapse page navigator" else "Open page navigator"
+                    ) {
+                        onExpandedChange(!expanded)
+                    }
+                    .semantics(mergeDescendants = true) {
+                        role = Role.Button
+                        contentDescription = "Page ${safePage + 1} of $safePageCount. Tap to open page navigator"
+                    }
+                    .testTag("pdf_floating_page_hud_pill")
             ) {
-                Text(
-                    text = "${safePage + 1}",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (expanded) charcoal.accentWarmYellow else charcoal.textPrimary,
-                    style = TextStyle(fontFeatureSettings = "tnum"),
-                    modifier = Modifier.testTag("pdf_floating_page_hud_pill_num")
-                )
-                Text(
-                    text = "/ $safePageCount",
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = charcoal.textSecondary,
-                    style = TextStyle(fontFeatureSettings = "tnum")
-                )
-                if (!chapterTitle.isNullOrBlank() && !expanded) {
-                    Spacer(modifier = Modifier.width(2.dp))
-                    Text(
-                        text = "• $chapterTitle",
-                        fontSize = 11.sp,
-                        color = charcoal.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 120.dp)
-                    )
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = charcoal.surfaceElevated.copy(alpha = 0.92f),
+                    border = BorderStroke(
+                        1.dp,
+                        if (expanded) charcoal.accentAmber else charcoal.border
+                    ),
+                    shadowElevation = 4.dp,
+                    modifier = Modifier.height(24.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "${safePage + 1}",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (expanded) charcoal.accentWarmYellow else charcoal.textPrimary,
+                            style = TextStyle(fontFeatureSettings = "tnum"),
+                            modifier = Modifier.testTag("pdf_floating_page_hud_pill_num")
+                        )
+                        Text(
+                            text = "/ $safePageCount",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = charcoal.textSecondary,
+                            style = TextStyle(fontFeatureSettings = "tnum")
+                        )
+                        if (!chapterTitle.isNullOrBlank() && !expanded) {
+                            Spacer(modifier = Modifier.width(2.dp))
+                            Text(
+                                text = "• $chapterTitle",
+                                fontSize = 11.sp,
+                                color = charcoal.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(max = 120.dp)
+                            )
+                        }
+                    }
                 }
             }
         }

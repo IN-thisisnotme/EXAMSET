@@ -76,6 +76,85 @@ export function createSessionFromDocument(params: {
   };
 }
 
+export const MEANINGFUL_SCROLL_DELTA_PX = 12;
+
+export function isMeaningfulScrollDelta(
+  prevPx: number,
+  nextPx: number,
+  thresholdPx: number = MEANINGFUL_SCROLL_DELTA_PX
+): boolean {
+  if (!Number.isFinite(prevPx) || !Number.isFinite(nextPx)) return false;
+  return Math.abs(nextPx - prevPx) >= Math.max(1, thresholdPx);
+}
+
+export interface VisiblePageIntersection {
+  pageIndex: number;
+  intersectionRatio: number;
+  centerDistancePx?: number;
+}
+
+export function resolveDominantVisiblePage(
+  items: VisiblePageIntersection[],
+  currentPage: number
+): number {
+  const safeCurrent = Math.max(0, Math.floor(currentPage || 0));
+  const candidates = items.filter(
+    (item) => Number.isInteger(item.pageIndex) && item.pageIndex >= 0 && item.intersectionRatio > 0
+  );
+  if (candidates.length === 0) return safeCurrent;
+
+  const sorted = [...candidates].sort((a, b) => {
+    const ratioDiff = b.intersectionRatio - a.intersectionRatio;
+    if (Math.abs(ratioDiff) > 0.005) return ratioDiff;
+    const distA = a.centerDistancePx ?? Number.POSITIVE_INFINITY;
+    const distB = b.centerDistancePx ?? Number.POSITIVE_INFINITY;
+    if (Math.abs(distA - distB) > 1) return distA - distB;
+    return a.pageIndex - b.pageIndex;
+  });
+
+  const best = sorted[0];
+  const currentEntry = candidates.find((item) => item.pageIndex === safeCurrent);
+  if (
+    currentEntry &&
+    best.pageIndex !== safeCurrent &&
+    currentEntry.intersectionRatio >= 0.25 &&
+    best.intersectionRatio <= currentEntry.intersectionRatio + 0.08
+  ) {
+    return safeCurrent;
+  }
+  return best.pageIndex;
+}
+
+export function clampSessionForContinuity(
+  session: DocumentSession,
+  pageCount?: number
+): DocumentSession {
+  const rawPage = Number.isFinite(session.currentPage) ? Math.floor(session.currentPage) : 0;
+  const maxPage =
+    typeof pageCount === 'number' && Number.isFinite(pageCount) && pageCount > 0
+      ? Math.max(0, Math.floor(pageCount) - 1)
+      : Number.MAX_SAFE_INTEGER;
+  const clampedPage = Math.max(0, Math.min(maxPage, rawPage));
+  const safeOffset = Number.isFinite(session.scrollOffset)
+    ? Math.max(0, Math.round(session.scrollOffset))
+    : 0;
+  return {
+    ...session,
+    currentPage: clampedPage,
+    scrollOffset: safeOffset,
+    sidebarOpen: false,
+  };
+}
+
+export function normalizeRestoredSessionsWithDocs(
+  sessions: DocumentSession[],
+  documentsById: Map<string, StudyDocumentRecord>
+): DocumentSession[] {
+  return normalizeOrderedSessions(sessions).map((sess) =>
+    clampSessionForContinuity(sess, documentsById.get(sess.documentId)?.pageCount)
+  );
+}
+
 export function openOrActivateTabTransition(params: {
   openSessions: DocumentSession[];
   doc: StudyDocumentRecord;
@@ -90,7 +169,7 @@ export function openOrActivateTabTransition(params: {
   const now = params.now ?? Date.now();
   const sameDocSessions = params.openSessions.filter((s) => s.documentId === params.doc.id);
   if (!params.duplicateView && sameDocSessions.length > 0) {
-    const target = sameDocSessions[0];
+    const target = clampSessionForContinuity(sameDocSessions[0], params.doc.pageCount);
     const safePage =
       params.startPageOverride !== undefined
         ? Math.max(0, Math.min(Math.max(0, params.doc.pageCount - 1), params.startPageOverride))
@@ -98,6 +177,8 @@ export function openOrActivateTabTransition(params: {
     const activated: DocumentSession = {
       ...target,
       currentPage: safePage,
+      scrollOffset: params.startPageOverride !== undefined ? 0 : target.scrollOffset,
+      sidebarOpen: false,
       lastActiveAt: now,
     };
     return {
@@ -142,6 +223,7 @@ export function duplicateTabSessionTransition(params: {
     isPinned: false,
     isLocked: false,
     hasPendingEdits: false,
+    sidebarOpen: false,
     viewRotationByPage: { ...src.viewRotationByPage },
     lastActiveAt: now,
     isClosed: false,
@@ -265,11 +347,17 @@ export function applyPresetResolution(params: {
   secondarySplitSessionId: string | null;
   missingTemplates: DocumentSession[];
 } {
-  const docSet = new Set(params.documents.map((d) => d.id));
+  const docsById = new Map(params.documents.map((d) => [d.id, d]));
+  const docSet = new Set(docsById.keys());
   const now = params.now ?? Date.now();
   const valid = params.preset.tabs
     .filter((t) => docSet.has(t.documentId))
-    .map((t, idx) => ({ ...t, tabOrder: idx, isClosed: false, lastActiveAt: now }));
+    .map((t, idx) =>
+      clampSessionForContinuity(
+        { ...t, tabOrder: idx, isClosed: false, lastActiveAt: now },
+        docsById.get(t.documentId)?.pageCount
+      )
+    );
   const restored = normalizeOrderedSessions(valid);
   const missingTemplates = params.preset.tabs.filter((t) => !docSet.has(t.documentId));
 

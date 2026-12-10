@@ -109,7 +109,8 @@ internal fun PdfStudioWorkspacePresetsDialog(
     onCreateTabGroup: (name: String, colorHex: String) -> Unit,
     onRenameTabGroup: (groupId: String, newName: String) -> Unit,
     onToggleTabGroupCollapsed: (groupId: String) -> Unit,
-    onDeleteTabGroup: (groupId: String) -> Unit
+    onDeleteTabGroup: (groupId: String) -> Unit,
+    immersiveSystemBars: Boolean = false
 ) {
     val colors = ExamTheme.colors
     val tokens = ExamTheme.tokens
@@ -126,6 +127,7 @@ internal fun PdfStudioWorkspacePresetsDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        SyncPdfDialogSystemBars(enabled = immersiveSystemBars)
         Surface(
             shape = RoundedCornerShape(tokens.cardRadius),
             color = colors.background,
@@ -651,7 +653,12 @@ internal fun PdfStudioWorkspacePresetsDialog(
         AlertDialog(
             onDismissRequest = { renamingGroup = null },
             containerColor = colors.surface,
-            title = { Text("Rename Tab Group", fontWeight = FontWeight.Bold, color = colors.inkBold) },
+            title = {
+                Column {
+                    SyncPdfDialogSystemBars(enabled = immersiveSystemBars)
+                    Text("Rename Tab Group", fontWeight = FontWeight.Bold, color = colors.inkBold)
+                }
+            },
             text = {
                 OutlinedTextField(
                     value = renameGroupDraft,
@@ -695,7 +702,8 @@ internal fun PdfStudioMissingPresetRelinkDialog(
     libraryDocuments: List<StudyDocumentEntity>,
     onRelinkWithExistingDocument: (oldDocId: String, replacementDoc: StudyDocumentEntity) -> Unit,
     onImportReplacementDocument: (oldDocId: String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    immersiveSystemBars: Boolean = false
 ) {
     val colors = ExamTheme.colors
     val tokens = ExamTheme.tokens
@@ -705,20 +713,23 @@ internal fun PdfStudioMissingPresetRelinkDialog(
         containerColor = colors.surface,
         modifier = Modifier.testTag("pdf_missing_preset_relink_dialog"),
         title = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Warning,
-                    contentDescription = null,
-                    tint = colors.amber
-                )
-                Text(
-                    text = "Relink Missing PDFs",
-                    fontWeight = FontWeight.ExtraBold,
-                    color = colors.inkBold
-                )
+            Column {
+                SyncPdfDialogSystemBars(enabled = immersiveSystemBars)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = colors.amber
+                    )
+                    Text(
+                        text = "Relink Missing PDFs",
+                        fontWeight = FontWeight.ExtraBold,
+                        color = colors.inkBold
+                    )
+                }
             }
         },
         text = {
@@ -838,11 +849,14 @@ internal fun PdfStudioSplitNarrowWarningDialog(
         containerColor = colors.surface,
         modifier = Modifier.testTag("pdf_split_narrow_warning_dialog"),
         title = {
-            Text(
-                text = "Narrow Screen for Side-by-Side Split",
-                fontWeight = FontWeight.ExtraBold,
-                color = colors.inkBold
-            )
+            Column {
+                SyncPdfDialogSystemBars(enabled = true)
+                Text(
+                    text = "Narrow Screen for Side-by-Side Split",
+                    fontWeight = FontWeight.ExtraBold,
+                    color = colors.inkBold
+                )
+            }
         },
         text = {
             Text(

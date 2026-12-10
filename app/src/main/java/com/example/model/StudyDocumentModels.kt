@@ -14,6 +14,70 @@ enum class StudioTool(val label: String) {
     OCR_CROP("OCR")
 }
 
+enum class PdfAnnotationInteractionMode(
+    val wireName: String,
+    val label: String,
+    val shortLabel: String,
+    val subtitle: String
+) {
+    READING_ANNOTATION(
+        "READING_ANNOTATION",
+        "Reading + Annotation",
+        "Annotate",
+        "View & edit highlights, ink, notes, and masks"
+    ),
+    READING_ONLY_LOCKED(
+        "READING_ONLY_LOCKED",
+        "Reading Only — Annotation Locked",
+        "Locked",
+        "Render saved annotations but lock all editing"
+    ),
+    READING_HIDE_ANNOTATIONS(
+        "READING_HIDE_ANNOTATIONS",
+        "Reading — Hide Annotations",
+        "Hidden",
+        "Clean reading canvas without modifying saved layers"
+    );
+
+    fun next(): PdfAnnotationInteractionMode = when (this) {
+        READING_ANNOTATION -> READING_ONLY_LOCKED
+        READING_ONLY_LOCKED -> READING_HIDE_ANNOTATIONS
+        READING_HIDE_ANNOTATIONS -> READING_ANNOTATION
+    }
+
+    companion object {
+        fun fromWire(raw: String?): PdfAnnotationInteractionMode =
+            entries.firstOrNull { it.wireName.equals(raw, ignoreCase = true) } ?: READING_ANNOTATION
+    }
+}
+
+data class PdfInteractionBehavior(
+    val mode: PdfAnnotationInteractionMode,
+    val renderAnnotations: Boolean,
+    val annotationsEditable: Boolean,
+    val showFloatingAnnotationCapsule: Boolean,
+    val effectiveCanvasTool: StudioTool,
+    val effectiveVisibility: EffectiveLayerVisibility
+) {
+    val showFloatingAnnotationToolbar: Boolean
+        get() = showFloatingAnnotationCapsule
+
+    val showHiddenAnnotationsBanner: Boolean
+        get() = !renderAnnotations
+
+    fun effectiveCanvasTool(requestedTool: StudioTool): StudioTool =
+        if (annotationsEditable) requestedTool else StudioTool.PAN_ZOOM
+}
+
+data class PdfStudioAudioClip(
+    val id: String,
+    val documentId: String,
+    val filePath: String,
+    val displayName: String,
+    val durationSeconds: Int,
+    val createdAtMs: Long
+)
+
 enum class ShapeKind(val wireName: String, val label: String) {
     RECT("RECT", "Rect"),
     CIRCLE("CIRCLE", "Circle"),
@@ -1221,7 +1285,8 @@ object PdfWorkspaceLayoutResolver {
         layoutMode: TabLayoutMode,
         visibility: WorkspaceVisibility,
         openTabCount: Int,
-        quickActionVisible: Boolean
+        quickActionVisible: Boolean,
+        tabBarHidden: Boolean = false
     ): PdfResponsiveWorkspaceMetrics {
         val safeWidthDp = logicalWidthDp.coerceAtLeast(240f)
         val safeHeightDp = logicalHeightDp.coerceAtLeast(280f)
@@ -1237,7 +1302,7 @@ object PdfWorkspaceLayoutResolver {
         val availableStripWidthDp = (safeWidthDp - 96f).coerceAtLeast(120f)
         val readableSlots = (availableStripWidthDp / minReadableTabWidthDp).toInt().coerceAtLeast(1)
 
-        val stripAllowedInVisibility = visibility == WorkspaceVisibility.STANDARD
+        val stripAllowedInVisibility = visibility == WorkspaceVisibility.STANDARD && !tabBarHidden
         val adaptiveWantsStrip = when {
             isExpandedTablet -> true
             isLandscape && readableSlots >= 2 -> true
@@ -1250,7 +1315,7 @@ object PdfWorkspaceLayoutResolver {
             TabLayoutMode.USE_TAB_MANAGER -> false
             TabLayoutMode.ADAPTIVE -> adaptiveWantsStrip
         }
-        val showCompactActiveChip = stripAllowedInVisibility && !showStrip
+        val showCompactActiveChip = visibility == WorkspaceVisibility.STANDARD && !tabBarHidden && !showStrip
 
         // Split-screen viability strictly from logical pane dimensions (never physical pixels)
         val canSideBySide = safeWidthDp >= 600f
@@ -1273,9 +1338,145 @@ object PdfWorkspaceLayoutResolver {
             canSplitSideBySide = canSideBySide,
             canSplitTopBottom = canTopBottom,
             showQuickActionLabels = isExpandedTablet,
-            reserveBottomBarSpace = stripAllowedInVisibility && quickActionVisible,
+            reserveBottomBarSpace = visibility == WorkspaceVisibility.STANDARD && quickActionVisible,
             estimatedTargetWidthPx = estWidthPx
         )
     }
 }
+
+/**
+ * Chunk 4B-1a pure continuity & scroll-tracking helpers (tested via unit tests without Android UI).
+ */
+data class ContinuousVisibleItemGeometry(
+    val pageIndex: Int,
+    val offsetPx: Int,
+    val sizePx: Int
+)
+
+fun clampPageAndScrollOffset(
+    page: Int,
+    scrollOffset: Float,
+    pageCount: Int
+): Pair<Int, Float> {
+    val maxIdx = (pageCount - 1).coerceAtLeast(0)
+    val clampedPage = page.coerceIn(0, maxIdx)
+    val clampedOffset = if (scrollOffset.isFinite()) scrollOffset.coerceAtLeast(0f) else 0f
+    return clampedPage to clampedOffset
+}
+
+fun resolveDominantContinuousPage(
+    visibleItems: List<ContinuousVisibleItemGeometry>,
+    viewportStartPx: Int,
+    viewportEndPx: Int,
+    currentPage: Int
+): Int {
+    if (visibleItems.isEmpty()) return currentPage.coerceAtLeast(0)
+    val viewportHeight = (viewportEndPx - viewportStartPx).coerceAtLeast(1)
+    val viewportCenter = (viewportStartPx + viewportEndPx) * 0.5f
+
+    data class CandidateScore(
+        val pageIndex: Int,
+        val overlapFraction: Float,
+        val overlapPx: Int,
+        val centerDistPx: Float
+    )
+
+    val scored = visibleItems.map { item ->
+        val itemStart = item.offsetPx
+        val itemEnd = item.offsetPx + item.sizePx.coerceAtLeast(1)
+        val overlap = (minOf(itemEnd, viewportEndPx) - maxOf(itemStart, viewportStartPx)).coerceAtLeast(0)
+        val fraction = overlap.toFloat() / viewportHeight.toFloat()
+        val itemCenter = (itemStart + itemEnd) * 0.5f
+        CandidateScore(
+            pageIndex = item.pageIndex,
+            overlapFraction = fraction,
+            overlapPx = overlap,
+            centerDistPx = kotlin.math.abs(itemCenter - viewportCenter)
+        )
+    }
+
+    val best = scored.maxWithOrNull(
+        compareBy<CandidateScore> { it.overlapFraction }
+            .thenBy { -it.centerDistPx }
+    ) ?: return currentPage.coerceAtLeast(0)
+
+    val currentScore = scored.firstOrNull { it.pageIndex == currentPage }
+    if (currentScore != null && best.pageIndex != currentPage) {
+        // Hysteresis margin: keep current active page until another page leads meaningfully
+        // (avoids flickering when two pages share ~50% of the viewport).
+        val overlapDelta = best.overlapFraction - currentScore.overlapFraction
+        if (overlapDelta < 0.08f && currentScore.overlapFraction >= 0.28f) {
+            return currentPage
+        }
+    }
+    return best.pageIndex
+}
+
+/**
+ * Chunk 4B-1b non-destructive Reading Mode / Interaction policy resolver.
+ * Never alters stored [DocumentViewerPrefs.showAllAnnotations] or [DocumentViewerPrefs.layerVisibility].
+ */
+fun resolvePdfInteractionBehavior(
+    mode: PdfAnnotationInteractionMode,
+    viewerPrefs: DocumentViewerPrefs,
+    requestedTool: StudioTool = StudioTool.PAN_ZOOM
+): PdfInteractionBehavior = when (mode) {
+    PdfAnnotationInteractionMode.READING_ANNOTATION -> PdfInteractionBehavior(
+        mode = mode,
+        renderAnnotations = true,
+        annotationsEditable = true,
+        showFloatingAnnotationCapsule = true,
+        effectiveCanvasTool = requestedTool,
+        effectiveVisibility = viewerPrefs.effectiveVisibility()
+    )
+    PdfAnnotationInteractionMode.READING_ONLY_LOCKED -> PdfInteractionBehavior(
+        mode = mode,
+        renderAnnotations = true,
+        annotationsEditable = false,
+        showFloatingAnnotationCapsule = false,
+        effectiveCanvasTool = StudioTool.PAN_ZOOM,
+        effectiveVisibility = viewerPrefs.effectiveVisibility()
+    )
+    PdfAnnotationInteractionMode.READING_HIDE_ANNOTATIONS -> PdfInteractionBehavior(
+        mode = mode,
+        renderAnnotations = false,
+        annotationsEditable = false,
+        showFloatingAnnotationCapsule = false,
+        effectiveCanvasTool = StudioTool.PAN_ZOOM,
+        effectiveVisibility = EffectiveLayerVisibility(
+            highlights = false,
+            ink = false,
+            textNotes = false,
+            shapes = false,
+            masks = false
+        )
+    )
+}
+
+fun stripDocumentExtension(rawTitle: String): String {
+    val trimmed = rawTitle.trim()
+    if (trimmed.isEmpty()) return trimmed
+    val dotIdx = trimmed.lastIndexOf('.')
+    if (dotIdx <= 0) return trimmed
+    val ext = trimmed.substring(dotIdx + 1).lowercase(java.util.Locale.ROOT)
+    return if (ext in setOf("pdf", "png", "jpg", "jpeg", "webp", "bmp", "tif", "tiff")) {
+        trimmed.substring(0, dotIdx).trimEnd().ifEmpty { trimmed }
+    } else {
+        trimmed
+    }
+}
+
+fun formatElapsedMmSs(totalSeconds: Int): String {
+    val safe = totalSeconds.coerceAtLeast(0)
+    val hrs = safe / 3600
+    val mins = (safe % 3600) / 60
+    val secs = safe % 60
+    return if (hrs > 0) {
+        String.format(java.util.Locale.US, "%d:%02d:%02d", hrs, mins, secs)
+    } else {
+        String.format(java.util.Locale.US, "%02d:%02d", mins, secs)
+    }
+}
+
+
 

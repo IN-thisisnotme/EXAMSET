@@ -991,6 +991,99 @@ export interface WorkspacePreset {
   updatedAt: number;
 }
 
+export type PdfAnnotationInteractionMode =
+  | 'READING_ANNOTATION'
+  | 'READING_ONLY_LOCKED'
+  | 'READING_HIDE_ANNOTATIONS';
+
+export interface PdfInteractionBehavior {
+  mode: PdfAnnotationInteractionMode;
+  renderAnnotations: boolean;
+  annotationsEditable: boolean;
+  showFloatingAnnotationCapsule: boolean;
+  effectiveCanvasTool: StudioTool;
+  effectiveVisibility: EffectiveLayerVisibility;
+}
+
+export function cyclePdfInteractionMode(
+  mode: PdfAnnotationInteractionMode
+): PdfAnnotationInteractionMode {
+  switch (mode) {
+    case 'READING_ANNOTATION':
+      return 'READING_ONLY_LOCKED';
+    case 'READING_ONLY_LOCKED':
+      return 'READING_HIDE_ANNOTATIONS';
+    case 'READING_HIDE_ANNOTATIONS':
+    default:
+      return 'READING_ANNOTATION';
+  }
+}
+
+export function resolveWebPdfInteractionBehavior(
+  mode: PdfAnnotationInteractionMode,
+  viewerPrefs: DocumentViewerPrefs,
+  requestedTool: StudioTool
+): PdfInteractionBehavior {
+  if (mode === 'READING_HIDE_ANNOTATIONS') {
+    return {
+      mode,
+      renderAnnotations: false,
+      annotationsEditable: false,
+      showFloatingAnnotationCapsule: false,
+      effectiveCanvasTool: 'PAN_ZOOM',
+      effectiveVisibility: {
+        highlights: false,
+        ink: false,
+        textNotes: false,
+        shapes: false,
+        masks: false,
+      },
+    };
+  }
+  const baseVis = resolveEffectiveLayerVisibility(viewerPrefs);
+  if (mode === 'READING_ONLY_LOCKED') {
+    return {
+      mode,
+      renderAnnotations: true,
+      annotationsEditable: false,
+      showFloatingAnnotationCapsule: false,
+      effectiveCanvasTool: 'PAN_ZOOM',
+      effectiveVisibility: baseVis,
+    };
+  }
+  return {
+    mode: 'READING_ANNOTATION',
+    renderAnnotations: true,
+    annotationsEditable: true,
+    showFloatingAnnotationCapsule: true,
+    effectiveCanvasTool: requestedTool,
+    effectiveVisibility: baseVis,
+  };
+}
+
+export function stripDocumentExtension(rawTitle: string): string {
+  const trimmed = (rawTitle || '').trim();
+  if (!trimmed) return trimmed;
+  const dotIdx = trimmed.lastIndexOf('.');
+  if (dotIdx <= 0) return trimmed;
+  const ext = trimmed.slice(dotIdx + 1).toLowerCase();
+  if (['pdf', 'png', 'jpg', 'jpeg', 'webp', 'bmp', 'tif', 'tiff'].includes(ext)) {
+    return trimmed.slice(0, dotIdx).trimEnd() || trimmed;
+  }
+  return trimmed;
+}
+
+export function formatElapsedMmSs(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(Number.isFinite(totalSeconds) ? totalSeconds : 0));
+  const hrs = Math.floor(safe / 3600);
+  const mins = Math.floor((safe % 3600) / 60);
+  const secs = safe % 60;
+  if (hrs > 0) {
+    return `${hrs}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
 export interface PdfWorkspacePolicyPrefs {
   tabLayoutMode: TabLayoutMode;
   visibility: WorkspaceVisibility;
@@ -1000,6 +1093,8 @@ export interface PdfWorkspacePolicyPrefs {
   secondarySplitSessionId: string | null;
   splitDirection: SplitDirection;
   splitRatio: number;
+  tabBarHidden?: boolean;
+  interactionMode?: PdfAnnotationInteractionMode;
 }
 
 export interface PdfResponsiveWorkspaceMetrics {
@@ -1027,6 +1122,7 @@ export function resolveWebPdfWorkspaceMetrics(params: {
   visibility: WorkspaceVisibility;
   openTabCount: number;
   quickActionVisible: boolean;
+  tabBarHidden?: boolean;
 }): PdfResponsiveWorkspaceMetrics {
   const safeW = Math.max(240, Math.round(params.logicalWidthPx || 360));
   const safeH = Math.max(280, Math.round(params.logicalHeightPx || 640));
@@ -1043,7 +1139,7 @@ export function resolveWebPdfWorkspaceMetrics(params: {
   const availableStripPx = Math.max(120, safeW - 108);
   const readableSlots = Math.max(1, Math.floor(availableStripPx / minTabWidthPx));
 
-  const stripAllowed = params.visibility === 'STANDARD';
+  const stripAllowed = params.visibility === 'STANDARD' && !params.tabBarHidden;
   const adaptiveWantsStrip =
     isExpandedDesktop ||
     (isLandscape && readableSlots >= 2) ||
@@ -1057,7 +1153,8 @@ export function resolveWebPdfWorkspaceMetrics(params: {
       ? false
       : adaptiveWantsStrip);
 
-  const showCompactActiveTabChip = stripAllowed && !showPersistentTabStrip;
+  const showCompactActiveTabChip =
+    params.visibility === 'STANDARD' && !params.tabBarHidden && !showPersistentTabStrip;
 
   return {
     logicalWidthPx: safeW,
@@ -1073,7 +1170,7 @@ export function resolveWebPdfWorkspaceMetrics(params: {
     canSplitSideBySide: safeW >= 620,
     canSplitTopBottom: safeH >= 520,
     showQuickActionLabels: isExpandedDesktop,
-    reserveBottomBarSpace: stripAllowed && params.quickActionVisible,
+    reserveBottomBarSpace: params.visibility === 'STANDARD' && params.quickActionVisible,
   };
 }
 

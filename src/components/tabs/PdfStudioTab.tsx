@@ -48,6 +48,7 @@ import {
   parseDirectPageInput,
   removeStudyDocBookmark,
   resolveActiveOutlineChapterTitle,
+  resolveWebPdfInteractionBehavior,
   resolveWebPdfWorkspaceMetrics,
   upsertStudyDocBookmark,
   type BookmarkImportance,
@@ -63,6 +64,7 @@ import {
   type NormalizedRect,
   type PageAnnotationsPayload,
   type PageSearchIndexRecord,
+  type PdfAnnotationInteractionMode,
   type PdfLinkHitbox,
   type QuickActionId,
   type ReadingAppearance,
@@ -79,7 +81,13 @@ import {
 } from '../../types/studyDocs';
 import { StudyDocsIdbStore } from '../../data/studyDocsIdbStore';
 import { usePdfWorkspaceSessions } from '../../hooks/usePdfWorkspaceSessions';
-import { resolveTabDisplayTitle } from '../../utils/pdfWorkspaceSessions';
+import {
+  MEANINGFUL_SCROLL_DELTA_PX,
+  isMeaningfulScrollDelta,
+  resolveDominantVisiblePage,
+  resolveTabDisplayTitle,
+  type VisiblePageIntersection,
+} from '../../utils/pdfWorkspaceSessions';
 import {
   createDocumentRenderCache,
   extractStudyDocPageTextWithFallback,
@@ -175,6 +183,12 @@ import {
   PdfStudioSplitControlBar,
   PdfStudioSplitDividerHandle,
 } from '../pdfstudio/PdfStudioSecondarySplitPane';
+import { PdfStudioCollapsedCornerHud } from '../pdfstudio/PdfStudioCollapsedCornerHud';
+import { PdfStudioTabSwitcherSheet } from '../pdfstudio/PdfStudioTabSwitcherSheet';
+import {
+  PdfStudioAudioMiniSheet,
+  type WebPdfAudioClip,
+} from '../pdfstudio/PdfStudioAudioMiniSheet';
 
 interface PdfStudioTabProps {
   documents: StudyDocumentRecord[];
@@ -253,8 +267,20 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
   const historySaveTimerRef = useRef<number | null>(null);
   const suppressScrollTrackingUntilRef = useRef<number>(0);
   const loadedSessionIdRef = useRef<string | null>(null);
+  const bindGenerationRef = useRef<number>(0);
   const userClosedToLibraryRef = useRef<boolean>(false);
   const hasSyncedStartupSessionRef = useRef<boolean>(false);
+  const currentPageRef = useRef<number>(0);
+  const scrollOffsetRef = useRef<number>(0);
+  const restoreTargetRef = useRef<{
+    sessionId: string;
+    page: number;
+    scrollOffset: number;
+    active: boolean;
+  } | null>(null);
+  const lastHudScrollAnchorRef = useRef<number>(0);
+  const hudFadeTimerRef = useRef<number | null>(null);
+  const navDrawerTriggerRef = useRef<HTMLButtonElement>(null);
   const historyCacheBySessionRef = useRef<Map<string, Record<number, PageUndoRedoState>>>(new Map());
   const backStackBySessionRef = useRef<Map<string, number[]>>(new Map());
   const forwardStackBySessionRef = useRef<Map<string, number[]>>(new Map());
@@ -265,6 +291,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
   const colors = activeDoc ? PDF_READER_CHARCOAL_PALETTE : outerColors;
   const [docBytes, setDocBytes] = useState<Uint8Array | null>(null);
   const [currentPage, setCurrentPage] = useState<number>(0);
+  currentPageRef.current = currentPage;
 
   const handleEvictInactiveDocs = useCallback((activeDocIds: Set<string>) => {
     renderCacheRef.current.evictInactiveDocuments(activeDocIds);
@@ -341,6 +368,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
   const [showLayerPanel, setShowLayerPanel] = useState<boolean>(false);
   const [showCoverPanel, setShowCoverPanel] = useState<boolean>(false);
   const [showFloatingPageHud, setShowFloatingPageHud] = useState<boolean>(false);
+  const [showFloatingPageHudPill, setShowFloatingPageHudPill] = useState<boolean>(false);
   const [showExportPrintModal, setShowExportPrintModal] = useState<boolean>(false);
   const [clearLayerTarget, setClearLayerTarget] = useState<LayerKey>('highlights');
   const [exportProgress, setExportProgress] = useState<string | null>(null);
@@ -415,6 +443,32 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
   const [isImmersiveChromeRevealed, setIsImmersiveChromeRevealed] = useState<boolean>(false);
   const [immersiveInteractionNonce, setImmersiveInteractionNonce] = useState<number>(0);
 
+  // Chunk 4B-1b: Full-screen chrome collapse, Tab Switcher sheet, Audio notes recorder, and Browser Fullscreen
+  const [isChromeCollapsed, setIsChromeCollapsed] = useState<boolean>(false);
+  const [showCollapsedPenCapsule, setShowCollapsedPenCapsule] = useState<boolean>(false);
+  const [showTabSwitcherSheet, setShowTabSwitcherSheet] = useState<boolean>(false);
+  const [showAudioSheet, setShowAudioSheet] = useState<boolean>(false);
+  const canToggleBrowserFullscreen =
+    typeof document !== 'undefined' && Boolean(document.fullscreenEnabled);
+  const [isBrowserFullscreen, setIsBrowserFullscreen] = useState<boolean>(false);
+
+  const [audioClipsByDoc, setAudioClipsByDoc] = useState<Record<string, WebPdfAudioClip[]>>({});
+  const audioClipsByDocRef = useRef<Record<string, WebPdfAudioClip[]>>(audioClipsByDoc);
+  audioClipsByDocRef.current = audioClipsByDoc;
+  const [isRecordingAudio, setIsRecordingAudio] = useState<boolean>(false);
+  const [recordingElapsedSec, setRecordingElapsedSec] = useState<number>(0);
+  const [audioStatusError, setAudioStatusError] = useState<string | null>(null);
+  const [audioPermissionDenied, setAudioPermissionDenied] = useState<boolean>(false);
+  const [playingAudioClipId, setPlayingAudioClipId] = useState<string | null>(null);
+
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioChunksRef = useRef<BlobPart[]>([]);
+  const recordingStartMsRef = useRef<number>(0);
+  const recordingTimerRef = useRef<number | null>(null);
+  const recordingDocIdRef = useRef<string | null>(null);
+  const audioElementRef = useRef<HTMLAudioElement | null>(null);
+
   const documentsById = useMemo(
     () => new Map(documents.map((d) => [d.id, d])),
     [documents]
@@ -462,10 +516,243 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
 
   const workspacePolicyPrefs = workspaceSessions.policyPrefs;
   const workspaceVisibility = workspacePolicyPrefs.visibility;
+  const tabBarHidden = Boolean(workspacePolicyPrefs.tabBarHidden);
+  const interactionMode: PdfAnnotationInteractionMode =
+    workspacePolicyPrefs.interactionMode ?? 'READING_ANNOTATION';
+  const interactionBehavior = useMemo(
+    () => resolveWebPdfInteractionBehavior(interactionMode, viewerPrefs, activeTool),
+    [interactionMode, viewerPrefs, activeTool]
+  );
+
   const effectiveChromeVisible =
     !isPresentationMode &&
+    !isChromeCollapsed &&
     (workspaceVisibility === 'STANDARD' ||
       (workspaceVisibility === 'IMMERSIVE' && isImmersiveChromeRevealed));
+
+  useEffect(() => {
+    if (interactionMode !== 'READING_ANNOTATION') {
+      setShowCollapsedPenCapsule(false);
+    }
+  }, [interactionMode]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const syncFs = () => setIsBrowserFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', syncFs);
+    return () => document.removeEventListener('fullscreenchange', syncFs);
+  }, []);
+
+  const toggleBrowserFullscreen = useCallback(async () => {
+    if (typeof document === 'undefined') return;
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen?.();
+      } else {
+        await workspaceRootRef.current?.requestFullscreen?.();
+      }
+    } catch {
+      // Browser may block fullscreen if outside user gesture
+    }
+  }, []);
+
+  const stopAudioPlayback = useCallback(() => {
+    const el = audioElementRef.current;
+    audioElementRef.current = null;
+    setPlayingAudioClipId(null);
+    if (el) {
+      try {
+        el.pause();
+        el.src = '';
+      } catch {
+        // Ignore cleanup errors
+      }
+    }
+  }, []);
+
+  const stopAudioRecording = useCallback(() => {
+    if (recordingTimerRef.current !== null) {
+      window.clearInterval(recordingTimerRef.current);
+      recordingTimerRef.current = null;
+    }
+    const rec = mediaRecorderRef.current;
+    mediaRecorderRef.current = null;
+    if (rec && rec.state !== 'inactive') {
+      try {
+        rec.stop();
+      } catch {
+        // Ignore stop errors on unmounted stream
+      }
+    }
+    mediaStreamRef.current?.getTracks().forEach((t) => {
+      try {
+        t.stop();
+      } catch {
+        // Ignore track stop failures
+      }
+    });
+    mediaStreamRef.current = null;
+    setIsRecordingAudio(false);
+    setRecordingElapsedSec(0);
+  }, []);
+
+  const startAudioRecording = useCallback(async () => {
+    if (!activeDoc || isRecordingAudio) return;
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === 'undefined'
+    ) {
+      setAudioStatusError('Voice recording is not supported in this browser environment.');
+      return;
+    }
+    stopAudioPlayback();
+    setAudioStatusError(null);
+    setAudioPermissionDenied(false);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const preferredMime = MediaRecorder.isTypeSupported?.('audio/webm;codecs=opus')
+        ? 'audio/webm;codecs=opus'
+        : MediaRecorder.isTypeSupported?.('audio/webm')
+        ? 'audio/webm'
+        : '';
+      const recorder = preferredMime
+        ? new MediaRecorder(stream, { mimeType: preferredMime })
+        : new MediaRecorder(stream);
+      const targetDocId = activeDoc.id;
+      recordingDocIdRef.current = targetDocId;
+      audioChunksRef.current = [];
+      recordingStartMsRef.current = Date.now();
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          audioChunksRef.current.push(ev.data);
+        }
+      };
+      recorder.onstop = () => {
+        const chunks = audioChunksRef.current;
+        audioChunksRef.current = [];
+        if (chunks.length === 0) return;
+        const mimeType = recorder.mimeType || preferredMime || 'audio/webm';
+        const blob = new Blob(chunks, { type: mimeType });
+        if (blob.size <= 0) return;
+        const objectUrl = URL.createObjectURL(blob);
+        const dur = Math.max(1, Math.round((Date.now() - recordingStartMsRef.current) / 1000));
+        const now = Date.now();
+        const stamp = new Date(now).toLocaleTimeString([], {
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+        const nextClip: WebPdfAudioClip = {
+          id: `clip_${now}_${Math.random().toString(36).slice(2, 7)}`,
+          documentId: targetDocId,
+          displayName: `Voice Note • ${stamp}`,
+          durationSeconds: dur,
+          createdAtMs: now,
+          objectUrl,
+          mimeType,
+        };
+        setAudioClipsByDoc((prev) => ({
+          ...prev,
+          [targetDocId]: [nextClip, ...(prev[targetDocId] ?? [])],
+        }));
+      };
+      mediaStreamRef.current = stream;
+      mediaRecorderRef.current = recorder;
+      recorder.start(300);
+      setRecordingElapsedSec(0);
+      setIsRecordingAudio(true);
+      if (recordingTimerRef.current !== null) {
+        window.clearInterval(recordingTimerRef.current);
+      }
+      recordingTimerRef.current = window.setInterval(() => {
+        setRecordingElapsedSec(
+          Math.max(0, Math.floor((Date.now() - recordingStartMsRef.current) / 1000))
+        );
+      }, 350);
+    } catch (err) {
+      const name = err instanceof Error ? err.name : '';
+      if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        setAudioPermissionDenied(true);
+      } else {
+        setAudioStatusError(
+          err instanceof Error && err.message
+            ? err.message
+            : 'Could not access microphone for recording.'
+        );
+      }
+      stopAudioRecording();
+    }
+  }, [activeDoc, isRecordingAudio, stopAudioPlayback, stopAudioRecording]);
+
+  const togglePlayAudioClip = useCallback(
+    (clip: WebPdfAudioClip) => {
+      if (playingAudioClipId === clip.id) {
+        stopAudioPlayback();
+        return;
+      }
+      if (isRecordingAudio) stopAudioRecording();
+      stopAudioPlayback();
+      try {
+        const audio = new Audio(clip.objectUrl);
+        audio.onended = () => {
+          if (audioElementRef.current === audio) {
+            audioElementRef.current = null;
+          }
+          setPlayingAudioClipId(null);
+        };
+        audioElementRef.current = audio;
+        setPlayingAudioClipId(clip.id);
+        void audio.play().catch((err) => {
+          setAudioStatusError(
+            err instanceof Error ? err.message : 'Unable to play recorded voice clip.'
+          );
+          stopAudioPlayback();
+        });
+      } catch (err) {
+        setAudioStatusError(
+          err instanceof Error ? err.message : 'Unable to play recorded voice clip.'
+        );
+      }
+    },
+    [isRecordingAudio, playingAudioClipId, stopAudioPlayback, stopAudioRecording]
+  );
+
+  const deleteAudioClip = useCallback(
+    (docId: string, clipId: string) => {
+      if (playingAudioClipId === clipId) stopAudioPlayback();
+      setAudioClipsByDoc((prev) => {
+        const list = prev[docId] ?? [];
+        const removed = list.find((c) => c.id === clipId);
+        if (removed) {
+          URL.revokeObjectURL(removed.objectUrl);
+        }
+        return {
+          ...prev,
+          [docId]: list.filter((c) => c.id !== clipId),
+        };
+      });
+    },
+    [playingAudioClipId, stopAudioPlayback]
+  );
+
+  useEffect(() => {
+    if (isRecordingAudio && recordingDocIdRef.current !== (activeDoc?.id ?? null)) {
+      stopAudioRecording();
+    }
+    stopAudioPlayback();
+  }, [activeDoc?.id, isRecordingAudio, stopAudioPlayback, stopAudioRecording]);
+
+  useEffect(() => {
+    return () => {
+      stopAudioRecording();
+      stopAudioPlayback();
+      Object.values(audioClipsByDocRef.current).forEach((clips) => {
+        clips.forEach((c) => URL.revokeObjectURL(c.objectUrl));
+      });
+    };
+  }, [stopAudioPlayback, stopAudioRecording]);
+
+  const activeAudioClips = activeDoc ? audioClipsByDoc[activeDoc.id] ?? [] : [];
 
   useEffect(() => {
     setIsImmersiveChromeRevealed(workspaceVisibility === 'STANDARD');
@@ -523,6 +810,33 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
     showExportPrintModal,
   ]);
 
+  const revealFloatingPageHudPill = useCallback(() => {
+    setShowFloatingPageHudPill(true);
+    if (hudFadeTimerRef.current !== null) {
+      window.clearTimeout(hudFadeTimerRef.current);
+      hudFadeTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!activeDoc || isPresentationMode || showFloatingPageHud || !showFloatingPageHudPill) {
+      return;
+    }
+    if (hudFadeTimerRef.current !== null) {
+      window.clearTimeout(hudFadeTimerRef.current);
+    }
+    hudFadeTimerRef.current = window.setTimeout(() => {
+      setShowFloatingPageHudPill(false);
+      hudFadeTimerRef.current = null;
+    }, 2400);
+    return () => {
+      if (hudFadeTimerRef.current !== null) {
+        window.clearTimeout(hudFadeTimerRef.current);
+        hudFadeTimerRef.current = null;
+      }
+    };
+  }, [activeDoc, isPresentationMode, showFloatingPageHud, showFloatingPageHudPill, currentPage]);
+
   const touchImmersiveChrome = useCallback(() => {
     if (workspaceVisibility === 'IMMERSIVE') {
       setImmersiveInteractionNonce((n) => n + 1);
@@ -548,12 +862,14 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
         openTabCount: workspaceSessions.openSessions.length,
         quickActionVisible:
           effectiveChromeVisible && workspacePolicyPrefs.quickActionConfig.visible,
+        tabBarHidden,
       }),
     [
       workspaceViewportMetricsInput,
       workspacePolicyPrefs,
       effectiveChromeVisible,
       workspaceSessions.openSessions.length,
+      tabBarHidden,
     ]
   );
 
@@ -713,12 +1029,65 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
     searchResultsBySessionRef.current.set(prevSessId, searchResultsRef.current);
   }, []);
 
+  const flushReadingCheckpoint = useCallback(
+    (explicitPage?: number, explicitOffset?: number) => {
+      if (scrollSaveTimerRef.current !== null) {
+        window.clearTimeout(scrollSaveTimerRef.current);
+        scrollSaveTimerRef.current = null;
+      }
+      const doc = activeDocRef.current;
+      const sessId = loadedSessionIdRef.current;
+      if (!doc || !sessId) return;
+      const clampedPage = Math.max(
+        0,
+        Math.min(Math.max(0, doc.pageCount - 1), explicitPage ?? currentPageRef.current)
+      );
+      const safeOffset = Math.max(0, Math.round(explicitOffset ?? scrollOffsetRef.current ?? 0));
+      void workspaceSessions.flushSessionProgress(sessId, clampedPage, safeOffset, doc.pageCount);
+      void StudyDocsIdbStore.updateDocumentMetadata(doc.id, {
+        lastOpenedPage: clampedPage,
+        readingScrollOffset: safeOffset,
+      });
+    },
+    [workspaceSessions]
+  );
+
+  const flushReadingCheckpointRef = useRef(flushReadingCheckpoint);
+  flushReadingCheckpointRef.current = flushReadingCheckpoint;
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        flushReadingCheckpointRef.current();
+      }
+    };
+    const handlePageHide = () => {
+      flushReadingCheckpointRef.current();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('beforeunload', handlePageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('beforeunload', handlePageHide);
+    };
+  }, []);
+
   const closeActiveDocument = useCallback(() => {
+    flushReadingCheckpointRef.current();
     userClosedToLibraryRef.current = true;
     saveCurrentSessionTransientState();
+    bindGenerationRef.current += 1;
     loadedSessionIdRef.current = null;
+    restoreTargetRef.current = null;
     cancelActiveSearch();
     if (historySaveTimerRef.current !== null) window.clearTimeout(historySaveTimerRef.current);
+    if (hudFadeTimerRef.current !== null) {
+      window.clearTimeout(hudFadeTimerRef.current);
+      hudFadeTimerRef.current = null;
+    }
     pageTextCacheRef.current.clear();
     pageSlotRefs.current.clear();
     setShowSearchPanel(false);
@@ -734,10 +1103,14 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
     setOcrBridgeState(null);
     setIsPresentationMode(false);
     setShowNavDrawer(false);
+    setRequestedDrawerTab(null);
     setShowJumpModal(false);
     setShowFloatingPageHud(false);
+    setShowFloatingPageHudPill(false);
     setShowExportPrintModal(false);
     setShowViewPanel(false);
+    setShowLayerPanel(false);
+    setShowCoverPanel(false);
     setPendingExternalUri(null);
     setJumpBackStack([]);
     setJumpForwardStack([]);
@@ -756,8 +1129,10 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
 
   useEffect(() => {
     return () => {
+      flushReadingCheckpointRef.current();
       if (scrollSaveTimerRef.current !== null) window.clearTimeout(scrollSaveTimerRef.current);
       if (historySaveTimerRef.current !== null) window.clearTimeout(historySaveTimerRef.current);
+      if (hudFadeTimerRef.current !== null) window.clearTimeout(hudFadeTimerRef.current);
       if (searchAbortRef.current) {
         searchAbortRef.current.abort();
         searchAbortRef.current = null;
@@ -787,6 +1162,8 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
     if (!activeDoc) return false;
     const action = resolveWebPdfReaderBackAction({
       isPresentationMode,
+      showAudioSheet,
+      showTabSwitcher: showTabSwitcherSheet,
       showJumpModal,
       showSettingsModal,
       showTabManagerModal,
@@ -809,11 +1186,18 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
       showViewPanel,
       showLayerPanel,
       showCoverPanel,
+      isChromeCollapsed,
       workspaceVisibility,
     });
     switch (action) {
       case 'EXIT_PRESENTATION':
         setIsPresentationMode(false);
+        return true;
+      case 'CLOSE_AUDIO_SHEET':
+        setShowAudioSheet(false);
+        return true;
+      case 'CLOSE_TAB_SWITCHER':
+        setShowTabSwitcherSheet(false);
         return true;
       case 'CLOSE_JUMP_MODAL':
         setShowJumpModal(false);
@@ -871,6 +1255,10 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
       case 'CLOSE_COVER_PANEL':
         setShowCoverPanel(false);
         return true;
+      case 'EXPAND_COLLAPSED_CHROME':
+        setIsChromeCollapsed(false);
+        setShowCollapsedPenCapsule(false);
+        return true;
       case 'EXIT_VISIBILITY_MODE':
         workspaceSessions.setWorkspaceVisibility('STANDARD');
         return true;
@@ -881,6 +1269,8 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
   }, [
     activeDoc,
     isPresentationMode,
+    showAudioSheet,
+    showTabSwitcherSheet,
     showJumpModal,
     showSettingsModal,
     showTabManagerModal,
@@ -900,6 +1290,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
     showViewPanel,
     showLayerPanel,
     showCoverPanel,
+    isChromeCollapsed,
     workspaceVisibility,
     workspaceSessions,
     closeActiveDocument,
@@ -932,7 +1323,11 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
   // Bind a specific tab session cleanly, isolating transient UI stacks while sharing immutable binary bytes
   const bindSessionToReader = useCallback(
     async (session: DocumentSession, doc: StudyDocumentRecord) => {
+      if (loadedSessionIdRef.current && loadedSessionIdRef.current !== session.sessionId) {
+        flushReadingCheckpointRef.current();
+      }
       saveCurrentSessionTransientState();
+      const bindGen = ++bindGenerationRef.current;
       const sameDocument =
         activeDocRef.current?.id === doc.id &&
         docBytesRef.current !== null &&
@@ -941,13 +1336,25 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
       userClosedToLibraryRef.current = false;
 
       cancelActiveSearch();
+      if (hudFadeTimerRef.current !== null) {
+        window.clearTimeout(hudFadeTimerRef.current);
+        hudFadeTimerRef.current = null;
+      }
       setOcrBridgeState(null);
       setIsPresentationMode(false);
       setShowFloatingPageHud(false);
+      setShowFloatingPageHudPill(false);
       setShowExportPrintModal(false);
+      setShowViewPanel(false);
+      setShowLayerPanel(false);
+      setShowCoverPanel(false);
+      setRequestedDrawerTab(null);
       setRenderError(null);
-      setShowSearchPanel(Boolean(searchQueryBySessionRef.current.get(session.sessionId) || session.searchQuery));
-      setShowNavDrawer(Boolean(session.sidebarOpen));
+      // [DEPRECATED 2026-12-10] Reason: Stage 4B-1a direct opening & session restoration must never auto-expand Search/NavDrawer/HUD overlays on open or restore. Restore if: per-tab auto-open overlay restoration is re-enabled.
+      // setShowSearchPanel(Boolean(searchQueryBySessionRef.current.get(session.sessionId) || session.searchQuery));
+      // setShowNavDrawer(Boolean(session.sidebarOpen));
+      setShowSearchPanel(false);
+      setShowNavDrawer(false);
 
       // Restore isolated transient per-tab state
       setHistoryByPage(historyCacheBySessionRef.current.get(session.sessionId) || {});
@@ -966,6 +1373,18 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
       }));
 
       const safePage = Math.max(0, Math.min(Math.max(0, doc.pageCount - 1), session.currentPage));
+      const safeOffset = Math.max(0, Math.round(session.scrollOffset || 0));
+      currentPageRef.current = safePage;
+      scrollOffsetRef.current = safeOffset;
+      lastHudScrollAnchorRef.current = safeOffset;
+      restoreTargetRef.current = {
+        sessionId: session.sessionId,
+        page: safePage,
+        scrollOffset: safeOffset,
+        active: true,
+      };
+      suppressScrollTrackingUntilRef.current = Date.now() + 900;
+
       const basePrefs = normalizeDocumentViewerPrefs(doc.viewerPrefs);
       const nextHighest = Math.max(basePrefs.highestPageReached ?? 0, safePage);
       const normalizedDoc: StudyDocumentRecord = {
@@ -975,9 +1394,11 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
       };
 
       const existingHier = await StudyDocsIdbStore.listHierarchicalBookmarksForDocument(doc.id);
+      if (bindGenerationRef.current !== bindGen) return;
       const legacyMigrated = legacyBookmarksToHierarchical(doc.id, normalizedDoc.bookmarks, existingHier);
       if (legacyMigrated.length > 0) {
         await StudyDocsIdbStore.upsertHierarchicalBookmarks(legacyMigrated);
+        if (bindGenerationRef.current !== bindGen) return;
       }
       void refreshStage3Stores();
 
@@ -985,11 +1406,34 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
         setActiveDoc(normalizedDoc);
         setCurrentPage(safePage);
         setVisibleContinuousPages([safePage]);
-        requestAnimationFrame(() => {
-          if (scrollContainerRef.current && session.readingMode === 'CONTINUOUS') {
-            scrollContainerRef.current.scrollTop = Math.max(0, session.scrollOffset || 0);
+        const existingHandle = pdfHandleRef.current;
+        if (existingHandle) {
+          const probeIndices: number[] = [];
+          for (
+            let p = Math.max(0, safePage - 2);
+            p <= Math.min(doc.pageCount - 1, safePage + 2);
+            p++
+          ) {
+            probeIndices.push(p);
           }
-        });
+          void Promise.allSettled(
+            probeIndices.map((p) => existingHandle.getPageDimensions(p))
+          ).then((results) => {
+            if (bindGenerationRef.current !== bindGen) return;
+            setPageDimsMap((prev) => {
+              const next = { ...prev };
+              let changed = false;
+              results.forEach((res, idx) => {
+                if (res.status === 'fulfilled') {
+                  const p = probeIndices[idx];
+                  next[p] = { w: res.value.width, h: res.value.height };
+                  changed = true;
+                }
+              });
+              return changed ? next : prev;
+            });
+          });
+        }
         return;
       }
 
@@ -1005,21 +1449,52 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
 
       try {
         const storedBlob = await StudyDocsIdbStore.getDocumentBlob(doc.storageRef);
+        if (bindGenerationRef.current !== bindGen) return;
         if (!storedBlob || !storedBlob.bytes || storedBlob.bytes.byteLength === 0) {
           setRenderError('Stored binary file could not be loaded from IndexedDB.');
           setActiveDoc(normalizedDoc);
           setRenderingPage(false);
+          restoreTargetRef.current = null;
           return;
         }
         const safeBytes = new Uint8Array(storedBlob.bytes);
         let handle: OpenStudyPdfHandle | null = null;
         if (doc.mimeType === 'application/pdf') {
           handle = await openPdfDocumentHandle(safeBytes);
+          if (bindGenerationRef.current !== bindGen) {
+            void handle.dispose().catch(() => undefined);
+            return;
+          }
           pdfHandleRef.current = handle;
         }
         const annList = await StudyDocsIdbStore.getAnnotationsForDocument(doc.id);
+        if (bindGenerationRef.current !== bindGen) return;
         const map = new Map<number, DocumentAnnotationRecord>();
         annList.forEach((a) => map.set(a.pageNumber, a));
+
+        const initialDims: Record<number, { w: number; h: number }> = {};
+        if (handle) {
+          const probeIndices: number[] = [];
+          for (
+            let p = Math.max(0, safePage - 2);
+            p <= Math.min(doc.pageCount - 1, safePage + 2);
+            p++
+          ) {
+            probeIndices.push(p);
+          }
+          const probed = await Promise.allSettled(
+            probeIndices.map((p) => handle!.getPageDimensions(p))
+          );
+          if (bindGenerationRef.current !== bindGen) return;
+          probed.forEach((res, idx) => {
+            if (res.status === 'fulfilled') {
+              initialDims[probeIndices[idx]] = {
+                w: res.value.width,
+                h: res.value.height,
+              };
+            }
+          });
+        }
 
         if (nextHighest > (basePrefs.highestPageReached ?? 0)) {
           void StudyDocsIdbStore.updateViewerPrefs(doc.id, normalizedDoc.viewerPrefs);
@@ -1027,23 +1502,15 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
 
         setDocBytes(safeBytes);
         setAnnotationsByPage(map);
+        setPageDimsMap(initialDims);
         setActiveDoc(normalizedDoc);
         setCurrentPage(safePage);
         setVisibleContinuousPages([safePage]);
 
-        requestAnimationFrame(() => {
-          if (scrollContainerRef.current && session.readingMode === 'CONTINUOUS' && session.scrollOffset > 0) {
-            scrollContainerRef.current.scrollTop = Math.max(0, session.scrollOffset);
-          }
-        });
-
         if (handle) {
-          void handle.getOutline().then((toc) => setEmbeddedOutline(toc));
-          void handle.getPageDimensions(safePage).then((d) => {
-            setPageDimsMap((prev) => ({
-              ...prev,
-              [safePage]: { w: d.width, h: d.height },
-            }));
+          void handle.getOutline().then((toc) => {
+            if (bindGenerationRef.current !== bindGen) return;
+            setEmbeddedOutline(toc);
           });
         }
         void StudyDocsIdbStore.recordReadingHistory({
@@ -1052,6 +1519,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
           pageNumber: safePage,
         }).then(() => refreshReadingHistory());
       } catch (err) {
+        if (bindGenerationRef.current !== bindGen) return;
         const msg =
           err instanceof StudyDocRenderError
             ? err.message
@@ -1061,6 +1529,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
         setRenderError(msg);
         setActiveDoc(normalizedDoc);
         setRenderingPage(false);
+        restoreTargetRef.current = null;
       }
     },
     [cancelActiveSearch, refreshReadingHistory, refreshStage3Stores, saveCurrentSessionTransientState]
@@ -1346,52 +1815,114 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
     effectiveZoomScale,
   ]);
 
-  // Continuous Vertical Scroll IntersectionObserver to track visible pages without jitter
+  // Deterministic post-bind / mode-switch scroll restoration guard
+  useEffect(() => {
+    const target = restoreTargetRef.current;
+    if (!activeDoc || !target || !target.active) return;
+    if (target.sessionId && loadedSessionIdRef.current !== target.sessionId) return;
+
+    let cancelled = false;
+    let settleTimer: number | null = null;
+    const rafId = requestAnimationFrame(() => {
+      if (cancelled) return;
+      const container = scrollContainerRef.current;
+      if (!container) return;
+      if (readingMode === 'CONTINUOUS') {
+        if (target.scrollOffset > 0) {
+          container.scrollTop = target.scrollOffset;
+        } else {
+          const slot = pageSlotRefs.current.get(target.page);
+          if (slot) {
+            slot.scrollIntoView({ behavior: 'auto', block: 'start' });
+          } else {
+            container.scrollTop = 0;
+          }
+        }
+      } else {
+        container.scrollTop = target.scrollOffset > 0 ? target.scrollOffset : 0;
+      }
+      const actualTop = Math.round(container.scrollTop);
+      scrollOffsetRef.current = actualTop;
+      lastHudScrollAnchorRef.current = actualTop;
+
+      settleTimer = window.setTimeout(() => {
+        if (!cancelled && restoreTargetRef.current?.sessionId === target.sessionId) {
+          restoreTargetRef.current.active = false;
+          suppressScrollTrackingUntilRef.current = 0;
+        }
+      }, 260);
+    });
+
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+      if (settleTimer !== null) window.clearTimeout(settleTimer);
+    };
+  }, [activeDoc?.id, docBytes, readingMode, zoomMode, effectiveZoomScale, pageDimsMap]);
+
+  // Continuous Vertical Scroll IntersectionObserver with center-weighted hysteresis
   useEffect(() => {
     if (!activeDoc || readingMode !== 'CONTINUOUS' || typeof IntersectionObserver === 'undefined') {
       return;
     }
     const root = scrollContainerRef.current;
     if (!root) return;
-    const ratios = new Map<number, number>();
+    const observed = new Map<number, VisiblePageIntersection>();
     const observer = new IntersectionObserver(
       (entries) => {
+        const rootRect = root.getBoundingClientRect();
+        const rootCenterY = rootRect.top + rootRect.height / 2;
         for (const entry of entries) {
           const idx = Number((entry.target as HTMLElement).dataset.pageIdx);
           if (!Number.isInteger(idx)) continue;
           if (entry.isIntersecting && entry.intersectionRatio > 0) {
-            ratios.set(idx, entry.intersectionRatio);
+            const rect = entry.boundingClientRect;
+            const centerY = rect.top + rect.height / 2;
+            observed.set(idx, {
+              pageIndex: idx,
+              intersectionRatio: entry.intersectionRatio,
+              centerDistancePx: Math.abs(centerY - rootCenterY),
+            });
           } else {
-            ratios.delete(idx);
+            observed.delete(idx);
           }
         }
-        const visibleSorted = Array.from(ratios.keys()).sort((a, b) => a - b);
+        const visibleSorted = Array.from(observed.keys()).sort((a, b) => a - b);
         if (visibleSorted.length > 0) {
           setVisibleContinuousPages(visibleSorted);
-          if (Date.now() > suppressScrollTrackingUntilRef.current) {
-            let bestPage = visibleSorted[0];
-            let bestRatio = -1;
-            for (const p of visibleSorted) {
-              const r = ratios.get(p) ?? 0;
-              if (r > bestRatio) {
-                bestRatio = r;
-                bestPage = p;
-              }
-            }
-            setCurrentPage(bestPage);
-            void workspaceSessions.updateActiveSession(
-              (sess) => ({ ...sess, currentPage: bestPage }),
-              false
+          if (
+            !restoreTargetRef.current?.active &&
+            Date.now() > suppressScrollTrackingUntilRef.current
+          ) {
+            const dominant = resolveDominantVisiblePage(
+              Array.from(observed.values()),
+              currentPageRef.current
             );
+            if (dominant !== currentPageRef.current) {
+              currentPageRef.current = dominant;
+              setCurrentPage(dominant);
+              revealFloatingPageHudPill();
+              void workspaceSessions.updateActiveSession(
+                (sess) => ({ ...sess, currentPage: dominant }),
+                false
+              );
+            }
           }
         }
       },
-      { root, rootMargin: '140px 0px', threshold: [0.05, 0.25, 0.6] }
+      { root, rootMargin: '140px 0px', threshold: [0.05, 0.25, 0.5, 0.75] }
     );
 
     pageSlotRefs.current.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, [activeDoc?.id, activeDoc?.pageCount, readingMode, zoomMode, effectiveZoomScale]);
+  }, [
+    activeDoc?.id,
+    activeDoc?.pageCount,
+    readingMode,
+    zoomMode,
+    effectiveZoomScale,
+    revealFloatingPageHudPill,
+  ]);
 
   const currentPageRecord = useMemo(() => {
     return (
@@ -1543,8 +2074,26 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
       if (!activeDoc) return;
       const mergedCurrent = viewerPrefs;
       const nextPrefs = normalizeDocumentViewerPrefs(updater(mergedCurrent));
+      const modeChanged = nextPrefs.readingMode !== mergedCurrent.readingMode;
+      const preservedPage = Math.max(
+        0,
+        Math.min(Math.max(0, activeDoc.pageCount - 1), currentPageRef.current)
+      );
+      if (modeChanged) {
+        scrollOffsetRef.current = 0;
+        lastHudScrollAnchorRef.current = 0;
+        restoreTargetRef.current = {
+          sessionId: loadedSessionIdRef.current || '',
+          page: preservedPage,
+          scrollOffset: 0,
+          active: true,
+        };
+        suppressScrollTrackingUntilRef.current = Date.now() + 700;
+      }
       await workspaceSessions.updateActiveSession((sess) => ({
         ...sess,
+        currentPage: preservedPage,
+        scrollOffset: modeChanged ? 0 : scrollOffsetRef.current,
         readingMode: nextPrefs.readingMode ?? sess.readingMode,
         zoomMode: nextPrefs.zoomMode ?? sess.zoomMode,
         zoomScale: nextPrefs.zoomScale ?? sess.zoomScale,
@@ -1616,13 +2165,19 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
         setJumpForwardStack([]);
       }
 
+      restoreTargetRef.current = null;
       suppressScrollTrackingUntilRef.current = Date.now() + 450;
+      currentPageRef.current = clamped;
+      scrollOffsetRef.current = 0;
+      lastHudScrollAnchorRef.current = 0;
       setCurrentPage(clamped);
-      void workspaceSessions.updateActiveSession((sess) => ({
-        ...sess,
-        currentPage: clamped,
-        scrollOffset: 0,
-      }));
+      revealFloatingPageHudPill();
+      void workspaceSessions.flushSessionProgress(
+        loadedSessionIdRef.current || '',
+        clamped,
+        0,
+        activeDoc.pageCount
+      );
       if (readingMode === 'CONTINUOUS') {
         const slot = pageSlotRefs.current.get(clamped);
         if (slot) {
@@ -1663,6 +2218,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
       workspaceSessions,
       onRefreshDocuments,
       scheduleHistoryRecord,
+      revealFloatingPageHudPill,
     ]
   );
 
@@ -2239,23 +2795,17 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
 
   const handleStageScroll = () => {
     if (!activeDoc || !scrollContainerRef.current) return;
-    const offset = Math.round(scrollContainerRef.current.scrollTop);
-    void workspaceSessions.updateActiveSession(
-      (sess) => ({ ...sess, currentPage, scrollOffset: offset }),
-      false
-    );
+    const offset = Math.max(0, Math.round(scrollContainerRef.current.scrollTop));
+    scrollOffsetRef.current = offset;
+    if (restoreTargetRef.current?.active) return;
+    if (isMeaningfulScrollDelta(lastHudScrollAnchorRef.current, offset, MEANINGFUL_SCROLL_DELTA_PX)) {
+      lastHudScrollAnchorRef.current = offset;
+      revealFloatingPageHudPill();
+    }
     if (scrollSaveTimerRef.current !== null) window.clearTimeout(scrollSaveTimerRef.current);
     scrollSaveTimerRef.current = window.setTimeout(() => {
-      void workspaceSessions.updateActiveSession((sess) => ({
-        ...sess,
-        currentPage,
-        scrollOffset: offset,
-      }));
-      void StudyDocsIdbStore.updateDocumentMetadata(activeDoc.id, {
-        lastOpenedPage: currentPage,
-        readingScrollOffset: offset,
-      });
-    }, 350);
+      flushReadingCheckpointRef.current(currentPageRef.current, offset);
+    }, 400);
   };
 
   const handleExportAnnotatedPdf = async () => {
@@ -2656,6 +3206,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
         payload={pageRec.annotations}
         masks={pageRec.masks}
         viewerPrefs={viewerPrefs}
+        interactionBehavior={interactionBehavior}
         onMutatePage={(nextPayload, nextMasks) =>
           mutateSpecificPage(pageIdx, nextPayload, nextMasks)
         }
@@ -2719,6 +3270,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
 
   const hasExpandableReaderChrome =
     !isPresentationMode &&
+    !isChromeCollapsed &&
     (showViewPanel ||
       showSearchPanel ||
       normalizedBookmarks.length > 0 ||
@@ -2781,6 +3333,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
               activeTool !== 'PAN_ZOOM'
             }
             metrics={workspaceMetrics}
+            drawerButtonRef={navDrawerTriggerRef}
             onBackToLibrary={closeActiveDocument}
             onToggleNavDrawer={() => {
               touchImmersiveChrome();
@@ -2791,7 +3344,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
               touchImmersiveChrome();
               void refreshReadingHistory();
               setRequestedDrawerTab('PAGES');
-              setShowNavDrawer(true);
+              setShowNavDrawer((v) => !v);
             }}
             onToggleQuickAnnotation={() => {
               touchImmersiveChrome();
@@ -2803,6 +3356,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
             }}
             onOpenDirectJump={() => {
               touchImmersiveChrome();
+              revealFloatingPageHudPill();
               setShowFloatingPageHud(true);
             }}
             onToggleSearch={() => {
@@ -2868,6 +3422,35 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
               touchImmersiveChrome();
               setShowSettingsModal(true);
             }}
+            interactionMode={interactionMode}
+            onSetInteractionMode={(mode) => {
+              touchImmersiveChrome();
+              workspaceSessions.setInteractionMode(mode);
+            }}
+            tabBarHidden={tabBarHidden}
+            onToggleTabBarHidden={() => {
+              touchImmersiveChrome();
+              workspaceSessions.toggleTabBarHidden();
+            }}
+            onOpenTabSwitcher={() => {
+              touchImmersiveChrome();
+              setShowTabSwitcherSheet(true);
+            }}
+            onOpenAudioRecorder={() => {
+              touchImmersiveChrome();
+              setShowAudioSheet(true);
+            }}
+            isRecordingAudio={isRecordingAudio}
+            recordingElapsedSec={recordingElapsedSec}
+            audioClipsCount={activeAudioClips.length}
+            isBrowserFullscreen={isBrowserFullscreen}
+            canToggleBrowserFullscreen={canToggleBrowserFullscreen}
+            onToggleBrowserFullscreen={() => void toggleBrowserFullscreen()}
+            onToggleChromeCollapsed={() => {
+              setIsChromeCollapsed(true);
+              setShowCollapsedPenCapsule(false);
+              setShowFloatingPageHud(false);
+            }}
           />
 
           {/* Monotonic Reading Progress Strip */}
@@ -2917,6 +3500,10 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
                 const sid = workspaceSessions.activeSession?.sessionId;
                 if (sid) void duplicateTabSession(sid);
                 else void openDocument(activeDoc, currentPage, { duplicateView: true });
+              }}
+              onHideTabBar={() => {
+                touchImmersiveChrome();
+                workspaceSessions.setTabBarHidden(true);
               }}
             />
           </div>
@@ -3539,6 +4126,8 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
           <PdfStudioNavDrawer
             isOpen={showNavDrawer}
             onClose={() => setShowNavDrawer(false)}
+            sessionKey={workspaceSessions.activeSession?.sessionId ?? activeDoc.id}
+            returnFocusRef={navDrawerTriggerRef}
             document={activeDoc}
             docBytes={docBytes}
             pdfHandle={pdfHandleRef.current}
@@ -3648,7 +4237,17 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
           <div
             ref={scrollContainerRef}
             onScroll={handleStageScroll}
+            onPointerDown={() => {
+              restoreTargetRef.current = null;
+              suppressScrollTrackingUntilRef.current = 0;
+            }}
+            onTouchStart={() => {
+              restoreTargetRef.current = null;
+              suppressScrollTrackingUntilRef.current = 0;
+            }}
             onWheel={(e) => {
+              restoreTargetRef.current = null;
+              suppressScrollTrackingUntilRef.current = 0;
               if (e.ctrlKey || e.metaKey) {
                 e.preventDefault();
                 const delta = e.deltaY < 0 ? 0.15 : -0.15;
@@ -3774,7 +4373,8 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
           )}
 
           {/* Movable, Left/Right-dockable, Collapsible Floating Annotation Toolbar */}
-          {effectiveChromeVisible && (
+          {interactionBehavior.showFloatingAnnotationCapsule &&
+            (effectiveChromeVisible || (isChromeCollapsed && showCollapsedPenCapsule)) && (
             <PdfStudioFloatingAnnotationToolbar
               activeTool={activeTool}
               shapeVariant={shapeVariant}
@@ -3845,8 +4445,81 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
             />
           )}
 
+          {/* Non-destructive Reading Mode visual pill indicator (when chrome visible) */}
+          {!isPresentationMode &&
+            !isChromeCollapsed &&
+            interactionMode === 'READING_HIDE_ANNOTATIONS' && (
+              <div
+                data-testid="pdf-annotations-hidden-pill"
+                className="absolute top-3 left-3 z-30 flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-bold shadow-lg"
+                style={{
+                  backgroundColor: 'rgba(27, 31, 38, 0.92)',
+                  borderColor: colors.teal,
+                  color: colors.inkBold,
+                }}
+              >
+                <EyeOff className="w-3.5 h-3.5" style={{ color: colors.teal }} />
+                <span>Annotations Hidden</span>
+                <button
+                  type="button"
+                  onClick={() => workspaceSessions.setInteractionMode('READING_ANNOTATION')}
+                  className="underline font-extrabold"
+                  style={{ color: colors.tealDark }}
+                >
+                  Show Notes
+                </button>
+              </div>
+            )}
+
+          {!isPresentationMode &&
+            !isChromeCollapsed &&
+            interactionMode === 'READING_ONLY_LOCKED' && (
+              <div
+                data-testid="pdf-read-only-lock-pill"
+                className="absolute top-3 left-3 z-30 flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold shadow-lg"
+                style={{
+                  backgroundColor: 'rgba(27, 31, 38, 0.92)',
+                  borderColor: colors.border,
+                  color: colors.inkMuted,
+                }}
+              >
+                <span>Read-Only Lock</span>
+              </div>
+            )}
+
+          {/* Flexcil Collapsed Corner HUD (`v` collapse mode) */}
+          {!isPresentationMode && isChromeCollapsed && (
+            <PdfStudioCollapsedCornerHud
+              interactionMode={interactionMode}
+              isRecordingAudio={isRecordingAudio}
+              recordingElapsedSeconds={recordingElapsedSec}
+              audioClipsCount={activeAudioClips.length}
+              isTabBarHidden={tabBarHidden}
+              openTabsCount={workspaceSessions.openSessions.length}
+              isBrowserFullscreen={isBrowserFullscreen}
+              canToggleBrowserFullscreen={canToggleBrowserFullscreen}
+              onBack={closeActiveDocument}
+              onLaunchPenCapsule={() => {
+                if (interactionMode !== 'READING_ANNOTATION') {
+                  workspaceSessions.setInteractionMode('READING_ANNOTATION');
+                  setShowCollapsedPenCapsule(true);
+                } else {
+                  setShowCollapsedPenCapsule((v) => !v);
+                }
+              }}
+              onSelectInteractionMode={(mode) => workspaceSessions.setInteractionMode(mode)}
+              onOpenTabSwitcher={() => setShowTabSwitcherSheet(true)}
+              onOpenAudioSheet={() => setShowAudioSheet(true)}
+              onToggleBrowserFullscreen={() => void toggleBrowserFullscreen()}
+              onExpandChrome={() => {
+                setIsChromeCollapsed(false);
+                setShowCollapsedPenCapsule(false);
+              }}
+            />
+          )}
+
           {/* Conflict-free Immersive Reveal / Exit Distraction-Free Floating Pill */}
-          {!isPresentationMode && !effectiveChromeVisible && (
+          {!isPresentationMode && !isChromeCollapsed && !effectiveChromeVisible && (
             <button
               type="button"
               data-testid={
@@ -3909,6 +4582,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
                       activeColorHex={activeColorHex}
                       strokeWidthNorm={strokeWidthNorm}
                       annotationSyncVersion={secondaryAnnotationSyncVersion}
+                      interactionBehavior={interactionBehavior}
                       onUpdateSession={(sid, updater, persist) =>
                         void workspaceSessions.updateSessionById(sid, updater, persist)
                       }
@@ -3956,7 +4630,9 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
         {/* Slot 4: FloatingPageHudSlot */}
         <div
           data-testid="pdf-floating-page-hud-slot"
-          className="pointer-events-none absolute inset-x-0 bottom-3 z-40 flex justify-center px-3 es-pdf-slot-hud"
+          className={`pointer-events-none absolute inset-x-0 bottom-3 z-40 flex px-3 es-pdf-slot-hud ${
+            !isPresentationMode && isChromeCollapsed ? 'justify-end' : 'justify-center'
+          }`}
         >
           {isPresentationMode ? (
             <div
@@ -4011,9 +4687,16 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
                 currentPage
               )}
               expanded={showFloatingPageHud}
+              pillVisible={showFloatingPageHudPill || isChromeCollapsed}
+              alignCornerEnd={isChromeCollapsed}
               onExpandedChange={(next) => {
                 setShowFloatingPageHud(next);
-                if (next) touchImmersiveChrome();
+                if (next) {
+                  revealFloatingPageHudPill();
+                  touchImmersiveChrome();
+                } else {
+                  revealFloatingPageHudPill();
+                }
               }}
               onJumpToPage={(page, record) => {
                 touchImmersiveChrome();
@@ -4665,6 +5348,44 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
         prompt={workspaceSessions.pendingClosePrompt}
         onConfirmClose={workspaceSessions.confirmPendingClose}
         onDismiss={workspaceSessions.dismissPendingClose}
+      />
+
+      <PdfStudioTabSwitcherSheet
+        isOpen={showTabSwitcherSheet}
+        openSessions={workspaceSessions.openSessions}
+        activeSessionId={workspaceSessions.activeSession?.sessionId ?? null}
+        documentsById={documentsById}
+        closedSessionsCount={workspaceSessions.closedSessions.length}
+        isTabBarHidden={tabBarHidden}
+        thumbCache={thumbCacheRef.current}
+        onToggleHideTabBar={() => workspaceSessions.toggleTabBarHidden()}
+        onActivateTab={(sid) => void activateTabSession(sid)}
+        onCloseTab={(sid) => workspaceSessions.requestCloseSession(sid)}
+        onCloseOtherTabs={(sid) => workspaceSessions.closeOtherSessions(sid)}
+        onCloseAllTabs={() => {
+          setShowTabSwitcherSheet(false);
+          workspaceSessions.closeAllSessions(false);
+        }}
+        onReopenLastClosed={() => void workspaceSessions.reopenLastClosedSession()}
+        onAddFromLibrary={closeActiveDocument}
+        onOpenFullTabManager={() => setShowTabManagerModal(true)}
+        onDismiss={() => setShowTabSwitcherSheet(false)}
+      />
+
+      <PdfStudioAudioMiniSheet
+        isOpen={showAudioSheet}
+        documentTitle={activeDoc.title}
+        isRecording={isRecordingAudio}
+        elapsedSeconds={recordingElapsedSec}
+        clips={activeAudioClips}
+        playingClipId={playingAudioClipId}
+        statusError={audioStatusError}
+        permissionDenied={audioPermissionDenied}
+        onStartRecording={() => void startAudioRecording()}
+        onStopRecording={stopAudioRecording}
+        onTogglePlayClip={togglePlayAudioClip}
+        onDeleteClip={(clipId) => deleteAudioClip(activeDoc.id, clipId)}
+        onClose={() => setShowAudioSheet(false)}
       />
 
       {showExportPrintModal && (

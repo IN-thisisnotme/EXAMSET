@@ -2,10 +2,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Bookmark,
+  BookOpen,
+  Check,
+  ChevronDown,
+  ChevronUp,
   Columns2,
   Copy,
   Download,
   Edit3,
+  EyeOff,
   FileImage,
   FolderOpen,
   FolderPlus,
@@ -16,6 +21,8 @@ import {
   Lock,
   LockOpen,
   Maximize2,
+  Mic,
+  Minimize2,
   MoreVertical,
   Palette,
   Pin,
@@ -29,12 +36,14 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import type {
-  DocumentSession,
-  PdfResponsiveWorkspaceMetrics,
-  StudyDocumentRecord,
-  TabGroup,
-  WorkspaceVisibility,
+import {
+  formatElapsedMmSs,
+  type DocumentSession,
+  type PdfAnnotationInteractionMode,
+  type PdfResponsiveWorkspaceMetrics,
+  type StudyDocumentRecord,
+  type TabGroup,
+  type WorkspaceVisibility,
 } from '../../types/studyDocs';
 import { resolveTabDisplayTitle } from '../../utils/pdfWorkspaceSessions';
 import { useTheme } from '../../theme/ThemeProvider';
@@ -248,7 +257,43 @@ interface PdfStudioTopCommandBarProps {
   isAnnotationActive?: boolean;
   onOpenPageOverview?: () => void;
   onToggleQuickAnnotation?: () => void;
+  drawerButtonRef?: React.RefObject<HTMLButtonElement>;
+  interactionMode?: PdfAnnotationInteractionMode;
+  onSetInteractionMode?: (mode: PdfAnnotationInteractionMode) => void;
+  tabBarHidden?: boolean;
+  onToggleTabBarHidden?: () => void;
+  onOpenTabSwitcher?: () => void;
+  onOpenAudioRecorder?: () => void;
+  isRecordingAudio?: boolean;
+  recordingElapsedSec?: number;
+  audioClipsCount?: number;
+  isBrowserFullscreen?: boolean;
+  canToggleBrowserFullscreen?: boolean;
+  onToggleBrowserFullscreen?: () => void;
+  onToggleChromeCollapsed?: () => void;
 }
+
+const READING_MODE_OPTIONS: Array<{
+  mode: PdfAnnotationInteractionMode;
+  label: string;
+  subtitle: string;
+}> = [
+  {
+    mode: 'READING_ANNOTATION',
+    label: 'Reading + Annotation',
+    subtitle: 'Edit ink, highlights, notes, masks',
+  },
+  {
+    mode: 'READING_ONLY_LOCKED',
+    label: 'Reading Only',
+    subtitle: 'View notes without accidental edits',
+  },
+  {
+    mode: 'READING_HIDE_ANNOTATIONS',
+    label: 'Hide Notes',
+    subtitle: 'Clean page without deleting annotations',
+  },
+];
 
 export const PdfStudioTopCommandBar: React.FC<PdfStudioTopCommandBarProps> = ({
   document: doc,
@@ -284,27 +329,43 @@ export const PdfStudioTopCommandBar: React.FC<PdfStudioTopCommandBarProps> = ({
   isAnnotationActive = false,
   onOpenPageOverview,
   onToggleQuickAnnotation,
+  drawerButtonRef,
+  interactionMode = 'READING_ANNOTATION',
+  onSetInteractionMode,
+  tabBarHidden = false,
+  onToggleTabBarHidden,
+  onOpenTabSwitcher,
+  onOpenAudioRecorder,
+  isRecordingAudio = false,
+  recordingElapsedSec = 0,
+  audioClipsCount = 0,
+  isBrowserFullscreen = false,
+  canToggleBrowserFullscreen = false,
+  onToggleBrowserFullscreen,
+  onToggleChromeCollapsed,
 }) => {
   const { colors, tokens } = useTheme();
   const [showOverflowMenu, setShowOverflowMenu] = useState(false);
+  const [showModeMenu, setShowModeMenu] = useState(false);
   const barRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!showOverflowMenu) return;
+    if (!showOverflowMenu && !showModeMenu) return;
     const onDocClick = (e: MouseEvent) => {
       if (barRef.current && !barRef.current.contains(e.target as Node)) {
         setShowOverflowMenu(false);
+        setShowModeMenu(false);
       }
     };
     window.document.addEventListener('mousedown', onDocClick);
     return () => window.document.removeEventListener('mousedown', onDocClick);
-  }, [showOverflowMenu]);
+  }, [showOverflowMenu, showModeMenu]);
 
   return (
     <div
       ref={barRef}
       data-testid="pdf-top-command-bar"
-      className="relative flex items-center justify-between gap-1 px-1.5 min-h-[44px]"
+      className="relative flex items-center justify-between gap-1 px-1.5 min-h-[44px] overflow-x-auto"
       style={{
         backgroundColor: colors.surface,
       }}
@@ -324,6 +385,7 @@ export const PdfStudioTopCommandBar: React.FC<PdfStudioTopCommandBarProps> = ({
         </button>
 
         <button
+          ref={drawerButtonRef}
           type="button"
           data-testid="pdf-reader-drawer-btn"
           onClick={onOpenPageOverview ?? onToggleNavDrawer}
@@ -341,21 +403,162 @@ export const PdfStudioTopCommandBar: React.FC<PdfStudioTopCommandBarProps> = ({
         <button
           type="button"
           data-testid="pdf-top-quick-annotate-btn"
+          disabled={interactionMode !== 'READING_ANNOTATION'}
           onClick={() => onToggleQuickAnnotation?.()}
           aria-pressed={isAnnotationActive}
           aria-label={isAnnotationActive ? 'Hide floating annotation toolbar' : 'Show floating annotation toolbar'}
           title="Quick Annotation Toolbar"
-          className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white/5 transition"
+          className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white/5 transition disabled:opacity-40"
           style={{
-            color: isAnnotationActive ? colors.teal : colors.inkBold,
+            color:
+              interactionMode !== 'READING_ANNOTATION'
+                ? '#6E7785'
+                : isAnnotationActive
+                ? colors.teal
+                : colors.inkBold,
           }}
         >
           <Edit3 className="w-[18px] h-[18px]" />
         </button>
+
+        {(tabBarHidden || openTabCount > 1) && (
+          <button
+            type="button"
+            data-testid="pdf-tab-switcher-handle-btn"
+            onClick={() => (onOpenTabSwitcher ?? onOpenTabManager)()}
+            aria-label={`Open tab switcher (${Math.max(1, openTabCount)} tabs)`}
+            title="Open tabs"
+            className="min-h-[40px] px-2.5 flex items-center gap-1 rounded-lg border text-xs font-extrabold transition"
+            style={{
+              backgroundColor: tabBarHidden ? colors.tealLight : 'transparent',
+              borderColor: tabBarHidden ? colors.teal : 'transparent',
+              color: tabBarHidden ? colors.tealDark : colors.inkMuted,
+            }}
+          >
+            <Layers className="w-4 h-4" />
+            <span className="tabular-nums">{Math.max(1, openTabCount)}</span>
+          </button>
+        )}
       </div>
 
-      {/* Right Icon-Only Controls: Search, Split View, More Overflow, Reader Settings */}
+      {/* Right Icon-Only Controls: Reading Mode, Mic, Search, Split View, More Overflow, Settings, Fullscreen, Collapse */}
       <div className="flex items-center gap-0.5 shrink-0">
+        {onSetInteractionMode && (
+          <div className="relative">
+            <button
+              type="button"
+              data-testid="pdf-reading-mode-btn"
+              onClick={() => {
+                setShowModeMenu((v) => !v);
+                setShowOverflowMenu(false);
+              }}
+              aria-expanded={showModeMenu}
+              aria-label={`Reading mode: ${
+                READING_MODE_OPTIONS.find((o) => o.mode === interactionMode)?.label ?? 'Reading + Annotation'
+              }`}
+              title="Reading mode"
+              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white/5 transition"
+              style={{
+                color: interactionMode !== 'READING_ANNOTATION' ? colors.teal : colors.inkBold,
+              }}
+            >
+              {interactionMode === 'READING_ONLY_LOCKED' ? (
+                <Lock className="w-[18px] h-[18px]" />
+              ) : interactionMode === 'READING_HIDE_ANNOTATIONS' ? (
+                <EyeOff className="w-[18px] h-[18px]" />
+              ) : (
+                <BookOpen className="w-[18px] h-[18px]" />
+              )}
+            </button>
+
+            {showModeMenu && (
+              <div
+                role="menu"
+                className="fixed sm:absolute right-2 sm:right-0 top-12 sm:top-full mt-1 z-50 w-64 py-1.5 border shadow-2xl"
+                style={{
+                  backgroundColor: colors.surface,
+                  borderColor: colors.border,
+                  borderRadius: `${tokens.cardRadiusPx}px`,
+                }}
+              >
+                {READING_MODE_OPTIONS.map((opt) => {
+                  const selected = interactionMode === opt.mode;
+                  return (
+                    <button
+                      key={opt.mode}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={selected}
+                      data-testid={`pdf-reading-mode-item-${opt.mode}`}
+                      onClick={() => {
+                        setShowModeMenu(false);
+                        onSetInteractionMode(opt.mode);
+                      }}
+                      className="w-full px-3 py-2 flex items-start gap-2.5 text-left hover:bg-white/5 transition"
+                    >
+                      <span className="pt-0.5 shrink-0" style={{ color: selected ? colors.teal : colors.inkMuted }}>
+                        {opt.mode === 'READING_ANNOTATION' ? (
+                          <Edit3 className="w-4 h-4" />
+                        ) : opt.mode === 'READING_ONLY_LOCKED' ? (
+                          <Lock className="w-4 h-4" />
+                        ) : (
+                          <EyeOff className="w-4 h-4" />
+                        )}
+                      </span>
+                      <span className="flex-1 min-w-0">
+                        <span
+                          className="block text-xs truncate"
+                          style={{
+                            color: selected ? colors.tealDark : colors.inkBold,
+                            fontWeight: selected ? 800 : 600,
+                          }}
+                        >
+                          {opt.label}
+                        </span>
+                        <span className="block text-[10.5px]" style={{ color: colors.inkMuted }}>
+                          {opt.subtitle}
+                        </span>
+                      </span>
+                      {selected && <Check className="w-4 h-4 shrink-0" style={{ color: colors.teal }} />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {onOpenAudioRecorder && (
+          <button
+            type="button"
+            data-testid="pdf-audio-entry-btn"
+            onClick={onOpenAudioRecorder}
+            aria-label={
+              isRecordingAudio
+                ? `Recording audio ${formatElapsedMmSs(recordingElapsedSec)}`
+                : 'Voice notes recorder'
+            }
+            title="Document voice notes"
+            className="min-w-[44px] min-h-[44px] px-2 flex items-center justify-center gap-1 rounded-lg border transition"
+            style={{
+              backgroundColor: isRecordingAudio ? 'rgba(220, 38, 38, 0.2)' : 'transparent',
+              borderColor: isRecordingAudio ? '#EF4444' : 'transparent',
+              color: isRecordingAudio ? '#FCA5A5' : colors.inkBold,
+            }}
+          >
+            <Mic className="w-[18px] h-[18px] shrink-0" />
+            {isRecordingAudio ? (
+              <span data-testid="pdf-audio-timer-pill" className="text-[11px] font-extrabold tabular-nums">
+                {formatElapsedMmSs(recordingElapsedSec)}
+              </span>
+            ) : audioClipsCount > 0 ? (
+              <span className="text-[10.5px] font-bold tabular-nums" style={{ color: colors.tealDark }}>
+                {audioClipsCount}
+              </span>
+            ) : null}
+          </button>
+        )}
+
         <button
           type="button"
           data-testid="pdf-top-search-btn"
@@ -391,7 +594,10 @@ export const PdfStudioTopCommandBar: React.FC<PdfStudioTopCommandBarProps> = ({
           <button
             type="button"
             data-testid="pdf-three-dot-menu-btn"
-            onClick={() => setShowOverflowMenu((v) => !v)}
+            onClick={() => {
+              setShowOverflowMenu((v) => !v);
+              setShowModeMenu(false);
+            }}
             aria-expanded={showOverflowMenu}
             aria-label="More workspace and document options"
             title="More options"
@@ -407,7 +613,7 @@ export const PdfStudioTopCommandBar: React.FC<PdfStudioTopCommandBarProps> = ({
             <div
               role="menu"
               data-testid="pdf-three-dot-menu"
-              className="absolute right-0 top-full mt-1 z-50 w-60 py-1.5 border shadow-2xl"
+              className="fixed sm:absolute right-2 sm:right-0 top-12 sm:top-full mt-1 z-50 w-60 py-1.5 border shadow-2xl max-h-[75dvh] overflow-y-auto"
               style={{
                 backgroundColor: colors.surface,
                 borderColor: colors.border,
@@ -430,9 +636,39 @@ export const PdfStudioTopCommandBar: React.FC<PdfStudioTopCommandBarProps> = ({
                   onToggleBookmarkDialog();
                 }}
               />
+              {onOpenTabSwitcher && (
+                <MenuItem
+                  icon={<Layers className="w-3.5 h-3.5" />}
+                  label={`Tab Switcher (${Math.max(1, openTabCount)} open)`}
+                  onClick={() => {
+                    setShowOverflowMenu(false);
+                    onOpenTabSwitcher();
+                  }}
+                />
+              )}
+              {onToggleTabBarHidden && (
+                <MenuItem
+                  icon={tabBarHidden ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
+                  label={tabBarHidden ? 'Show Tab Bar' : 'Hide Tab Bar'}
+                  onClick={() => {
+                    setShowOverflowMenu(false);
+                    onToggleTabBarHidden();
+                  }}
+                />
+              )}
+              {onOpenAudioRecorder && (
+                <MenuItem
+                  icon={<Mic className="w-3.5 h-3.5" />}
+                  label="Voice Notes Recorder"
+                  onClick={() => {
+                    setShowOverflowMenu(false);
+                    onOpenAudioRecorder();
+                  }}
+                />
+              )}
               <MenuItem
                 icon={<Layers className="w-3.5 h-3.5" />}
-                label={`Tab Manager (${Math.max(1, openTabCount)} open)`}
+                label={`Full Tab Manager (${Math.max(1, openTabCount)})`}
                 onClick={() => {
                   setShowOverflowMenu(false);
                   onOpenTabManager();
@@ -576,6 +812,38 @@ export const PdfStudioTopCommandBar: React.FC<PdfStudioTopCommandBarProps> = ({
         >
           <Settings className="w-[18px] h-[18px]" />
         </button>
+
+        {canToggleBrowserFullscreen && onToggleBrowserFullscreen && (
+          <button
+            type="button"
+            data-testid="pdf-top-fullscreen-btn"
+            onClick={onToggleBrowserFullscreen}
+            aria-label={isBrowserFullscreen ? 'Exit fullscreen' : 'Enter browser fullscreen'}
+            title={isBrowserFullscreen ? 'Exit fullscreen' : 'Browser fullscreen'}
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white/5 transition"
+            style={{ color: isBrowserFullscreen ? colors.teal : colors.inkBold }}
+          >
+            {isBrowserFullscreen ? (
+              <Minimize2 className="w-[18px] h-[18px]" />
+            ) : (
+              <Maximize2 className="w-[18px] h-[18px]" />
+            )}
+          </button>
+        )}
+
+        {onToggleChromeCollapsed && (
+          <button
+            type="button"
+            data-testid="pdf-collapse-chrome-btn"
+            onClick={onToggleChromeCollapsed}
+            aria-label="Collapse reading toolbars"
+            title="Collapse reading toolbars"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white/5 transition"
+            style={{ color: colors.inkMuted }}
+          >
+            <ChevronDown className="w-5 h-5" />
+          </button>
+        )}
       </div>
     </div>
   );
@@ -594,6 +862,7 @@ interface PdfStudioDocumentTabStripProps {
   onImportFromDevice?: () => void;
   onOpenRecentHistory?: () => void;
   onDuplicateCurrentView?: () => void;
+  onHideTabBar?: () => void;
 }
 
 export const PdfStudioDocumentTabStrip: React.FC<PdfStudioDocumentTabStripProps> = ({
@@ -608,6 +877,7 @@ export const PdfStudioDocumentTabStrip: React.FC<PdfStudioDocumentTabStripProps>
   onImportFromDevice,
   onOpenRecentHistory,
   onDuplicateCurrentView,
+  onHideTabBar,
 }) => {
   const { colors, tokens } = useTheme();
   const [contextMenuSessionId, setContextMenuSessionId] = useState<string | null>(null);
@@ -861,6 +1131,20 @@ export const PdfStudioDocumentTabStrip: React.FC<PdfStudioDocumentTabStripProps>
         >
           <Layers className="w-4 h-4" />
         </button>
+
+        {onHideTabBar && (
+          <button
+            type="button"
+            data-testid="pdf-strip-hide-tab-bar-btn"
+            onClick={onHideTabBar}
+            aria-label="Hide tab bar"
+            title="Hide tab bar"
+            className="min-w-[40px] h-full flex items-center justify-center hover:bg-white/5 transition"
+            style={{ color: colors.inkMuted }}
+          >
+            <ChevronUp className="w-4 h-4" />
+          </button>
+        )}
       </div>
     </div>
   );

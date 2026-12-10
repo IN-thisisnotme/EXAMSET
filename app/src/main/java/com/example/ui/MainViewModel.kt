@@ -1195,6 +1195,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val activeStudyDocumentId: StateFlow<String?> get() = studyDocumentCoordinator.activeDocumentId
     val activeStudyDocument: StateFlow<StudyDocumentEntity?> get() = studyDocumentCoordinator.activeDocument
     val currentStudyDocPage: StateFlow<Int> get() = studyDocumentCoordinator.currentPage
+    val currentStudyDocScrollOffset: StateFlow<Float> get() = studyDocumentCoordinator.currentScrollOffset
     val activeStudyDocBitmap: StateFlow<android.graphics.Bitmap?> get() = studyDocumentCoordinator.pageBitmap
     val isRenderingStudyDocPage: StateFlow<Boolean> get() = studyDocumentCoordinator.isRenderingPage
     val studyDocRenderError: StateFlow<String?> get() = studyDocumentCoordinator.renderError
@@ -1297,8 +1298,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         targetWidthPx: Int = 1080,
         recordNavigationJump: Boolean = true
     ) = studyDocumentCoordinator.selectPage(pageNumber, targetWidthPx, recordNavigationJump)
-    fun onStudyDocVisiblePageTracked(pageNumber: Int, targetWidthPx: Int = 1080) =
-        studyDocumentCoordinator.onVisiblePageTracked(pageNumber, targetWidthPx)
+    fun onStudyDocVisiblePageTracked(
+        pageNumber: Int,
+        targetWidthPx: Int = 1080,
+        scrollOffsetPx: Float? = null
+    ) = studyDocumentCoordinator.onVisiblePageTracked(pageNumber, targetWidthPx, scrollOffsetPx)
+    fun flushStudyDocReadingCheckpoint() = studyDocumentCoordinator.flushReadingPositionCheckpoint()
     fun goBackStudyDocPage() = studyDocumentCoordinator.goBackInPageHistory()
     fun goForwardStudyDocPage() = studyDocumentCoordinator.goForwardInPageHistory()
     suspend fun loadStudyDocPageBitmap(
@@ -1306,6 +1311,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         pageNumber: Int,
         targetWidthPx: Int
     ): android.graphics.Bitmap? = studyDocumentCoordinator.loadPageBitmapForViewport(doc, pageNumber, targetWidthPx)
+    fun getCachedStudyDocPageAspectRatio(docId: String, pageNumber: Int): Float? =
+        studyDocumentCoordinator.getCachedPageAspectRatio(docId, pageNumber)
+    suspend fun loadStudyDocPageAspectRatio(
+        doc: StudyDocumentEntity,
+        pageNumber: Int
+    ): Float? = studyDocumentCoordinator.loadPageAspectRatio(doc, pageNumber)
     suspend fun loadStudyDocThumbnailBitmap(
         doc: StudyDocumentEntity,
         pageNumber: Int
@@ -1471,6 +1482,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         get() = studyDocumentCoordinator.quickActionConfig
     val pdfRestoreWorkspaceOnStartup: StateFlow<Boolean>
         get() = studyDocumentCoordinator.restoreWorkspaceOnStartup
+    val pdfTabBarHidden: StateFlow<Boolean>
+        get() = studyDocumentCoordinator.tabBarHidden
+    val pdfInteractionMode: StateFlow<com.example.model.PdfAnnotationInteractionMode>
+        get() = studyDocumentCoordinator.interactionMode
     val pdfPendingTabCloseConfirmation: StateFlow<com.example.ui.coordinators.PendingTabCloseRequest?>
         get() = studyDocumentCoordinator.pendingTabCloseConfirmation
     val pdfMissingPresetRecovery: StateFlow<com.example.ui.coordinators.MissingPresetRecoveryState?>
@@ -1545,6 +1560,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         studyDocumentCoordinator.sessionController.setWorkspaceVisibility(visibility)
     fun setPdfRestoreWorkspaceOnStartup(enabled: Boolean) =
         studyDocumentCoordinator.sessionController.setRestoreWorkspaceOnStartup(enabled)
+    fun setPdfTabBarHidden(hidden: Boolean) =
+        studyDocumentCoordinator.sessionController.setTabBarHidden(hidden)
+    fun togglePdfTabBarHidden() =
+        studyDocumentCoordinator.sessionController.toggleTabBarHidden()
+    fun setPdfInteractionMode(mode: com.example.model.PdfAnnotationInteractionMode) =
+        studyDocumentCoordinator.sessionController.setInteractionMode(mode)
+    fun cyclePdfInteractionMode() =
+        studyDocumentCoordinator.sessionController.cycleInteractionMode()
     fun updatePdfQuickActionConfig(config: com.example.model.BottomQuickActionConfig) =
         studyDocumentCoordinator.sessionController.updateQuickActionConfig(config)
     fun resetPdfToolbarCustomisation() =

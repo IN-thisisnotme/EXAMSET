@@ -10,6 +10,7 @@ import {
   type ImportPolicyPreset,
   type ImportQuotaState,
   type LimitExceededDetails,
+  type PdfAnnotationInteractionMode,
   type PdfWorkspacePolicyPrefs,
   type QuickActionId,
   type ReadingAppearance,
@@ -206,6 +207,8 @@ export function createDefaultPdfWorkspacePolicyPrefs(): PdfWorkspacePolicyPrefs 
     secondarySplitSessionId: null,
     splitDirection: 'NONE',
     splitRatio: 0.5,
+    tabBarHidden: false,
+    interactionMode: 'READING_ANNOTATION',
   };
 }
 
@@ -257,6 +260,16 @@ export function getPdfWorkspacePolicyPrefs(): PdfWorkspacePolicyPrefs {
           : null,
       splitDirection,
       splitRatio: Number.isFinite(ratioNum) ? Math.min(0.75, Math.max(0.25, ratioNum)) : 0.5,
+      tabBarHidden: Boolean(obj.tabBarHidden),
+      interactionMode: ((): PdfAnnotationInteractionMode => {
+        if (
+          obj.interactionMode === 'READING_ONLY_LOCKED' ||
+          obj.interactionMode === 'READING_HIDE_ANNOTATIONS'
+        ) {
+          return obj.interactionMode;
+        }
+        return 'READING_ANNOTATION';
+      })(),
     };
   } catch {
     return defaults;

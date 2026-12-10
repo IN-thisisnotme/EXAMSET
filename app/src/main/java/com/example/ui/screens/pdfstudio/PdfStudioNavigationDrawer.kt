@@ -111,15 +111,16 @@ internal fun PdfStudioNavDrawerContent(
     onCloseDrawer: () -> Unit,
     requestedSectionKey: String? = null,
     onClearRequestedSection: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    sessionKey: String = document.id
 ) {
     val colors = ExamTheme.colors
     val tokens = ExamTheme.tokens
 
-    var selectedTab by rememberSaveable { mutableStateOf(PdfNavTab.PAGES) }
-    var useThumbnailGrid by rememberSaveable { mutableStateOf(true) }
+    var selectedTab by rememberSaveable(sessionKey) { mutableStateOf(PdfNavTab.PAGES) }
+    var useThumbnailGrid by rememberSaveable(sessionKey) { mutableStateOf(true) }
 
-    LaunchedEffect(requestedSectionKey) {
+    LaunchedEffect(requestedSectionKey, sessionKey) {
         if (!requestedSectionKey.isNullOrBlank()) {
             val target = PdfNavTab.entries.firstOrNull { it.name.equals(requestedSectionKey, ignoreCase = true) }
             if (target != null) {
@@ -129,11 +130,11 @@ internal fun PdfStudioNavDrawerContent(
         }
     }
 
-    var newOutlineTitle by remember { mutableStateOf("") }
-    var renamingNode by remember { mutableStateOf<DocumentOutlineNode?>(null) }
-    var renameDraft by remember { mutableStateOf("") }
-    var addingSubchapterParent by remember { mutableStateOf<DocumentOutlineNode?>(null) }
-    var subchapterDraft by remember { mutableStateOf("") }
+    var newOutlineTitle by remember(sessionKey) { mutableStateOf("") }
+    var renamingNode by remember(sessionKey) { mutableStateOf<DocumentOutlineNode?>(null) }
+    var renameDraft by remember(sessionKey) { mutableStateOf("") }
+    var addingSubchapterParent by remember(sessionKey) { mutableStateOf<DocumentOutlineNode?>(null) }
+    var subchapterDraft by remember(sessionKey) { mutableStateOf("") }
 
     val bookmarkPages = remember(namedBookmarks, hierarchicalBookmarks) {
         (namedBookmarks.map { it.page } +
@@ -671,7 +672,12 @@ internal fun PdfStudioNavDrawerContent(
         AlertDialog(
             onDismissRequest = { renamingNode = null },
             containerColor = colors.surface,
-            title = { Text("Rename Outline Section", fontWeight = FontWeight.Bold, color = colors.inkBold) },
+            title = {
+                Column {
+                    SyncPdfDialogSystemBars(enabled = true)
+                    Text("Rename Outline Section", fontWeight = FontWeight.Bold, color = colors.inkBold)
+                }
+            },
             text = {
                 OutlinedTextField(
                     value = renameDraft,
@@ -711,11 +717,14 @@ internal fun PdfStudioNavDrawerContent(
             onDismissRequest = { addingSubchapterParent = null },
             containerColor = colors.surface,
             title = {
-                Text(
-                    text = "Add Sub-Chapter under \"${parent.title}\"",
-                    fontWeight = FontWeight.Bold,
-                    color = colors.inkBold
-                )
+                Column {
+                    SyncPdfDialogSystemBars(enabled = true)
+                    Text(
+                        text = "Add Sub-Chapter under \"${parent.title}\"",
+                        fontWeight = FontWeight.Bold,
+                        color = colors.inkBold
+                    )
+                }
             },
             text = {
                 OutlinedTextField(

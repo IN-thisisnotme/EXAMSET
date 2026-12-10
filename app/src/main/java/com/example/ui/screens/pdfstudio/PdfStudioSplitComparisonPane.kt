@@ -434,7 +434,8 @@ internal fun PdfStudioSecondaryDocumentPane(
     onUpdateCoverSheet: (com.example.model.CoverSheetState) -> Unit,
     onUpdateReadingRuler: (com.example.model.ReadingRulerState) -> Unit,
     onOpenExternalUri: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    interactionBehavior: com.example.model.PdfInteractionBehavior? = null
 ) {
     val colors = ExamTheme.colors
     val currentPage = session.currentPage.coerceIn(0, (document.pageCount - 1).coerceAtLeast(0))
@@ -592,6 +593,7 @@ internal fun PdfStudioSecondaryDocumentPane(
                         onToggleMaskReveal = { maskId -> onToggleMaskRevealOnPage(currentPage, maskId) },
                         onUpdateCoverSheet = onUpdateCoverSheet,
                         onOcrCropSelected = {},
+                        interactionBehavior = interactionBehavior,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -615,7 +617,7 @@ internal fun PdfStudioSecondaryDocumentPane(
                         pdfLinksByPage = pdfLinksByPage,
                         screenWidthPx = paneWidthPx,
                         loadPageBitmap = loadPageBitmap,
-                        onVisiblePageTracked = { page, _ ->
+                        onVisiblePageTracked = { page, _, _ ->
                             if (page != currentPage) onSelectPage(page)
                         },
                         onMutatePage = onMutatePage,
@@ -626,6 +628,8 @@ internal fun PdfStudioSecondaryDocumentPane(
                         onOpenExternalUri = onOpenExternalUri,
                         onZoomChange = { nextScale -> onZoomChange(ZoomMode.CUSTOM, nextScale) },
                         onOcrCropSelected = { _, _ -> },
+                        sessionKey = "sec_${session.sessionId}",
+                        interactionBehavior = interactionBehavior,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -658,6 +662,7 @@ internal fun PdfStudioSecondaryDocumentPane(
                         onOpenExternalUri = onOpenExternalUri,
                         onZoomChange = { nextScale -> onZoomChange(ZoomMode.CUSTOM, nextScale) },
                         onOcrCropSelected = { _, _ -> },
+                        interactionBehavior = interactionBehavior,
                         modifier = Modifier.fillMaxSize()
                     )
                 }

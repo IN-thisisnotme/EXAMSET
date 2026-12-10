@@ -87,7 +87,8 @@ internal fun PdfStudioSettingsDialog(
     onSetWorkspaceVisibility: (WorkspaceVisibility) -> Unit = {},
     quickActionConfig: BottomQuickActionConfig = BottomQuickActionConfig(),
     onSaveQuickActionConfig: (BottomQuickActionConfig) -> Unit = {},
-    onResetToolbars: () -> Unit = {}
+    onResetToolbars: () -> Unit = {},
+    immersiveSystemBars: Boolean = false
 ) {
     val colors = ExamTheme.colors
     val tokens = ExamTheme.tokens
@@ -120,12 +121,15 @@ internal fun PdfStudioSettingsDialog(
         containerColor = colors.surface,
         modifier = Modifier.testTag("pdf_studio_settings_dialog"),
         title = {
-            Text(
-                text = "PDF Studio Settings & Quota",
-                fontWeight = FontWeight.ExtraBold,
-                color = colors.inkBold,
-                fontSize = 16.sp
-            )
+            Column {
+                SyncPdfDialogSystemBars(enabled = immersiveSystemBars)
+                Text(
+                    text = "PDF Studio Settings & Quota",
+                    fontWeight = FontWeight.ExtraBold,
+                    color = colors.inkBold,
+                    fontSize = 16.sp
+                )
+            }
         },
         text = {
             Column(
