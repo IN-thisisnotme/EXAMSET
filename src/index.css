@@ -1,0 +1,281 @@
+/* Bundled Offline Fonts (Zero External CDN Requests) */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./assets/fonts/inter-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('./assets/fonts/inter-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./assets/fonts/inter-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./assets/fonts/inter-latin-700-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('./assets/fonts/inter-latin-800-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./assets/fonts/plus-jakarta-sans-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./assets/fonts/plus-jakarta-sans-latin-700-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('./assets/fonts/plus-jakarta-sans-latin-800-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./assets/fonts/jetbrains-mono-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('./assets/fonts/jetbrains-mono-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./assets/fonts/jetbrains-mono-latin-700-normal.woff2') format('woff2');
+}
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    font-family: var(
+      --es-font-sans,
+      'Inter',
+      'Plus Jakarta Sans',
+      system-ui,
+      -apple-system,
+      'Segoe UI',
+      Roboto,
+      sans-serif
+    );
+    min-height: 100%;
+  }
+
+  code,
+  pre,
+  kbd,
+  samp {
+    font-family: var(
+      --es-font-mono,
+      'JetBrains Mono',
+      ui-monospace,
+      SFMono-Regular,
+      Menlo,
+      Monaco,
+      Consolas,
+      monospace
+    );
+  }
+}
+
+.es-surface-card {
+  border-radius: var(--es-radius-card, 12px);
+  padding: var(--es-card-pad-y, 14px) var(--es-card-pad-x, 16px);
+  border-width: var(--es-card-border-w, 1px);
+  border-style: solid;
+  border-color: var(--es-border);
+  box-shadow: var(--es-card-shadow, none);
+  transition-duration: var(--es-motion-ms, 130ms);
+  min-width: 0;
+}
+
+.es-control {
+  border-radius: var(--es-radius-ctrl, 10px);
+  min-height: clamp(44px, 2.75rem, 56px);
+  transition-duration: var(--es-motion-ms, 130ms);
+}
+
+.es-pill {
+  border-radius: var(--es-radius-pill, 8px);
+}
+
+.es-main-container {
+  container-type: inline-size;
+  container-name: es-main;
+}
+
+.es-hero-bar {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--es-space-md, 1rem);
+}
+
+@container es-main (min-width: 720px) {
+  .es-hero-bar {
+    flex-direction: row;
+    align-items: center;
+  }
+}
+
+.es-wrap-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--es-space-xs, 0.5rem);
+  min-width: 0;
+}
+
+.es-adaptive-split-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--es-space-md, 1rem);
+}
+
+@container es-main (min-width: 760px) {
+  .es-adaptive-split-grid {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
+}
+
+.es-adaptive-cols-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--es-space-xs, 0.5rem);
+  min-width: 0;
+}
+
+.es-adaptive-cols-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--es-space-xs, 0.5rem);
+  min-width: 0;
+}
+
+@container es-main (max-width: 440px) {
+  .es-adaptive-cols-2,
+  .es-adaptive-cols-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 560px) {
+  .es-adaptive-cols-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 440px) {
+  .es-adaptive-cols-2,
+  .es-adaptive-cols-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+html[data-high-text-scale="true"] .es-hero-bar {
+  flex-direction: column !important;
+  align-items: stretch !important;
+}
+
+html[data-high-text-scale="true"] .es-adaptive-cols-2,
+html[data-high-text-scale="true"] .es-adaptive-cols-3,
+html[data-mini-window="true"] .es-adaptive-cols-2,
+html[data-mini-window="true"] .es-adaptive-cols-3 {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+html[data-mini-window="true"] .es-surface-card {
+  padding: 0.625rem 0.75rem;
+}
+
+@media (max-width: 400px) {
+  .es-surface-card {
+    padding: 0.625rem 0.75rem;
+  }
+}
+
+[data-distraction-free="true"] .es-reading-prose,
+[data-distraction-free="true"] article p,
+[data-distraction-free="true"] article li {
+  line-height: var(--es-line-height-study, 1.72);
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}
+
+/* Compact Landscape Viewport Optimization (Mobile / Short Viewports <= 520px high) */
+@media (max-height: 520px) {
+  .es-landscape-hide {
+    display: none !important;
+  }
+
+  .es-landscape-app-header-row {
+    min-height: 2.65rem !important;
+    padding-top: 0.25rem !important;
+    padding-bottom: 0.25rem !important;
+  }
+
+  .es-landscape-reader-bar {
+    padding: 0.45rem 0.75rem !important;
+    gap: 0.5rem !important;
+  }
+
+  .es-landscape-deck-stage {
+    padding: 0.625rem 0.75rem !important;
+    gap: 0.5rem !important;
+  }
+
+  .es-landscape-deck-prompt {
+    min-height: 64px !important;
+    padding: 0.625rem !important;
+  }
+
+  .es-landscape-deck-answer {
+    padding: 0.625rem !important;
+  }
+
+  .es-landscape-bottom-nav-btn {
+    min-height: 40px !important;
+  }
+}

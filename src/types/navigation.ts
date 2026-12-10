@@ -1,0 +1,16 @@
+export type ActiveTab =
+  | 'upsc_workspace'
+  | 'creator'
+  | 'master'
+  | 'print'
+  | 'student_portal'
+  | 'folders'
+  | 'knowledge_studio'
+  | 'pdf_studio'
+  | 'dictation'
+  | 'vocabulary_hub'
+  | 'prompt_generator'
+  | 'study_planner'
+  | 'brain_lab'
+  | 'backup_vault'
+  | 'share';

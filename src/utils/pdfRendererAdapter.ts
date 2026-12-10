@@ -1,0 +1,790 @@
+import * as pdfjsLib from 'pdfjs-dist';
+import pdfWorkerRaw from 'pdfjs-dist/build/pdf.worker.min.mjs?raw';
+import {
+  type DocumentAnnotationRecord,
+  type NormalizedRect,
+  type StudyDocMimeType,
+  type StudyDocSearchMatch,
+} from '../types/studyDocs';
+import {
+  DEFAULT_RENDER_CACHE_BUDGET_BYTES,
+  makePageRenderCacheKey,
+  PageRenderLruCache,
+  releaseHtmlCanvasElement,
+  StudyDocRenderError,
+} from './pageRenderCache';
+
+export {
+  DEFAULT_RENDER_CACHE_BUDGET_BYTES,
+  makePageRenderCacheKey,
+  PageRenderLruCache,
+  releaseHtmlCanvasElement,
+  StudyDocRenderError,
+};
+
+let workerInitialized = false;
+let workerPortInstance: Worker | null = null;
+
+function ensurePdfJsWorkerConfigured(): void {
+  if (workerInitialized) return;
+  workerInitialized = true;
+  if (typeof window === 'undefined' || typeof Worker === 'undefined' || typeof Blob === 'undefined') {
+    return;
+  }
+  try {
+    if (!pdfjsLib.GlobalWorkerOptions.workerPort) {
+      const workerBlob = new Blob([pdfWorkerRaw], { type: 'application/javascript' });
+      const workerUrl = URL.createObjectURL(workerBlob);
+      workerPortInstance = new Worker(workerUrl, { type: 'module' });
+      pdfjsLib.GlobalWorkerOptions.workerPort = workerPortInstance;
+      // Blob URL can be revoked after Worker spawns; keep safe lifecycle cleanup on unload
+      window.addEventListener(
+        'beforeunload',
+        () => {
+          try {
+            URL.revokeObjectURL(workerUrl);
+          } catch {
+            // Ignore cleanup errors
+          }
+        },
+        { once: true }
+      );
+    }
+  } catch {
+    // Fallback cleanly if environment blocks module workers
+    workerPortInstance = null;
+  }
+}
+
+export function createDocumentRenderCache(
+  maxBudgetBytes: number = DEFAULT_RENDER_CACHE_BUDGET_BYTES
+): PageRenderLruCache<HTMLCanvasElement> {
+  return new PageRenderLruCache<HTMLCanvasElement>(maxBudgetBytes, (canvas) => {
+    releaseHtmlCanvasElement(canvas);
+  });
+}
+
+function classifyPdfJsError(err: unknown): StudyDocRenderError {
+  if (err instanceof StudyDocRenderError) return err;
+  const name = (err as { name?: string })?.name || '';
+  const code = (err as { code?: number })?.code;
+  const msg = ((err as { message?: string })?.message || String(err || '')).trim();
+  const lower = `${name} ${msg}`.toLowerCase();
+  if (name === 'PasswordException' || lower.includes('password') || code === 1 || code === 2) {
+    const incorrect = code === 2 || lower.includes('incorrect');
+    return new StudyDocRenderError(
+      'PASSWORD_PROTECTED',
+      incorrect
+        ? 'Incorrect PDF password. Please verify and try again.'
+        : 'This PDF is password-protected or encrypted. Enter the password to unlock and import.'
+    );
+  }
+  if (
+    name === 'RenderingCancelledException' ||
+    name === 'AbortException' ||
+    lower.includes('cancel') ||
+    lower.includes('abort')
+  ) {
+    return new StudyDocRenderError('CANCELLED', 'Render task cancelled.');
+  }
+  if (
+    name === 'InvalidPDFException' ||
+    lower.includes('invalid pdf') ||
+    lower.includes('unexpected') ||
+    lower.includes('corrupt')
+  ) {
+    return new StudyDocRenderError(
+      'CORRUPTED',
+      'The selected PDF file appears corrupted or malformed and cannot be parsed safely.'
+    );
+  }
+  return new StudyDocRenderError(
+    'RENDER_FAILED',
+    msg || 'Failed to decode or render the document page.'
+  );
+}
+
+function buildSafePdfLoadParams(bytes: Uint8Array, password?: string) {
+  const safeCopy = new Uint8Array(bytes.byteLength);
+  safeCopy.set(bytes);
+  return {
+    data: safeCopy,
+    password: password || undefined,
+    enableXfa: false,
+    useWorkerFetch: false,
+    useWasm: false,
+    stopAtErrors: false,
+    disableWorkerRendering: !workerPortInstance,
+    enableScripting: false,
+    isEvalSupported: false,
+  } as unknown as Parameters<typeof pdfjsLib.getDocument>[0];
+}
+
+export interface ProbedDocumentInfo {
+  pageCount: number;
+  widthPx: number;
+  heightPx: number;
+}
+
+async function decodeImageDimensions(
+  bytes: Uint8Array,
+  mimeType: StudyDocMimeType
+): Promise<{ width: number; height: number }> {
+  const blob = new Blob([new Uint8Array(bytes)], { type: mimeType });
+  if (typeof createImageBitmap === 'function') {
+    const bmp = await createImageBitmap(blob);
+    try {
+      const dims = { width: bmp.width, height: bmp.height };
+      if (dims.width <= 0 || dims.height <= 0) {
+        throw new StudyDocRenderError('CORRUPTED', 'Decoded image has empty dimensions.');
+      }
+      return dims;
+    } finally {
+      bmp.close();
+    }
+  }
+  const url = URL.createObjectURL(blob);
+  try {
+    return await new Promise<{ width: number; height: number }>((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        if (img.naturalWidth <= 0 || img.naturalHeight <= 0) {
+          reject(new StudyDocRenderError('CORRUPTED', 'Decoded image has empty dimensions.'));
+        } else {
+          resolve({ width: img.naturalWidth, height: img.naturalHeight });
+        }
+      };
+      img.onerror = () =>
+        reject(new StudyDocRenderError('CORRUPTED', 'Image binary appears damaged or truncated.'));
+      img.src = url;
+    });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+export async function probeStudyDocument(
+  bytes: Uint8Array,
+  mimeType: StudyDocMimeType,
+  password?: string
+): Promise<ProbedDocumentInfo> {
+  if (mimeType === 'application/pdf') {
+    ensurePdfJsWorkerConfigured();
+    const loadingTask = pdfjsLib.getDocument(buildSafePdfLoadParams(bytes, password));
+    let pdfDoc: pdfjsLib.PDFDocumentProxy | null = null;
+    try {
+      pdfDoc = await loadingTask.promise;
+      if (!pdfDoc || pdfDoc.numPages <= 0) {
+        throw new StudyDocRenderError('ZERO_PAGES', 'PDF document contains zero pages.');
+      }
+      const firstPage = await pdfDoc.getPage(1);
+      try {
+        const vp = firstPage.getViewport({ scale: 1 });
+        return {
+          pageCount: pdfDoc.numPages,
+          widthPx: Math.max(1, Math.round(vp.width)),
+          heightPx: Math.max(1, Math.round(vp.height)),
+        };
+      } finally {
+        firstPage.cleanup();
+      }
+    } catch (err) {
+      throw classifyPdfJsError(err);
+    } finally {
+      await loadingTask.destroy().catch(() => undefined);
+    }
+  }
+
+  if (mimeType === 'image/png' || mimeType === 'image/jpeg' || mimeType === 'image/webp') {
+    try {
+      const dims = await decodeImageDimensions(bytes, mimeType);
+      return { pageCount: 1, widthPx: dims.width, heightPx: dims.height };
+    } catch (err) {
+      if (err instanceof StudyDocRenderError) throw err;
+      throw new StudyDocRenderError(
+        'CORRUPTED',
+        'Image file could not be decoded. Please verify the file is intact.'
+      );
+    }
+  }
+
+  throw new StudyDocRenderError('UNSUPPORTED', `Unsupported document MIME type: ${mimeType}`);
+}
+
+export interface RenderedPageResult {
+  canvas: HTMLCanvasElement;
+  width: number;
+  height: number;
+  fromCache: boolean;
+}
+
+export interface PositionedPdfTextItem {
+  str: string;
+  normX: number;
+  normY: number;
+  normWidth: number;
+  normHeight: number;
+  hasEOL?: boolean;
+}
+
+export function buildTextSnippet(sourceText: string, query: string, maxChars = 110): string {
+  const collapsed = (sourceText || '').replace(/\s+/g, ' ').trim();
+  if (!collapsed) return '';
+  const q = (query || '').trim();
+  if (!q) return collapsed.slice(0, maxChars);
+  const idx = collapsed.toLowerCase().indexOf(q.toLowerCase());
+  if (idx < 0) return collapsed.slice(0, maxChars);
+  const start = Math.max(0, idx - 28);
+  const end = Math.min(collapsed.length, idx + q.length + 64);
+  const prefix = start > 0 ? '…' : '';
+  const suffix = end < collapsed.length ? '…' : '';
+  return `${prefix}${collapsed.slice(start, end)}${suffix}`;
+}
+
+export function assemblePdfTextLines(items: PositionedPdfTextItem[]): string {
+  if (!items || items.length === 0) return '';
+  const sorted = [...items].sort((a, b) => {
+    if (Math.abs(a.normY - b.normY) <= 0.012) {
+      return a.normX - b.normX;
+    }
+    return a.normY - b.normY;
+  });
+  const lines: string[] = [];
+  let currentLine: string[] = [];
+  let prevY = sorted[0].normY;
+
+  for (const item of sorted) {
+    const clean = item.str;
+    if (Math.abs(item.normY - prevY) > 0.012 && currentLine.length > 0) {
+      lines.push(currentLine.join(' ').replace(/\s+/g, ' ').trim());
+      currentLine = [];
+    }
+    if (clean.trim().length > 0) {
+      currentLine.push(clean.trim());
+    }
+    prevY = item.normY;
+    if (item.hasEOL && currentLine.length > 0) {
+      lines.push(currentLine.join(' ').replace(/\s+/g, ' ').trim());
+      currentLine = [];
+    }
+  }
+  if (currentLine.length > 0) {
+    lines.push(currentLine.join(' ').replace(/\s+/g, ' ').trim());
+  }
+  return lines.filter(Boolean).join('\n').trim();
+}
+
+export function selectPositionedTextInRect(
+  items: PositionedPdfTextItem[],
+  rect: NormalizedRect,
+  pad = 0.012
+): string {
+  const left = rect.x - pad;
+  const right = rect.x + rect.width + pad;
+  const top = rect.y - pad;
+  const bottom = rect.y + rect.height + pad;
+  const selected = items.filter((item) => {
+    if (!item.str || !item.str.trim()) return false;
+    const ix1 = item.normX;
+    const ix2 = item.normX + Math.max(0.005, item.normWidth);
+    const iyBottom = item.normY;
+    const iyTop = item.normY - Math.max(0.008, item.normHeight);
+    const overlapsX = ix2 >= left && ix1 <= right;
+    const overlapsY = iyBottom >= top && iyTop <= bottom;
+    return overlapsX && overlapsY;
+  });
+  return assemblePdfTextLines(selected);
+}
+
+export interface OpenStudyPdfHandle {
+  pageCount: number;
+  getPageDimensions: (pageNumber: number) => Promise<{ width: number; height: number }>;
+  getOutline: () => Promise<import('../types/studyDocs').DocumentOutlineNode[]>;
+  getPageLinks: (pageNumber: number) => Promise<import('../types/studyDocs').PdfLinkHitbox[]>;
+  renderPage: (
+    pageNumber: number,
+    targetWidthPx: number,
+    signal?: AbortSignal
+  ) => Promise<HTMLCanvasElement>;
+  extractPageText: (pageNumber: number, signal?: AbortSignal) => Promise<string>;
+  extractRegionText: (
+    pageNumber: number,
+    rect: NormalizedRect,
+    signal?: AbortSignal
+  ) => Promise<string>;
+  dispose: () => Promise<void>;
+}
+
+async function resolvePdfDestinationToPageIndex(
+  pdfDoc: pdfjsLib.PDFDocumentProxy,
+  dest: unknown
+): Promise<number | null> {
+  try {
+    let resolvedDest: unknown = dest;
+    if (typeof resolvedDest === 'string') {
+      resolvedDest = await pdfDoc.getDestination(resolvedDest);
+    }
+    if (Array.isArray(resolvedDest) && resolvedDest.length > 0) {
+      const ref = resolvedDest[0];
+      if (typeof ref === 'number' && Number.isInteger(ref)) {
+        return Math.max(0, Math.min(pdfDoc.numPages - 1, ref));
+      }
+      if (ref && typeof ref === 'object') {
+        const idx = await pdfDoc.getPageIndex(ref as Parameters<pdfjsLib.PDFDocumentProxy['getPageIndex']>[0]);
+        return Math.max(0, Math.min(pdfDoc.numPages - 1, idx));
+      }
+    }
+  } catch {
+    // ignore unresolvable destination
+  }
+  return null;
+}
+
+export async function openPdfDocumentHandle(
+  bytes: Uint8Array,
+  password?: string
+): Promise<OpenStudyPdfHandle> {
+  ensurePdfJsWorkerConfigured();
+  const loadingTask = pdfjsLib.getDocument(buildSafePdfLoadParams(bytes, password));
+  let pdfDoc: pdfjsLib.PDFDocumentProxy;
+  try {
+    pdfDoc = await loadingTask.promise;
+  } catch (err) {
+    throw classifyPdfJsError(err);
+  }
+  if (!pdfDoc || pdfDoc.numPages <= 0) {
+    await loadingTask.destroy().catch(() => undefined);
+    throw new StudyDocRenderError('ZERO_PAGES', 'PDF contains zero readable pages.');
+  }
+
+  let disposed = false;
+
+  return {
+    pageCount: pdfDoc.numPages,
+    getPageDimensions: async (pageNumber: number): Promise<{ width: number; height: number }> => {
+      if (disposed) return { width: 595, height: 842 };
+      const idx = Math.max(0, Math.min(pdfDoc.numPages - 1, pageNumber));
+      const page = await pdfDoc.getPage(idx + 1);
+      try {
+        const vp = page.getViewport({ scale: 1 });
+        return {
+          width: Math.max(1, Math.round(vp.width)),
+          height: Math.max(1, Math.round(vp.height)),
+        };
+      } finally {
+        page.cleanup();
+      }
+    },
+    getOutline: async () => {
+      if (disposed) return [];
+      try {
+        const rawOutline = await pdfDoc.getOutline();
+        if (!Array.isArray(rawOutline) || rawOutline.length === 0) return [];
+        let nodeCounter = 0;
+        const convertNodes = async (
+          items: Array<{ title?: string; dest?: unknown; items?: unknown[] }>,
+          level: number
+        ): Promise<import('../types/studyDocs').DocumentOutlineNode[]> => {
+          const out: import('../types/studyDocs').DocumentOutlineNode[] = [];
+          for (const item of items) {
+            const pageNumber = (await resolvePdfDestinationToPageIndex(pdfDoc, item.dest)) ?? 0;
+            const id = `pdf_toc_${++nodeCounter}`;
+            const children = Array.isArray(item.items) && item.items.length > 0 && level < 5
+              ? await convertNodes(
+                  item.items as Array<{ title?: string; dest?: unknown; items?: unknown[] }>,
+                  level + 1
+                )
+              : [];
+            out.push({
+              id,
+              title: (item.title || '').trim() || `Section ${nodeCounter}`,
+              pageNumber,
+              level,
+              isCustom: false,
+              children,
+            });
+          }
+          return out;
+        };
+        return await convertNodes(rawOutline, 0);
+      } catch {
+        return [];
+      }
+    },
+    getPageLinks: async (pageNumber: number) => {
+      if (disposed) return [];
+      const zeroIdx = Math.max(0, Math.min(pdfDoc.numPages - 1, pageNumber));
+      const page = await pdfDoc.getPage(zeroIdx + 1);
+      try {
+        const viewport = page.getViewport({ scale: 1 });
+        const annots = await page.getAnnotations({ intent: 'display' });
+        const links: import('../types/studyDocs').PdfLinkHitbox[] = [];
+        for (const annot of annots) {
+          if (annot?.subtype !== 'Link' || !Array.isArray(annot.rect) || annot.rect.length < 4) continue;
+          const [vx1, vy1] = viewport.convertToViewportPoint(annot.rect[0], annot.rect[1]);
+          const [vx2, vy2] = viewport.convertToViewportPoint(annot.rect[2], annot.rect[3]);
+          const x1 = Math.max(0, Math.min(1, Math.min(vx1, vx2) / Math.max(1, viewport.width)));
+          const x2 = Math.max(0, Math.min(1, Math.max(vx1, vx2) / Math.max(1, viewport.width)));
+          const y1 = Math.max(0, Math.min(1, Math.min(vy1, vy2) / Math.max(1, viewport.height)));
+          const y2 = Math.max(0, Math.min(1, Math.max(vy1, vy2) / Math.max(1, viewport.height)));
+          const w = Math.max(0.01, x2 - x1);
+          const h = Math.max(0.01, y2 - y1);
+          const rect: NormalizedRect = { x: x1, y: y1, width: Math.min(1 - x1, w), height: Math.min(1 - y1, h) };
+          if (typeof annot.url === 'string' && annot.url.trim()) {
+            links.push({ rect, kind: 'URI', uri: annot.url.trim(), label: annot.url.trim() });
+          } else if (annot.dest) {
+            const targetPage = await resolvePdfDestinationToPageIndex(pdfDoc, annot.dest);
+            if (targetPage !== null) {
+              links.push({
+                rect,
+                kind: 'GOTO',
+                pageNumber: targetPage,
+                label: `Page ${targetPage + 1}`,
+              });
+            }
+          }
+        }
+        return links;
+      } catch {
+        return [];
+      } finally {
+        page.cleanup();
+      }
+    },
+    renderPage: async (
+      pageNumber: number,
+      targetWidthPx: number,
+      signal?: AbortSignal
+    ): Promise<HTMLCanvasElement> => {
+      if (disposed || signal?.aborted) {
+        throw new StudyDocRenderError('CANCELLED', 'Render cancelled.');
+      }
+      const zeroIdxClamped = Math.max(0, Math.min(pdfDoc.numPages - 1, pageNumber));
+      const page = await pdfDoc.getPage(zeroIdxClamped + 1);
+      let renderTask: pdfjsLib.RenderTask | null = null;
+      const abortListener = () => {
+        try {
+          renderTask?.cancel();
+        } catch {
+          // Ignore cancel error
+        }
+      };
+      signal?.addEventListener('abort', abortListener, { once: true });
+
+      try {
+        const baseViewport = page.getViewport({ scale: 1 });
+        const clampedTargetW = Math.max(180, Math.min(2600, Math.round(targetWidthPx)));
+        const scale = Math.max(0.2, Math.min(4.0, clampedTargetW / Math.max(1, baseViewport.width)));
+        const viewport = page.getViewport({ scale });
+
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(viewport.width));
+        canvas.height = Math.max(1, Math.round(viewport.height));
+        const ctx = canvas.getContext('2d', { alpha: false });
+        if (!ctx) {
+          releaseHtmlCanvasElement(canvas);
+          throw new StudyDocRenderError('RENDER_FAILED', 'Canvas 2D context is unavailable.');
+        }
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        if (signal?.aborted || disposed) {
+          releaseHtmlCanvasElement(canvas);
+          throw new StudyDocRenderError('CANCELLED', 'Render cancelled.');
+        }
+
+        renderTask = page.render({
+          canvasContext: ctx,
+          canvas,
+          viewport,
+        });
+        await renderTask.promise;
+
+        if (signal?.aborted || disposed) {
+          releaseHtmlCanvasElement(canvas);
+          throw new StudyDocRenderError('CANCELLED', 'Render cancelled.');
+        }
+
+        return canvas;
+      } catch (err) {
+        throw classifyPdfJsError(err);
+      } finally {
+        signal?.removeEventListener('abort', abortListener);
+        page.cleanup();
+      }
+    },
+    extractPageText: async (pageNumber: number, signal?: AbortSignal): Promise<string> => {
+      if (disposed || signal?.aborted) {
+        throw new StudyDocRenderError('CANCELLED', 'Text extraction cancelled.');
+      }
+      const zeroIdxClamped = Math.max(0, Math.min(pdfDoc.numPages - 1, pageNumber));
+      const page = await pdfDoc.getPage(zeroIdxClamped + 1);
+      try {
+        if (signal?.aborted || disposed) {
+          throw new StudyDocRenderError('CANCELLED', 'Text extraction cancelled.');
+        }
+        const viewport = page.getViewport({ scale: 1 });
+        const content = await page.getTextContent();
+        const positioned = toPositionedTextItems(content.items, viewport);
+        return assemblePdfTextLines(positioned);
+      } catch (err) {
+        throw classifyPdfJsError(err);
+      } finally {
+        page.cleanup();
+      }
+    },
+    extractRegionText: async (
+      pageNumber: number,
+      rect: NormalizedRect,
+      signal?: AbortSignal
+    ): Promise<string> => {
+      if (disposed || signal?.aborted) {
+        throw new StudyDocRenderError('CANCELLED', 'Region extraction cancelled.');
+      }
+      const zeroIdxClamped = Math.max(0, Math.min(pdfDoc.numPages - 1, pageNumber));
+      const page = await pdfDoc.getPage(zeroIdxClamped + 1);
+      try {
+        if (signal?.aborted || disposed) {
+          throw new StudyDocRenderError('CANCELLED', 'Region extraction cancelled.');
+        }
+        const viewport = page.getViewport({ scale: 1 });
+        const content = await page.getTextContent();
+        const positioned = toPositionedTextItems(content.items, viewport);
+        return selectPositionedTextInRect(positioned, rect);
+      } catch (err) {
+        throw classifyPdfJsError(err);
+      } finally {
+        page.cleanup();
+      }
+    },
+    dispose: async () => {
+      disposed = true;
+      await loadingTask.destroy().catch(() => undefined);
+    },
+  };
+}
+
+function toPositionedTextItems(
+  rawItems: Array<unknown>,
+  viewport: { width: number; height: number; convertToViewportPoint: (x: number, y: number) => [number, number] | number[] }
+): PositionedPdfTextItem[] {
+  const vw = Math.max(1, viewport.width);
+  const vh = Math.max(1, viewport.height);
+  const out: PositionedPdfTextItem[] = [];
+  for (const raw of rawItems) {
+    const item = raw as {
+      str?: string;
+      transform?: number[];
+      width?: number;
+      height?: number;
+      hasEOL?: boolean;
+    };
+    if (!item || typeof item.str !== 'string') continue;
+    const t = Array.isArray(item.transform) && item.transform.length >= 6 ? item.transform : [1, 0, 0, 1, 0, 0];
+    const vpPt = viewport.convertToViewportPoint(t[4], t[5]);
+    const normX = Math.max(0, Math.min(1, Number(vpPt[0] || 0) / vw));
+    const normY = Math.max(0, Math.min(1, Number(vpPt[1] || 0) / vh));
+    const rawH = Math.abs(Number(item.height || Math.hypot(t[2], t[3]) || 12));
+    const rawW = Math.abs(Number(item.width || 0));
+    out.push({
+      str: item.str,
+      normX,
+      normY,
+      normWidth: Math.max(0.004, Math.min(1, rawW / vw)),
+      normHeight: Math.max(0.008, Math.min(0.25, rawH / vh)),
+      hasEOL: Boolean(item.hasEOL),
+    });
+  }
+  return out;
+}
+
+export async function searchStudyDocumentText(params: {
+  bytes: Uint8Array;
+  mimeType: StudyDocMimeType;
+  pageCount: number;
+  annotationsByPage: Map<number, DocumentAnnotationRecord>;
+  query: string;
+  pdfHandle?: OpenStudyPdfHandle | null;
+  pageTextCache?: Map<number, string>;
+  signal?: AbortSignal;
+  onProgress?: (scannedPages: number, totalPages: number) => void;
+  onPartialResults?: (matches: StudyDocSearchMatch[]) => void;
+}): Promise<StudyDocSearchMatch[]> {
+  const q = (params.query || '').trim();
+  const totalPages = Math.max(1, params.pageCount);
+  if (!q) {
+    params.onProgress?.(0, totalPages);
+    params.onPartialResults?.([]);
+    return [];
+  }
+  const lowerQ = q.toLowerCase();
+  const matches: StudyDocSearchMatch[] = [];
+
+  // 1. Sticky text notes across all annotated pages
+  const sortedPages = Array.from(params.annotationsByPage.keys()).sort((a, b) => a - b);
+  for (const pageNum of sortedPages) {
+    const rec = params.annotationsByPage.get(pageNum);
+    if (!rec) continue;
+    for (const note of rec.annotations.textNotes || []) {
+      if ((note.text || '').toLowerCase().includes(lowerQ)) {
+        matches.push({
+          pageNumber: pageNum,
+          source: 'Note',
+          snippet: buildTextSnippet(note.text, q),
+        });
+      }
+    }
+  }
+  params.onPartialResults?.([...matches]);
+
+  // 2. PDF text layer scan (100% offline via local bundled pdfjs-dist worker)
+  if (params.mimeType === 'application/pdf') {
+    let tempHandle: OpenStudyPdfHandle | null = null;
+    const handle =
+      params.pdfHandle ??
+      (tempHandle = await openPdfDocumentHandle(params.bytes));
+    try {
+      for (let p = 0; p < totalPages; p++) {
+        if (params.signal?.aborted) {
+          throw new StudyDocRenderError('CANCELLED', 'Document search cancelled.');
+        }
+        let pageText = params.pageTextCache?.get(p);
+        if (pageText === undefined) {
+          pageText = await handle.extractPageText(p, params.signal);
+          params.pageTextCache?.set(p, pageText);
+        }
+        if (pageText.toLowerCase().includes(lowerQ)) {
+          matches.push({
+            pageNumber: p,
+            source: 'PDF',
+            snippet: buildTextSnippet(pageText, q),
+          });
+          matches.sort((a, b) => a.pageNumber - b.pageNumber);
+          params.onPartialResults?.([...matches]);
+        }
+        params.onProgress?.(p + 1, totalPages);
+      }
+    } finally {
+      if (tempHandle) {
+        await tempHandle.dispose().catch(() => undefined);
+      }
+    }
+  } else {
+    params.onProgress?.(totalPages, totalPages);
+  }
+
+  matches.sort((a, b) => a.pageNumber - b.pageNumber || a.source.localeCompare(b.source));
+  params.onPartialResults?.([...matches]);
+  return matches;
+}
+
+export async function renderImageBytesToCanvas(
+  bytes: Uint8Array,
+  mimeType: StudyDocMimeType,
+  targetWidthPx: number,
+  signal?: AbortSignal
+): Promise<HTMLCanvasElement> {
+  if (signal?.aborted) {
+    throw new StudyDocRenderError('CANCELLED', 'Image render cancelled.');
+  }
+  const blob = new Blob([new Uint8Array(bytes)], { type: mimeType });
+  const maxWidth = Math.max(240, Math.min(2600, Math.round(targetWidthPx)));
+
+  if (typeof createImageBitmap === 'function') {
+    const bmp = await createImageBitmap(blob);
+    try {
+      if (signal?.aborted) {
+        throw new StudyDocRenderError('CANCELLED', 'Image render cancelled.');
+      }
+      const scale = bmp.width > maxWidth ? maxWidth / bmp.width : 1;
+      const w = Math.max(1, Math.round(bmp.width * scale));
+      const h = Math.max(1, Math.round(bmp.height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        releaseHtmlCanvasElement(canvas);
+        throw new StudyDocRenderError('RENDER_FAILED', 'Canvas 2D context is unavailable.');
+      }
+      ctx.drawImage(bmp, 0, 0, w, h);
+      return canvas;
+    } finally {
+      bmp.close();
+    }
+  }
+
+  const url = URL.createObjectURL(blob);
+  try {
+    return await new Promise<HTMLCanvasElement>((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        if (signal?.aborted) {
+          reject(new StudyDocRenderError('CANCELLED', 'Image render cancelled.'));
+          return;
+        }
+        const scale = img.naturalWidth > maxWidth ? maxWidth / img.naturalWidth : 1;
+        const w = Math.max(1, Math.round(img.naturalWidth * scale));
+        const h = Math.max(1, Math.round(img.naturalHeight * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          releaseHtmlCanvasElement(canvas);
+          reject(new StudyDocRenderError('RENDER_FAILED', 'Canvas 2D context is unavailable.'));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas);
+      };
+      img.onerror = () =>
+        reject(new StudyDocRenderError('CORRUPTED', 'Unable to decode image file.'));
+      img.src = url;
+    });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+export async function renderStudyDocumentPage(params: {
+  docId: string;
+  bytes: Uint8Array;
+  mimeType: StudyDocMimeType;
+  pageNumber: number;
+  targetWidthPx: number;
+  cache?: PageRenderLruCache<HTMLCanvasElement>;
+  pdfHandle?: OpenStudyPdfHandle | null;
+  signal?: AbortSignal;
+}): Promise<RenderedPageResult> {
+  const bucketW = Math.max(240, Math.round(params.targetWidthPx / 120) * 120);
+  const key = makePageRenderCacheKey(params.docId, params.pageNumber, bucketW);
+  const cached = params.cache?.get(key);
+  if (cached && cached.width > 0 && cached.height > 0) {
+    return { canvas: cached, width: cached.width, height: cached.height, fromCache: true };
+  }
+
+  let canvas: HTMLCanvasElement;
+  if (params.mimeType === 'application/pdf') {
+    if (params.pdfHandle) {
+      canvas = await params.pdfHandle.renderPage(params.pageNumber, bucketW, params.signal);
+    } else {
+      const tempHandle = await openPdfDocumentHandle(params.bytes);
+      try {
+        canvas = await tempHandle.renderPage(params.pageNumber, bucketW, params.signal);
+      } finally {
+        await tempHandle.dispose();
+      }
+    }
+  } else {
+    canvas = await renderImageBytesToCanvas(params.bytes, params.mimeType, bucketW, params.signal);
+  }
+
+  params.cache?.set(key, canvas);
+  return {
+    canvas,
+    width: canvas.width,
+    height: canvas.height,
+    fromCache: false,
+  };
+}

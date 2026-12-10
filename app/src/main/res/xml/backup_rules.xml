@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?><!--
+   Sample backup rules file; uncomment and customize as necessary.
+   See https://developer.android.com/guide/topics/data/autobackup
+   for details.
+   Note: This file is ignored for devices older than API 31
+   See https://developer.android.com/about/versions/12/backup-restore
+-->
+<full-backup-content>
+    <!-- Exclude OAuth token storage from cloud Auto Backup; user data uses explicit ExamSet Vault archives -->
+    <exclude domain="sharedpref" path="examset_cloud_vault_prefs.xml" />
+</full-backup-content>

@@ -1,0 +1,489 @@
+package com.example.util
+
+import android.app.ActivityManager
+import android.content.ComponentCallbacks2
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
+import com.example.model.ReadingAppearance
+import java.io.File
+import java.io.IOException
+import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+enum class StudyDocRenderErrorReason {
+    CORRUPTED,
+    PASSWORD_PROTECTED,
+    ZERO_PAGES,
+    UNSUPPORTED,
+    IO_ERROR
+}
+
+class StudyDocumentRenderException(
+    val reason: StudyDocRenderErrorReason,
+    override val message: String,
+    cause: Throwable? = null
+) : Exception(message, cause)
+
+interface ByteSizedSurface {
+    val byteCount: Long
+    fun dispose()
+}
+
+/**
+ * Memory-budgeted LRU cache for rendered document pages.
+ * Supports pinning active pages, memory pressure trimming, and safe eviction cleanup.
+ */
+class PageBitmapLruCache<T>(
+    val maxBudgetBytes: Long = DEFAULT_BUDGET_BYTES,
+    private val sizeOf: (T) -> Long,
+    private val onEvict: (String, T) -> Unit = { _, _ -> }
+) {
+    companion object {
+        const val DEFAULT_BUDGET_BYTES = 48L * 1024L * 1024L
+
+        fun makeKey(docId: String, pageNumber: Int, bucketWidthPx: Int): String =
+            "$docId:$pageNumber:${bucketWidthPx.coerceAtLeast(1)}"
+    }
+
+    private data class Entry<T>(val value: T, val bytes: Long)
+
+    private val lock = Any()
+    private val map = LinkedHashMap<String, Entry<T>>(16, 0.75f, true)
+    private val pinnedKeys = HashSet<String>()
+    private var totalBytes = 0L
+
+    val currentBytes: Long
+        get() = synchronized(lock) { totalBytes }
+
+    val size: Int
+        get() = synchronized(lock) { map.size }
+
+    fun keys(): List<String> = synchronized(lock) { map.keys.toList() }
+
+    fun pin(key: String) {
+        synchronized(lock) {
+            pinnedKeys.clear()
+            pinnedKeys.add(key)
+        }
+    }
+
+    fun pinWindow(keysToPin: Collection<String>) {
+        synchronized(lock) {
+            pinnedKeys.clear()
+            pinnedKeys.addAll(keysToPin)
+        }
+    }
+
+    fun clearPins() {
+        synchronized(lock) {
+            pinnedKeys.clear()
+        }
+    }
+
+    fun get(key: String): T? = synchronized(lock) {
+        map[key]?.value
+    }
+
+    fun put(key: String, value: T): Boolean {
+        val itemBytes = sizeOf(value).coerceAtLeast(1L)
+        if (itemBytes > maxBudgetBytes) {
+            return false
+        }
+        val evicted = ArrayList<Pair<String, T>>()
+        synchronized(lock) {
+            val prev = map.remove(key)
+            if (prev != null) {
+                totalBytes = (totalBytes - prev.bytes).coerceAtLeast(0L)
+                if (prev.value !== value) {
+                    evicted.add(key to prev.value)
+                }
+            }
+            while (totalBytes + itemBytes > maxBudgetBytes && map.isNotEmpty()) {
+                val candidate = map.entries.firstOrNull { !pinnedKeys.contains(it.key) }
+                    ?: map.entries.first()
+                val evKey = candidate.key
+                val evEntry = candidate.value
+                map.remove(evKey)
+                totalBytes = (totalBytes - evEntry.bytes).coerceAtLeast(0L)
+                evicted.add(evKey to evEntry.value)
+            }
+            map[key] = Entry(value, itemBytes)
+            totalBytes += itemBytes
+        }
+        evicted.forEach { (k, v) -> runCatching { onEvict(k, v) } }
+        return true
+    }
+
+    fun trimToBytes(targetBytes: Long): Int {
+        val safeTarget = targetBytes.coerceAtLeast(0L)
+        val evicted = ArrayList<Pair<String, T>>()
+        synchronized(lock) {
+            while (totalBytes > safeTarget && map.isNotEmpty()) {
+                val candidate = map.entries.firstOrNull { !pinnedKeys.contains(it.key) }
+                    ?: map.entries.first()
+                map.remove(candidate.key)
+                totalBytes = (totalBytes - candidate.value.bytes).coerceAtLeast(0L)
+                evicted.add(candidate.key to candidate.value.value)
+            }
+        }
+        evicted.forEach { (k, v) -> runCatching { onEvict(k, v) } }
+        return evicted.size
+    }
+
+    fun invalidateDocument(docId: String): Int {
+        val prefix = "$docId:"
+        val removed = ArrayList<Pair<String, T>>()
+        synchronized(lock) {
+            val iter = map.entries.iterator()
+            while (iter.hasNext()) {
+                val entry = iter.next()
+                if (entry.key.startsWith(prefix)) {
+                    totalBytes = (totalBytes - entry.value.bytes).coerceAtLeast(0L)
+                    pinnedKeys.remove(entry.key)
+                    removed.add(entry.key to entry.value.value)
+                    iter.remove()
+                }
+            }
+        }
+        removed.forEach { (k, v) -> runCatching { onEvict(k, v) } }
+        return removed.size
+    }
+
+    fun evictInactiveDocuments(
+        activeDocIds: Set<String>,
+        maxRetainedInactiveBytes: Long = 0L
+    ): Int {
+        val safeMax = maxRetainedInactiveBytes.coerceAtLeast(0L)
+        val evicted = ArrayList<Pair<String, T>>()
+        synchronized(lock) {
+            var inactiveBytes = 0L
+            val inactiveEntries = ArrayList<Map.Entry<String, Entry<T>>>()
+            for (entry in map.entries) {
+                val docId = entry.key.substringBefore(':')
+                if (docId !in activeDocIds) {
+                    inactiveBytes += entry.value.bytes
+                    inactiveEntries.add(entry)
+                }
+            }
+            for (entry in inactiveEntries) {
+                if (inactiveBytes <= safeMax) break
+                val docId = entry.key.substringBefore(':')
+                if (docId in activeDocIds) continue
+                map.remove(entry.key)
+                pinnedKeys.remove(entry.key)
+                totalBytes = (totalBytes - entry.value.bytes).coerceAtLeast(0L)
+                inactiveBytes = (inactiveBytes - entry.value.bytes).coerceAtLeast(0L)
+                evicted.add(entry.key to entry.value.value)
+            }
+        }
+        evicted.forEach { (k, v) -> runCatching { onEvict(k, v) } }
+        return evicted.size
+    }
+
+    fun clear() {
+        val removed = ArrayList<Pair<String, T>>()
+        synchronized(lock) {
+            map.entries.forEach { removed.add(it.key to it.value.value) }
+            map.clear()
+            pinnedKeys.clear()
+            totalBytes = 0L
+        }
+        removed.forEach { (k, v) -> runCatching { onEvict(k, v) } }
+    }
+}
+
+class AndroidBitmapPageCache(
+    maxBudgetBytes: Long = PageBitmapLruCache.DEFAULT_BUDGET_BYTES
+) {
+    private val delegate = PageBitmapLruCache<Bitmap>(
+        maxBudgetBytes = maxBudgetBytes,
+        sizeOf = { bmp ->
+            bmp.allocationByteCount.toLong().coerceAtLeast((bmp.width.toLong() * bmp.height.toLong() * 4L))
+        },
+        onEvict = { _, _ ->
+            // Leave evicted Bitmaps non-recycled until GC so Compose ImageBitmap snapshots never crash mid-draw
+        }
+    )
+
+    val maxBudgetBytes: Long get() = delegate.maxBudgetBytes
+    val currentBytes: Long get() = delegate.currentBytes
+    val size: Int get() = delegate.size
+
+    fun get(docId: String, pageNumber: Int, bucketWidthPx: Int): Bitmap? {
+        val key = PageBitmapLruCache.makeKey(docId, pageNumber, bucketWidthPx)
+        return delegate.get(key)?.takeIf { !it.isRecycled && it.width > 0 && it.height > 0 }
+    }
+
+    fun put(docId: String, pageNumber: Int, bucketWidthPx: Int, bitmap: Bitmap) {
+        val key = PageBitmapLruCache.makeKey(docId, pageNumber, bucketWidthPx)
+        delegate.put(key, bitmap)
+    }
+
+    fun pinVisibleWindow(docId: String, pages: Collection<Int>, bucketWidthPx: Int) {
+        val bucket = StudyDocumentRenderer.quantizeWidthBucket(bucketWidthPx)
+        delegate.pinWindow(pages.map { PageBitmapLruCache.makeKey(docId, it, bucket) })
+    }
+
+    fun pinMultiDocumentWindows(windows: Collection<Triple<String, Collection<Int>, Int>>) {
+        val keys = buildList {
+            for ((docId, pages, widthPx) in windows) {
+                val bucket = StudyDocumentRenderer.quantizeWidthBucket(widthPx)
+                pages.forEach { p -> add(PageBitmapLruCache.makeKey(docId, p, bucket)) }
+            }
+        }
+        delegate.pinWindow(keys)
+    }
+
+    fun evictInactiveDocuments(
+        activeDocIds: Set<String>,
+        maxRetainedInactiveBytes: Long = 0L
+    ): Int = delegate.evictInactiveDocuments(activeDocIds, maxRetainedInactiveBytes)
+
+    @Suppress("DEPRECATION")
+    fun trimMemory(level: Int) {
+        when {
+            level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+                level >= ComponentCallbacks2.TRIM_MEMORY_COMPLETE -> delegate.clear()
+            level >= ComponentCallbacks2.TRIM_MEMORY_MODERATE -> delegate.trimToBytes(maxBudgetBytes / 3L)
+            level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> delegate.trimToBytes(maxBudgetBytes / 2L)
+        }
+    }
+
+    fun invalidateDocument(docId: String) {
+        delegate.invalidateDocument(docId)
+    }
+
+    fun clear() {
+        delegate.clear()
+    }
+}
+
+/**
+ * Thread-safe, cancellation-friendly renderer adapter over Android's PdfRenderer & BitmapFactory.
+ */
+object StudyDocumentRenderer {
+    private val pdfMutex = Mutex()
+
+    fun quantizeWidthBucket(targetWidthPx: Int): Int =
+        ((targetWidthPx.coerceIn(200, 2200) + 119) / 120) * 120
+
+    fun computeAdaptiveCacheBudgetBytes(context: Context): Long {
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        val memClassMb = am?.memoryClass?.takeIf { it > 0 } ?: 192
+        val targetBytes = (memClassMb.toLong() * 1024L * 1024L) / 6L
+        return targetBytes.coerceIn(32L * 1024L * 1024L, 96L * 1024L * 1024L)
+    }
+
+    fun buildAppearanceColorMatrix(
+        appearance: ReadingAppearance,
+        brightness: Float,
+        contrast: Float
+    ): ColorMatrix? {
+        val b = brightness.coerceIn(0.65f, 1.4f)
+        val c = contrast.coerceIn(0.65f, 1.4f)
+
+        val base = when (appearance) {
+            ReadingAppearance.LIGHT -> {
+                if (b == 1f && c == 1f) return null
+                ColorMatrix()
+            }
+            ReadingAppearance.DARK -> {
+                // Scan/diagram-safe luminance-inverting matrix:
+                // Turns white paper into soft slate (#141821) and dark ink to readable light gray
+                // without blowing out saturated colors or muddy chart gradients.
+                ColorMatrix(
+                    floatArrayOf(
+                        -0.86f, 0f, 0f, 0f, 232f,
+                        0f, -0.86f, 0f, 0f, 235f,
+                        0f, 0f, -0.82f, 0f, 240f,
+                        0f, 0f, 0f, 1f, 0f
+                    )
+                )
+            }
+            ReadingAppearance.SEPIA -> {
+                ColorMatrix(
+                    floatArrayOf(
+                        0.96f, 0.04f, 0.02f, 0f, 0f,
+                        0.04f, 0.90f, 0.02f, 0f, -2f,
+                        0.02f, 0.03f, 0.76f, 0f, -12f,
+                        0f, 0f, 0f, 1f, 0f
+                    )
+                )
+            }
+            ReadingAppearance.PAPER -> {
+                ColorMatrix(
+                    floatArrayOf(
+                        0.98f, 0.01f, 0f, 0f, 2f,
+                        0.01f, 0.96f, 0.01f, 0f, -1f,
+                        0f, 0.01f, 0.90f, 0f, -4f,
+                        0f, 0f, 0f, 1f, 0f
+                    )
+                )
+            }
+        }
+
+        if (b != 1f || c != 1f) {
+            val translate = (1f - c) * 128f + (b - 1f) * 85f
+            val bcMatrix = ColorMatrix(
+                floatArrayOf(
+                    c, 0f, 0f, 0f, translate,
+                    0f, c, 0f, 0f, translate,
+                    0f, 0f, c, 0f, translate,
+                    0f, 0f, 0f, 1f, 0f
+                )
+            )
+            base.postConcat(bcMatrix)
+        }
+        return base
+    }
+
+    suspend fun renderPage(
+        docId: String,
+        file: File,
+        mimeType: String,
+        pageNumber: Int,
+        targetWidthPx: Int,
+        cache: AndroidBitmapPageCache? = null
+    ): Bitmap {
+        val bucketW = quantizeWidthBucket(targetWidthPx)
+        cache?.get(docId, pageNumber, bucketW)?.let { return it }
+
+        coroutineContext.ensureActive()
+
+        val rendered = withContext(Dispatchers.IO) {
+            coroutineContext.ensureActive()
+            if (!file.exists() || file.length() <= 0L) {
+                throw StudyDocumentRenderException(
+                    StudyDocRenderErrorReason.IO_ERROR,
+                    "Study document file could not be read from private storage."
+                )
+            }
+            if (mimeType.equals("application/pdf", ignoreCase = true)) {
+                renderPdfPageInternal(file, pageNumber, bucketW)
+            } else {
+                renderImageInternal(file, mimeType, bucketW)
+            }
+        }
+
+        coroutineContext.ensureActive()
+        cache?.put(docId, pageNumber, bucketW, rendered)
+        return rendered
+    }
+
+    private suspend fun renderPdfPageInternal(
+        file: File,
+        pageNumber: Int,
+        targetWidthPx: Int
+    ): Bitmap = pdfMutex.withLock {
+        coroutineContext.ensureActive()
+        val pfd = try {
+            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+        } catch (e: IOException) {
+            throw StudyDocumentRenderException(
+                StudyDocRenderErrorReason.IO_ERROR,
+                "Unable to open PDF descriptor.",
+                e
+            )
+        }
+
+        pfd.use { descriptor ->
+            val renderer = try {
+                PdfRenderer(descriptor)
+            } catch (e: SecurityException) {
+                throw StudyDocumentRenderException(
+                    StudyDocRenderErrorReason.PASSWORD_PROTECTED,
+                    "This PDF is password-protected. Unlock it before importing.",
+                    e
+                )
+            } catch (e: IOException) {
+                throw StudyDocumentRenderException(
+                    StudyDocRenderErrorReason.CORRUPTED,
+                    "PDF file appears corrupted or unsupported.",
+                    e
+                )
+            }
+
+            renderer.use { r ->
+                val total = r.pageCount
+                if (total <= 0) {
+                    throw StudyDocumentRenderException(
+                        StudyDocRenderErrorReason.ZERO_PAGES,
+                        "PDF contains zero pages."
+                    )
+                }
+                val safeIndex = pageNumber.coerceIn(0, total - 1)
+                r.openPage(safeIndex).use { page ->
+                    val srcW = page.width.coerceAtLeast(1)
+                    val srcH = page.height.coerceAtLeast(1)
+                    val scale = (targetWidthPx.toFloat() / srcW.toFloat()).coerceIn(0.20f, 3.2f)
+                    val outW = (srcW * scale).toInt().coerceIn(48, 2400)
+                    val outH = (srcH * scale).toInt().coerceIn(48, 3400)
+
+                    val bmp = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+                    val canvas = Canvas(bmp)
+                    canvas.drawColor(Color.WHITE)
+                    page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    bmp
+                }
+            }
+        }
+    }
+
+    private fun renderImageInternal(
+        file: File,
+        mimeType: String,
+        targetWidthPx: Int
+    ): Bitmap {
+        val kind = StudyDocumentKind.fromMimeOrExtension(mimeType, file.extension)
+        if (kind == null || kind == StudyDocumentKind.PDF) {
+            throw StudyDocumentRenderException(
+                StudyDocRenderErrorReason.UNSUPPORTED,
+                "Unsupported study image format: $mimeType"
+            )
+        }
+
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        val rawW = bounds.outWidth
+        val rawH = bounds.outHeight
+        if (rawW <= 0 || rawH <= 0) {
+            throw StudyDocumentRenderException(
+                StudyDocRenderErrorReason.CORRUPTED,
+                "Image file appears corrupted or empty."
+            )
+        }
+
+        var inSampleSize = 1
+        while ((rawW / (inSampleSize * 2)) >= targetWidthPx && inSampleSize < 16) {
+            inSampleSize *= 2
+        }
+
+        val decodeOpts = BitmapFactory.Options().apply {
+            this.inSampleSize = inSampleSize
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        val decoded = BitmapFactory.decodeFile(file.absolutePath, decodeOpts)
+            ?: throw StudyDocumentRenderException(
+                StudyDocRenderErrorReason.CORRUPTED,
+                "Failed to decode study image."
+            )
+
+        if (decoded.width > targetWidthPx) {
+            val scaledH = ((targetWidthPx.toFloat() / decoded.width) * decoded.height).toInt().coerceAtLeast(1)
+            val scaled = Bitmap.createScaledBitmap(decoded, targetWidthPx, scaledH, true)
+            if (scaled !== decoded) decoded.recycle()
+            return scaled
+        }
+        return decoded
+    }
+}
