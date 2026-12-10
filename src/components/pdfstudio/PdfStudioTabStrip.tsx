@@ -2,20 +2,20 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Bookmark,
-  ChevronDown,
   Columns2,
   Copy,
   Download,
+  Edit3,
   FileImage,
   FolderOpen,
   FolderPlus,
+  Grid,
   History,
   Info,
   Layers,
   Lock,
   LockOpen,
   Maximize2,
-  Menu,
   MoreVertical,
   Palette,
   Pin,
@@ -245,11 +245,13 @@ interface PdfStudioTopCommandBarProps {
   workspaceVisibility?: WorkspaceVisibility;
   onSetWorkspaceVisibility?: (visibility: WorkspaceVisibility) => void;
   onOpenSettings: () => void;
+  isAnnotationActive?: boolean;
+  onOpenPageOverview?: () => void;
+  onToggleQuickAnnotation?: () => void;
 }
 
 export const PdfStudioTopCommandBar: React.FC<PdfStudioTopCommandBarProps> = ({
   document: doc,
-  activeSession,
   openTabCount,
   closedSessionsCount,
   currentPage,
@@ -259,10 +261,8 @@ export const PdfStudioTopCommandBar: React.FC<PdfStudioTopCommandBarProps> = ({
   showSearchPanel,
   exportProgress,
   isSplitActive,
-  metrics,
   onBackToLibrary,
   onToggleNavDrawer,
-  onOpenDirectJump,
   onToggleSearch,
   onToggleBookmarkDialog,
   onOpenTabManager,
@@ -281,128 +281,81 @@ export const PdfStudioTopCommandBar: React.FC<PdfStudioTopCommandBarProps> = ({
   workspaceVisibility = 'STANDARD',
   onSetWorkspaceVisibility,
   onOpenSettings,
+  isAnnotationActive = false,
+  onOpenPageOverview,
+  onToggleQuickAnnotation,
 }) => {
   const { colors, tokens } = useTheme();
-  const [showAddMenu, setShowAddMenu] = useState(false);
   const [showOverflowMenu, setShowOverflowMenu] = useState(false);
   const barRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!showAddMenu && !showOverflowMenu) return;
+    if (!showOverflowMenu) return;
     const onDocClick = (e: MouseEvent) => {
       if (barRef.current && !barRef.current.contains(e.target as Node)) {
-        setShowAddMenu(false);
         setShowOverflowMenu(false);
       }
     };
     window.document.addEventListener('mousedown', onDocClick);
     return () => window.document.removeEventListener('mousedown', onDocClick);
-  }, [showAddMenu, showOverflowMenu]);
-
-  const activeTitle = activeSession
-    ? resolveTabDisplayTitle(activeSession, doc)
-    : doc.title;
+  }, [showOverflowMenu]);
 
   return (
     <div
       ref={barRef}
       data-testid="pdf-top-command-bar"
-      className="relative flex flex-wrap items-center justify-between gap-1.5 px-2 py-1.5 border"
+      className="relative flex items-center justify-between gap-1 px-1.5 min-h-[44px]"
       style={{
         backgroundColor: colors.surface,
-        borderColor: colors.border,
-        borderRadius: `${tokens.cardRadiusPx}px`,
       }}
     >
-      <div className="flex items-center gap-1 min-w-0 flex-1">
-        {/* Back to Library */}
+      {/* Left Icon-Only Controls: Back to Library, Page Overview Grid, Quick Annotation */}
+      <div className="flex items-center gap-0.5 shrink-0">
         <button
           type="button"
           data-testid="pdf-reader-back-btn"
           onClick={onBackToLibrary}
           aria-label="Back to document library"
-          title="Document Library"
-          className="min-w-[44px] min-h-[44px] px-2 flex items-center justify-center gap-1 border text-xs font-bold"
-          style={{
-            backgroundColor: colors.surfaceVariant,
-            borderColor: colors.border,
-            color: colors.inkBold,
-            borderRadius: `${tokens.controlRadiusPx}px`,
-          }}
+          title="Back to document library"
+          className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white/5 transition"
+          style={{ color: colors.inkBold }}
         >
-          <ArrowLeft className="w-4 h-4" />
-          <span className="hidden lg:inline">Library</span>
+          <ArrowLeft className="w-[18px] h-[18px]" />
         </button>
 
-        {/* Hamburger Navigation Drawer (strictly Pages, Outline, Saved, History) */}
         <button
           type="button"
           data-testid="pdf-reader-drawer-btn"
-          onClick={onToggleNavDrawer}
+          onClick={onOpenPageOverview ?? onToggleNavDrawer}
           aria-pressed={showNavDrawer}
-          aria-label="Open navigation drawer: Pages, Outline, Saved, History"
-          title="Pages, Outline, Bookmarks & History"
-          className="min-w-[44px] min-h-[44px] flex items-center justify-center border"
+          aria-label="Page overview grid, outline, and bookmarks"
+          title="Page Overview, Outline & Bookmarks"
+          className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white/5 transition"
           style={{
-            backgroundColor: showNavDrawer ? colors.tealLight : colors.surfaceVariant,
-            borderColor: showNavDrawer ? colors.teal : colors.border,
-            color: showNavDrawer ? colors.tealDark : colors.inkBold,
-            borderRadius: `${tokens.controlRadiusPx}px`,
+            color: showNavDrawer ? colors.teal : colors.inkBold,
           }}
         >
-          <Menu className="w-4 h-4" />
+          <Grid className="w-[18px] h-[18px]" />
         </button>
 
-        {/* Compact Active Tab Switcher Chip (phone portrait or when persistent strip is hidden) */}
-        {(metrics.showCompactActiveTabChip || !metrics.showPersistentTabStrip) && (
-          <button
-            type="button"
-            data-testid="pdf-compact-active-tab-chip"
-            onClick={onOpenTabManager}
-            className="min-h-[44px] max-w-[200px] px-2.5 py-1 border flex items-center gap-1.5 text-left min-w-0"
-            style={{
-              backgroundColor: colors.surfaceVariant,
-              borderColor: activeSession?.colorTagHex || colors.border,
-              color: colors.inkBold,
-              borderRadius: `${tokens.controlRadiusPx}px`,
-            }}
-            title="Switch open tab"
-          >
-            {activeSession?.colorTagHex && (
-              <span
-                className="w-2 h-2 rounded-full shrink-0"
-                style={{ backgroundColor: activeSession.colorTagHex }}
-              />
-            )}
-            {activeSession?.isPinned && (
-              <Pin className="w-3 h-3 shrink-0" style={{ color: colors.tealDark }} />
-            )}
-            <span className="text-xs font-bold truncate">{activeTitle}</span>
-            <ChevronDown className="w-3.5 h-3.5 shrink-0" style={{ color: colors.inkMuted }} />
-          </button>
-        )}
-
-        {/* Direct Page Jump Pill */}
         <button
           type="button"
-          data-testid="pdf-page-badge-btn"
-          onClick={onOpenDirectJump}
-          aria-label={`Page ${currentPage + 1} of ${doc.pageCount}, tap to jump`}
-          title="Go to page"
-          className="min-h-[44px] px-2.5 py-1 border text-xs font-black tabular-nums shrink-0"
+          data-testid="pdf-top-quick-annotate-btn"
+          onClick={() => onToggleQuickAnnotation?.()}
+          aria-pressed={isAnnotationActive}
+          aria-label={isAnnotationActive ? 'Hide floating annotation toolbar' : 'Show floating annotation toolbar'}
+          title="Quick Annotation Toolbar"
+          className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white/5 transition"
           style={{
-            backgroundColor: colors.tealLight,
-            borderColor: colors.teal,
-            color: colors.tealDark,
-            borderRadius: `${tokens.pillRadiusPx}px`,
+            color: isAnnotationActive ? colors.teal : colors.inkBold,
           }}
         >
-          {currentPage + 1} / {doc.pageCount}
+          <Edit3 className="w-[18px] h-[18px]" />
         </button>
       </div>
 
-      {/* Right Icon-First Actions */}
-      <div className="flex items-center gap-1 shrink-0">
+      {/* Right Icon-Only Controls: Search, Split View, More Overflow, Reader Settings */}
+      <div className="flex items-center gap-0.5 shrink-0">
         <button
           type="button"
           data-testid="pdf-top-search-btn"
@@ -410,155 +363,44 @@ export const PdfStudioTopCommandBar: React.FC<PdfStudioTopCommandBarProps> = ({
           aria-pressed={showSearchPanel}
           aria-label="Search inside document"
           title="Search inside document"
-          className="min-w-[44px] min-h-[44px] flex items-center justify-center border"
+          className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white/5 transition"
           style={{
-            backgroundColor: showSearchPanel ? colors.tealLight : colors.surfaceVariant,
-            borderColor: showSearchPanel ? colors.teal : colors.border,
-            color: showSearchPanel ? colors.tealDark : colors.inkBold,
-            borderRadius: `${tokens.controlRadiusPx}px`,
+            color: showSearchPanel ? colors.teal : colors.inkBold,
           }}
         >
-          <Search className="w-4 h-4" />
+          <Search className="w-[18px] h-[18px]" />
         </button>
 
         <button
           type="button"
-          data-testid="pdf-top-bookmark-btn"
-          onClick={onToggleBookmarkDialog}
-          aria-pressed={isCurrentBookmarked}
-          aria-label="Bookmark current page"
-          title="Bookmark current page"
-          className="min-w-[44px] min-h-[44px] flex items-center justify-center border"
+          data-testid="pdf-top-split-btn"
+          onClick={onToggleSplitScreen}
+          aria-pressed={isSplitActive}
+          aria-label={isSplitActive ? 'Exit split screen comparison' : 'Split screen comparison'}
+          title="Split screen comparison"
+          className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white/5 transition"
           style={{
-            backgroundColor: isCurrentBookmarked ? colors.amberLight : colors.surfaceVariant,
-            borderColor: isCurrentBookmarked ? colors.amber : colors.border,
-            color: isCurrentBookmarked ? colors.amber : colors.inkBold,
-            borderRadius: `${tokens.controlRadiusPx}px`,
+            color: isSplitActive ? colors.teal : colors.inkBold,
           }}
         >
-          <Bookmark className="w-4 h-4" />
+          <Columns2 className="w-[18px] h-[18px]" />
         </button>
 
-        {/* Tab Manager Count Button */}
-        <button
-          type="button"
-          data-testid="pdf-tab-manager-btn"
-          onClick={onOpenTabManager}
-          aria-label={`Open Tab Manager (${openTabCount} tabs)`}
-          title="Searchable Tab Manager"
-          className="min-h-[44px] px-2.5 flex items-center justify-center gap-1 border text-xs font-extrabold tabular-nums"
-          style={{
-            backgroundColor: colors.surfaceVariant,
-            borderColor: colors.border,
-            color: colors.inkBold,
-            borderRadius: `${tokens.controlRadiusPx}px`,
-          }}
-        >
-          <Layers className="w-3.5 h-3.5" style={{ color: colors.tealDark }} />
-          <span>{openTabCount}</span>
-        </button>
-
-        {/* Add Tab (+) Source Menu */}
-        <div className="relative">
-          <button
-            type="button"
-            data-testid="pdf-add-tab-btn"
-            onClick={() => {
-              setShowAddMenu((v) => !v);
-              setShowOverflowMenu(false);
-            }}
-            aria-expanded={showAddMenu}
-            aria-label="Add new document tab"
-            title="Open another PDF in a new tab"
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center border"
-            style={{
-              backgroundColor: colors.tealLight,
-              borderColor: colors.teal,
-              color: colors.tealDark,
-              borderRadius: `${tokens.controlRadiusPx}px`,
-            }}
-          >
-            <Plus className="w-4 h-4" />
-          </button>
-
-          {showAddMenu && (
-            <div
-              role="menu"
-              data-testid="pdf-add-tab-menu"
-              className="absolute right-0 top-full mt-1 z-50 w-56 py-1.5 border shadow-2xl"
-              style={{
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                borderRadius: `${tokens.cardRadiusPx}px`,
-              }}
-            >
-              <MenuItem
-                icon={<FolderOpen className="w-3.5 h-3.5" />}
-                label="Open from Library"
-                onClick={() => {
-                  setShowAddMenu(false);
-                  onAddFromLibrary();
-                }}
-              />
-              <MenuItem
-                icon={<Upload className="w-3.5 h-3.5" />}
-                label="Import from Device"
-                onClick={() => {
-                  setShowAddMenu(false);
-                  onImportFromDevice();
-                }}
-              />
-              <MenuItem
-                icon={<History className="w-3.5 h-3.5" />}
-                label="Recent History"
-                onClick={() => {
-                  setShowAddMenu(false);
-                  onOpenRecentHistory();
-                }}
-              />
-              <MenuItem
-                icon={<Copy className="w-3.5 h-3.5" />}
-                label="Duplicate Current View"
-                onClick={() => {
-                  setShowAddMenu(false);
-                  onDuplicateCurrentView();
-                }}
-              />
-              {closedSessionsCount > 0 && (
-                <MenuItem
-                  icon={<RotateCcw className="w-3.5 h-3.5" />}
-                  label={`Reopen Last Closed (${closedSessionsCount})`}
-                  onClick={() => {
-                    setShowAddMenu(false);
-                    onReopenLastClosedTab();
-                  }}
-                />
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Three-Dot Overflow Menu (Workspace / View / Split / Info / Export / Settings) */}
+        {/* Three-Dot Overflow Menu */}
         <div className="relative">
           <button
             type="button"
             data-testid="pdf-three-dot-menu-btn"
-            onClick={() => {
-              setShowOverflowMenu((v) => !v);
-              setShowAddMenu(false);
-            }}
+            onClick={() => setShowOverflowMenu((v) => !v)}
             aria-expanded={showOverflowMenu}
             aria-label="More workspace and document options"
-            title="View, Split Screen, Info, Export & Settings"
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center border"
+            title="More options"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white/5 transition"
             style={{
-              backgroundColor: showViewPanel ? colors.tealLight : colors.surfaceVariant,
-              borderColor: showViewPanel ? colors.teal : colors.border,
-              color: colors.inkBold,
-              borderRadius: `${tokens.controlRadiusPx}px`,
+              color: showViewPanel || showOverflowMenu ? colors.teal : colors.inkBold,
             }}
           >
-            <MoreVertical className="w-4 h-4" />
+            <MoreVertical className="w-[18px] h-[18px]" />
           </button>
 
           {showOverflowMenu && (
@@ -581,11 +423,35 @@ export const PdfStudioTopCommandBar: React.FC<PdfStudioTopCommandBarProps> = ({
                 }}
               />
               <MenuItem
-                icon={<Maximize2 className="w-3.5 h-3.5" />}
-                label="Presentation Mode (F)"
+                icon={<Bookmark className="w-3.5 h-3.5" />}
+                label={isCurrentBookmarked ? 'Manage Page Bookmark' : `Bookmark Page ${currentPage + 1}`}
                 onClick={() => {
                   setShowOverflowMenu(false);
-                  onEnterPresentationMode();
+                  onToggleBookmarkDialog();
+                }}
+              />
+              <MenuItem
+                icon={<Layers className="w-3.5 h-3.5" />}
+                label={`Tab Manager (${Math.max(1, openTabCount)} open)`}
+                onClick={() => {
+                  setShowOverflowMenu(false);
+                  onOpenTabManager();
+                }}
+              />
+              <MenuItem
+                icon={<FolderOpen className="w-3.5 h-3.5" />}
+                label="Open from Library"
+                onClick={() => {
+                  setShowOverflowMenu(false);
+                  onAddFromLibrary();
+                }}
+              />
+              <MenuItem
+                icon={<Upload className="w-3.5 h-3.5" />}
+                label="Import from Device"
+                onClick={() => {
+                  setShowOverflowMenu(false);
+                  onImportFromDevice();
                 }}
               />
               <MenuItem
@@ -596,12 +462,30 @@ export const PdfStudioTopCommandBar: React.FC<PdfStudioTopCommandBarProps> = ({
                   onDuplicateCurrentView();
                 }}
               />
+              {closedSessionsCount > 0 && (
+                <MenuItem
+                  icon={<RotateCcw className="w-3.5 h-3.5" />}
+                  label={`Reopen Last Closed (${closedSessionsCount})`}
+                  onClick={() => {
+                    setShowOverflowMenu(false);
+                    onReopenLastClosedTab();
+                  }}
+                />
+              )}
               <MenuItem
-                icon={<Columns2 className="w-3.5 h-3.5" />}
-                label={isSplitActive ? 'Exit Split Screen' : 'Split Screen Comparison'}
+                icon={<History className="w-3.5 h-3.5" />}
+                label="Recent History"
                 onClick={() => {
                   setShowOverflowMenu(false);
-                  onToggleSplitScreen();
+                  onOpenRecentHistory();
+                }}
+              />
+              <MenuItem
+                icon={<Maximize2 className="w-3.5 h-3.5" />}
+                label="Presentation Mode (F)"
+                onClick={() => {
+                  setShowOverflowMenu(false);
+                  onEnterPresentationMode();
                 }}
               />
               <MenuItem
@@ -675,20 +559,23 @@ export const PdfStudioTopCommandBar: React.FC<PdfStudioTopCommandBarProps> = ({
                       />
                     );
                   })}
-                  <div className="my-1 border-t" style={{ borderColor: colors.borderLight }} />
                 </>
               )}
-              <MenuItem
-                icon={<Settings className="w-3.5 h-3.5" />}
-                label="PDF Studio Settings"
-                onClick={() => {
-                  setShowOverflowMenu(false);
-                  onOpenSettings();
-                }}
-              />
             </div>
           )}
         </div>
+
+        <button
+          type="button"
+          data-testid="pdf-top-settings-btn"
+          onClick={onOpenSettings}
+          aria-label="Reader settings"
+          title="Reader settings"
+          className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white/5 transition"
+          style={{ color: colors.inkBold }}
+        >
+          <Settings className="w-[18px] h-[18px]" />
+        </button>
       </div>
     </div>
   );
@@ -703,199 +590,279 @@ interface PdfStudioDocumentTabStripProps {
   metrics: PdfResponsiveWorkspaceMetrics;
   actions: PdfTabContextActions;
   onAddFromLibrary: () => void;
+  onOpenTabManager?: () => void;
+  onImportFromDevice?: () => void;
+  onOpenRecentHistory?: () => void;
+  onDuplicateCurrentView?: () => void;
 }
 
 export const PdfStudioDocumentTabStrip: React.FC<PdfStudioDocumentTabStripProps> = ({
   sessions,
   documentsById,
-  groupsById,
   activeSessionId,
   closedSessionsCount,
   metrics,
   actions,
   onAddFromLibrary,
+  onOpenTabManager,
+  onImportFromDevice,
+  onOpenRecentHistory,
+  onDuplicateCurrentView,
 }) => {
   const { colors, tokens } = useTheme();
   const [contextMenuSessionId, setContextMenuSessionId] = useState<string | null>(null);
+  const [showAddMenu, setShowAddMenu] = useState(false);
   const stripRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!contextMenuSessionId) return;
+    if (!contextMenuSessionId && !showAddMenu) return;
     const onDocClick = (e: MouseEvent) => {
       if (stripRef.current && !stripRef.current.contains(e.target as Node)) {
         setContextMenuSessionId(null);
+        setShowAddMenu(false);
       }
     };
     window.document.addEventListener('mousedown', onDocClick);
     return () => window.document.removeEventListener('mousedown', onDocClick);
-  }, [contextMenuSessionId]);
+  }, [contextMenuSessionId, showAddMenu]);
 
   return (
     <div
       ref={stripRef}
       data-testid="pdf-document-tab-strip"
-      className="flex items-center gap-1.5 overflow-x-auto px-2 py-1.5 border"
+      className="relative flex items-center h-10"
       style={{
-        backgroundColor: colors.surfaceVariant,
-        borderColor: colors.border,
-        borderRadius: `${tokens.controlRadiusPx}px`,
+        backgroundColor: colors.bg,
       }}
     >
-      {sessions.map((sess) => {
-        const doc = documentsById.get(sess.documentId);
-        const grp = sess.groupId ? groupsById.get(sess.groupId) : undefined;
-        const isActive = sess.sessionId === activeSessionId;
-        const displayTitle = resolveTabDisplayTitle(sess, doc);
-        const tagColor = sess.colorTagHex || undefined;
+      <div className="flex-1 min-w-0 flex items-center overflow-x-auto h-full">
+        {sessions.map((sess, idx) => {
+          const doc = documentsById.get(sess.documentId);
+          const isActive = sess.sessionId === activeSessionId;
+          const displayTitle = resolveTabDisplayTitle(sess, doc);
+          const tagColor = sess.colorTagHex || undefined;
 
-        return (
-          <div
-            key={sess.sessionId}
-            data-testid={`pdf-tab-item-${sess.sessionId}`}
-            className="relative flex items-center gap-1.5 px-2.5 py-1.5 border shrink-0 transition"
-            style={{
-              minWidth: `${metrics.effectiveMinReadableTabWidthPx}px`,
-              maxWidth: '240px',
-              backgroundColor: isActive ? colors.surface : colors.surfaceVariant,
-              borderColor: isActive ? colors.teal : tagColor || colors.border,
-              borderWidth: isActive ? '1.5px' : '1px',
-              borderRadius: `${tokens.controlRadiusPx}px`,
-            }}
-          >
-            {tagColor && (
-              <span
-                className="w-1 self-stretch rounded-full shrink-0"
-                style={{ backgroundColor: tagColor }}
-              />
-            )}
+          return (
+            <React.Fragment key={sess.sessionId}>
+              <div
+                data-testid={`pdf-tab-item-${sess.sessionId}`}
+                className="relative flex items-center h-full shrink-0 transition"
+                style={{
+                  minWidth: `${Math.min(156, metrics.effectiveMinReadableTabWidthPx)}px`,
+                  maxWidth: '220px',
+                  backgroundColor: isActive ? colors.surface : colors.bg,
+                }}
+              >
+                <div className="flex items-center gap-1 px-2.5 w-full h-full">
+                  {tagColor && (
+                    <span
+                      className="w-1.5 h-1.5 rounded-full shrink-0"
+                      style={{ backgroundColor: tagColor }}
+                    />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => actions.onActivateTab(sess.sessionId)}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      setContextMenuSessionId((cur) =>
+                        cur === sess.sessionId ? null : sess.sessionId
+                      );
+                    }}
+                    className="flex-1 min-w-0 h-full flex items-center gap-1.5 text-left"
+                  >
+                    {sess.isPinned && (
+                      <Pin className="w-3 h-3 shrink-0" style={{ color: colors.teal }} />
+                    )}
+                    {sess.isLocked && (
+                      <Lock className="w-3 h-3 shrink-0" style={{ color: colors.amber }} />
+                    )}
+                    <span
+                      className="text-xs truncate flex-1"
+                      style={{
+                        color: isActive ? colors.inkBold : colors.inkMuted,
+                        fontWeight: isActive ? 700 : 500,
+                      }}
+                    >
+                      {displayTitle}
+                    </span>
+                    {sess.hasPendingEdits && (
+                      <span
+                        className="w-1.5 h-1.5 rounded-full shrink-0"
+                        title="Unsaved session state"
+                        style={{ backgroundColor: colors.amber }}
+                      />
+                    )}
+                    <span
+                      className="text-[10px] tabular-nums shrink-0"
+                      style={{ color: colors.inkMuted }}
+                    >
+                      {sess.currentPage + 1}
+                    </span>
+                  </button>
 
-            <button
-              type="button"
-              onClick={() => actions.onActivateTab(sess.sessionId)}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                setContextMenuSessionId((cur) =>
-                  cur === sess.sessionId ? null : sess.sessionId
-                );
-              }}
-              className="flex-1 min-w-0 flex items-center gap-1 text-left"
-            >
-              {sess.isPinned && (
-                <Pin className="w-3 h-3 shrink-0" style={{ color: colors.tealDark }} />
-              )}
-              {sess.isLocked && (
-                <Lock className="w-3 h-3 shrink-0" style={{ color: colors.amber }} />
-              )}
-              {sess.hasPendingEdits && (
+                  {isActive && (
+                    <button
+                      type="button"
+                      aria-label={`Tab options for ${displayTitle}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setContextMenuSessionId((cur) =>
+                          cur === sess.sessionId ? null : sess.sessionId
+                        );
+                      }}
+                      className="w-6 h-7 flex items-center justify-center rounded hover:opacity-75 shrink-0"
+                    >
+                      <MoreVertical className="w-3.5 h-3.5" style={{ color: colors.inkMuted }} />
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    data-testid={`pdf-tab-close-${sess.sessionId}`}
+                    aria-label={`Close tab ${displayTitle}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      actions.onCloseTab(sess.sessionId);
+                    }}
+                    className="w-6 h-7 flex items-center justify-center rounded hover:opacity-75 shrink-0"
+                  >
+                    <X
+                      className="w-3.5 h-3.5"
+                      style={{ color: isActive ? colors.inkBold : colors.inkMuted }}
+                    />
+                  </button>
+                </div>
+
+                {/* Bottom amber active bar */}
                 <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  title="Unsaved session state"
-                  style={{ backgroundColor: colors.amber }}
+                  data-testid={isActive ? `pdf-tab-active-indicator-${sess.sessionId}` : undefined}
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-[2.5px]"
+                  style={{
+                    backgroundColor: isActive ? tagColor || colors.teal : 'transparent',
+                  }}
+                />
+
+                {contextMenuSessionId === sess.sessionId && (
+                  <PdfTabContextMenu
+                    session={sess}
+                    doc={doc}
+                    closedSessionsCount={closedSessionsCount}
+                    actions={actions}
+                    onCloseMenu={() => setContextMenuSessionId(null)}
+                  />
+                )}
+              </div>
+
+              {idx < sessions.length - 1 && (
+                <div
+                  className="w-px h-4 shrink-0"
+                  style={{ backgroundColor: colors.border }}
                 />
               )}
-              <span
-                className="text-xs truncate flex-1"
-                style={{
-                  color: isActive ? colors.tealDark : colors.inkBold,
-                  fontWeight: isActive ? 800 : 600,
-                }}
-              >
-                {displayTitle}
-              </span>
-              <span
-                className="text-[10px] font-bold tabular-nums shrink-0"
-                style={{ color: colors.inkMuted }}
-              >
-                p.{sess.currentPage + 1}
-              </span>
-            </button>
+            </React.Fragment>
+          );
+        })}
+      </div>
 
-            {grp && (
-              <span
-                className="px-1 py-0.5 text-[9px] font-bold truncate max-w-[54px] shrink-0"
-                style={{
-                  backgroundColor: colors.tealLight,
-                  color: colors.tealDark,
-                  borderRadius: `${tokens.pillRadiusPx}px`,
-                }}
-              >
-                {grp.name}
-              </span>
-            )}
-
-            <button
-              type="button"
-              aria-label={`Tab options for ${displayTitle}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                setContextMenuSessionId((cur) =>
-                  cur === sess.sessionId ? null : sess.sessionId
-                );
-              }}
-              className="w-6 h-6 flex items-center justify-center rounded hover:opacity-75 shrink-0"
-            >
-              <MoreVertical className="w-3.5 h-3.5" style={{ color: colors.inkMuted }} />
-            </button>
-
-            <button
-              type="button"
-              aria-label={`Close tab ${displayTitle}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                actions.onCloseTab(sess.sessionId);
-              }}
-              className="w-6 h-6 flex items-center justify-center rounded hover:opacity-75 shrink-0"
-            >
-              <X className="w-3.5 h-3.5" style={{ color: colors.inkMuted }} />
-            </button>
-
-            {contextMenuSessionId === sess.sessionId && (
-              <PdfTabContextMenu
-                session={sess}
-                doc={doc}
-                closedSessionsCount={closedSessionsCount}
-                actions={actions}
-                onCloseMenu={() => setContextMenuSessionId(null)}
-              />
-            )}
-          </div>
-        );
-      })}
-
-      <button
-        type="button"
-        onClick={onAddFromLibrary}
-        aria-label="Open document from library in new tab"
-        title="Add Tab from Library"
-        className="min-w-[36px] min-h-[36px] flex items-center justify-center border shrink-0"
-        style={{
-          backgroundColor: colors.surface,
-          borderColor: colors.border,
-          color: colors.tealDark,
-          borderRadius: `${tokens.controlRadiusPx}px`,
-        }}
+      {/* Trailing + Add Tab Menu & Overflow Tab Manager Button */}
+      <div
+        className="flex items-center shrink-0 h-full border-l"
+        style={{ borderColor: colors.border }}
       >
-        <Plus className="w-4 h-4" />
-      </button>
+        <div className="relative h-full flex items-center">
+          <button
+            type="button"
+            data-testid="pdf-tab-strip-add-btn"
+            onClick={() => {
+              setShowAddMenu((v) => !v);
+              setContextMenuSessionId(null);
+            }}
+            aria-expanded={showAddMenu}
+            aria-label="Add new document tab"
+            title="Open or add document tab"
+            className="min-w-[40px] h-full flex items-center justify-center hover:bg-white/5 transition"
+            style={{ color: colors.teal }}
+          >
+            <Plus className="w-4 h-4" />
+          </button>
 
-      {closedSessionsCount > 0 && (
+          {showAddMenu && (
+            <div
+              role="menu"
+              data-testid="pdf-add-tab-menu"
+              className="absolute right-0 top-full mt-1 z-50 w-56 py-1.5 border shadow-2xl"
+              style={{
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                borderRadius: `${tokens.cardRadiusPx}px`,
+              }}
+            >
+              <MenuItem
+                icon={<FolderOpen className="w-3.5 h-3.5" />}
+                label="Open from Library"
+                onClick={() => {
+                  setShowAddMenu(false);
+                  onAddFromLibrary();
+                }}
+              />
+              {onImportFromDevice && (
+                <MenuItem
+                  icon={<Upload className="w-3.5 h-3.5" />}
+                  label="Import from Device"
+                  onClick={() => {
+                    setShowAddMenu(false);
+                    onImportFromDevice();
+                  }}
+                />
+              )}
+              {onOpenRecentHistory && (
+                <MenuItem
+                  icon={<History className="w-3.5 h-3.5" />}
+                  label="Recent History"
+                  onClick={() => {
+                    setShowAddMenu(false);
+                    onOpenRecentHistory();
+                  }}
+                />
+              )}
+              {onDuplicateCurrentView && (
+                <MenuItem
+                  icon={<Copy className="w-3.5 h-3.5" />}
+                  label="Duplicate Current View"
+                  onClick={() => {
+                    setShowAddMenu(false);
+                    onDuplicateCurrentView();
+                  }}
+                />
+              )}
+              {closedSessionsCount > 0 && (
+                <MenuItem
+                  icon={<RotateCcw className="w-3.5 h-3.5" />}
+                  label={`Reopen Last Closed (${closedSessionsCount})`}
+                  onClick={() => {
+                    setShowAddMenu(false);
+                    actions.onReopenLastClosed();
+                  }}
+                />
+              )}
+            </div>
+          )}
+        </div>
+
         <button
           type="button"
-          onClick={actions.onReopenLastClosed}
-          aria-label="Reopen last closed tab"
-          title="Reopen last closed tab"
-          className="min-h-[36px] px-2 flex items-center gap-1 border text-[11px] font-bold shrink-0"
-          style={{
-            backgroundColor: colors.surface,
-            borderColor: colors.border,
-            color: colors.tealDark,
-            borderRadius: `${tokens.controlRadiusPx}px`,
-          }}
+          data-testid="pdf-tab-manager-btn"
+          onClick={() => onOpenTabManager?.()}
+          aria-label={`Open Tab Manager (${sessions.length} open)`}
+          title="Tab Manager"
+          className="min-w-[40px] h-full flex items-center justify-center hover:bg-white/5 transition"
+          style={{ color: colors.inkMuted }}
         >
-          <RotateCcw className="w-3.5 h-3.5" />
-          <span>Reopen</span>
+          <Layers className="w-4 h-4" />
         </button>
-      )}
+      </div>
     </div>
   );
 };
+

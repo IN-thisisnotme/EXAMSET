@@ -14,6 +14,7 @@ import {
 } from '../../types/studyDocs';
 import { getPresetLimitBytes, getRemainingMonthlyBytes } from '../../utils/pdfImportPolicy';
 import { ALL_QUICK_ACTION_IDS, PDF_QUICK_ACTION_META } from './PdfStudioToolbars';
+import { useTheme } from '../../theme/ThemeProvider';
 
 interface PdfStudioSettingsModalProps {
   isOpen: boolean;
@@ -67,6 +68,7 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
   onResetToolbars,
   onClose,
 }) => {
+  const { colors, tokens } = useTheme();
   const [preset, setPreset] = useState<ImportPolicyPreset>(quotaState.policyPreset);
   const [customMb, setCustomMb] = useState<string>(
     String(Math.round(quotaState.customPerFileLimitBytes / (1024 * 1024)))
@@ -139,16 +141,28 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-xs"
+      style={{ backgroundColor: 'rgba(10, 12, 16, 0.68)' }}
       role="dialog"
       aria-modal="true"
       aria-label="PDF Studio Settings"
     >
-      <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-700 dark:bg-slate-900">
-        <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-700">
+      <div
+        className="max-h-[90vh] w-full max-w-xl overflow-y-auto border p-5 shadow-2xl"
+        style={{
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
+          color: colors.ink,
+          borderRadius: `${tokens.dialogRadiusPx}px`,
+        }}
+      >
+        <div
+          className="flex items-center justify-between border-b pb-3"
+          style={{ borderColor: colors.border }}
+        >
           <div className="flex items-center gap-2">
-            <Sliders className="h-5 w-5 text-teal-600" />
-            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+            <Sliders className="h-5 w-5" style={{ color: colors.teal }} />
+            <h3 className="text-base font-bold" style={{ color: colors.inkBold }}>
               PDF Studio Settings
             </h3>
           </div>
@@ -156,7 +170,8 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close settings"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl"
+            style={{ color: colors.inkMuted }}
           >
             <X className="h-5 w-5" />
           </button>
@@ -164,7 +179,7 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
 
         <div className="mt-4 space-y-5">
           <div>
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            <h4 className="text-xs font-bold uppercase tracking-wider" style={{ color: colors.inkMuted }}>
               Per-File Import Policy
             </h4>
             <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -175,16 +190,17 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
                     key={card.id}
                     type="button"
                     onClick={() => setPreset(card.id)}
-                    className={`rounded-xl border p-3 text-left transition ${
-                      selected
-                        ? 'border-teal-600 bg-teal-50/70 dark:bg-teal-900/20'
-                        : 'border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800/60'
-                    }`}
+                    className="rounded-xl border p-3 text-left transition"
+                    style={{
+                      backgroundColor: selected ? colors.tealLight : colors.surfaceVariant,
+                      borderColor: selected ? colors.teal : colors.border,
+                      borderRadius: `${tokens.controlRadiusPx}px`,
+                    }}
                   >
-                    <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                    <div className="text-xs font-bold" style={{ color: colors.inkBold }}>
                       {card.title}
                     </div>
-                    <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    <div className="mt-0.5 text-[11px]" style={{ color: colors.inkMuted }}>
                       {card.subtitle}
                     </div>
                   </button>
@@ -194,7 +210,7 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
 
             {preset === 'CUSTOM' && (
               <div className="mt-3 flex items-center gap-3">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <label className="text-xs font-semibold" style={{ color: colors.ink }}>
                   Custom Cap (MB):
                 </label>
                 <input
@@ -203,25 +219,38 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
                   max={2048}
                   value={customMb}
                   onChange={(e) => setCustomMb(e.target.value)}
-                  className="w-28 rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm font-semibold dark:border-slate-700 dark:bg-slate-800"
+                  className="w-28 rounded-lg border px-2.5 py-1.5 text-sm font-semibold"
+                  style={{
+                    backgroundColor: colors.bg,
+                    borderColor: colors.border,
+                    color: colors.inkBold,
+                  }}
                 />
-                <span className="text-xs text-slate-500">({formatBytesHuman(effectiveCap)})</span>
+                <span className="text-xs" style={{ color: colors.inkMuted }}>
+                  ({formatBytesHuman(effectiveCap)})
+                </span>
               </div>
             )}
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-700 dark:bg-slate-800/40">
+          <div
+            className="rounded-xl border p-3.5"
+            style={{
+              backgroundColor: colors.surfaceVariant,
+              borderColor: colors.border,
+            }}
+          >
             <div className="flex items-center justify-between gap-2">
               <div>
-                <div className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                <div className="text-xs font-bold" style={{ color: colors.inkBold }}>
                   Monthly Import Budget ({quotaState.periodKey})
                 </div>
-                <div className="text-[11px] text-slate-500">
+                <div className="text-[11px]" style={{ color: colors.inkMuted }}>
                   Used: {formatBytesHuman(quotaState.monthlyUsedBytes)}
                   {remaining !== null ? ` • Remaining: ${formatBytesHuman(remaining)}` : ''}
                 </div>
               </div>
-              <label className="flex items-center gap-2 text-xs font-semibold">
+              <label className="flex items-center gap-2 text-xs font-semibold" style={{ color: colors.inkBold }}>
                 <input
                   type="checkbox"
                   checked={monthlyEnabled}
@@ -234,7 +263,7 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
             {monthlyEnabled && (
               <div className="mt-3 space-y-2">
                 <div className="flex flex-wrap items-center gap-3">
-                  <label className="text-xs text-slate-600 dark:text-slate-300">
+                  <label className="text-xs" style={{ color: colors.inkMuted }}>
                     Monthly Allowance (MB):
                   </label>
                   <input
@@ -243,18 +272,28 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
                     max={50000}
                     value={monthlyMb}
                     onChange={(e) => setMonthlyMb(e.target.value)}
-                    className="w-28 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold dark:border-slate-600 dark:bg-slate-900"
+                    className="w-28 rounded-lg border px-2.5 py-1 text-xs font-semibold"
+                    style={{
+                      backgroundColor: colors.bg,
+                      borderColor: colors.border,
+                      color: colors.inkBold,
+                    }}
                   />
                   <button
                     type="button"
                     onClick={onResetMonthlyQuota}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold hover:bg-white dark:border-slate-600 dark:hover:bg-slate-800"
+                    className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold"
+                    style={{
+                      backgroundColor: colors.surface,
+                      borderColor: colors.border,
+                      color: colors.inkBold,
+                    }}
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     Reset Used
                   </button>
                 </div>
-                <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
+                <label className="flex items-center gap-2 text-xs" style={{ color: colors.ink }}>
                   <input
                     type="checkbox"
                     checked={monthlyLock}
@@ -268,7 +307,7 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              <h4 className="text-xs font-bold uppercase tracking-wider" style={{ color: colors.inkMuted }}>
                 Default Reading Mode
               </h4>
               <div className="mt-2 flex flex-wrap gap-1.5">
@@ -277,11 +316,20 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
                     key={m}
                     type="button"
                     onClick={() => onChangeDefaultReadingMode(m)}
-                    className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold border ${
+                    className="rounded-lg px-2.5 py-1.5 text-xs font-semibold border"
+                    style={
                       defaultReadingMode === m
-                        ? 'border-teal-600 bg-teal-600 text-white'
-                        : 'border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                    }`}
+                        ? {
+                            backgroundColor: colors.teal,
+                            borderColor: colors.teal,
+                            color: colors.onAccentText,
+                          }
+                        : {
+                            backgroundColor: colors.surfaceVariant,
+                            borderColor: colors.border,
+                            color: colors.inkBold,
+                          }
+                    }
                   >
                     {m === 'CONTINUOUS' ? 'Continuous' : m === 'SINGLE_PAGE' ? 'Single Page' : 'Two-Page'}
                   </button>
@@ -290,7 +338,7 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
             </div>
 
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              <h4 className="text-xs font-bold uppercase tracking-wider" style={{ color: colors.inkMuted }}>
                 Default Appearance
               </h4>
               <div className="mt-2 flex flex-wrap gap-1.5">
@@ -299,11 +347,20 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
                     key={ap}
                     type="button"
                     onClick={() => onChangeDefaultAppearance(ap)}
-                    className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold border ${
+                    className="rounded-lg px-2.5 py-1.5 text-xs font-semibold border"
+                    style={
                       defaultAppearance === ap
-                        ? 'border-teal-600 bg-teal-600 text-white'
-                        : 'border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                    }`}
+                        ? {
+                            backgroundColor: colors.teal,
+                            borderColor: colors.teal,
+                            color: colors.onAccentText,
+                          }
+                        : {
+                            backgroundColor: colors.surfaceVariant,
+                            borderColor: colors.border,
+                            color: colors.inkBold,
+                          }
+                    }
                   >
                     {ap[0] + ap.slice(1).toLowerCase()}
                   </button>
@@ -316,10 +373,14 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
           {(onChangeTabLayoutMode || onUpdateQuickActionConfig || onChangeWorkspaceVisibility) && (
             <div
               data-testid="pdf-settings-workspace-section"
-              className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-4 dark:border-slate-700 dark:bg-slate-800/40"
+              className="rounded-xl border p-3.5 space-y-4"
+              style={{
+                backgroundColor: colors.surfaceVariant,
+                borderColor: colors.border,
+              }}
             >
               <div className="flex items-center justify-between gap-2">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                <h4 className="text-xs font-bold uppercase tracking-wider" style={{ color: colors.inkMuted }}>
                   Workspace &amp; Toolbars
                 </h4>
                 {onResetToolbars && (
@@ -327,7 +388,12 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
                     type="button"
                     data-testid="pdf-reset-toolbars-btn"
                     onClick={onResetToolbars}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200"
+                    className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold"
+                    style={{
+                      backgroundColor: colors.surface,
+                      borderColor: colors.border,
+                      color: colors.inkBold,
+                    }}
                   >
                     <RotateCcw className="h-3 w-3" />
                     <span>Reset Toolbars to Default</span>
@@ -337,7 +403,7 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
 
               {onChangeTabLayoutMode && (
                 <div>
-                  <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                  <div className="text-xs font-bold" style={{ color: colors.inkBold }}>
                     Tab Strip Layout Mode
                   </div>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -352,11 +418,20 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
                         key={mode.id}
                         type="button"
                         onClick={() => onChangeTabLayoutMode(mode.id)}
-                        className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold border ${
+                        className="rounded-lg px-2.5 py-1.5 text-xs font-semibold border"
+                        style={
                           tabLayoutMode === mode.id
-                            ? 'border-teal-600 bg-teal-600 text-white'
-                            : 'border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                        }`}
+                            ? {
+                                backgroundColor: colors.teal,
+                                borderColor: colors.teal,
+                                color: colors.onAccentText,
+                              }
+                            : {
+                                backgroundColor: colors.surface,
+                                borderColor: colors.border,
+                                color: colors.inkBold,
+                              }
+                        }
                       >
                         {mode.label}
                       </button>
@@ -366,7 +441,7 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
               )}
 
               {onChangeRestorePreviousWorkspace && (
-                <label className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200">
+                <label className="flex items-center justify-between gap-2 text-xs font-semibold" style={{ color: colors.inkBold }}>
                   <span>Restore open tabs &amp; reading sessions on launch</span>
                   <input
                     type="checkbox"
@@ -378,7 +453,7 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
 
               {onChangeWorkspaceVisibility && (
                 <div>
-                  <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                  <div className="text-xs font-bold" style={{ color: colors.inkBold }}>
                     Screen Visibility Mode
                   </div>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -393,11 +468,20 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
                         key={vis.id}
                         type="button"
                         onClick={() => onChangeWorkspaceVisibility(vis.id)}
-                        className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold border ${
+                        className="rounded-lg px-2.5 py-1.5 text-xs font-semibold border"
+                        style={
                           workspaceVisibility === vis.id
-                            ? 'border-teal-600 bg-teal-600 text-white'
-                            : 'border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                        }`}
+                            ? {
+                                backgroundColor: colors.teal,
+                                borderColor: colors.teal,
+                                color: colors.onAccentText,
+                              }
+                            : {
+                                backgroundColor: colors.surface,
+                                borderColor: colors.border,
+                                color: colors.inkBold,
+                              }
+                        }
                       >
                         {vis.label}
                       </button>
@@ -407,9 +491,9 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
               )}
 
               {onUpdateQuickActionConfig && (
-                <div className="space-y-3 border-t border-slate-200 pt-3 dark:border-slate-700">
+                <div className="space-y-3 border-t pt-3" style={{ borderColor: colors.border }}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                    <span className="text-xs font-bold" style={{ color: colors.inkBold }}>
                       Immersive Auto-Hide Delay
                     </span>
                     <div className="flex gap-1">
@@ -423,11 +507,20 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
                               autoHideImmersiveMs: ms,
                             })
                           }
-                          className={`rounded-lg px-2 py-1 text-[11px] font-bold border ${
+                          className="rounded-lg px-2 py-1 text-[11px] font-bold border"
+                          style={
                             activeQuickConfig.autoHideImmersiveMs === ms
-                              ? 'border-teal-600 bg-teal-600 text-white'
-                              : 'border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                          }`}
+                              ? {
+                                  backgroundColor: colors.teal,
+                                  borderColor: colors.teal,
+                                  color: colors.onAccentText,
+                                }
+                              : {
+                                  backgroundColor: colors.surface,
+                                  borderColor: colors.border,
+                                  color: colors.inkBold,
+                                }
+                          }
                         >
                           {(ms / 1000).toFixed(1)}s
                         </button>
@@ -436,7 +529,7 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                    <span className="text-xs font-bold" style={{ color: colors.inkBold }}>
                       Floating Annotation Bar Side
                     </span>
                     <div className="flex gap-1.5">
@@ -453,11 +546,20 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
                               floatingToolbarLeft: side.left,
                             })
                           }
-                          className={`rounded-lg px-2.5 py-1 text-[11px] font-bold border ${
+                          className="rounded-lg px-2.5 py-1 text-[11px] font-bold border"
+                          style={
                             activeQuickConfig.floatingToolbarLeft === side.left
-                              ? 'border-teal-600 bg-teal-600 text-white'
-                              : 'border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
-                          }`}
+                              ? {
+                                  backgroundColor: colors.teal,
+                                  borderColor: colors.teal,
+                                  color: colors.onAccentText,
+                                }
+                              : {
+                                  backgroundColor: colors.surface,
+                                  borderColor: colors.border,
+                                  color: colors.inkBold,
+                                }
+                          }
                         >
                           {side.label}
                         </button>
@@ -465,7 +567,7 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
                     </div>
                   </div>
 
-                  <label className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200">
+                  <label className="flex items-center justify-between gap-2 text-xs font-semibold" style={{ color: colors.inkBold }}>
                     <span>Show Bottom Quick-Action Bar (zero space reserved when hidden)</span>
                     <input
                       type="checkbox"
@@ -480,7 +582,7 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
                     />
                   </label>
 
-                  <label className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-800 dark:text-slate-200">
+                  <label className="flex items-center justify-between gap-2 text-xs font-semibold" style={{ color: colors.inkBold }}>
                     <span>Compact icon-only Quick-Action Bar on phones</span>
                     <input
                       type="checkbox"
@@ -495,7 +597,7 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
                   </label>
 
                   <div>
-                    <div className="text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1.5">
+                    <div className="text-[11px] font-bold mb-1.5" style={{ color: colors.inkMuted }}>
                       Quick-Action Buttons ({activeQuickConfig.actions.length} enabled — toggle &amp; reorder)
                     </div>
                     <div className="max-h-48 overflow-y-auto space-y-1 pr-1">
@@ -506,7 +608,11 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
                         return (
                           <div
                             key={actionId}
-                            className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                            className="flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs"
+                            style={{
+                              backgroundColor: colors.surface,
+                              borderColor: colors.border,
+                            }}
                           >
                             <label className="flex items-center gap-2 min-w-0 flex-1 cursor-pointer">
                               <input
@@ -515,10 +621,10 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
                                 disabled={isEnabled && activeQuickConfig.actions.length <= 1}
                                 onChange={() => handleToggleQuickAction(actionId)}
                               />
-                              <span className="font-bold text-slate-800 dark:text-slate-100 truncate">
+                              <span className="font-bold truncate" style={{ color: colors.inkBold }}>
                                 {meta.label}
                               </span>
-                              <span className="text-[10px] text-slate-500 truncate hidden sm:inline">
+                              <span className="text-[10px] truncate hidden sm:inline" style={{ color: colors.inkMuted }}>
                                 — {meta.description}
                               </span>
                             </label>
@@ -529,7 +635,8 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
                                   disabled={enabledIdx === 0}
                                   onClick={() => handleMoveQuickAction(actionId, -1)}
                                   aria-label={`Move ${meta.label} up`}
-                                  className="min-w-[28px] min-h-[28px] flex items-center justify-center rounded border border-slate-200 disabled:opacity-30 dark:border-slate-700"
+                                  className="min-w-[28px] min-h-[28px] flex items-center justify-center rounded border disabled:opacity-30"
+                                  style={{ borderColor: colors.border, color: colors.inkBold }}
                                 >
                                   <ArrowUp className="w-3.5 h-3.5" />
                                 </button>
@@ -538,7 +645,8 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
                                   disabled={enabledIdx === activeQuickConfig.actions.length - 1}
                                   onClick={() => handleMoveQuickAction(actionId, 1)}
                                   aria-label={`Move ${meta.label} down`}
-                                  className="min-w-[28px] min-h-[28px] flex items-center justify-center rounded border border-slate-200 disabled:opacity-30 dark:border-slate-700"
+                                  className="min-w-[28px] min-h-[28px] flex items-center justify-center rounded border disabled:opacity-30"
+                                  style={{ borderColor: colors.border, color: colors.inkBold }}
                                 >
                                   <ArrowDown className="w-3.5 h-3.5" />
                                 </button>
@@ -555,18 +663,23 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
           )}
         </div>
 
-        <div className="mt-6 flex items-center justify-end gap-2 border-t border-slate-200 pt-3 dark:border-slate-700">
+        <div
+          className="mt-6 flex items-center justify-end gap-2 border-t pt-3"
+          style={{ borderColor: colors.border }}
+        >
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] rounded-xl px-4 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="min-h-[44px] rounded-xl px-4 text-xs font-semibold"
+            style={{ color: colors.inkMuted }}
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={handleSave}
-            className="min-h-[44px] rounded-xl bg-teal-600 px-5 text-xs font-bold text-white hover:bg-teal-700"
+            className="min-h-[44px] rounded-xl px-5 text-xs font-bold"
+            style={{ backgroundColor: colors.teal, color: colors.onAccentText }}
           >
             Save Policy
           </button>

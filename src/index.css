@@ -279,3 +279,47 @@ html[data-mini-window="true"] .es-surface-card {
     min-height: 40px !important;
   }
 }
+
+/* Stage 4A: Independent Full-Bleed Web PDF Reader Shell & Safe-Area Slots */
+[data-pdf-reader-shell="true"] {
+  height: 100dvh;
+  max-height: 100dvh;
+  width: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--es-bg, #14161A);
+  color: var(--es-ink, #F3F5F8);
+  color-scheme: dark;
+}
+
+.es-pdf-slot-top {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+.es-pdf-slot-tabs,
+.es-pdf-slot-panels,
+.es-pdf-slot-stage {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+.es-pdf-slot-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+.es-pdf-slot-hud {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+[data-pdf-reader-shell="true"] button:disabled,
+[data-pdf-reader-shell="true"] [aria-disabled="true"] {
+  color: var(--es-reader-disabled, #6E7785);
+}
+

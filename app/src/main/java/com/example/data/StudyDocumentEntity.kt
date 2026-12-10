@@ -157,3 +157,66 @@ data class WorkspacePresetEntity(
     val updatedAt: Long = System.currentTimeMillis()
 )
 
+@Entity(
+    tableName = "page_search_index",
+    primaryKeys = ["documentId", "pageNumber"],
+    foreignKeys = [
+        ForeignKey(
+            entity = StudyDocumentEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["documentId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [
+        Index(value = ["documentId"]),
+        Index(value = ["status"]),
+        Index(value = ["updatedAt"])
+    ]
+)
+data class PageSearchIndexEntity(
+    val documentId: String,
+    val pageNumber: Int,
+    val textContent: String = "",
+    val sourceType: String = "NATIVE",
+    val status: String = "NOT_INDEXED",
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
+@Entity(
+    tableName = "hierarchical_bookmarks",
+    foreignKeys = [
+        ForeignKey(
+            entity = StudyDocumentEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["documentId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [
+        Index(value = ["documentId"]),
+        Index(value = ["parentId"]),
+        Index(value = ["pageNumber"]),
+        Index(value = ["sortOrder"])
+    ]
+)
+data class HierarchicalBookmarkEntity(
+    @PrimaryKey
+    val id: String,
+    val documentId: String,
+    val parentId: String? = null,
+    val isFolder: Boolean = false,
+    val pageNumber: Int = 0,
+    val title: String,
+    val description: String = "",
+    val category: String = "",
+    val colorHex: String = "#F59E0B",
+    val importance: String = "NORMAL",
+    val anchorSnippet: String = "",
+    val anchorRectJson: String = "",
+    val sortOrder: Int = 0,
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
+

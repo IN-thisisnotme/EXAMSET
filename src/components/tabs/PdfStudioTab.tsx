@@ -5,15 +5,19 @@ import {
   Bookmark,
   ChevronLeft,
   ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
+  // [DEPRECATED 2026-12-09] Reason: Permanently mounted bottom scrubber retired in Stage 4B in favor of PdfStudioFloatingPageHud. Restore if: always-visible scrubber is re-enabled.
+  // ChevronsLeft,
+  // ChevronsRight,
   Columns2,
   Crop,
+  Download,
   ExternalLink,
   Eye,
   EyeOff,
+  FileImage,
   FilePlus2,
   Minimize2,
+  Printer,
   RotateCw,
   Ruler,
   ScrollText,
@@ -31,6 +35,7 @@ import {
   cloneMaskTapeBoxes,
   clonePageAnnotationsPayload,
   computeFocalZoomScroll,
+  createDefaultSearchFilters,
   createEmptyPageAnnotations,
   getAppearanceSurfacePalette,
   getStudyDocProgressPercent,
@@ -42,18 +47,22 @@ import {
   normalizeStudyDocBookmarks,
   parseDirectPageInput,
   removeStudyDocBookmark,
+  resolveActiveOutlineChapterTitle,
   resolveWebPdfWorkspaceMetrics,
   upsertStudyDocBookmark,
+  type BookmarkImportance,
   type CoverSheetState,
   type DocumentAnnotationRecord,
   type DocumentOutlineNode,
   type DocumentSession,
   type DocumentViewerPrefs,
+  type HierarchicalBookmark,
   type ImportQuotaState,
   type LayerVisibilityPrefs,
   type MaskTapeBox,
   type NormalizedRect,
   type PageAnnotationsPayload,
+  type PageSearchIndexRecord,
   type PdfLinkHitbox,
   type QuickActionId,
   type ReadingAppearance,
@@ -61,6 +70,9 @@ import {
   type ReadingMode,
   type SplitDirection,
   type StudioTool,
+  type StudyDocBookmarkEntry,
+  type StudyDocIndexSummary,
+  type StudyDocSearchFilters,
   type StudyDocSearchMatch,
   type StudyDocumentRecord,
   type ZoomMode,
@@ -70,14 +82,34 @@ import { usePdfWorkspaceSessions } from '../../hooks/usePdfWorkspaceSessions';
 import { resolveTabDisplayTitle } from '../../utils/pdfWorkspaceSessions';
 import {
   createDocumentRenderCache,
+  extractStudyDocPageTextWithFallback,
   openPdfDocumentHandle,
   probeStudyDocument,
   renderImageBytesToCanvas,
   renderStudyDocumentPage,
-  searchStudyDocumentText,
   StudyDocRenderError,
   type OpenStudyPdfHandle,
 } from '../../utils/pdfRendererAdapter';
+import {
+  computeWebIndexSummary,
+  indexStudyDocIncrementalWeb,
+  searchIndexedDocumentsInMemory,
+  type WebSearchIndexingProgress,
+} from '../../utils/pdfSearchIndexEngine';
+import {
+  collectBookmarkDescendantIds,
+  deleteCustomOutlineRecursive,
+  exportBookmarksToJson,
+  exportBookmarksToMarkdown,
+  insertCustomOutlineChild,
+  legacyBookmarksToHierarchical,
+  parseImportedBookmarksJson,
+  parseImportedBookmarksMarkdown,
+  renameCustomOutlineRecursive,
+  sanitizeBookmarkColor,
+  sanitizeBookmarkText,
+  wouldCreateBookmarkCycle,
+} from '../../utils/studyDocBookmarks';
 import {
   checkImportPreflight,
   commitQuotaUsageBytes,
@@ -95,14 +127,24 @@ import {
   exportAnnotatedDocumentAsPdf,
   exportAnnotatedSingleImageAsPng,
 } from '../../utils/studyDocPdfExporter';
-import { useTheme } from '../../theme/ThemeProvider';
+import { PdfReaderThemeScope, useTheme } from '../../theme/ThemeProvider';
+import {
+  PDF_READER_CHARCOAL_PALETTE,
+  resolveWebPdfReaderBackAction,
+} from '../../theme/pdfReaderTheme';
 import { resolveCardSurfaceCss } from '../../theme/colors';
 import { PdfStudioLibraryView } from '../pdfstudio/PdfStudioLibraryView';
+import { PdfStudioSearchPanel } from '../pdfstudio/PdfStudioSearchPanel';
+import {
+  PdfStudioBookmarkEditorModal,
+  PdfStudioBookmarkImportModal,
+} from '../pdfstudio/PdfStudioBookmarksComponents';
 import {
   PdfStudioAnnotationCanvas,
   type HighlightVariant,
   type ShapeVariant,
 } from '../pdfstudio/PdfStudioAnnotationCanvas';
+import { PdfStudioFloatingPageHud } from '../pdfstudio/PdfStudioFloatingPageHud';
 import { PdfStudioNavDrawer, type NavDrawerTab } from '../pdfstudio/PdfStudioNavDrawer';
 import { PdfStudioSettingsModal } from '../pdfstudio/PdfStudioSettingsModal';
 import {
@@ -144,6 +186,7 @@ interface PdfStudioTabProps {
   onAppendOcrTextToCurrentPaper?: (rawText: string) => void;
   onNotify?: (msg: string) => void;
   registerBackHandler?: (handler: (() => boolean) | null) => void;
+  onActiveDocumentChange?: (docId: string | null) => void;
 }
 
 interface PageHistorySnapshot {
@@ -195,8 +238,9 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
   onAppendOcrTextToCurrentPaper,
   onNotify,
   registerBackHandler,
+  onActiveDocumentChange,
 }) => {
-  const { colors, tokens } = useTheme();
+  const { colors: outerColors, tokens } = useTheme();
   const renderCacheRef = useRef(createDocumentRenderCache(64 * 1024 * 1024));
   const thumbCacheRef = useRef(createDocumentRenderCache(24 * 1024 * 1024));
   const pdfHandleRef = useRef<OpenStudyPdfHandle | null>(null);
@@ -218,6 +262,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
   const searchResultsBySessionRef = useRef<Map<string, StudyDocSearchMatch[]>>(new Map());
 
   const [activeDoc, setActiveDoc] = useState<StudyDocumentRecord | null>(null);
+  const colors = activeDoc ? PDF_READER_CHARCOAL_PALETTE : outerColors;
   const [docBytes, setDocBytes] = useState<Uint8Array | null>(null);
   const [currentPage, setCurrentPage] = useState<number>(0);
 
@@ -295,18 +340,44 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
 
   const [showLayerPanel, setShowLayerPanel] = useState<boolean>(false);
   const [showCoverPanel, setShowCoverPanel] = useState<boolean>(false);
+  const [showFloatingPageHud, setShowFloatingPageHud] = useState<boolean>(false);
+  const [showExportPrintModal, setShowExportPrintModal] = useState<boolean>(false);
   const [clearLayerTarget, setClearLayerTarget] = useState<LayerKey>('highlights');
   const [exportProgress, setExportProgress] = useState<string | null>(null);
 
-  // Search, Named Bookmarks & OCR Bridge State
+  // Search, Hierarchical Bookmarks & OCR Bridge State
+  const indexAbortRef = useRef<AbortController | null>(null);
   const [showSearchPanel, setShowSearchPanel] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [searchFilters, setSearchFilters] = useState<StudyDocSearchFilters>(() =>
+    createDefaultSearchFilters(1)
+  );
   const [searching, setSearching] = useState<boolean>(false);
-  const [searchProgress, setSearchProgress] = useState<{ scanned: number; total: number } | null>(null);
+  const [isIndexingPaused, setIsIndexingPaused] = useState<boolean>(false);
+  const [searchProgress, setSearchProgress] = useState<WebSearchIndexingProgress | null>(null);
   const [searchResults, setSearchResults] = useState<StudyDocSearchMatch[]>([]);
+  const [activeSearchMatchIndex, setActiveSearchMatchIndex] = useState<number>(-1);
+  const [searchResultsStale, setSearchResultsStale] = useState<boolean>(false);
+  const [allPageIndexesByDoc, setAllPageIndexesByDoc] = useState<
+    Map<string, PageSearchIndexRecord[]>
+  >(() => new Map());
+  const [allAnnotationsMapByDoc, setAllAnnotationsMapByDoc] = useState<
+    Map<string, Map<number, DocumentAnnotationRecord>>
+  >(() => new Map());
+  const [hierarchicalBookmarksByDoc, setHierarchicalBookmarksByDoc] = useState<
+    Map<string, HierarchicalBookmark[]>
+  >(() => new Map());
 
-  const [showBookmarkModal, setShowBookmarkModal] = useState<boolean>(false);
-  const [bookmarkLabelDraft, setBookmarkLabelDraft] = useState<string>('');
+  // [DEPRECATED 2026-12-08] Reason: Replaced flat bookmark modal state with hierarchical bookmark editor and import modal. Restore if: reverting Stage 3 bookmarks.
+  // const [showBookmarkModal, setShowBookmarkModal] = useState<boolean>(false);
+  // const [bookmarkLabelDraft, setBookmarkLabelDraft] = useState<string>('');
+  const [showHierarchicalBookmarkEditor, setShowHierarchicalBookmarkEditor] =
+    useState<boolean>(false);
+  const [editingBookmarkItem, setEditingBookmarkItem] =
+    useState<HierarchicalBookmark | null>(null);
+  const [bookmarkEditorIsFolder, setBookmarkEditorIsFolder] = useState<boolean>(false);
+  const [bookmarkEditorParentId, setBookmarkEditorParentId] = useState<string | null>(null);
+  const [showBookmarkImportModal, setShowBookmarkImportModal] = useState<boolean>(false);
 
   const [ocrBridgeState, setOcrBridgeState] = useState<{
     extracting: boolean;
@@ -416,8 +487,11 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
       pendingNarrowSplitTarget !== null ||
       workspaceSessions.missingPresetRecovery !== null ||
       showSettingsModal ||
-      showBookmarkModal ||
-      showJumpModal
+      showHierarchicalBookmarkEditor ||
+      showBookmarkImportModal ||
+      showJumpModal ||
+      showFloatingPageHud ||
+      showExportPrintModal
     ) {
       return;
     }
@@ -442,8 +516,11 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
     pendingNarrowSplitTarget,
     workspaceSessions.missingPresetRecovery,
     showSettingsModal,
-    showBookmarkModal,
+    showHierarchicalBookmarkEditor,
+    showBookmarkImportModal,
     showJumpModal,
+    showFloatingPageHud,
+    showExportPrintModal,
   ]);
 
   const touchImmersiveChrome = useCallback(() => {
@@ -453,6 +530,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
   }, [workspaceVisibility]);
 
   const handleStageSingleTap = useCallback(() => {
+    setShowFloatingPageHud(false);
     if (workspaceVisibility === 'IMMERSIVE') {
       setIsImmersiveChromeRevealed((v) => !v);
       setImmersiveInteractionNonce((n) => n + 1);
@@ -556,10 +634,51 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
     };
   }, [activeDoc?.id, showNavDrawer, isPresentationMode]);
 
+  const refreshStage3Stores = useCallback(async () => {
+    const [allIndexes, allAnns, allHier] = await Promise.all([
+      StudyDocsIdbStore.listAllPageIndexes(),
+      StudyDocsIdbStore.getAllAnnotations(),
+      StudyDocsIdbStore.listAllHierarchicalBookmarks(),
+    ]);
+    const idxMap = new Map<string, PageSearchIndexRecord[]>();
+    for (const rec of allIndexes) {
+      const arr = idxMap.get(rec.documentId) || [];
+      arr.push(rec);
+      idxMap.set(rec.documentId, arr);
+    }
+    const annMap = new Map<string, Map<number, DocumentAnnotationRecord>>();
+    for (const a of allAnns) {
+      let inner = annMap.get(a.documentId);
+      if (!inner) {
+        inner = new Map<number, DocumentAnnotationRecord>();
+        annMap.set(a.documentId, inner);
+      }
+      inner.set(a.pageNumber, a);
+    }
+    const bmMap = new Map<string, HierarchicalBookmark[]>();
+    for (const b of allHier) {
+      const arr = bmMap.get(b.documentId) || [];
+      arr.push(b);
+      bmMap.set(b.documentId, arr);
+    }
+    setAllPageIndexesByDoc(idxMap);
+    setAllAnnotationsMapByDoc(annMap);
+    setHierarchicalBookmarksByDoc(bmMap);
+    return { idxMap, annMap, bmMap };
+  }, []);
+
+  useEffect(() => {
+    void refreshStage3Stores();
+  }, [refreshStage3Stores]);
+
   const cancelActiveSearch = useCallback(() => {
     if (searchAbortRef.current) {
       searchAbortRef.current.abort();
       searchAbortRef.current = null;
+    }
+    if (indexAbortRef.current) {
+      indexAbortRef.current.abort();
+      indexAbortRef.current = null;
     }
     setSearching(false);
   }, []);
@@ -606,11 +725,18 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
     setSearchQuery('');
     setSearchProgress(null);
     setSearchResults([]);
-    setShowBookmarkModal(false);
+    setActiveSearchMatchIndex(-1);
+    setSearchResultsStale(false);
+    setIsIndexingPaused(false);
+    setShowHierarchicalBookmarkEditor(false);
+    setShowBookmarkImportModal(false);
+    setEditingBookmarkItem(null);
     setOcrBridgeState(null);
     setIsPresentationMode(false);
     setShowNavDrawer(false);
     setShowJumpModal(false);
+    setShowFloatingPageHud(false);
+    setShowExportPrintModal(false);
     setShowViewPanel(false);
     setPendingExternalUri(null);
     setJumpBackStack([]);
@@ -636,6 +762,10 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
         searchAbortRef.current.abort();
         searchAbortRef.current = null;
       }
+      if (indexAbortRef.current) {
+        indexAbortRef.current.abort();
+        indexAbortRef.current = null;
+      }
       void pdfHandleRef.current?.dispose().catch(() => undefined);
       pdfHandleRef.current = null;
       renderCacheRef.current.clear();
@@ -644,42 +774,146 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
   }, []);
 
   useEffect(() => {
+    onActiveDocumentChange?.(activeDoc?.id ?? null);
+  }, [activeDoc?.id, onActiveDocumentChange]);
+
+  useEffect(() => {
+    return () => {
+      onActiveDocumentChange?.(null);
+    };
+  }, [onActiveDocumentChange]);
+
+  const executeReaderBackStep = useCallback((): boolean => {
+    if (!activeDoc) return false;
+    const action = resolveWebPdfReaderBackAction({
+      isPresentationMode,
+      showJumpModal,
+      showSettingsModal,
+      showTabManagerModal,
+      showPresetsModal,
+      showHierarchicalBookmarkEditor,
+      showBookmarkImportModal,
+      hasOcrBridge: ocrBridgeState !== null,
+      hasPendingExternalUri: pendingExternalUri !== null,
+      hasTabMetadataModal:
+        renameTargetSession !== null ||
+        colorTagTargetSession !== null ||
+        moveGroupTargetSession !== null ||
+        infoTargetDoc !== null ||
+        workspaceSessions.pendingClosePrompt !== null,
+      hasPendingNarrowSplitWarning: pendingNarrowSplitTarget !== null,
+      hasMissingPresetRecovery: workspaceSessions.missingPresetRecovery !== null,
+      showNavDrawer,
+      showFloatingPageHud,
+      showSearchPanel,
+      showViewPanel,
+      showLayerPanel,
+      showCoverPanel,
+      workspaceVisibility,
+    });
+    switch (action) {
+      case 'EXIT_PRESENTATION':
+        setIsPresentationMode(false);
+        return true;
+      case 'CLOSE_JUMP_MODAL':
+        setShowJumpModal(false);
+        return true;
+      case 'CLOSE_SETTINGS_MODAL':
+        setShowSettingsModal(false);
+        return true;
+      case 'CLOSE_TAB_MANAGER':
+        setShowTabManagerModal(false);
+        return true;
+      case 'CLOSE_PRESETS_MODAL':
+        setShowPresetsModal(false);
+        return true;
+      case 'CLOSE_BOOKMARK_EDITOR':
+        setShowHierarchicalBookmarkEditor(false);
+        setEditingBookmarkItem(null);
+        return true;
+      case 'CLOSE_BOOKMARK_IMPORT':
+        setShowBookmarkImportModal(false);
+        return true;
+      case 'CLOSE_OCR_BRIDGE':
+        setOcrBridgeState(null);
+        return true;
+      case 'CLOSE_EXTERNAL_LINK':
+        setPendingExternalUri(null);
+        return true;
+      case 'CLOSE_TAB_METADATA_MODAL':
+        setRenameTargetSession(null);
+        setColorTagTargetSession(null);
+        setMoveGroupTargetSession(null);
+        setInfoTargetDoc(null);
+        workspaceSessions.dismissPendingClose();
+        return true;
+      case 'CLOSE_NARROW_SPLIT_WARNING':
+        setPendingNarrowSplitTarget(null);
+        return true;
+      case 'CLOSE_MISSING_PRESET_RECOVERY':
+        workspaceSessions.dismissMissingPresetRecovery();
+        return true;
+      case 'CLOSE_DRAWER':
+        setShowNavDrawer(false);
+        return true;
+      case 'CLOSE_PAGE_HUD':
+        setShowFloatingPageHud(false);
+        return true;
+      case 'CLOSE_SEARCH_PANEL':
+        setShowSearchPanel(false);
+        return true;
+      case 'CLOSE_VIEW_PANEL':
+        setShowViewPanel(false);
+        return true;
+      case 'CLOSE_LAYER_PANEL':
+        setShowLayerPanel(false);
+        return true;
+      case 'CLOSE_COVER_PANEL':
+        setShowCoverPanel(false);
+        return true;
+      case 'EXIT_VISIBILITY_MODE':
+        workspaceSessions.setWorkspaceVisibility('STANDARD');
+        return true;
+      case 'CLOSE_DOCUMENT':
+        closeActiveDocument();
+        return true;
+    }
+  }, [
+    activeDoc,
+    isPresentationMode,
+    showJumpModal,
+    showSettingsModal,
+    showTabManagerModal,
+    showPresetsModal,
+    showHierarchicalBookmarkEditor,
+    showBookmarkImportModal,
+    ocrBridgeState,
+    pendingExternalUri,
+    renameTargetSession,
+    colorTagTargetSession,
+    moveGroupTargetSession,
+    infoTargetDoc,
+    pendingNarrowSplitTarget,
+    showNavDrawer,
+    showFloatingPageHud,
+    showSearchPanel,
+    showViewPanel,
+    showLayerPanel,
+    showCoverPanel,
+    workspaceVisibility,
+    workspaceSessions,
+    closeActiveDocument,
+  ]);
+
+  useEffect(() => {
     if (!registerBackHandler) return;
     if (!activeDoc) {
       registerBackHandler(null);
       return;
     }
-    registerBackHandler(() => {
-      if (isPresentationMode) {
-        setIsPresentationMode(false);
-        return true;
-      }
-      if (workspaceVisibility !== 'STANDARD') {
-        workspaceSessions.setWorkspaceVisibility('STANDARD');
-        return true;
-      }
-      if (showJumpModal) {
-        setShowJumpModal(false);
-        return true;
-      }
-      if (showNavDrawer) {
-        setShowNavDrawer(false);
-        return true;
-      }
-      closeActiveDocument();
-      return true;
-    });
+    registerBackHandler(executeReaderBackStep);
     return () => registerBackHandler(null);
-  }, [
-    registerBackHandler,
-    activeDoc,
-    isPresentationMode,
-    workspaceVisibility,
-    workspaceSessions,
-    showJumpModal,
-    showNavDrawer,
-    closeActiveDocument,
-  ]);
+  }, [registerBackHandler, activeDoc, executeReaderBackStep]);
 
   const scheduleHistoryRecord = useCallback(
     (docId: string, docTitle: string, pageNum: number) => {
@@ -709,6 +943,8 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
       cancelActiveSearch();
       setOcrBridgeState(null);
       setIsPresentationMode(false);
+      setShowFloatingPageHud(false);
+      setShowExportPrintModal(false);
       setRenderError(null);
       setShowSearchPanel(Boolean(searchQueryBySessionRef.current.get(session.sessionId) || session.searchQuery));
       setShowNavDrawer(Boolean(session.sidebarOpen));
@@ -718,8 +954,16 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
       setJumpBackStack(backStackBySessionRef.current.get(session.sessionId) || []);
       setJumpForwardStack(forwardStackBySessionRef.current.get(session.sessionId) || []);
       setSearchQuery(searchQueryBySessionRef.current.get(session.sessionId) ?? session.searchQuery ?? '');
-      setSearchResults(searchResultsBySessionRef.current.get(session.sessionId) || []);
+      const restoredResults = searchResultsBySessionRef.current.get(session.sessionId) || [];
+      setSearchResults(restoredResults);
+      setActiveSearchMatchIndex(restoredResults.length > 0 ? 0 : -1);
+      setSearchResultsStale(false);
       setSearchProgress(null);
+      setSearchFilters((prev) => ({
+        ...prev,
+        pageRangeStart: 1,
+        pageRangeEnd: Math.max(1, doc.pageCount),
+      }));
 
       const safePage = Math.max(0, Math.min(Math.max(0, doc.pageCount - 1), session.currentPage));
       const basePrefs = normalizeDocumentViewerPrefs(doc.viewerPrefs);
@@ -729,6 +973,13 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
         bookmarks: normalizeStudyDocBookmarks(doc.bookmarks),
         viewerPrefs: { ...basePrefs, highestPageReached: nextHighest },
       };
+
+      const existingHier = await StudyDocsIdbStore.listHierarchicalBookmarksForDocument(doc.id);
+      const legacyMigrated = legacyBookmarksToHierarchical(doc.id, normalizedDoc.bookmarks, existingHier);
+      if (legacyMigrated.length > 0) {
+        await StudyDocsIdbStore.upsertHierarchicalBookmarks(legacyMigrated);
+      }
+      void refreshStage3Stores();
 
       if (sameDocument) {
         setActiveDoc(normalizedDoc);
@@ -812,7 +1063,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
         setRenderingPage(false);
       }
     },
-    [cancelActiveSearch, refreshReadingHistory, saveCurrentSessionTransientState]
+    [cancelActiveSearch, refreshReadingHistory, refreshStage3Stores, saveCurrentSessionTransientState]
   );
 
   // Open document handler (activates existing tab unless duplicateView is requested)
@@ -1169,6 +1420,16 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
         return next;
       });
       await StudyDocsIdbStore.upsertPageAnnotation(nextRec);
+      setAllAnnotationsMapByDoc((prev) => {
+        const next = new Map(prev);
+        const docMap = new Map(next.get(docId) ?? []);
+        docMap.set(pageNumber, nextRec);
+        next.set(docId, docMap);
+        return next;
+      });
+      if (searchResultsRef.current.length > 0) {
+        setSearchResultsStale(true);
+      }
       setSecondaryAnnotationSyncVersion((v) => v + 1);
     },
     []
@@ -1490,17 +1751,14 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
   useEffect(() => {
     if (!activeDoc) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        executeReaderBackStep();
+        return;
+      }
       const tag = (document.activeElement?.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-      if (e.key === 'Escape') {
-        if (isPresentationMode) {
-          setIsPresentationMode(false);
-        } else if (workspaceVisibility !== 'STANDARD') {
-          workspaceSessions.setWorkspaceVisibility('STANDARD');
-        } else if (showJumpModal) {
-          setShowJumpModal(false);
-        }
-      } else if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+      if (e.key === 'ArrowRight' || e.key === 'PageDown') {
         e.preventDefault();
         handleStepNextPage();
       } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
@@ -1521,10 +1779,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
   }, [
     activeDoc,
     currentPage,
-    isPresentationMode,
-    workspaceVisibility,
-    workspaceSessions,
-    showJumpModal,
+    executeReaderBackStep,
     handleStepNextPage,
     handleStepPrevPage,
   ]);
@@ -1534,85 +1789,381 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
     [activeDoc?.bookmarks]
   );
 
-  const currentBookmarkEntry = useMemo(
-    () => normalizedBookmarks.find((b) => b.page === currentPage) ?? null,
-    [normalizedBookmarks, currentPage]
+  const activeHierarchicalBookmarks = useMemo<HierarchicalBookmark[]>(() => {
+    if (!activeDoc) return [];
+    return hierarchicalBookmarksByDoc.get(activeDoc.id) ?? [];
+  }, [activeDoc, hierarchicalBookmarksByDoc]);
+
+  const activeDocIndexSummary = useMemo<StudyDocIndexSummary>(() => {
+    if (!activeDoc) {
+      return {
+        documentId: '',
+        totalPages: 0,
+        indexedNativePages: 0,
+        indexedOcrPages: 0,
+        noSelectableTextPages: 0,
+        failedPages: 0,
+        notIndexedPages: 0,
+        isIndexing: false,
+        isPaused: false,
+      };
+    }
+    return computeWebIndexSummary(
+      activeDoc.id,
+      activeDoc.pageCount,
+      allPageIndexesByDoc.get(activeDoc.id) ?? [],
+      { isIndexing: searching, isPaused: isIndexingPaused }
+    );
+  }, [activeDoc, allPageIndexesByDoc, searching, isIndexingPaused]);
+
+  const currentHierBookmarkOnPage = useMemo(
+    () => activeHierarchicalBookmarks.find((b) => !b.isFolder && b.pageNumber === currentPage) ?? null,
+    [activeHierarchicalBookmarks, currentPage]
+  );
+
+  const syncLegacyBookmarksStrip = useCallback(
+    async (doc: StudyDocumentRecord, nextHierList: HierarchicalBookmark[]) => {
+      const legacyByPage = new Map<number, StudyDocBookmarkEntry>();
+      for (const bm of nextHierList) {
+        if (!bm.isFolder && !legacyByPage.has(bm.pageNumber)) {
+          legacyByPage.set(bm.pageNumber, {
+            page: bm.pageNumber,
+            label: bm.title,
+            createdAt: bm.createdAt,
+          });
+        }
+      }
+      const nextLegacy = Array.from(legacyByPage.values()).sort((a, b) => a.page - b.page);
+      setActiveDoc((cur) => (cur && cur.id === doc.id ? { ...cur, bookmarks: nextLegacy } : cur));
+      await StudyDocsIdbStore.updateDocumentMetadata(doc.id, { bookmarks: nextLegacy });
+      await onRefreshDocuments();
+    },
+    [onRefreshDocuments]
   );
 
   const openBookmarkManager = () => {
     if (!activeDoc) return;
-    setBookmarkLabelDraft(currentBookmarkEntry?.label || `Page ${currentPage + 1}`);
-    setShowBookmarkModal(true);
+    setEditingBookmarkItem(currentHierBookmarkOnPage);
+    setBookmarkEditorIsFolder(false);
+    setBookmarkEditorParentId(currentHierBookmarkOnPage?.parentId ?? null);
+    setShowHierarchicalBookmarkEditor(true);
   };
 
-  const handleSaveNamedBookmark = () => {
+  const handleSaveHierarchicalBookmark = async (payload: {
+    bookmarkId?: string;
+    title: string;
+    isFolder: boolean;
+    parentId: string | null;
+    pageNumber: number;
+    description: string;
+    category: string;
+    colorHex: string;
+    importance: BookmarkImportance;
+    anchorSnippet: string;
+  }) => {
     if (!activeDoc) return;
-    const nextBookmarks = upsertStudyDocBookmark(
-      activeDoc.bookmarks,
-      currentPage,
-      bookmarkLabelDraft
-    );
-    setActiveDoc({ ...activeDoc, bookmarks: nextBookmarks });
-    setShowBookmarkModal(false);
-    void StudyDocsIdbStore.updateDocumentMetadata(activeDoc.id, {
-      bookmarks: nextBookmarks,
-    }).then(() => onRefreshDocuments());
-    onNotify?.(`Saved bookmark on p.${currentPage + 1}`);
-  };
+    const currentList = hierarchicalBookmarksByDoc.get(activeDoc.id) ?? [];
+    const byId = new Map(currentList.map((b) => [b.id, b]));
+    const existing = payload.bookmarkId ? byId.get(payload.bookmarkId) : undefined;
+    const id = existing?.id || `bm_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 
-  const handleRemoveBookmarkPage = (pageNum: number) => {
-    if (!activeDoc) return;
-    const nextBookmarks = removeStudyDocBookmark(activeDoc.bookmarks, pageNum);
-    setActiveDoc({ ...activeDoc, bookmarks: nextBookmarks });
-    if (pageNum === currentPage) {
-      setShowBookmarkModal(false);
+    let safeParentId: string | null = payload.parentId;
+    if (safeParentId && (!byId.get(safeParentId)?.isFolder || wouldCreateBookmarkCycle(id, safeParentId, byId))) {
+      safeParentId = null;
+      onNotify?.('Parent folder reset to root to prevent circular nesting.');
     }
-    void StudyDocsIdbStore.updateDocumentMetadata(activeDoc.id, {
-      bookmarks: nextBookmarks,
-    }).then(() => onRefreshDocuments());
+
+    const cleanTitle =
+      sanitizeBookmarkText(payload.title, 140) ||
+      (payload.isFolder ? 'Bookmark Folder' : `Page ${payload.pageNumber + 1}`);
+    const now = Date.now();
+    const safePage = payload.isFolder
+      ? 0
+      : Math.max(0, Math.min(Math.max(0, activeDoc.pageCount - 1), payload.pageNumber));
+
+    const nextItem: HierarchicalBookmark = {
+      id,
+      documentId: activeDoc.id,
+      parentId: safeParentId,
+      isFolder: existing ? existing.isFolder : payload.isFolder,
+      pageNumber: safePage,
+      title: cleanTitle,
+      description: sanitizeBookmarkText(payload.description, 400),
+      category: sanitizeBookmarkText(payload.category, 60),
+      colorHex: sanitizeBookmarkColor(payload.colorHex),
+      importance: payload.importance,
+      anchorSnippet: sanitizeBookmarkText(payload.anchorSnippet, 240),
+      anchorRect: existing?.anchorRect ?? null,
+      sortOrder: existing?.sortOrder ?? currentList.length,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    };
+
+    await StudyDocsIdbStore.upsertHierarchicalBookmark(nextItem);
+    const updatedList = await StudyDocsIdbStore.listHierarchicalBookmarksForDocument(activeDoc.id);
+    setHierarchicalBookmarksByDoc((prev) => new Map(prev).set(activeDoc.id, updatedList));
+    await syncLegacyBookmarksStrip(activeDoc, updatedList);
+    if (searchResultsRef.current.length > 0) setSearchResultsStale(true);
+    onNotify?.(`Saved ${nextItem.isFolder ? 'folder' : 'bookmark'} "${nextItem.title}"`);
+  };
+
+  const handleDeleteHierarchicalBookmark = async (
+    bookmarkId: string,
+    deleteChildren: boolean
+  ) => {
+    if (!activeDoc) return;
+    const currentList = hierarchicalBookmarksByDoc.get(activeDoc.id) ?? [];
+    if (deleteChildren) {
+      const toDelete = Array.from(collectBookmarkDescendantIds(bookmarkId, currentList));
+      await StudyDocsIdbStore.deleteHierarchicalBookmarkIds(toDelete);
+    } else {
+      const orphanedChildren = currentList
+        .filter((b) => b.parentId === bookmarkId)
+        .map((b) => ({ ...b, parentId: null, updatedAt: Date.now() }));
+      if (orphanedChildren.length > 0) {
+        await StudyDocsIdbStore.upsertHierarchicalBookmarks(orphanedChildren);
+      }
+      await StudyDocsIdbStore.deleteHierarchicalBookmarkIds([bookmarkId]);
+    }
+    const updatedList = await StudyDocsIdbStore.listHierarchicalBookmarksForDocument(activeDoc.id);
+    setHierarchicalBookmarksByDoc((prev) => new Map(prev).set(activeDoc.id, updatedList));
+    await syncLegacyBookmarksStrip(activeDoc, updatedList);
+    if (searchResultsRef.current.length > 0) setSearchResultsStale(true);
+  };
+
+  const handleExportBookmarksJson = () => {
+    if (!activeDoc) return;
+    const raw = exportBookmarksToJson(activeDoc.title, activeHierarchicalBookmarks);
+    const safeBase = activeDoc.title.replace(/\.[^.]+$/, '') || 'study-document';
+    downloadBlobBytes(new TextEncoder().encode(raw), `${safeBase}-bookmarks.json`, 'application/json');
+    onNotify?.(`Exported ${activeHierarchicalBookmarks.length} bookmark(s) as JSON`);
+  };
+
+  const handleExportBookmarksMarkdown = () => {
+    if (!activeDoc) return;
+    const raw = exportBookmarksToMarkdown(activeDoc.title, activeHierarchicalBookmarks);
+    const safeBase = activeDoc.title.replace(/\.[^.]+$/, '') || 'study-document';
+    downloadBlobBytes(new TextEncoder().encode(raw), `${safeBase}-bookmarks.md`, 'text/markdown');
+    onNotify?.(`Exported ${activeHierarchicalBookmarks.length} bookmark(s) as Markdown`);
+  };
+
+  const handleImportBookmarksRaw = async (
+    rawContent: string,
+    isMarkdown: boolean,
+    replaceExisting: boolean
+  ) => {
+    if (!activeDoc) return;
+    try {
+      const parsed = isMarkdown
+        ? parseImportedBookmarksMarkdown(rawContent, activeDoc.id, activeDoc.pageCount)
+        : parseImportedBookmarksJson(rawContent, activeDoc.id, activeDoc.pageCount);
+      if (replaceExisting) {
+        await StudyDocsIdbStore.deleteHierarchicalBookmarksForDocument(activeDoc.id);
+      }
+      if (parsed.imported.length > 0) {
+        await StudyDocsIdbStore.upsertHierarchicalBookmarks(parsed.imported);
+      }
+      const updatedList = await StudyDocsIdbStore.listHierarchicalBookmarksForDocument(activeDoc.id);
+      setHierarchicalBookmarksByDoc((prev) => new Map(prev).set(activeDoc.id, updatedList));
+      await syncLegacyBookmarksStrip(activeDoc, updatedList);
+      if (searchResultsRef.current.length > 0) setSearchResultsStale(true);
+      onNotify?.(`Imported ${parsed.imported.length} bookmark(s)`);
+    } catch (err) {
+      onNotify?.(err instanceof Error ? err.message : 'Failed to import bookmarks.');
+    }
+  };
+
+  const handleStartOrResumeIndexing = async (forceReindex = false) => {
+    if (!activeDoc || !docBytes) return;
+    cancelActiveSearch();
+    const controller = new AbortController();
+    indexAbortRef.current = controller;
+    setSearching(true);
+    setIsIndexingPaused(false);
+    try {
+      await indexStudyDocIncrementalWeb({
+        document: activeDoc,
+        forceReindex,
+        signal: controller.signal,
+        extractPage: async (pageIdx, sig) =>
+          extractStudyDocPageTextWithFallback({
+            bytes: docBytes,
+            mimeType: activeDoc.mimeType,
+            pageNumber: pageIdx,
+            pdfHandle: pdfHandleRef.current,
+            signal: sig,
+          }),
+        onProgress: (prog) => {
+          if (!controller.signal.aborted) {
+            setSearchProgress(prog);
+          }
+        },
+      });
+      await refreshStage3Stores();
+      if (searchQuery.trim()) {
+        setSearchResultsStale(true);
+      }
+    } catch (err) {
+      if ((err as { name?: string })?.name === 'AbortError' || controller.signal.aborted) {
+        setIsIndexingPaused(true);
+      } else {
+        onNotify?.(err instanceof Error ? err.message : 'Indexing failed.');
+      }
+    } finally {
+      if (indexAbortRef.current === controller) {
+        indexAbortRef.current = null;
+        setSearching(false);
+      }
+      await refreshStage3Stores();
+    }
+  };
+
+  const handlePauseIndexing = () => {
+    setIsIndexingPaused(true);
+    cancelActiveSearch();
+  };
+
+  const handleInvalidateCurrentPageIndex = async () => {
+    if (!activeDoc) return;
+    await StudyDocsIdbStore.invalidatePageIndex(activeDoc.id, currentPage);
+    await refreshStage3Stores();
+    if (searchResultsRef.current.length > 0) {
+      setSearchResultsStale(true);
+    }
+    onNotify?.(`Invalidated search index for page ${currentPage + 1}. Click Re-Index/Index to refresh.`);
   };
 
   const handleRunSearch = async (queryOverride?: string) => {
-    if (!activeDoc || !docBytes) return;
+    if (!activeDoc) return;
     const q = (queryOverride ?? searchQuery).trim();
     cancelActiveSearch();
     if (!q) {
       setSearchResults([]);
+      setActiveSearchMatchIndex(-1);
       setSearchProgress(null);
+      setSearchResultsStale(false);
       return;
     }
+
     const controller = new AbortController();
     searchAbortRef.current = controller;
     setSearching(true);
-    setSearchResults([]);
-    setSearchProgress({ scanned: 0, total: activeDoc.pageCount });
+    setIsIndexingPaused(false);
+    setSearchResultsStale(false);
 
-    try {
-      const results = await searchStudyDocumentText({
-        bytes: docBytes,
-        mimeType: activeDoc.mimeType,
-        pageCount: activeDoc.pageCount,
-        annotationsByPage,
+    const openTabDocIds = new Set(workspaceSessions.openSessions.map((s) => s.documentId));
+
+    const runSnapshot = async () => {
+      const stores = await refreshStage3Stores();
+      const hits = searchIndexedDocumentsInMemory({
+        documents,
+        activeDocumentId: activeDoc.id,
+        currentPage,
+        openTabDocumentIds: openTabDocIds,
         query: q,
-        pdfHandle: pdfHandleRef.current,
-        pageTextCache: pageTextCacheRef.current,
-        signal: controller.signal,
-        onProgress: (scanned, total) => {
-          if (!controller.signal.aborted) {
-            setSearchProgress({ scanned, total });
-          }
-        },
-        onPartialResults: (partial) => {
-          if (!controller.signal.aborted) {
-            setSearchResults(partial);
-          }
-        },
+        filters: searchFilters,
+        pageIndexesByDoc: stores.idxMap,
+        annotationsByDoc: stores.annMap,
+        hierarchicalBookmarksByDoc: stores.bmMap,
       });
       if (!controller.signal.aborted) {
-        setSearchResults(results);
+        setSearchResults(hits);
+        setActiveSearchMatchIndex((prev) =>
+          hits.length === 0 ? -1 : prev >= 0 && prev < hits.length ? prev : 0
+        );
+      }
+      return hits;
+    };
+
+    try {
+      await runSnapshot();
+
+      const needsTextIndex =
+        searchFilters.sources.includes('NATIVE') || searchFilters.sources.includes('OCR');
+      if (needsTextIndex) {
+        let targetDocs: StudyDocumentRecord[];
+        if (
+          searchFilters.scope === 'CURRENT_PAGE' ||
+          searchFilters.scope === 'CURRENT_DOCUMENT' ||
+          searchFilters.scope === 'PAGE_RANGE'
+        ) {
+          targetDocs = [activeDoc];
+        } else if (searchFilters.scope === 'ALL_OPEN_TABS') {
+          const openList = documents.filter((d) => openTabDocIds.has(d.id));
+          targetDocs = openList.length > 0 ? openList : [activeDoc];
+        } else {
+          targetDocs = documents;
+        }
+
+        for (const tDoc of targetDocs) {
+          if (controller.signal.aborted) break;
+          let targetBytes: Uint8Array | null = tDoc.id === activeDoc.id ? docBytes : null;
+          let tempHandle: OpenStudyPdfHandle | null = null;
+          let handle: OpenStudyPdfHandle | null = tDoc.id === activeDoc.id ? pdfHandleRef.current : null;
+          try {
+            if (!targetBytes) {
+              const stored = await StudyDocsIdbStore.getDocumentBlob(tDoc.storageRef);
+              if (stored?.bytes?.byteLength) {
+                targetBytes = new Uint8Array(stored.bytes);
+              }
+            }
+            if (!targetBytes) continue;
+            if (tDoc.mimeType === 'application/pdf' && !handle) {
+              tempHandle = await openPdfDocumentHandle(targetBytes);
+              handle = tempHandle;
+            }
+            const pageNumbers =
+              searchFilters.scope === 'CURRENT_PAGE'
+                ? [Math.max(0, Math.min(Math.max(0, tDoc.pageCount - 1), currentPage))]
+                : searchFilters.scope === 'PAGE_RANGE'
+                ? Array.from(
+                    {
+                      length: Math.max(
+                        0,
+                        Math.min(tDoc.pageCount, searchFilters.pageRangeEnd) -
+                          Math.max(1, searchFilters.pageRangeStart) +
+                          1
+                      ),
+                    },
+                    (_, i) => Math.max(1, searchFilters.pageRangeStart) - 1 + i
+                  )
+                : undefined;
+
+            const safeBytes = targetBytes;
+            const safeHandle = handle;
+            await indexStudyDocIncrementalWeb({
+              document: tDoc,
+              pageNumbers,
+              signal: controller.signal,
+              extractPage: async (pageIdx, sig) =>
+                extractStudyDocPageTextWithFallback({
+                  bytes: safeBytes,
+                  mimeType: tDoc.mimeType,
+                  pageNumber: pageIdx,
+                  pdfHandle: safeHandle,
+                  signal: sig,
+                }),
+              onProgress: (prog) => {
+                if (!controller.signal.aborted) {
+                  setSearchProgress({
+                    ...prog,
+                    statusMessage: `${tDoc.title}: ${prog.statusMessage}`,
+                  });
+                }
+              },
+            });
+            await runSnapshot();
+          } finally {
+            if (tempHandle) {
+              await tempHandle.dispose().catch(() => undefined);
+            }
+          }
+        }
       }
     } catch (err) {
-      if (!(err instanceof StudyDocRenderError && err.code === 'CANCELLED')) {
+      if ((err as { name?: string })?.name === 'AbortError' || controller.signal.aborted) {
+        setIsIndexingPaused(true);
+      } else {
         onNotify?.(err instanceof Error ? err.message : 'Search failed.');
       }
     } finally {
@@ -1621,6 +2172,27 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
         setSearching(false);
       }
     }
+  };
+
+  const handleSelectSearchMatch = (index: number) => {
+    if (index < 0 || index >= searchResults.length) return;
+    setActiveSearchMatchIndex(index);
+    const hit = searchResults[index];
+    if (hit.documentId && activeDoc && hit.documentId !== activeDoc.id) {
+      const targetDoc = documents.find((d) => d.id === hit.documentId);
+      if (targetDoc) {
+        void openDocument(targetDoc, hit.pageNumber);
+        return;
+      }
+    }
+    goToPage(hit.pageNumber, { recordJumpHistory: true });
+  };
+
+  const handleStepSearchMatch = (delta: number) => {
+    if (searchResults.length === 0) return;
+    const base = activeSearchMatchIndex < 0 ? 0 : activeSearchMatchIndex;
+    const next = (base + delta + searchResults.length) % searchResults.length;
+    handleSelectSearchMatch(next);
   };
 
   const handleOcrRegionSelected = async (
@@ -2110,17 +2682,18 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
         });
         break;
       case 'NOTES_INSPECTOR':
-        setRequestedDrawerTab('BOOKMARKS');
-        setShowNavDrawer(true);
+        setShowLayerPanel((v) => !v);
         break;
       case 'BOOKMARKS_OUTLINE':
         setRequestedDrawerTab('OUTLINE');
         setShowNavDrawer(true);
         break;
       case 'PAGE_NAV':
-        setJumpInputDraft(String(currentPage + 1));
-        setJumpError(null);
-        setShowJumpModal(true);
+        setRequestedDrawerTab('PAGES');
+        setShowNavDrawer(true);
+        break;
+      case 'EXPORT_PRINT':
+        setShowExportPrintModal(true);
         break;
       case 'RECALL_COVER':
         handleUpdateCoverSheet({
@@ -2144,13 +2717,30 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
     }
   };
 
+  const hasExpandableReaderChrome =
+    !isPresentationMode &&
+    (showViewPanel ||
+      showSearchPanel ||
+      normalizedBookmarks.length > 0 ||
+      showLayerPanel ||
+      showCoverPanel ||
+      workspacePolicyPrefs.splitDirection !== 'NONE');
+
+  const showBottomDock =
+    effectiveChromeVisible &&
+    workspacePolicyPrefs.quickActionConfig.visible &&
+    workspacePolicyPrefs.quickActionConfig.actions.length > 0;
+
   return (
+    <PdfReaderThemeScope>
     <div
       ref={workspaceRootRef}
       data-testid="pdf-studio-workspace-root"
+      data-reader-shell-root="true"
       data-is-landscape={String(workspaceMetrics.isLandscape)}
       data-show-tab-strip={String(workspaceMetrics.showPersistentTabStrip)}
-      className="space-y-3"
+      className="flex-1 h-full min-h-0 w-full flex flex-col overflow-hidden"
+      style={{ backgroundColor: colors.bg, color: colors.ink }}
     >
       <input
         ref={importDeviceFileInputRef}
@@ -2167,9 +2757,13 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
         onChange={(e) => void handleImportRelinkFile(e.target.files?.[0] || null)}
       />
 
-      {/* Compact Top Command Bar + Adaptive Document Tab Strip (hidden in Presentation & hidden-chrome modes) */}
+      {/* Slot 1: TopChromeSlot (Flexcil Icon-Only Top Command Bar + Progress Strip) */}
       {effectiveChromeVisible && (
-        <div className="space-y-2">
+        <div
+          data-testid="pdf-top-chrome-slot"
+          className="shrink-0 es-pdf-slot-top border-b px-1.5 sm:px-2.5 py-1 space-y-1"
+          style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+        >
           <PdfStudioTopCommandBar
             document={activeDoc}
             activeSession={workspaceSessions.activeSession}
@@ -2182,6 +2776,10 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
             showSearchPanel={showSearchPanel}
             exportProgress={exportProgress}
             isSplitActive={workspacePolicyPrefs.splitDirection !== 'NONE'}
+            isAnnotationActive={
+              !workspacePolicyPrefs.quickActionConfig.floatingToolbarCollapsed &&
+              activeTool !== 'PAN_ZOOM'
+            }
             metrics={workspaceMetrics}
             onBackToLibrary={closeActiveDocument}
             onToggleNavDrawer={() => {
@@ -2189,11 +2787,23 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
               void refreshReadingHistory();
               setShowNavDrawer((v) => !v);
             }}
+            onOpenPageOverview={() => {
+              touchImmersiveChrome();
+              void refreshReadingHistory();
+              setRequestedDrawerTab('PAGES');
+              setShowNavDrawer(true);
+            }}
+            onToggleQuickAnnotation={() => {
+              touchImmersiveChrome();
+              workspaceSessions.updateQuickActionConfig({
+                ...workspacePolicyPrefs.quickActionConfig,
+                floatingToolbarCollapsed:
+                  !workspacePolicyPrefs.quickActionConfig.floatingToolbarCollapsed,
+              });
+            }}
             onOpenDirectJump={() => {
               touchImmersiveChrome();
-              setJumpInputDraft(String(currentPage + 1));
-              setJumpError(null);
-              setShowJumpModal(true);
+              setShowFloatingPageHud(true);
             }}
             onToggleSearch={() => {
               touchImmersiveChrome();
@@ -2260,24 +2870,10 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
             }}
           />
 
-          {workspaceMetrics.showPersistentTabStrip &&
-            workspaceSessions.openSessions.length > 0 && (
-              <PdfStudioDocumentTabStrip
-                sessions={workspaceSessions.openSessions}
-                documentsById={documentsById}
-                groupsById={groupsById}
-                activeSessionId={workspaceSessions.activeSession?.sessionId ?? null}
-                closedSessionsCount={workspaceSessions.closedSessions.length}
-                metrics={workspaceMetrics}
-                actions={tabContextActions}
-                onAddFromLibrary={closeActiveDocument}
-              />
-            )}
-
           {/* Monotonic Reading Progress Strip */}
           <div
-            className="w-full h-1.5 rounded-full overflow-hidden"
-            style={{ backgroundColor: colors.surfaceVariant }}
+            className="w-full h-1 rounded-full overflow-hidden"
+            style={{ backgroundColor: colors.bg }}
           >
             <div
               className="h-full transition-all"
@@ -2287,6 +2883,51 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
         </div>
       )}
 
+      {/* Slot 2: DocumentTabsSlot */}
+      {effectiveChromeVisible &&
+        workspaceMetrics.showPersistentTabStrip &&
+        workspaceSessions.openSessions.length > 0 && (
+          <div
+            data-testid="pdf-document-tabs-slot"
+            className="shrink-0 es-pdf-slot-tabs border-b"
+            style={{ backgroundColor: colors.bg, borderColor: colors.border }}
+          >
+            <PdfStudioDocumentTabStrip
+              sessions={workspaceSessions.openSessions}
+              documentsById={documentsById}
+              groupsById={groupsById}
+              activeSessionId={workspaceSessions.activeSession?.sessionId ?? null}
+              closedSessionsCount={workspaceSessions.closedSessions.length}
+              metrics={workspaceMetrics}
+              actions={tabContextActions}
+              onAddFromLibrary={closeActiveDocument}
+              onOpenTabManager={() => {
+                touchImmersiveChrome();
+                setShowTabManagerModal(true);
+              }}
+              onImportFromDevice={() => importDeviceFileInputRef.current?.click()}
+              onOpenRecentHistory={() => {
+                touchImmersiveChrome();
+                void refreshReadingHistory();
+                setRequestedDrawerTab('HISTORY');
+                setShowNavDrawer(true);
+              }}
+              onDuplicateCurrentView={() => {
+                touchImmersiveChrome();
+                const sid = workspaceSessions.activeSession?.sessionId;
+                if (sid) void duplicateTabSession(sid);
+                else void openDocument(activeDoc, currentPage, { duplicateView: true });
+              }}
+            />
+          </div>
+        )}
+
+      {/* Expandable Reader Panels Tray (View, Search, Bookmarks Strip, Layers, Cover, Split Bar) */}
+      {hasExpandableReaderChrome && (
+        <div
+          className="shrink-0 es-pdf-slot-panels max-h-[42dvh] overflow-y-auto border-b px-2.5 sm:px-3.5 py-2 space-y-2"
+          style={{ backgroundColor: colors.bg, borderColor: colors.border }}
+        >
       {/* Reading Mode, Jump History, Zoom, Rotation, Appearance & Reading Ruler Panel */}
       {!isPresentationMode && showViewPanel && (
         <div
@@ -2550,140 +3191,43 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
             </div>
       )}
 
-      {/* Collapsible Cancellable In-Doc Search Panel */}
+      {/* Collapsible Multi-Scope Incremental Search & OCR Index Panel */}
       {!isPresentationMode && showSearchPanel && (
-        <div
-          className="space-y-2.5"
-          style={resolveCardSurfaceCss(colors, tokens, { includePadding: true })}
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative flex-1 min-w-[200px]">
-              <Search className="w-3.5 h-3.5 absolute left-3 top-3" style={{ color: colors.muted }} />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    void handleRunSearch();
-                  }
-                }}
-                placeholder="Search PDF text and sticky notes..."
-                className="w-full min-h-[40px] pl-8 pr-8 py-1.5 text-xs border"
-                style={{
-                  backgroundColor: colors.surfaceVariant,
-                  borderColor: colors.border,
-                  color: colors.inkBold,
-                  borderRadius: `${tokens.controlRadiusPx}px`,
-                }}
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    cancelActiveSearch();
-                    setSearchQuery('');
-                    setSearchResults([]);
-                    setSearchProgress(null);
-                  }}
-                  className="absolute right-1 top-1 min-w-[32px] min-h-[32px] flex items-center justify-center"
-                  aria-label="Clear search query"
-                >
-                  <X className="w-3.5 h-3.5" style={{ color: colors.muted }} />
-                </button>
-              )}
-            </div>
-            {searching ? (
-              <button
-                type="button"
-                onClick={cancelActiveSearch}
-                className="min-h-[40px] px-3.5 py-1.5 text-xs font-extrabold border"
-                style={{
-                  backgroundColor: colors.redLight,
-                  borderColor: colors.red,
-                  color: colors.red,
-                  borderRadius: `${tokens.controlRadiusPx}px`,
-                }}
-              >
-                Stop Scan
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => void handleRunSearch()}
-                disabled={!searchQuery.trim()}
-                className="min-h-[40px] px-4 py-1.5 text-xs font-extrabold disabled:opacity-50"
-                style={{
-                  backgroundColor: colors.teal,
-                  color: colors.onAccentText,
-                  borderRadius: `${tokens.controlRadiusPx}px`,
-                }}
-              >
-                Find
-              </button>
-            )}
-          </div>
-
-          {searchProgress && (
-            <div className="space-y-1">
-              <div className="flex items-center justify-between text-[0.6875rem] font-semibold" style={{ color: colors.muted }}>
-                <span>
-                  {searching
-                    ? `Scanning page ${searchProgress.scanned} / ${searchProgress.total}...`
-                    : `Scanned ${searchProgress.total} ${searchProgress.total === 1 ? 'page' : 'pages'} • ${searchResults.length} match(es)`}
-                </span>
-              </div>
-              {searching && (
-                <div className="w-full h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: colors.surfaceVariant }}>
-                  <div
-                    className="h-full transition-all"
-                    style={{
-                      width: `${Math.round((searchProgress.scanned / Math.max(1, searchProgress.total)) * 100)}%`,
-                      backgroundColor: colors.teal,
-                    }}
-                  />
-                </div>
-              )}
-            </div>
-          )}
-
-          {searchResults.length > 0 && (
-            <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
-              {searchResults.map((hit, idx) => (
-                <button
-                  key={`${hit.pageNumber}-${hit.source}-${idx}`}
-                  type="button"
-                  onClick={() => goToPage(hit.pageNumber, { recordJumpHistory: true })}
-                  className="w-full text-left p-2.5 border flex items-start justify-between gap-2 transition"
-                  style={{
-                    backgroundColor: hit.pageNumber === currentPage ? colors.tealLight : colors.surfaceVariant,
-                    borderColor: hit.pageNumber === currentPage ? colors.teal : colors.border,
-                    borderRadius: `${tokens.controlRadiusPx}px`,
-                  }}
-                >
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex items-center gap-1.5 text-[0.6875rem] font-extrabold">
-                      <span
-                        className="px-1.5 py-0.5 rounded text-[0.625rem]"
-                        style={{
-                          backgroundColor: hit.source === 'Note' ? colors.amberLight : colors.surface,
-                          color: hit.source === 'Note' ? colors.amber : colors.tealDark,
-                        }}
-                      >
-                        {hit.source}
-                      </span>
-                      <span style={{ color: colors.inkBold }}>Page {hit.pageNumber + 1}</span>
-                    </div>
-                    <div className="text-xs line-clamp-2" style={{ color: colors.ink }}>
-                      {hit.snippet}
-                    </div>
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        // [DEPRECATED 2026-12-08] Reason: Replaced basic inline search bar with Stage 3 PdfStudioSearchPanel supporting multi-scope, exact/whole-word/case/source filters, Prev/Next, cross-doc navigation, and incremental indexing. Restore if: reverting Stage 3 search.
+        <PdfStudioSearchPanel
+          query={searchQuery}
+          filters={searchFilters}
+          results={searchResults}
+          activeResultIndex={activeSearchMatchIndex}
+          searching={searching}
+          isStale={searchResultsStale}
+          progress={searchProgress}
+          indexSummary={activeDocIndexSummary}
+          activeDocumentId={activeDoc.id}
+          currentPage={currentPage}
+          totalPages={activeDoc.pageCount}
+          onQueryChange={(q) => setSearchQuery(q)}
+          onUpdateFilters={(next) => {
+            setSearchFilters(next);
+            if (searchQuery.trim()) setSearchResultsStale(true);
+          }}
+          onRunSearch={() => void handleRunSearch()}
+          onCancelSearch={handlePauseIndexing}
+          onClearSearch={() => {
+            cancelActiveSearch();
+            setSearchQuery('');
+            setSearchResults([]);
+            setActiveSearchMatchIndex(-1);
+            setSearchResultsStale(false);
+            setSearchProgress(null);
+          }}
+          onSelectMatch={handleSelectSearchMatch}
+          onStepMatch={handleStepSearchMatch}
+          onStartOrResumeIndexing={() => void handleStartOrResumeIndexing(false)}
+          onPauseIndexing={handlePauseIndexing}
+          onInvalidateCurrentPage={() => void handleInvalidateCurrentPageIndex()}
+          onClosePanel={() => setShowSearchPanel(false)}
+        />
       )}
 
       {/* Bookmarked Pages Quick Strip */}
@@ -2735,14 +3279,34 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
                     </span>
                   )}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setShowLayerPanel(false)}
-                  className="min-w-[32px] min-h-[32px] flex items-center justify-center"
-                  aria-label="Close layers panel"
-                >
-                  <X className="w-4 h-4" style={{ color: colors.muted }} />
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="pdf-open-notes-inspector-btn"
+                    onClick={() => {
+                      setShowLayerPanel(false);
+                      setRequestedDrawerTab('BOOKMARKS');
+                      setShowNavDrawer(true);
+                    }}
+                    className="min-h-[32px] px-2.5 py-1 text-[11px] font-bold border"
+                    style={{
+                      backgroundColor: colors.surface,
+                      borderColor: colors.border,
+                      color: colors.tealDark,
+                      borderRadius: `${tokens.controlRadiusPx}px`,
+                    }}
+                  >
+                    Bookmarks &amp; Notes
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowLayerPanel(false)}
+                    className="min-w-[32px] min-h-[32px] flex items-center justify-center"
+                    aria-label="Close layers panel"
+                  >
+                    <X className="w-4 h-4" style={{ color: colors.muted }} />
+                  </button>
+                </div>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {(
@@ -2963,9 +3527,14 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
           onExitSplit={() => workspaceSessions.setSplitScreen('NONE')}
         />
       )}
+        </div>
+      )}
 
-      {/* Workspace Split: Collapsible Nav Drawer + Reader Stage (+ Optional Split Pane) */}
-      <div className="relative flex gap-3 items-stretch">
+      {/* Slot 3: StageOverlayContainer (Nav Drawer + Primary Stage + Overlays + Split Pane + FloatingPageHudSlot) */}
+      <div
+        data-testid="pdf-stage-overlay-container"
+        className="relative flex-1 min-h-0 w-full flex items-stretch overflow-hidden es-pdf-slot-stage"
+      >
         {!isPresentationMode && (
           <PdfStudioNavDrawer
             isOpen={showNavDrawer}
@@ -2976,6 +3545,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
             thumbCache={thumbCacheRef.current}
             currentPage={currentPage}
             bookmarks={normalizedBookmarks}
+            hierarchicalBookmarks={activeHierarchicalBookmarks}
             embeddedOutline={embeddedOutline}
             customOutline={viewerPrefs.customOutline || []}
             annotationsByPage={annotationsByPage}
@@ -2994,18 +3564,22 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
             onClearReadingHistory={() => {
               void StudyDocsIdbStore.clearReadingHistory().then(() => setReadingHistory([]));
             }}
-            onAddCustomOutline={(title, pageNumber) => {
+            onAddCustomOutline={(title, pageNumber, level = 0, parentId = null) => {
               const newNode: DocumentOutlineNode = {
-                id: `custom_toc_${Date.now()}`,
+                id: `custom_toc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
                 title,
                 pageNumber,
-                level: 0,
+                level,
                 isCustom: true,
                 children: [],
               };
               void updateViewerPrefs((cur) => ({
                 ...cur,
-                customOutline: [...(cur.customOutline || []), newNode],
+                customOutline: insertCustomOutlineChild(
+                  cur.customOutline || [],
+                  parentId,
+                  newNode
+                ),
               }));
             }}
             onRenameCustomOutline={(nodeId, nextTitle) => {
@@ -3013,17 +3587,37 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
               if (!clean) return;
               void updateViewerPrefs((cur) => ({
                 ...cur,
-                customOutline: (cur.customOutline || []).map((n) =>
-                  n.id === nodeId ? { ...n, title: clean } : n
+                customOutline: renameCustomOutlineRecursive(
+                  cur.customOutline || [],
+                  nodeId,
+                  clean
                 ),
               }));
             }}
             onDeleteCustomOutline={(nodeId) => {
               void updateViewerPrefs((cur) => ({
                 ...cur,
-                customOutline: (cur.customOutline || []).filter((n) => n.id !== nodeId),
+                customOutline: deleteCustomOutlineRecursive(cur.customOutline || [], nodeId),
               }));
             }}
+            onCreateHierarchicalBookmark={(isFolder, parentId) => {
+              setEditingBookmarkItem(null);
+              setBookmarkEditorIsFolder(isFolder);
+              setBookmarkEditorParentId(parentId);
+              setShowHierarchicalBookmarkEditor(true);
+            }}
+            onEditHierarchicalBookmark={(item) => {
+              setEditingBookmarkItem(item);
+              setBookmarkEditorIsFolder(item.isFolder);
+              setBookmarkEditorParentId(item.parentId);
+              setShowHierarchicalBookmarkEditor(true);
+            }}
+            onDeleteHierarchicalBookmark={(bmId, deleteChildren) => {
+              void handleDeleteHierarchicalBookmark(bmId, deleteChildren);
+            }}
+            onExportBookmarksJson={handleExportBookmarksJson}
+            onExportBookmarksMarkdown={handleExportBookmarksMarkdown}
+            onOpenBookmarkImport={() => setShowBookmarkImportModal(true)}
             onOpenAnnotationsFilter={() => setShowLayerPanel(true)}
             onOpenSearchPanel={() => setShowSearchPanel(true)}
             requestedTab={requestedDrawerTab}
@@ -3050,6 +3644,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
               : { flex: '1 1 0%' }
           }
         >
+          {/* [DEPRECATED 2026-12-09] Reason: Stage 4A removes fixed min-h-[480px]/max-h-[76dvh] and 85dvh-90dvh clamps so the document stage expands naturally inside StageOverlayContainer. Restore if: embedded non-full-bleed height clamps are needed. */}
           <div
             ref={scrollContainerRef}
             onScroll={handleStageScroll}
@@ -3060,13 +3655,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
                 applyFocalZoom(effectiveZoomScale + delta, e.clientX, e.clientY);
               }
             }}
-            className={`border overflow-auto p-3 sm:p-5 flex justify-center items-start ${
-              isPresentationMode ? 'min-h-[85dvh] max-h-[90dvh]' : 'min-h-[480px] max-h-[76dvh]'
-            } ${appearancePalette.stageBgClass}`}
-            style={{
-              borderColor: colors.border,
-              borderRadius: `${tokens.cardRadiusPx}px`,
-            }}
+            className={`h-full w-full overflow-auto p-2.5 sm:p-5 flex justify-center items-start ${appearancePalette.stageBgClass}`}
           >
             {renderError ? (
               <div className="max-w-md my-10 p-5 border text-center space-y-2" style={resolveCardSurfaceCss(colors, tokens)}>
@@ -3166,15 +3755,19 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
               onPointerUp={() => setDraggingRuler(false)}
               onPointerCancel={() => setDraggingRuler(false)}
               title="Drag vertically to guide line reading"
-              className="absolute left-2 right-2 cursor-ns-resize border-y-2 border-teal-500/80 shadow-sm flex items-center justify-end px-2"
+              className="absolute left-2 right-2 cursor-ns-resize border-y-2 shadow-sm flex items-center justify-end px-2"
               style={{
                 top: `${readingRuler.yNorm * 100}%`,
                 height: `${Math.max(4, readingRuler.heightNorm * 100)}%`,
-                backgroundColor: `rgba(20, 184, 166, ${readingRuler.opacity})`,
+                borderColor: colors.teal,
+                backgroundColor: `rgba(245, 158, 11, ${readingRuler.opacity})`,
                 touchAction: 'none',
               }}
             >
-              <span className="rounded bg-teal-700/85 px-1.5 py-0.5 text-[9px] font-bold text-white pointer-events-none">
+              <span
+                className="rounded px-1.5 py-0.5 text-[9px] font-bold pointer-events-none"
+                style={{ backgroundColor: colors.teal, color: colors.onAccentText }}
+              >
                 Reading Ruler ↕
               </span>
             </div>
@@ -3269,52 +3862,16 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
                   workspaceSessions.setWorkspaceVisibility('STANDARD');
                 }
               }}
-              className="absolute top-3 right-3 z-30 min-h-[42px] px-3 py-1.5 flex items-center gap-1.5 border text-xs font-extrabold shadow-xl"
+              className="absolute top-[calc(env(safe-area-inset-top,0px)+0.75rem)] right-3 z-30 min-h-[42px] px-3 py-1.5 flex items-center gap-1.5 border text-xs font-extrabold shadow-xl"
               style={{
-                backgroundColor: colors.navyBanner,
+                backgroundColor: colors.surface,
                 borderColor: colors.teal,
-                color: colors.navyBannerText,
+                color: colors.inkBold,
                 borderRadius: `${tokens.pillRadiusPx}px`,
               }}
             >
               <span>{workspaceVisibility === 'IMMERSIVE' ? 'Controls' : 'Exit Focus'}</span>
             </button>
-          )}
-
-          {/* Floating Presentation Controls */}
-          {isPresentationMode && (
-            <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-full border border-slate-700 bg-slate-900/90 px-4 py-2 text-xs text-white shadow-2xl">
-              <button
-                type="button"
-                disabled={currentPage <= 0}
-                onClick={handleStepPrevPage}
-                className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full hover:bg-slate-800 disabled:opacity-35"
-                aria-label="Previous slide"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <span className="font-extrabold tabular-nums px-1">
-                {currentPage + 1} / {activeDoc.pageCount}
-              </span>
-              <button
-                type="button"
-                disabled={currentPage >= activeDoc.pageCount - 1}
-                onClick={handleStepNextPage}
-                className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full hover:bg-slate-800 disabled:opacity-35"
-                aria-label="Next slide"
-              >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-              <div className="h-4 w-px bg-slate-700 mx-1" />
-              <button
-                type="button"
-                onClick={() => setIsPresentationMode(false)}
-                className="min-h-[36px] flex items-center gap-1 rounded-full bg-teal-600 px-3 font-bold text-white hover:bg-teal-500"
-              >
-                <Minimize2 className="h-3.5 w-3.5" />
-                <span>Exit</span>
-              </button>
-            </div>
           )}
         </div>
 
@@ -3395,9 +3952,86 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
           </>
         )}
         </div>
+
+        {/* Slot 4: FloatingPageHudSlot */}
+        <div
+          data-testid="pdf-floating-page-hud-slot"
+          className="pointer-events-none absolute inset-x-0 bottom-3 z-40 flex justify-center px-3 es-pdf-slot-hud"
+        >
+          {isPresentationMode ? (
+            <div
+              className="pointer-events-auto flex items-center gap-2 rounded-full border px-4 py-2 text-xs shadow-2xl"
+              style={{
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                color: colors.inkBold,
+              }}
+            >
+              <button
+                type="button"
+                disabled={currentPage <= 0}
+                onClick={handleStepPrevPage}
+                className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full disabled:opacity-35"
+                style={{ color: currentPage <= 0 ? '#6E7785' : colors.inkBold }}
+                aria-label="Previous slide"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <span className="font-extrabold tabular-nums px-1" style={{ color: colors.inkBold }}>
+                {currentPage + 1} / {activeDoc.pageCount}
+              </span>
+              <button
+                type="button"
+                disabled={currentPage >= activeDoc.pageCount - 1}
+                onClick={handleStepNextPage}
+                className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-full disabled:opacity-35"
+                style={{ color: currentPage >= activeDoc.pageCount - 1 ? '#6E7785' : colors.inkBold }}
+                aria-label="Next slide"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+              <div className="h-4 w-px mx-1" style={{ backgroundColor: colors.border }} />
+              <button
+                type="button"
+                onClick={() => setIsPresentationMode(false)}
+                className="min-h-[36px] flex items-center gap-1 rounded-full px-3 font-bold"
+                style={{ backgroundColor: colors.teal, color: colors.onAccentText }}
+              >
+                <Minimize2 className="h-3.5 w-3.5" />
+                <span>Exit</span>
+              </button>
+            </div>
+          ) : (
+            <PdfStudioFloatingPageHud
+              currentPage={currentPage}
+              pageCount={activeDoc.pageCount}
+              chapterTitle={resolveActiveOutlineChapterTitle(
+                embeddedOutline,
+                viewerPrefs.customOutline || [],
+                currentPage
+              )}
+              expanded={showFloatingPageHud}
+              onExpandedChange={(next) => {
+                setShowFloatingPageHud(next);
+                if (next) touchImmersiveChrome();
+              }}
+              onJumpToPage={(page, record) => {
+                touchImmersiveChrome();
+                goToPage(page, { recordJumpHistory: record });
+              }}
+            />
+          )}
+        </div>
       </div>
 
-      {/* Bottom Page Scrubber with First / Prev / Next / Last */}
+      {/* Slot 5: BottomDockSlot (Compact Flexcil-inspired utility dock; zero space when hidden or presentation mode) */}
+      {showBottomDock && (
+        <div
+          data-testid="pdf-bottom-dock-slot"
+          className="shrink-0 es-pdf-slot-bottom border-t px-2 sm:px-3 py-1.5"
+          style={{ backgroundColor: colors.surface, borderColor: colors.border }}
+        >
+      {/* [DEPRECATED 2026-12-09] Reason: Permanently mounted bottom scrubber replaced by compact PdfStudioFloatingPageHud (`14 / 128`) in Stage 4B. Restore if: always-visible scrubber bar is requested.
       {effectiveChromeVisible && activeDoc.pageCount > 1 && (
         <div
           className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 border text-xs"
@@ -3506,6 +4140,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
           </button>
         </div>
       )}
+      */}
 
       {/* Customizable Bottom Quick-Action Bar (zero space reserved when hidden or non-standard) */}
       {effectiveChromeVisible &&
@@ -3524,6 +4159,8 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
             onAction={handleQuickAction}
           />
         )}
+        </div>
+      )}
 
       {/* Direct Page Jump Modal */}
       {showJumpModal && (
@@ -3736,154 +4373,28 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
         onClose={() => setShowSettingsModal(false)}
       />
 
-      {/* Named Bookmark Manager Modal */}
-      {showBookmarkModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ backgroundColor: 'rgba(15, 23, 42, 0.56)' }}
-          onClick={() => setShowBookmarkModal(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            className="w-full max-w-md p-4 border space-y-3 shadow-2xl"
-            style={{
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-              borderRadius: `${tokens.dialogRadiusPx}px`,
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-black flex items-center gap-1.5" style={{ color: colors.inkBold }}>
-                <Bookmark className="w-4 h-4" style={{ color: colors.amber }} />
-                <span>Named Bookmark • Page {currentPage + 1}</span>
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowBookmarkModal(false)}
-                className="min-w-[36px] min-h-[36px] flex items-center justify-center"
-                aria-label="Close bookmark dialog"
-              >
-                <X className="w-4 h-4" style={{ color: colors.muted }} />
-              </button>
-            </div>
-            <div className="space-y-2">
-              <label className="block text-xs font-bold" style={{ color: colors.inkMuted }}>
-                Bookmark Label
-              </label>
-              <input
-                type="text"
-                autoFocus
-                value={bookmarkLabelDraft}
-                onChange={(e) => setBookmarkLabelDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    handleSaveNamedBookmark();
-                  }
-                }}
-                placeholder={`Page ${currentPage + 1}`}
-                className="w-full min-h-[42px] px-3 py-1.5 text-xs border"
-                style={{
-                  backgroundColor: colors.surfaceVariant,
-                  borderColor: colors.border,
-                  color: colors.inkBold,
-                  borderRadius: `${tokens.controlRadiusPx}px`,
-                }}
-              />
-            </div>
+      {/* [DEPRECATED 2026-12-08] Reason: Replaced flat Named Bookmark Manager modal with Stage 3 PdfStudioBookmarkEditorModal & PdfStudioBookmarkImportModal supporting folders, categories, colour tags, importance levels, passage anchors, and JSON/Markdown import/export. Restore if: reverting Stage 3 bookmarks. */}
+      <PdfStudioBookmarkEditorModal
+        isOpen={showHierarchicalBookmarkEditor}
+        initialItem={editingBookmarkItem}
+        initialIsFolder={bookmarkEditorIsFolder}
+        initialParentId={bookmarkEditorParentId}
+        currentPage={currentPage}
+        totalPages={activeDoc.pageCount}
+        allBookmarks={activeHierarchicalBookmarks}
+        onClose={() => {
+          setShowHierarchicalBookmarkEditor(false);
+          setEditingBookmarkItem(null);
+        }}
+        onSave={(payload) => void handleSaveHierarchicalBookmark(payload)}
+        onDeleteExisting={(bmId) => void handleDeleteHierarchicalBookmark(bmId, true)}
+      />
 
-            {normalizedBookmarks.length > 0 && (
-              <div className="space-y-1.5 pt-1 border-t" style={{ borderColor: colors.borderLight }}>
-                <div className="text-[0.6875rem] font-bold" style={{ color: colors.inkMuted }}>
-                  All Saved Bookmarks ({normalizedBookmarks.length})
-                </div>
-                <div className="max-h-36 overflow-y-auto space-y-1">
-                  {normalizedBookmarks.map((bm) => (
-                    <div
-                      key={bm.page}
-                      className="flex items-center justify-between gap-2 px-2.5 py-1.5 border text-xs"
-                      style={{
-                        backgroundColor: bm.page === currentPage ? colors.tealLight : colors.surfaceVariant,
-                        borderColor: colors.border,
-                        borderRadius: `${tokens.controlRadiusPx}px`,
-                      }}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          goToPage(bm.page, { recordJumpHistory: true });
-                          setShowBookmarkModal(false);
-                        }}
-                        className="flex-1 text-left font-bold truncate"
-                        style={{ color: colors.inkBold }}
-                      >
-                        p.{bm.page + 1} — {bm.label}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveBookmarkPage(bm.page)}
-                        className="min-w-[28px] min-h-[28px] flex items-center justify-center"
-                        aria-label={`Remove bookmark on page ${bm.page + 1}`}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" style={{ color: colors.red }} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <div className="flex justify-between gap-2 pt-1">
-              {currentBookmarkEntry ? (
-                <button
-                  type="button"
-                  onClick={() => handleRemoveBookmarkPage(currentPage)}
-                  className="min-h-[40px] px-3 py-1.5 text-xs font-bold border"
-                  style={{
-                    backgroundColor: colors.surfaceVariant,
-                    borderColor: colors.red,
-                    color: colors.red,
-                    borderRadius: `${tokens.controlRadiusPx}px`,
-                  }}
-                >
-                  Remove
-                </button>
-              ) : (
-                <span />
-              )}
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowBookmarkModal(false)}
-                  className="min-h-[40px] px-3 py-1.5 text-xs font-bold border"
-                  style={{
-                    backgroundColor: colors.surfaceVariant,
-                    borderColor: colors.border,
-                    color: colors.inkBold,
-                    borderRadius: `${tokens.controlRadiusPx}px`,
-                  }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSaveNamedBookmark}
-                  className="min-h-[40px] px-4 py-1.5 text-xs font-extrabold"
-                  style={{
-                    backgroundColor: colors.teal,
-                    color: colors.onAccentText,
-                    borderRadius: `${tokens.controlRadiusPx}px`,
-                  }}
-                >
-                  {currentBookmarkEntry ? 'Update' : 'Save Bookmark'}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <PdfStudioBookmarkImportModal
+        isOpen={showBookmarkImportModal}
+        onClose={() => setShowBookmarkImportModal(false)}
+        onImportRaw={(raw, isMd, replace) => void handleImportBookmarksRaw(raw, isMd, replace)}
+      />
 
       {/* Non-Blocking OCR-to-MCQ Crop Bridge Modal */}
       {ocrBridgeState && (
@@ -4155,7 +4666,110 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
         onConfirmClose={workspaceSessions.confirmPendingClose}
         onDismiss={workspaceSessions.dismissPendingClose}
       />
+
+      {showExportPrintModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ backgroundColor: 'rgba(15, 23, 42, 0.56)' }}
+          onClick={() => setShowExportPrintModal(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            data-testid="pdf-export-print-modal"
+            className="w-full max-w-sm p-4 border space-y-3 shadow-2xl"
+            style={{
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+              borderRadius: `${tokens.dialogRadiusPx}px`,
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-black" style={{ color: colors.inkBold }}>
+                Export &amp; Print Document
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowExportPrintModal(false)}
+                className="min-w-[36px] min-h-[36px] flex items-center justify-center"
+                aria-label="Close export and print dialog"
+              >
+                <X className="w-4 h-4" style={{ color: colors.muted }} />
+              </button>
+            </div>
+            <p className="text-xs" style={{ color: colors.inkMuted }}>
+              Export a flattened annotated copy or print the current view. Your original source file remains untouched.
+            </p>
+            <div className="space-y-2">
+              <button
+                type="button"
+                data-testid="pdf-dialog-export-pdf-btn"
+                disabled={Boolean(exportProgress)}
+                onClick={() => {
+                  setShowExportPrintModal(false);
+                  void handleExportAnnotatedPdf();
+                }}
+                className="w-full min-h-[44px] px-3 py-2 flex items-center gap-2 border text-xs font-bold disabled:opacity-45"
+                style={{
+                  backgroundColor: colors.surfaceVariant,
+                  borderColor: colors.teal,
+                  color: colors.inkBold,
+                  borderRadius: `${tokens.controlRadiusPx}px`,
+                }}
+              >
+                <Download className="w-4 h-4" style={{ color: colors.tealDark }} />
+                <span>{exportProgress || 'Export Annotated PDF'}</span>
+              </button>
+
+              {activeDoc.mimeType !== 'application/pdf' && (
+                <button
+                  type="button"
+                  data-testid="pdf-dialog-export-png-btn"
+                  disabled={Boolean(exportProgress)}
+                  onClick={() => {
+                    setShowExportPrintModal(false);
+                    void handleExportAnnotatedPng();
+                  }}
+                  className="w-full min-h-[44px] px-3 py-2 flex items-center gap-2 border text-xs font-bold disabled:opacity-45"
+                  style={{
+                    backgroundColor: colors.surfaceVariant,
+                    borderColor: colors.border,
+                    color: colors.inkBold,
+                    borderRadius: `${tokens.controlRadiusPx}px`,
+                  }}
+                >
+                  <FileImage className="w-4 h-4" style={{ color: colors.inkMuted }} />
+                  <span>Export Annotated PNG</span>
+                </button>
+              )}
+
+              {typeof window !== 'undefined' && typeof window.print === 'function' && (
+                <button
+                  type="button"
+                  data-testid="pdf-dialog-print-btn"
+                  onClick={() => {
+                    setShowExportPrintModal(false);
+                    window.print();
+                  }}
+                  className="w-full min-h-[44px] px-3 py-2 flex items-center gap-2 border text-xs font-bold"
+                  style={{
+                    backgroundColor: colors.surfaceVariant,
+                    borderColor: colors.border,
+                    color: colors.inkBold,
+                    borderRadius: `${tokens.controlRadiusPx}px`,
+                  }}
+                >
+                  <Printer className="w-4 h-4" style={{ color: colors.inkMuted }} />
+                  <span>Print Current Page</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
+    </PdfReaderThemeScope>
   );
 };
 

@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.HorizontalRule
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.MoreHoriz
@@ -49,6 +50,7 @@ import androidx.compose.material.icons.filled.NoteAdd
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.Pages
 import androidx.compose.material.icons.filled.PanTool
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Redo
 import androidx.compose.material.icons.filled.Search
@@ -101,6 +103,7 @@ import com.example.model.QuickActionId
 import com.example.model.ShapeKind
 import com.example.model.StudioTool
 import com.example.ui.theme.ExamTheme
+import com.example.ui.theme.LocalPdfReaderTokens
 import com.example.ui.theme.contrastOn
 import kotlin.math.roundToInt
 
@@ -552,69 +555,73 @@ internal fun PdfStudioBottomQuickActionBar(
     openTabsCount: Int,
     onAction: (QuickActionId) -> Unit
 ) {
-    val colors = ExamTheme.colors
     val tokens = ExamTheme.tokens
+    val charcoal = LocalPdfReaderTokens.current
     val showLabels = metrics.showQuickActionLabels || !config.compactOnPhone
 
     Surface(
-        color = colors.surface,
-        border = BorderStroke(0.75.dp, colors.border),
+        color = charcoal.surfaceElevated,
         modifier = Modifier
             .fillMaxWidth()
-            .navigationBarsPadding()
+            // [DEPRECATED 2026-12-09] Reason: BottomDockSlot in PdfStudioReaderSlots.kt owns navigationBars and displayCutout insets centrally for both the scrubber and quick-action bar to avoid double-padding. Restore if: PdfStudioBottomQuickActionBar is rendered outside BottomDockSlot.
+            // .navigationBarsPadding()
             .testTag("pdf_bottom_quick_action_bar")
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 6.dp, vertical = 3.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            config.actions.forEach { action ->
-                val isHighlighted = when (action) {
-                    QuickActionId.ANNOTATE -> isAnnotationActive
-                    QuickActionId.SPLIT_SCREEN -> isSplitActive
-                    QuickActionId.RECALL_COVER -> isCoverActive
-                    else -> false
-                }
-                val actionDesc = if (action == QuickActionId.TAB_MANAGER) {
-                    "${action.label} ($openTabsCount open)"
-                } else {
-                    action.label
-                }
-                Surface(
-                    onClick = { onAction(action) },
-                    shape = RoundedCornerShape(tokens.controlRadius),
-                    color = if (isHighlighted) colors.tealLight else Color.Transparent,
-                    border = if (isHighlighted) BorderStroke(1.dp, colors.teal) else null,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .widthIn(min = 48.dp)
-                        .semantics { contentDescription = actionDesc }
-                        .testTag("pdf_quick_action_${action.wireName.lowercase()}")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = if (showLabels) 10.dp else 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+        Column(modifier = Modifier.fillMaxWidth()) {
+            HorizontalDivider(thickness = 0.75.dp, color = charcoal.border)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 6.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                config.actions.forEach { action ->
+                    val isHighlighted = when (action) {
+                        QuickActionId.ANNOTATE -> isAnnotationActive
+                        QuickActionId.SPLIT_SCREEN -> isSplitActive
+                        QuickActionId.RECALL_COVER -> isCoverActive
+                        else -> false
+                    }
+                    val actionDesc = if (action == QuickActionId.TAB_MANAGER) {
+                        "${action.label} ($openTabsCount open)"
+                    } else {
+                        action.label
+                    }
+                    Surface(
+                        onClick = { onAction(action) },
+                        shape = RoundedCornerShape(tokens.controlRadius),
+                        color = if (isHighlighted) charcoal.accentMutedContainer else Color.Transparent,
+                        border = if (isHighlighted) BorderStroke(1.dp, charcoal.accentAmber) else null,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .widthIn(min = 48.dp)
+                            .semantics { contentDescription = actionDesc }
+                            .testTag("pdf_quick_action_${action.wireName.lowercase()}")
                     ) {
-                        Icon(
-                            imageVector = quickActionIcon(action),
-                            contentDescription = if (showLabels) null else actionDesc,
-                            tint = if (isHighlighted) colors.tealDark else colors.inkBold,
-                            modifier = Modifier.size(19.dp)
-                        )
-                        if (showLabels) {
-                            Text(
-                                text = if (action == QuickActionId.TAB_MANAGER) "Tabs ($openTabsCount)" else action.label,
-                                fontSize = 11.sp,
-                                fontWeight = if (isHighlighted) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                color = if (isHighlighted) colors.tealDark else colors.inkBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                        Row(
+                            modifier = Modifier.padding(horizontal = if (showLabels) 10.dp else 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = quickActionIcon(action),
+                                contentDescription = if (showLabels) null else actionDesc,
+                                tint = if (isHighlighted) charcoal.accentWarmYellow else charcoal.textPrimary,
+                                modifier = Modifier.size(20.dp)
                             )
+                            if (showLabels) {
+                                Text(
+                                    text = if (action == QuickActionId.TAB_MANAGER) "Tabs ($openTabsCount)" else action.label,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isHighlighted) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isHighlighted) charcoal.accentWarmYellow else charcoal.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
@@ -629,7 +636,8 @@ private fun quickActionIcon(action: QuickActionId): ImageVector = when (action) 
     QuickActionId.ANNOTATE -> Icons.Default.Brush
     QuickActionId.NOTES_INSPECTOR -> Icons.Default.StickyNote2
     QuickActionId.BOOKMARKS_OUTLINE -> Icons.Default.Bookmarks
-    QuickActionId.PAGE_NAV -> Icons.Default.Pages
+    QuickActionId.PAGE_NAV -> Icons.Default.GridView
+    QuickActionId.EXPORT_PRINT -> Icons.Default.Print
     QuickActionId.RECALL_COVER -> Icons.Default.ViewAgenda
     QuickActionId.SPLIT_SCREEN -> Icons.Default.Splitscreen
     QuickActionId.TAB_MANAGER -> Icons.Default.Tab
@@ -997,7 +1005,8 @@ internal fun PdfStudioLayerVisibilityPanel(
     onToggleShowAll: () -> Unit,
     onToggleLayer: (AnnotationLayerKey) -> Unit,
     onClearSelectedLayer: () -> Unit,
-    onClearCurrentPage: () -> Unit
+    onClearCurrentPage: () -> Unit,
+    onOpenNotesList: (() -> Unit)? = null
 ) {
     val colors = ExamTheme.colors
     val tokens = ExamTheme.tokens
@@ -1174,6 +1183,27 @@ internal fun PdfStudioLayerVisibilityPanel(
                         fontWeight = FontWeight.Bold,
                         color = colors.red,
                         maxLines = 1
+                    )
+                }
+            }
+
+            if (onOpenNotesList != null) {
+                OutlinedButton(
+                    onClick = onOpenNotesList,
+                    border = BorderStroke(1.dp, colors.teal),
+                    shape = RoundedCornerShape(tokens.controlRadius),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("pdf_open_notes_inspector_btn")
+                ) {
+                    Icon(Icons.Default.StickyNote2, contentDescription = null, tint = colors.tealDark, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Open Annotated Pages & Notes List",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.tealDark
                     )
                 }
             }

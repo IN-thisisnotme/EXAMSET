@@ -1,4 +1,4 @@
-import React, { Suspense, useCallback, useLayoutEffect, useMemo, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import {
   Archive,
   Bell,
@@ -17,6 +17,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { ThemeProvider, useTheme } from './theme/ThemeProvider';
+import { resolveIsPdfReaderShellActive, resolvePdfReaderCssVars } from './theme/pdfReaderTheme';
 import { ExamStore } from './data/examStore';
 import { McqParser } from './utils/mcqParser';
 // [DEPRECATED 2026-11-28] Reason: Web starts with a clean empty workspace matching Android without auto-seeding starter notes or vocab decks. Restore if: Starter seed packs are ever explicitly re-enabled.
@@ -133,6 +134,7 @@ class WorkspaceErrorBoundary extends React.Component<
 const ExamSetWorkspace: React.FC = () => {
   const { colors, tokens, appearance } = useTheme();
   const [notification, setNotification] = useState<string | null>(null);
+  const [activePdfReaderDocId, setActivePdfReaderDocId] = useState<string | null>(null);
 
   const showToast = useCallback((message: string) => {
     setNotification(message);
@@ -142,6 +144,14 @@ const ExamSetWorkspace: React.FC = () => {
   }, []);
 
   const nav = useWorkspaceNavigation();
+
+  const isPdfReaderShellActive = resolveIsPdfReaderShellActive(nav.activeTab, activePdfReaderDocId);
+
+  useEffect(() => {
+    if (nav.activeTab !== 'pdf_studio' && activePdfReaderDocId !== null) {
+      setActivePdfReaderDocId(null);
+    }
+  }, [nav.activeTab, activePdfReaderDocId]);
 
   const onCreatedPaperClose = useCallback(() => {
     nav.setShowCreateModal(false);
@@ -213,89 +223,125 @@ const ExamSetWorkspace: React.FC = () => {
     wp.vaultSnapshots.length,
   ]);
 
+  // [DEPRECATED 2026-12-09] Reason: Stage 4A hides global Web navigation header/rail/bottom bar/footer and removes constrained card framing while PdfStudioTab renders an active document. Restore if: full-bleed independent reader shell is ever disabled.
   return (
     <div
-      className="min-h-[100dvh] flex flex-col font-sans transition-colors duration-200 overflow-x-hidden"
-      style={{ backgroundColor: colors.bg, color: colors.ink }}
+      data-pdf-reader-shell={isPdfReaderShellActive ? 'true' : undefined}
+      className={
+        isPdfReaderShellActive
+          ? 'h-[100dvh] w-full flex flex-col font-sans overflow-hidden'
+          : 'min-h-[100dvh] flex flex-col font-sans transition-colors duration-200 overflow-x-hidden'
+      }
+      style={
+        isPdfReaderShellActive
+          ? resolvePdfReaderCssVars()
+          : { backgroundColor: colors.bg, color: colors.ink }
+      }
     >
       {notification && (
         <div
-          className="fixed bottom-20 md:bottom-5 right-3 sm:right-5 left-3 sm:left-auto z-50 flex items-center gap-2 px-4 py-2.5 rounded-xl shadow-2xl border max-w-md"
+          className={`fixed z-50 flex items-center gap-2 px-4 py-2.5 rounded-xl shadow-2xl border max-w-md ${
+            isPdfReaderShellActive
+              ? 'top-[calc(env(safe-area-inset-top,0px)+0.75rem)] right-3 sm:right-5 left-3 sm:left-auto'
+              : 'bottom-20 md:bottom-5 right-3 sm:right-5 left-3 sm:left-auto'
+          }`}
           style={{
-            backgroundColor: colors.navyBanner,
-            color: colors.navyBannerText,
-            borderColor: colors.teal,
+            backgroundColor: isPdfReaderShellActive ? '#1B1F26' : colors.navyBanner,
+            color: isPdfReaderShellActive ? '#F3F5F8' : colors.navyBannerText,
+            borderColor: isPdfReaderShellActive ? '#F59E0B' : colors.teal,
           }}
         >
-          <Bell className="w-4 h-4 text-emerald-300 flex-shrink-0" />
+          <Bell className="w-4 h-4 flex-shrink-0" style={{ color: isPdfReaderShellActive ? '#FBBF24' : '#6EE7B7' }} />
           <span className="text-sm font-semibold truncate">{notification}</span>
         </div>
       )}
 
-      <AppTopHeader
-        currentPaper={wp.currentPaper}
-        activeTab={nav.activeTab}
-        navItems={navItems}
-        canGoBackInApp={nav.canGoBackInApp}
-        railExpanded={nav.railExpanded}
-        mobileMenuOpen={nav.mobileMenuOpen}
-        examMode={wp.examMode}
-        upscTargetYear={wp.upscProfileState.targetYear}
-        onToggleExamMode={() => {
-          const nextMode = wp.examMode === 'UPSC_CSE' ? 'STANDARD' : 'UPSC_CSE';
-          wp.handleChangeExamMode(nextMode);
-          if (nextMode === 'UPSC_CSE') {
-            nav.navigateTab('upsc_workspace');
-          } else if (nav.activeTab === 'upsc_workspace') {
-            nav.navigateTab('folders');
-          }
-        }}
-        onBackStep={() => nav.handleBackStep(true)}
-        onToggleRailExpanded={() => nav.setRailExpanded((v) => !v)}
-        onNavigateTab={nav.navigateTab}
-        onOpenAppGuide={() => nav.setShowAppGuideModal(true)}
-        onOpenThemeModal={() => {
-          nav.setThemeModalInitialTab('THEMES');
-          nav.setShowThemeModal(true);
-        }}
-        onOpenFontModal={() => {
-          nav.setThemeModalInitialTab('STYLE');
-          nav.setShowThemeModal(true);
-        }}
-        onOpenCountdowns={() => nav.setShowCountdownsModal(true)}
-        onToggleMobileMenu={() => nav.setMobileMenuOpen((o) => !o)}
-      />
-
-      <div
-        className={`flex-1 max-w-[1600px] w-full mx-auto flex gap-4 lg:gap-5 px-2.5 sm:px-5 lg:px-6 pt-3 sm:pt-5 ${
-          appearance.navigationLayout === 'BOTTOM_BAR'
-            ? 'pb-24'
-            : appearance.navigationLayout === 'NAVIGATION_RAIL'
-            ? 'pb-6'
-            : 'pb-24 md:pb-6'
-        }`}
-      >
-        <DesktopNavigationRail
+      {!isPdfReaderShellActive && (
+        <AppTopHeader
+          currentPaper={wp.currentPaper}
           activeTab={nav.activeTab}
           navItems={navItems}
+          canGoBackInApp={nav.canGoBackInApp}
           railExpanded={nav.railExpanded}
+          mobileMenuOpen={nav.mobileMenuOpen}
+          examMode={wp.examMode}
+          upscTargetYear={wp.upscProfileState.targetYear}
+          onToggleExamMode={() => {
+            const nextMode = wp.examMode === 'UPSC_CSE' ? 'STANDARD' : 'UPSC_CSE';
+            wp.handleChangeExamMode(nextMode);
+            if (nextMode === 'UPSC_CSE') {
+              nav.navigateTab('upsc_workspace');
+            } else if (nav.activeTab === 'upsc_workspace') {
+              nav.navigateTab('folders');
+            }
+          }}
+          onBackStep={() => nav.handleBackStep(true)}
+          onToggleRailExpanded={() => nav.setRailExpanded((v) => !v)}
           onNavigateTab={nav.navigateTab}
+          onOpenAppGuide={() => nav.setShowAppGuideModal(true)}
+          onOpenThemeModal={() => {
+            nav.setThemeModalInitialTab('THEMES');
+            nav.setShowThemeModal(true);
+          }}
+          onOpenFontModal={() => {
+            nav.setThemeModalInitialTab('STYLE');
+            nav.setShowThemeModal(true);
+          }}
           onOpenCountdowns={() => nav.setShowCountdownsModal(true)}
+          onToggleMobileMenu={() => nav.setMobileMenuOpen((o) => !o)}
         />
+      )}
 
-        <main className="flex-1 min-w-0 es-main-container">
+      <div
+        className={
+          isPdfReaderShellActive
+            ? 'flex-1 min-h-0 w-full flex overflow-hidden'
+            : `flex-1 max-w-[1600px] w-full mx-auto flex gap-4 lg:gap-5 px-2.5 sm:px-5 lg:px-6 pt-3 sm:pt-5 ${
+                appearance.navigationLayout === 'BOTTOM_BAR'
+                  ? 'pb-24'
+                  : appearance.navigationLayout === 'NAVIGATION_RAIL'
+                  ? 'pb-6'
+                  : 'pb-24 md:pb-6'
+              }`
+        }
+      >
+        {!isPdfReaderShellActive && (
+          <DesktopNavigationRail
+            activeTab={nav.activeTab}
+            navItems={navItems}
+            railExpanded={nav.railExpanded}
+            onNavigateTab={nav.navigateTab}
+            onOpenCountdowns={() => nav.setShowCountdownsModal(true)}
+          />
+        )}
+
+        <main
+          className={
+            isPdfReaderShellActive
+              ? 'flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden'
+              : 'flex-1 min-w-0 es-main-container'
+          }
+        >
           <section
-            className="min-h-[calc(100dvh-10rem)] transition-colors min-w-0"
-            style={{
-              backgroundColor:
-                tokens.cardStyle === 'TONAL' ? colors.surfaceVariant : colors.surface,
-              borderColor: colors.border,
-              borderStyle: 'solid',
-              borderWidth: `${tokens.cardBorderWidthPx}px`,
-              borderRadius: `${tokens.cardRadiusPx}px`,
-              padding: 'var(--es-card-pad-y) var(--es-card-pad-x)',
-              boxShadow: tokens.cardElevationLevel > 0 ? colors.cardShadow : 'none',
-            }}
+            className={
+              isPdfReaderShellActive
+                ? 'flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden'
+                : 'min-h-[calc(100dvh-10rem)] transition-colors min-w-0'
+            }
+            style={
+              isPdfReaderShellActive
+                ? { backgroundColor: '#14161A', color: '#F3F5F8' }
+                : {
+                    backgroundColor:
+                      tokens.cardStyle === 'TONAL' ? colors.surfaceVariant : colors.surface,
+                    borderColor: colors.border,
+                    borderStyle: 'solid',
+                    borderWidth: `${tokens.cardBorderWidthPx}px`,
+                    borderRadius: `${tokens.cardRadiusPx}px`,
+                    padding: 'var(--es-card-pad-y) var(--es-card-pad-x)',
+                    boxShadow: tokens.cardElevationLevel > 0 ? colors.cardShadow : 'none',
+                  }
+            }
           >
             <WorkspaceErrorBoundary
               resetKey={`${nav.activeTab}:${wp.currentPaper?.metadata.id || 'none'}`}
@@ -525,6 +571,7 @@ const ExamSetWorkspace: React.FC = () => {
                     }}
                     onNotify={showToast}
                     registerBackHandler={nav.registerTabBackHandler}
+                    onActiveDocumentChange={setActivePdfReaderDocId}
                   />
                 )}
 
@@ -681,22 +728,26 @@ const ExamSetWorkspace: React.FC = () => {
         </main>
       </div>
 
-      <MobileBottomNav
-        activeTab={nav.activeTab}
-        examMode={wp.examMode}
-        mobileMenuOpen={nav.mobileMenuOpen}
-        onNavigateTab={nav.navigateTab}
-        onToggleMobileMenu={() => nav.setMobileMenuOpen((o) => !o)}
-      />
-
-      {!tokens.distractionFreeReading && appearance.navigationLayout !== 'BOTTOM_BAR' && (
-        <footer
-          className="hidden md:block border-t py-3 px-4 text-center text-xs"
-          style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.muted }}
-        >
-          ExamSet Suite • A4 OMR • SM-2 &amp; Dictation • Vocabulary Hub • Study Planner &amp; Focus • Brain Lab • Cloud &amp; Disk Backup Vault
-        </footer>
+      {!isPdfReaderShellActive && (
+        <MobileBottomNav
+          activeTab={nav.activeTab}
+          examMode={wp.examMode}
+          mobileMenuOpen={nav.mobileMenuOpen}
+          onNavigateTab={nav.navigateTab}
+          onToggleMobileMenu={() => nav.setMobileMenuOpen((o) => !o)}
+        />
       )}
+
+      {!isPdfReaderShellActive &&
+        !tokens.distractionFreeReading &&
+        appearance.navigationLayout !== 'BOTTOM_BAR' && (
+          <footer
+            className="hidden md:block border-t py-3 px-4 text-center text-xs"
+            style={{ backgroundColor: colors.surface, borderColor: colors.border, color: colors.muted }}
+          >
+            ExamSet Suite • A4 OMR • SM-2 &amp; Dictation • Vocabulary Hub • Study Planner &amp; Focus • Brain Lab • Cloud &amp; Disk Backup Vault
+          </footer>
+        )}
 
       <AppModalsHost
         papers={wp.papers}

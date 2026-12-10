@@ -199,13 +199,13 @@ class PdfStudioChunk2DUiTest {
             }
         }
 
-        // Move 2nd action (SEARCH) up to 1st place and save
-        composeTestRule.onNodeWithTag("pdf_qa_up_search").performScrollTo().performClick()
+        // Move 2nd action (NOTES_INSPECTOR) up to 1st place and save
+        composeTestRule.onNodeWithTag("pdf_qa_up_notes_inspector").performScrollTo().performClick()
         composeTestRule.onNodeWithTag("pdf_save_settings_btn").performClick()
 
         val saved = savedConfig
         assertTrue(saved != null)
-        assertEquals(QuickActionId.SEARCH, saved!!.actions.first())
+        assertEquals(QuickActionId.NOTES_INSPECTOR, saved!!.actions.first())
 
         // Verify reset callback also fires when clicked
         composeTestRule.onNodeWithTag("pdf_reset_toolbars_btn").performScrollTo().performClick()

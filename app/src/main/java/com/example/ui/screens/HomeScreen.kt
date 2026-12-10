@@ -143,8 +143,12 @@ fun HomeScreen(
     val pendingKnowledgeReturnNoteId by viewModel.pendingKnowledgeReturnNoteId.collectAsStateWithLifecycle()
     val examMode by viewModel.examMode.collectAsStateWithLifecycle()
     val upscProfileState by viewModel.upscProfileState.collectAsStateWithLifecycle()
+    val activeStudyDocument by viewModel.activeStudyDocument.collectAsStateWithLifecycle()
 
     val isFullScreenTestActive = selectedTab == 2 && isExamStarted && !isExamSubmitted && currentPaper != null
+    // Stage 4A: Single authoritative source of active full-bleed PDF reader state.
+    val isPdfReaderShellActive = selectedTab == 8 && activeStudyDocument != null
+    val isGlobalChromeHidden = isFullScreenTestActive || isPdfReaderShellActive
 
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -271,12 +275,19 @@ fun HomeScreen(
                     fontChoice = tokens.fontChoice
                 )
             }
+            val drawerCloseTrigger = isPdfReaderShellActive
+            LaunchedEffect(drawerCloseTrigger) {
+                if (drawerCloseTrigger && drawerState.isOpen) {
+                    drawerState.close()
+                }
+            }
             CompositionLocalProvider(LocalAdaptiveUiMetrics provides containerAdaptive) {
                 ModalNavigationDrawer(
                     drawerState = drawerState,
                     // [DEPRECATED 2026-12-01] Reason: Allowing edge-swipe opening caused accidental drawer triggers while scrolling or navigating back. Explicit menu button opens drawer; swipe-left closes when open. Restore if: edge-swipe open is requested.
                     // gesturesEnabled = !isFullScreenTestActive && !showPsychometricDialog && ...
-                    gesturesEnabled = drawerState.isOpen || drawerState.isAnimationRunning,
+                    // [DEPRECATED 2026-12-09] Reason: Stage 4A full-bleed PDF reader shell prevents parent HomeScreen drawer swipe/focus interference while actively reading.
+                    gesturesEnabled = !isPdfReaderShellActive && (drawerState.isOpen || drawerState.isAnimationRunning),
                     drawerContent = {
                         HomeStudioDrawerSheet(
                             savedPapersCount = savedPapers.size,
@@ -326,7 +337,9 @@ fun HomeScreen(
                         containerColor = colors.background,
                         snackbarHost = { HomeStatusSnackbarHost(snackbarHostState = snackbarHostState) },
                         topBar = {
-                            if (!isFullScreenTestActive) {
+                            // [DEPRECATED 2026-12-09] Reason: Extended global topBar hiding to isGlobalChromeHidden so Stage 4A full-bleed PDF Reader runs without ExamSet topBar. Restore if: global topBar is needed in PDF Reader.
+                            // if (!isFullScreenTestActive) {
+                            if (!isGlobalChromeHidden) {
                                 Surface(
                                     color = colors.surface,
                                     shadowElevation = 1.dp,
@@ -549,7 +562,7 @@ fun HomeScreen(
                             }
                         },
                         floatingActionButton = {
-                            if (!isFullScreenTestActive && selectedTab == 0) {
+                            if (!isGlobalChromeHidden && selectedTab == 0) {
                                 FloatingActionButton(
                                     onClick = {
                                         creationTargetFolderId = lastActiveFolderId.takeIf { id ->
@@ -571,7 +584,8 @@ fun HomeScreen(
                             }
                         },
                         bottomBar = {
-                            if (!isFullScreenTestActive && !isRailLayout) {
+                            // [DEPRECATED 2026-12-09] Reason: Hide global bottom NavigationBar while isGlobalChromeHidden (active Test or Stage 4A PDF Reader shell). Restore if: global bottomBar is desired inside PDF Reader.
+                            if (!isGlobalChromeHidden && !isRailLayout) {
                                 NavigationBar(
                                     containerColor = colors.surface,
                                     contentColor = colors.inkBold,
@@ -723,7 +737,9 @@ fun HomeScreen(
                             )
                         }
 
-                        if (!isFullScreenTestActive && isRailLayout) {
+                        // [DEPRECATED 2026-12-09] Reason: Hide global NavigationRail while Stage 4A full-bleed PDF Reader is active (isGlobalChromeHidden). Restore if: rail should remain visible while reading PDFs.
+                        // if (!isFullScreenTestActive && isRailLayout) {
+                        if (!isGlobalChromeHidden && isRailLayout) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -797,9 +813,13 @@ fun HomeScreen(
                             }
                         } else {
                             renderTabContent(
-                                Modifier
-                                    .fillMaxSize()
-                                    .padding(innerPadding)
+                                if (isPdfReaderShellActive) {
+                                    Modifier.fillMaxSize()
+                                } else {
+                                    Modifier
+                                        .fillMaxSize()
+                                        .padding(innerPadding)
+                                }
                             )
                         }
                     }

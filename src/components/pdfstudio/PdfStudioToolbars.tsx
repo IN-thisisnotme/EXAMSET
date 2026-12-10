@@ -10,6 +10,7 @@ import {
   Eye,
   EyeOff,
   FolderOpen,
+  Grid,
   GripHorizontal,
   Hand,
   Highlighter,
@@ -21,6 +22,7 @@ import {
   PanelLeft,
   PanelRight,
   Pen,
+  Printer,
   Redo2,
   RectangleHorizontal,
   Search,
@@ -55,27 +57,41 @@ export const PDF_QUICK_ACTION_META: Record<
   LIBRARY: { label: 'Library', shortLabel: 'Library', description: 'Return to PDF Library' },
   SEARCH: { label: 'Search', shortLabel: 'Search', description: 'Search inside document' },
   ANNOTATE: { label: 'Annotate', shortLabel: 'Annotate', description: 'Toggle annotation tools' },
-  NOTES_INSPECTOR: { label: 'Notes', shortLabel: 'Notes', description: 'Open Notes & Masks list' },
+  NOTES_INSPECTOR: {
+    label: 'Layers & Notes',
+    shortLabel: 'Layers',
+    description: 'Toggle annotation layers & notes',
+  },
   BOOKMARKS_OUTLINE: {
-    label: 'Outline',
-    shortLabel: 'Outline',
+    label: 'Bookmarks',
+    shortLabel: 'Bookmarks',
     description: 'Open Bookmarks & Outline',
   },
-  PAGE_NAV: { label: 'Go Page', shortLabel: 'Go Page', description: 'Direct page jump dialog' },
-  RECALL_COVER: { label: 'Cover', shortLabel: 'Cover', description: 'Toggle Answer-Key Cover Sheet' },
+  PAGE_NAV: { label: 'Pages', shortLabel: 'Pages', description: 'Open Page Overview Grid' },
+  EXPORT_PRINT: {
+    label: 'Export & Print',
+    shortLabel: 'Export',
+    description: 'Export or print annotated document',
+  },
+  RECALL_COVER: {
+    label: 'Recall Cover',
+    shortLabel: 'Cover',
+    description: 'Toggle Answer-Key Cover Sheet',
+  },
   SPLIT_SCREEN: { label: 'Split', shortLabel: 'Split', description: 'Split-screen comparison' },
   TAB_MANAGER: { label: 'Tabs', shortLabel: 'Tabs', description: 'Open searchable Tab Manager' },
   MORE: { label: 'Settings', shortLabel: 'More', description: 'PDF Studio & workspace settings' },
 };
 
 export const ALL_QUICK_ACTION_IDS: QuickActionId[] = [
+  'PAGE_NAV',
+  'NOTES_INSPECTOR',
+  'EXPORT_PRINT',
+  'BOOKMARKS_OUTLINE',
+  'RECALL_COVER',
   'LIBRARY',
   'SEARCH',
   'ANNOTATE',
-  'NOTES_INSPECTOR',
-  'BOOKMARKS_OUTLINE',
-  'PAGE_NAV',
-  'RECALL_COVER',
   'SPLIT_SCREEN',
   'TAB_MANAGER',
   'MORE',
@@ -84,26 +100,28 @@ export const ALL_QUICK_ACTION_IDS: QuickActionId[] = [
 function quickActionIcon(id: QuickActionId): React.ReactNode {
   switch (id) {
     case 'LIBRARY':
-      return <FolderOpen className="w-4 h-4" />;
+      return <FolderOpen className="w-[18px] h-[18px]" />;
     case 'SEARCH':
-      return <Search className="w-4 h-4" />;
+      return <Search className="w-[18px] h-[18px]" />;
     case 'ANNOTATE':
-      return <Pen className="w-4 h-4" />;
+      return <Pen className="w-[18px] h-[18px]" />;
     case 'NOTES_INSPECTOR':
-      return <StickyNote className="w-4 h-4" />;
+      return <StickyNote className="w-[18px] h-[18px]" />;
     case 'BOOKMARKS_OUTLINE':
-      return <Bookmark className="w-4 h-4" />;
+      return <Bookmark className="w-[18px] h-[18px]" />;
     case 'PAGE_NAV':
-      return <BookOpen className="w-4 h-4" />;
+      return <Grid className="w-[18px] h-[18px]" />;
+    case 'EXPORT_PRINT':
+      return <Printer className="w-[18px] h-[18px]" />;
     case 'RECALL_COVER':
-      return <View className="w-4 h-4" />;
+      return <View className="w-[18px] h-[18px]" />;
     case 'SPLIT_SCREEN':
-      return <Columns2 className="w-4 h-4" />;
+      return <Columns2 className="w-[18px] h-[18px]" />;
     case 'TAB_MANAGER':
-      return <Layers className="w-4 h-4" />;
+      return <Layers className="w-[18px] h-[18px]" />;
     case 'MORE':
     default:
-      return <MoreHorizontal className="w-4 h-4" />;
+      return <MoreHorizontal className="w-[18px] h-[18px]" />;
   }
 }
 
@@ -581,11 +599,9 @@ export const PdfStudioBottomQuickActionBar: React.FC<PdfStudioBottomQuickActionB
   return (
     <div
       data-testid="pdf-bottom-quick-action-bar"
-      className="flex items-center justify-evenly gap-1 overflow-x-auto px-2 py-1 border"
+      className="flex items-center justify-evenly gap-1 overflow-x-auto px-2 min-h-[46px]"
       style={{
         backgroundColor: colors.surface,
-        borderColor: colors.border,
-        borderRadius: `${tokens.cardRadiusPx}px`,
       }}
     >
       {config.actions.map((action) => {
@@ -606,7 +622,7 @@ export const PdfStudioBottomQuickActionBar: React.FC<PdfStudioBottomQuickActionB
             aria-label={accessibleLabel}
             aria-pressed={highlighted}
             title={accessibleLabel}
-            className="min-w-[44px] min-h-[44px] px-2.5 py-1 flex items-center justify-center gap-1.5 border text-xs font-bold shrink-0 transition"
+            className="min-w-[44px] min-h-[44px] px-2.5 flex items-center justify-center gap-1.5 border text-xs font-semibold shrink-0 transition"
             style={{
               backgroundColor: highlighted ? colors.tealLight : 'transparent',
               borderColor: highlighted ? colors.teal : 'transparent',

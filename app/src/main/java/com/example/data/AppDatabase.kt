@@ -633,6 +633,52 @@ val MIGRATION_15_16 = object : Migration(15, 16) {
     }
 }
 
+val MIGRATION_16_17 = object : Migration(16, 17) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `page_search_index` (" +
+                "`documentId` TEXT NOT NULL, " +
+                "`pageNumber` INTEGER NOT NULL, " +
+                "`textContent` TEXT NOT NULL, " +
+                "`sourceType` TEXT NOT NULL, " +
+                "`status` TEXT NOT NULL, " +
+                "`updatedAt` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`documentId`, `pageNumber`), " +
+                "FOREIGN KEY(`documentId`) REFERENCES `study_documents`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE" +
+            ")"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_page_search_index_documentId` ON `page_search_index` (`documentId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_page_search_index_status` ON `page_search_index` (`status`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_page_search_index_updatedAt` ON `page_search_index` (`updatedAt`)")
+
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `hierarchical_bookmarks` (" +
+                "`id` TEXT NOT NULL, " +
+                "`documentId` TEXT NOT NULL, " +
+                "`parentId` TEXT, " +
+                "`isFolder` INTEGER NOT NULL, " +
+                "`pageNumber` INTEGER NOT NULL, " +
+                "`title` TEXT NOT NULL, " +
+                "`description` TEXT NOT NULL, " +
+                "`category` TEXT NOT NULL, " +
+                "`colorHex` TEXT NOT NULL, " +
+                "`importance` TEXT NOT NULL, " +
+                "`anchorSnippet` TEXT NOT NULL, " +
+                "`anchorRectJson` TEXT NOT NULL, " +
+                "`sortOrder` INTEGER NOT NULL, " +
+                "`createdAt` INTEGER NOT NULL, " +
+                "`updatedAt` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`id`), " +
+                "FOREIGN KEY(`documentId`) REFERENCES `study_documents`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE" +
+            ")"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_hierarchical_bookmarks_documentId` ON `hierarchical_bookmarks` (`documentId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_hierarchical_bookmarks_parentId` ON `hierarchical_bookmarks` (`parentId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_hierarchical_bookmarks_pageNumber` ON `hierarchical_bookmarks` (`pageNumber`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_hierarchical_bookmarks_sortOrder` ON `hierarchical_bookmarks` (`sortOrder`)")
+    }
+}
+
 @Database(
     entities = [
         PaperEntity::class,
@@ -650,11 +696,13 @@ val MIGRATION_15_16 = object : Migration(15, 16) {
         ReadingHistoryEntity::class,
         DocumentSessionEntity::class,
         TabGroupEntity::class,
-        WorkspacePresetEntity::class
+        WorkspacePresetEntity::class,
+        PageSearchIndexEntity::class,
+        HierarchicalBookmarkEntity::class
     ],
-    // [DEPRECATED 2026-12-07] Reason: Room bumped to v16 for Stage 2 DocumentSession/TabGroup/WorkspacePreset tables. Restore if: reverting Stage 2 additive tables.
-    // version = 15,
-    version = 16,
+    // [DEPRECATED 2026-12-08] Reason: Room bumped to v17 for Stage 3 page_search_index and hierarchical_bookmarks tables. Restore if: reverting Stage 3 additive tables.
+    // version = 16,
+    version = 17,
     // [DEPRECATED 2026-12-02] Reason: Room schema export disabled previously, hiding schema diffs. Restore if: schema JSON export is intentionally disabled.
     // exportSchema = false
     exportSchema = true
@@ -692,7 +740,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_12_13,
                         MIGRATION_13_14,
                         MIGRATION_14_15,
-                        MIGRATION_15_16
+                        MIGRATION_15_16,
+                        MIGRATION_16_17
                     )
                     .fallbackToDestructiveMigrationOnDowngrade()
                     .build()

@@ -50,4 +50,22 @@
     <string name="pdf_tab_split_screen">Split Screen</string>
     <string name="pdf_tab_doc_info">Document Info</string>
     <string name="pdf_tab_search_placeholder">Search tabs by name, PDF, subject, or group…</string>
+    <string name="pdf_search_placeholder">Search native text, OCR, notes, or bookmarks…</string>
+    <string name="pdf_search_find_btn">Find</string>
+    <string name="pdf_search_stop_btn">Stop</string>
+    <string name="pdf_search_prev_match">Previous match</string>
+    <string name="pdf_search_next_match">Next match</string>
+    <string name="pdf_search_clear">Clear search</string>
+    <string name="pdf_search_stale_banner">Search results may be outdated after edits.</string>
+    <string name="pdf_search_refresh_btn">Refresh</string>
+    <string name="pdf_index_build_btn">Build Index</string>
+    <string name="pdf_index_resume_btn">Resume Index</string>
+    <string name="pdf_index_pause_btn">Pause Index</string>
+    <string name="pdf_index_recheck_page">Re-index Page</string>
+    <string name="pdf_bookmarks_hierarchical_title">Bookmarks &amp; Folders</string>
+    <string name="pdf_bookmarks_new_folder">New Folder</string>
+    <string name="pdf_bookmarks_add_bookmark">Add Bookmark</string>
+    <string name="pdf_bookmarks_export_json">Export JSON</string>
+    <string name="pdf_bookmarks_export_md">Export Markdown</string>
+    <string name="pdf_bookmarks_import_btn">Import</string>
 </resources>

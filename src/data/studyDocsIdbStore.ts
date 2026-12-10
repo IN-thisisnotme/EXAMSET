@@ -7,6 +7,8 @@ import {
   type DocumentAnnotationRecord,
   type DocumentSession,
   type DocumentViewerPrefs,
+  type HierarchicalBookmark,
+  type PageSearchIndexRecord,
   type ReadingHistoryEntry,
   type StudyDocMimeType,
   type StudyDocumentRecord,
@@ -15,7 +17,9 @@ import {
 } from '../types/studyDocs';
 
 const STUDY_DOCS_IDB_NAME = 'examset_study_docs_db_v1';
-const STUDY_DOCS_IDB_VERSION = 3;
+// [DEPRECATED 2026-12-08] Reason: IDB upgraded to v4 for Stage 3 page_search_index and hierarchical_bookmarks stores. Restore if: reverting Stage 3 IDB stores.
+// const STUDY_DOCS_IDB_VERSION = 3;
+const STUDY_DOCS_IDB_VERSION = 4;
 const STORE_BLOBS = 'doc_blobs';
 const STORE_BLOB_CHUNKS = 'doc_blob_chunks';
 const STORE_RECORDS = 'doc_records';
@@ -24,6 +28,8 @@ const STORE_READING_HISTORY = 'reading_history';
 const STORE_SESSIONS = 'doc_sessions';
 const STORE_TAB_GROUPS = 'tab_groups';
 const STORE_WORKSPACE_PRESETS = 'workspace_presets';
+const STORE_PAGE_SEARCH_INDEX = 'page_search_index';
+const STORE_HIERARCHICAL_BOOKMARKS = 'hierarchical_bookmarks';
 
 export const IDB_BLOB_CHUNK_BYTES = 2 * 1024 * 1024; // 2 MB slices for huge PDFs
 
@@ -49,6 +55,8 @@ const headlessHistoryList: ReadingHistoryEntry[] = [];
 const headlessSessionMap = new Map<string, DocumentSession>();
 const headlessTabGroupMap = new Map<string, TabGroup>();
 const headlessPresetMap = new Map<string, WorkspacePreset>();
+const headlessPageIndexMap = new Map<string, PageSearchIndexRecord>();
+const headlessHierarchicalBookmarkMap = new Map<string, HierarchicalBookmark>();
 
 function hasIdb(): boolean {
   return typeof indexedDB !== 'undefined';
@@ -107,6 +115,16 @@ function openStudyDocsIdb(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(STORE_WORKSPACE_PRESETS)) {
         db.createObjectStore(STORE_WORKSPACE_PRESETS, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(STORE_PAGE_SEARCH_INDEX)) {
+        const idxStore = db.createObjectStore(STORE_PAGE_SEARCH_INDEX, { keyPath: 'id' });
+        idxStore.createIndex('by_documentId', 'documentId', { unique: false });
+        idxStore.createIndex('by_status', 'status', { unique: false });
+      }
+      if (!db.objectStoreNames.contains(STORE_HIERARCHICAL_BOOKMARKS)) {
+        const bmStore = db.createObjectStore(STORE_HIERARCHICAL_BOOKMARKS, { keyPath: 'id' });
+        bmStore.createIndex('by_documentId', 'documentId', { unique: false });
+        bmStore.createIndex('by_parentId', 'parentId', { unique: false });
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -477,6 +495,12 @@ export const StudyDocsIdbStore = {
       for (const [sessId, sess] of headlessSessionMap.entries()) {
         if (sess.documentId === documentId) headlessSessionMap.delete(sessId);
       }
+      for (const [idxKey, idxRec] of headlessPageIndexMap.entries()) {
+        if (idxRec.documentId === documentId) headlessPageIndexMap.delete(idxKey);
+      }
+      for (const [bmKey, bmRec] of headlessHierarchicalBookmarkMap.entries()) {
+        if (bmRec.documentId === documentId) headlessHierarchicalBookmarkMap.delete(bmKey);
+      }
       return;
     }
 
@@ -491,6 +515,8 @@ export const StudyDocsIdbStore = {
             STORE_ANNOTATIONS,
             STORE_READING_HISTORY,
             STORE_SESSIONS,
+            STORE_PAGE_SEARCH_INDEX,
+            STORE_HIERARCHICAL_BOOKMARKS,
           ],
           'readwrite'
         );
@@ -508,36 +534,23 @@ export const StudyDocsIdbStore = {
             }
           };
         }
-        const annStore = tx.objectStore(STORE_ANNOTATIONS);
-        const idx = annStore.index('by_documentId');
-        const cursorReq = idx.openKeyCursor(IDBKeyRange.only(documentId));
-        cursorReq.onsuccess = () => {
-          const cursor = cursorReq.result;
-          if (cursor) {
-            annStore.delete(cursor.primaryKey);
-            cursor.continue();
-          }
+        const deleteByDocIdIndex = (storeName: string) => {
+          const st = tx.objectStore(storeName);
+          const dIdx = st.index('by_documentId');
+          const dReq = dIdx.openKeyCursor(IDBKeyRange.only(documentId));
+          dReq.onsuccess = () => {
+            const cursor = dReq.result;
+            if (cursor) {
+              st.delete(cursor.primaryKey);
+              cursor.continue();
+            }
+          };
         };
-        const histStore = tx.objectStore(STORE_READING_HISTORY);
-        const hIdx = histStore.index('by_documentId');
-        const hReq = hIdx.openKeyCursor(IDBKeyRange.only(documentId));
-        hReq.onsuccess = () => {
-          const cursor = hReq.result;
-          if (cursor) {
-            histStore.delete(cursor.primaryKey);
-            cursor.continue();
-          }
-        };
-        const sessStore = tx.objectStore(STORE_SESSIONS);
-        const sIdx = sessStore.index('by_documentId');
-        const sReq = sIdx.openKeyCursor(IDBKeyRange.only(documentId));
-        sReq.onsuccess = () => {
-          const cursor = sReq.result;
-          if (cursor) {
-            sessStore.delete(cursor.primaryKey);
-            cursor.continue();
-          }
-        };
+        deleteByDocIdIndex(STORE_ANNOTATIONS);
+        deleteByDocIdIndex(STORE_READING_HISTORY);
+        deleteByDocIdIndex(STORE_SESSIONS);
+        deleteByDocIdIndex(STORE_PAGE_SEARCH_INDEX);
+        deleteByDocIdIndex(STORE_HIERARCHICAL_BOOKMARKS);
         tx.oncomplete = () => resolve();
         tx.onerror = () => reject(tx.error || new Error('Failed to cascade-delete study document'));
       });
@@ -673,6 +686,18 @@ export const StudyDocsIdbStore = {
     const docs = new Set((await this.listDocuments()).map((d) => d.id));
     const anns = await this.getAllAnnotations();
     return anns.filter((a) => !docs.has(a.documentId)).length;
+  },
+
+  async countOrphanPageIndexes(): Promise<number> {
+    const docs = new Set((await this.listDocuments()).map((d) => d.id));
+    const all = await this.listAllPageIndexes();
+    return all.filter((e) => !docs.has(e.documentId)).length;
+  },
+
+  async countOrphanHierarchicalBookmarks(): Promise<number> {
+    const docs = new Set((await this.listDocuments()).map((d) => d.id));
+    const all = await this.listAllHierarchicalBookmarks();
+    return all.filter((b) => !docs.has(b.documentId)).length;
   },
 
   async listOpenSessions(): Promise<DocumentSession[]> {
@@ -905,6 +930,275 @@ export const StudyDocsIdbStore = {
     }
   },
 
+  // =====================================================================
+  // Stage 3: Incremental Search Index & Hierarchical Bookmarks Stores
+  // =====================================================================
+
+  async listPageIndexesForDocument(documentId: string): Promise<PageSearchIndexRecord[]> {
+    const sortEntries = (list: PageSearchIndexRecord[]) =>
+      [...list].sort((a, b) => a.pageNumber - b.pageNumber);
+    if (!hasIdb()) {
+      return sortEntries(
+        Array.from(headlessPageIndexMap.values()).filter((e) => e.documentId === documentId)
+      );
+    }
+    const db = await openStudyDocsIdb();
+    try {
+      return await new Promise<PageSearchIndexRecord[]>((resolve, reject) => {
+        const tx = db.transaction(STORE_PAGE_SEARCH_INDEX, 'readonly');
+        const idx = tx.objectStore(STORE_PAGE_SEARCH_INDEX).index('by_documentId');
+        const req = idx.getAll(documentId);
+        req.onsuccess = () => resolve(sortEntries((req.result as PageSearchIndexRecord[]) || []));
+        req.onerror = () => reject(req.error || new Error('Failed to list document search index'));
+      });
+    } finally {
+      db.close();
+    }
+  },
+
+  async listAllPageIndexes(): Promise<PageSearchIndexRecord[]> {
+    const sortAll = (list: PageSearchIndexRecord[]) =>
+      [...list].sort((a, b) => a.documentId.localeCompare(b.documentId) || a.pageNumber - b.pageNumber);
+    if (!hasIdb()) {
+      return sortAll(Array.from(headlessPageIndexMap.values()));
+    }
+    const db = await openStudyDocsIdb();
+    try {
+      return await new Promise<PageSearchIndexRecord[]>((resolve, reject) => {
+        const tx = db.transaction(STORE_PAGE_SEARCH_INDEX, 'readonly');
+        const req = tx.objectStore(STORE_PAGE_SEARCH_INDEX).getAll();
+        req.onsuccess = () => resolve(sortAll((req.result as PageSearchIndexRecord[]) || []));
+        req.onerror = () => reject(req.error || new Error('Failed to list all page indexes'));
+      });
+    } finally {
+      db.close();
+    }
+  },
+
+  async upsertPageIndex(entry: PageSearchIndexRecord): Promise<void> {
+    if (!hasIdb()) {
+      headlessPageIndexMap.set(entry.id, { ...entry });
+      return;
+    }
+    const db = await openStudyDocsIdb();
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE_PAGE_SEARCH_INDEX, 'readwrite');
+        tx.objectStore(STORE_PAGE_SEARCH_INDEX).put(entry);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error('Failed to save page search index'));
+      });
+    } finally {
+      db.close();
+    }
+  },
+
+  async upsertPageIndexes(entries: PageSearchIndexRecord[]): Promise<void> {
+    if (entries.length === 0) return;
+    if (!hasIdb()) {
+      for (const e of entries) headlessPageIndexMap.set(e.id, { ...e });
+      return;
+    }
+    const db = await openStudyDocsIdb();
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE_PAGE_SEARCH_INDEX, 'readwrite');
+        const store = tx.objectStore(STORE_PAGE_SEARCH_INDEX);
+        for (const e of entries) store.put(e);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error('Failed to batch save page indexes'));
+      });
+    } finally {
+      db.close();
+    }
+  },
+
+  async invalidatePageIndex(documentId: string, pageNumber: number): Promise<void> {
+    const key = `${documentId}:${pageNumber}`;
+    if (!hasIdb()) {
+      headlessPageIndexMap.delete(key);
+      return;
+    }
+    const db = await openStudyDocsIdb();
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE_PAGE_SEARCH_INDEX, 'readwrite');
+        tx.objectStore(STORE_PAGE_SEARCH_INDEX).delete(key);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error('Failed to invalidate page index'));
+      });
+    } finally {
+      db.close();
+    }
+  },
+
+  async invalidateDocumentIndex(documentId: string): Promise<void> {
+    if (!hasIdb()) {
+      for (const [k, v] of headlessPageIndexMap.entries()) {
+        if (v.documentId === documentId) headlessPageIndexMap.delete(k);
+      }
+      return;
+    }
+    const db = await openStudyDocsIdb();
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE_PAGE_SEARCH_INDEX, 'readwrite');
+        const store = tx.objectStore(STORE_PAGE_SEARCH_INDEX);
+        const idx = store.index('by_documentId');
+        const req = idx.openCursor(documentId);
+        req.onsuccess = () => {
+          const cursor = req.result;
+          if (cursor) {
+            cursor.delete();
+            cursor.continue();
+          }
+        };
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error('Failed to invalidate document index'));
+      });
+    } finally {
+      db.close();
+    }
+  },
+
+  async listHierarchicalBookmarksForDocument(documentId: string): Promise<HierarchicalBookmark[]> {
+    const sortItems = (list: HierarchicalBookmark[]) =>
+      [...list].sort(
+        (a, b) =>
+          Number(b.isFolder) - Number(a.isFolder) ||
+          a.sortOrder - b.sortOrder ||
+          a.pageNumber - b.pageNumber ||
+          a.createdAt - b.createdAt
+      );
+    if (!hasIdb()) {
+      return sortItems(
+        Array.from(headlessHierarchicalBookmarkMap.values()).filter((b) => b.documentId === documentId)
+      );
+    }
+    const db = await openStudyDocsIdb();
+    try {
+      return await new Promise<HierarchicalBookmark[]>((resolve, reject) => {
+        const tx = db.transaction(STORE_HIERARCHICAL_BOOKMARKS, 'readonly');
+        const idx = tx.objectStore(STORE_HIERARCHICAL_BOOKMARKS).index('by_documentId');
+        const req = idx.getAll(documentId);
+        req.onsuccess = () => resolve(sortItems((req.result as HierarchicalBookmark[]) || []));
+        req.onerror = () => reject(req.error || new Error('Failed to list hierarchical bookmarks'));
+      });
+    } finally {
+      db.close();
+    }
+  },
+
+  async listAllHierarchicalBookmarks(): Promise<HierarchicalBookmark[]> {
+    const sortAll = (list: HierarchicalBookmark[]) =>
+      [...list].sort(
+        (a, b) =>
+          a.documentId.localeCompare(b.documentId) ||
+          a.sortOrder - b.sortOrder ||
+          a.pageNumber - b.pageNumber
+      );
+    if (!hasIdb()) {
+      return sortAll(Array.from(headlessHierarchicalBookmarkMap.values()));
+    }
+    const db = await openStudyDocsIdb();
+    try {
+      return await new Promise<HierarchicalBookmark[]>((resolve, reject) => {
+        const tx = db.transaction(STORE_HIERARCHICAL_BOOKMARKS, 'readonly');
+        const req = tx.objectStore(STORE_HIERARCHICAL_BOOKMARKS).getAll();
+        req.onsuccess = () => resolve(sortAll((req.result as HierarchicalBookmark[]) || []));
+        req.onerror = () => reject(req.error || new Error('Failed to list all bookmarks'));
+      });
+    } finally {
+      db.close();
+    }
+  },
+
+  async upsertHierarchicalBookmark(bookmark: HierarchicalBookmark): Promise<void> {
+    if (!hasIdb()) {
+      headlessHierarchicalBookmarkMap.set(bookmark.id, { ...bookmark });
+      return;
+    }
+    const db = await openStudyDocsIdb();
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE_HIERARCHICAL_BOOKMARKS, 'readwrite');
+        tx.objectStore(STORE_HIERARCHICAL_BOOKMARKS).put(bookmark);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error('Failed to save hierarchical bookmark'));
+      });
+    } finally {
+      db.close();
+    }
+  },
+
+  async upsertHierarchicalBookmarks(bookmarks: HierarchicalBookmark[]): Promise<void> {
+    if (bookmarks.length === 0) return;
+    if (!hasIdb()) {
+      for (const b of bookmarks) headlessHierarchicalBookmarkMap.set(b.id, { ...b });
+      return;
+    }
+    const db = await openStudyDocsIdb();
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE_HIERARCHICAL_BOOKMARKS, 'readwrite');
+        const store = tx.objectStore(STORE_HIERARCHICAL_BOOKMARKS);
+        for (const b of bookmarks) store.put(b);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error('Failed to batch save bookmarks'));
+      });
+    } finally {
+      db.close();
+    }
+  },
+
+  async deleteHierarchicalBookmarkIds(ids: string[]): Promise<void> {
+    if (ids.length === 0) return;
+    if (!hasIdb()) {
+      for (const id of ids) headlessHierarchicalBookmarkMap.delete(id);
+      return;
+    }
+    const db = await openStudyDocsIdb();
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE_HIERARCHICAL_BOOKMARKS, 'readwrite');
+        const store = tx.objectStore(STORE_HIERARCHICAL_BOOKMARKS);
+        for (const id of ids) store.delete(id);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error('Failed to delete hierarchical bookmarks'));
+      });
+    } finally {
+      db.close();
+    }
+  },
+
+  async deleteHierarchicalBookmarksForDocument(documentId: string): Promise<void> {
+    if (!hasIdb()) {
+      for (const [k, v] of headlessHierarchicalBookmarkMap.entries()) {
+        if (v.documentId === documentId) headlessHierarchicalBookmarkMap.delete(k);
+      }
+      return;
+    }
+    const db = await openStudyDocsIdb();
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE_HIERARCHICAL_BOOKMARKS, 'readwrite');
+        const idx = tx.objectStore(STORE_HIERARCHICAL_BOOKMARKS).index('by_documentId');
+        const req = idx.openCursor(documentId);
+        req.onsuccess = () => {
+          const cursor = req.result;
+          if (cursor) {
+            cursor.delete();
+            cursor.continue();
+          }
+        };
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error('Failed to clear hierarchical bookmarks for document'));
+      });
+    } finally {
+      db.close();
+    }
+  },
+
   async clearHeadlessStateForTests(): Promise<void> {
     headlessBlobMap.clear();
     headlessChunkMap.clear();
@@ -914,6 +1208,8 @@ export const StudyDocsIdbStore = {
     headlessSessionMap.clear();
     headlessTabGroupMap.clear();
     headlessPresetMap.clear();
+    headlessPageIndexMap.clear();
+    headlessHierarchicalBookmarkMap.clear();
   },
 };
 

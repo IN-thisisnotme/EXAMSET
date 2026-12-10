@@ -112,6 +112,7 @@ class AppDatabaseMigrationTest {
         MIGRATION_13_14.migrate(rawDb)
         MIGRATION_14_15.migrate(rawDb)
         MIGRATION_15_16.migrate(rawDb)
+        MIGRATION_16_17.migrate(rawDb)
 
         val indexCursor = rawDb.query(
             "SELECT name FROM sqlite_master WHERE type = 'index' AND name IN (" +
@@ -130,7 +131,14 @@ class AppDatabaseMigrationTest {
                 "'index_document_sessions_lastActiveAt', " +
                 "'index_document_sessions_groupId', " +
                 "'index_tab_groups_sortOrder', " +
-                "'index_workspace_presets_updatedAt'" +
+                "'index_workspace_presets_updatedAt', " +
+                "'index_page_search_index_documentId', " +
+                "'index_page_search_index_status', " +
+                "'index_page_search_index_updatedAt', " +
+                "'index_hierarchical_bookmarks_documentId', " +
+                "'index_hierarchical_bookmarks_parentId', " +
+                "'index_hierarchical_bookmarks_pageNumber', " +
+                "'index_hierarchical_bookmarks_sortOrder'" +
             ")"
         )
         val foundIndices = mutableSetOf<String>()
@@ -158,13 +166,20 @@ class AppDatabaseMigrationTest {
                 "index_document_sessions_lastActiveAt",
                 "index_document_sessions_groupId",
                 "index_tab_groups_sortOrder",
-                "index_workspace_presets_updatedAt"
+                "index_workspace_presets_updatedAt",
+                "index_page_search_index_documentId",
+                "index_page_search_index_status",
+                "index_page_search_index_updatedAt",
+                "index_hierarchical_bookmarks_documentId",
+                "index_hierarchical_bookmarks_parentId",
+                "index_hierarchical_bookmarks_pageNumber",
+                "index_hierarchical_bookmarks_sortOrder"
             ),
             foundIndices
         )
         rawDb.close()
 
-        // Step 3: Open migrated database with Room at Version 16 (triggers RoomOpenDelegate.onValidateSchema)
+        // Step 3: Open migrated database with Room at Version 17 (triggers RoomOpenDelegate.onValidateSchema)
         val roomDb = Room.databaseBuilder(context, AppDatabase::class.java, testDbName)
             .addMigrations(
                 MIGRATION_1_2,
@@ -181,7 +196,8 @@ class AppDatabaseMigrationTest {
                 MIGRATION_12_13,
                 MIGRATION_13_14,
                 MIGRATION_14_15,
-                MIGRATION_15_16
+                MIGRATION_15_16,
+                MIGRATION_16_17
             )
             .build()
 
@@ -613,6 +629,7 @@ class AppDatabaseMigrationTest {
         MIGRATION_13_14.migrate(rawDb)
         MIGRATION_14_15.migrate(rawDb)
         MIGRATION_15_16.migrate(rawDb)
+        MIGRATION_16_17.migrate(rawDb)
 
         val expectedVocabIndices = setOf(
             "index_vocab_decks_language_level",
@@ -642,7 +659,7 @@ class AppDatabaseMigrationTest {
         rawDb.close()
 
         val roomDb = Room.databaseBuilder(context, AppDatabase::class.java, testDbName)
-            .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
+            .addMigrations(MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17)
             .build()
 
         runBlocking {
@@ -892,15 +909,16 @@ class AppDatabaseMigrationTest {
         MIGRATION_13_14.migrate(rawDb)
         MIGRATION_14_15.migrate(rawDb)
         MIGRATION_15_16.migrate(rawDb)
+        MIGRATION_16_17.migrate(rawDb)
         rawDb.close()
 
-        // Open at Room v16 (validates full schema against @Database entities/indices)
+        // Open at Room v17 (validates full schema against @Database entities/indices)
         val roomDb = Room.databaseBuilder(context, AppDatabase::class.java, testDbName)
             .addMigrations(
                 MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
                 MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
                 MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
-                MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16
+                MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17
             )
             .build()
 
@@ -974,6 +992,7 @@ class AppDatabaseMigrationTest {
         MIGRATION_13_14.migrate(rawDb)
         MIGRATION_14_15.migrate(rawDb)
         MIGRATION_15_16.migrate(rawDb)
+        MIGRATION_16_17.migrate(rawDb)
 
         rawDb.query("SELECT `markingScheme` FROM `question_papers` WHERE `id` = 55").use { c ->
             assertTrue(c.moveToFirst())
@@ -986,7 +1005,7 @@ class AppDatabaseMigrationTest {
                 MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
                 MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9,
                 MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
-                MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16
+                MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17
             )
             .build()
 
@@ -1104,6 +1123,108 @@ class AppDatabaseMigrationTest {
             // Deleting source StudyDocumentEntity cascades to its DocumentSessionEntity rows
             docDao.deleteDocumentById(doc.id)
             assertTrue(docDao.getAllDocumentSessionsOnce().isEmpty())
+        }
+        roomDb.close()
+    }
+
+    @Test
+    fun testMigration16To17_searchIndexHierarchicalBookmarksAndCascade() {
+        val rawDb = createRawDatabase(16) { db ->
+            db.execSQL(
+                "CREATE TABLE `study_documents` (" +
+                    "`id` TEXT NOT NULL, `title` TEXT NOT NULL, `mimeType` TEXT NOT NULL, " +
+                    "`sha256Hash` TEXT NOT NULL, `byteSize` INTEGER NOT NULL, `pageCount` INTEGER NOT NULL, " +
+                    "`storageRef` TEXT NOT NULL, `linkedSubject` TEXT NOT NULL, `lastOpenedPage` INTEGER NOT NULL, " +
+                    "`bookmarksJson` TEXT NOT NULL, `readingScrollOffset` REAL NOT NULL, `viewerPrefsJson` TEXT NOT NULL, " +
+                    "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+            )
+            db.execSQL(
+                "INSERT INTO `study_documents` VALUES ('doc-v16-preserve', 'Polity Digest.pdf', 'application/pdf', " +
+                    "'hash16', 2048, 8, 'doc-v16-preserve.pdf', 'Polity', 2, '[]', 0.25, '{}', 1000, 2000)"
+            )
+            // Recreate minimum required v16 tables cleanly via sequential migration checks from v15/v16 DDL
+            MIGRATION_15_16.migrate(db)
+            db.execSQL("CREATE TABLE IF NOT EXISTS `question_papers` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `subject` TEXT NOT NULL, `topic` TEXT NOT NULL, `setNumber` TEXT NOT NULL, `exam` TEXT NOT NULL, `questionCount` INTEGER NOT NULL, `answerKeyCount` INTEGER NOT NULL, `explanationCount` INTEGER NOT NULL, `rawText` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `folderId` TEXT, `rollNumber` TEXT NOT NULL DEFAULT '', `bookletNumber` TEXT NOT NULL DEFAULT '', `durationMinutes` INTEGER NOT NULL DEFAULT 60, `positiveMarks` REAL NOT NULL DEFAULT 4.0, `negativeMarks` REAL NOT NULL DEFAULT 1.0, `manualCategory` TEXT NOT NULL DEFAULT '', `unattendedMarks` REAL NOT NULL DEFAULT 0.0, `markingScheme` TEXT NOT NULL DEFAULT 'CUSTOM')")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_question_papers_folderId` ON `question_papers` (`folderId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_question_papers_bookletNumber` ON `question_papers` (`bookletNumber`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_study_documents_sha256Hash` ON `study_documents` (`sha256Hash`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_study_documents_updatedAt` ON `study_documents` (`updatedAt`)")
+            db.execSQL("CREATE TABLE IF NOT EXISTS `test_attempts` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `paperId` INTEGER NOT NULL, `answersJson` TEXT NOT NULL, `isSubmitted` INTEGER NOT NULL, `score` REAL NOT NULL, `correctCount` INTEGER NOT NULL, `incorrectCount` INTEGER NOT NULL, `unansweredCount` INTEGER NOT NULL, `totalQuestions` INTEGER NOT NULL, `timeSpentSeconds` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `submittedAt` INTEGER, FOREIGN KEY(`paperId`) REFERENCES `question_papers`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_test_attempts_paperId` ON `test_attempts` (`paperId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_test_attempts_paperId_createdAt` ON `test_attempts` (`paperId`, `createdAt`)")
+            db.execSQL("CREATE TABLE IF NOT EXISTS `daily_study_analytics` (`dateString` TEXT NOT NULL, `totalTestTimeSeconds` INTEGER NOT NULL, `testsCompletedCount` INTEGER NOT NULL, `testsStartedCount` INTEGER NOT NULL, `questionsAttemptedCount` INTEGER NOT NULL, `correctAnswersCount` INTEGER NOT NULL, `dailyGoalSeconds` INTEGER NOT NULL, `lastUpdatedTimestamp` INTEGER NOT NULL, PRIMARY KEY(`dateString`))")
+            db.execSQL("CREATE TABLE IF NOT EXISTS `study_notes` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `folderId` TEXT, `title` TEXT NOT NULL, `subject` TEXT NOT NULL, `sourceAi` TEXT NOT NULL, `rawContent` TEXT NOT NULL, `bookmarkedLinesJson` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `collectionType` TEXT NOT NULL DEFAULT 'ONE_LINERS', `customLabel` TEXT NOT NULL DEFAULT '', `linkedPaperId` INTEGER, `formatRuleJson` TEXT NOT NULL DEFAULT '{}', `masteredBlocksJson` TEXT NOT NULL DEFAULT '[]', `syncUid` TEXT NOT NULL DEFAULT '', `course` TEXT NOT NULL DEFAULT '')")
+            db.execSQL("CREATE TABLE IF NOT EXISTS `backup_snapshots` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `provider` TEXT NOT NULL, `fileName` TEXT NOT NULL, `localPath` TEXT NOT NULL, `remoteFileId` TEXT NOT NULL, `checksumSha256` TEXT NOT NULL, `papersCount` INTEGER NOT NULL, `notesCount` INTEGER NOT NULL, `foldersCount` INTEGER NOT NULL, `attemptsCount` INTEGER NOT NULL, `sizeBytes` INTEGER NOT NULL, `status` TEXT NOT NULL, `details` TEXT NOT NULL, `createdAt` INTEGER NOT NULL)")
+            MIGRATION_12_13.migrate(db)
+            db.execSQL("CREATE TABLE IF NOT EXISTS `document_annotations` (`documentId` TEXT NOT NULL, `pageNumber` INTEGER NOT NULL, `annotationsJson` TEXT NOT NULL, `masksJson` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`documentId`, `pageNumber`), FOREIGN KEY(`documentId`) REFERENCES `study_documents`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_document_annotations_documentId` ON `document_annotations` (`documentId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_document_annotations_documentId_pageNumber` ON `document_annotations` (`documentId`, `pageNumber`)")
+            MIGRATION_14_15.migrate(db)
+        }
+        MIGRATION_16_17.migrate(rawDb)
+        rawDb.close()
+
+        val roomDb = Room.databaseBuilder(context, AppDatabase::class.java, testDbName)
+            .addMigrations(MIGRATION_16_17)
+            .build()
+
+        runBlocking {
+            val docDao = roomDb.studyDocumentDao()
+            val preserved = docDao.getDocumentById("doc-v16-preserve")
+            assertNotNull("Existing v16 StudyDocumentEntity must survive 16->17 migration", preserved)
+            assertEquals("Polity Digest.pdf", preserved?.title)
+
+            docDao.upsertPageIndexes(
+                listOf(
+                    PageSearchIndexEntity(
+                        documentId = "doc-v16-preserve",
+                        pageNumber = 0,
+                        textContent = "Article 32 Constitutional Remedies",
+                        sourceType = "NATIVE",
+                        status = "INDEXED_NATIVE"
+                    ),
+                    PageSearchIndexEntity(
+                        documentId = "doc-v16-preserve",
+                        pageNumber = 1,
+                        textContent = "Directive Principles of State Policy",
+                        sourceType = "OCR",
+                        status = "INDEXED_OCR"
+                    )
+                )
+            )
+            assertEquals(2, docDao.getPageIndexesForDocumentOnce("doc-v16-preserve").size)
+
+            docDao.upsertHierarchicalBookmarks(
+                listOf(
+                    HierarchicalBookmarkEntity(
+                        id = "fld-root",
+                        documentId = "doc-v16-preserve",
+                        isFolder = true,
+                        pageNumber = 0,
+                        title = "Fundamental Rights",
+                        category = "Polity",
+                        colorHex = "#0F766E"
+                    ),
+                    HierarchicalBookmarkEntity(
+                        id = "bm-art32",
+                        documentId = "doc-v16-preserve",
+                        parentId = "fld-root",
+                        isFolder = false,
+                        pageNumber = 0,
+                        title = "Heart and Soul",
+                        importance = "CRITICAL",
+                        anchorSnippet = "Right to Constitutional Remedies"
+                    )
+                )
+            )
+            assertEquals(2, docDao.getHierarchicalBookmarksForDocumentOnce("doc-v16-preserve").size)
+
+            // Deleting parent document must cascade-delete page_search_index & hierarchical_bookmarks cleanly
+            docDao.deleteDocumentById("doc-v16-preserve")
+            assertTrue(docDao.getPageIndexesForDocumentOnce("doc-v16-preserve").isEmpty())
+            assertTrue(docDao.getHierarchicalBookmarksForDocumentOnce("doc-v16-preserve").isEmpty())
+            assertEquals(0, docDao.countOrphanPageIndexes())
+            assertEquals(0, docDao.countOrphanHierarchicalBookmarks())
         }
         roomDb.close()
     }

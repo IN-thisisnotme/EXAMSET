@@ -436,7 +436,7 @@ test('Chunk 2D quick-action bar hides cleanly with zero reserved space, labels e
   assert.equal(def.floatingToolbarLeft, false);
   assert.equal(def.floatingToolbarCollapsed, false);
   assert.equal(def.autoHideImmersiveMs, 3500);
-  assert.ok(def.actions.length >= 6);
+  assert.equal(def.actions.length, 5);
 
   const phoneMetrics = resolveWebPdfWorkspaceMetrics({
     logicalWidthPx: 390,

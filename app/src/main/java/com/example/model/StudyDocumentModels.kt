@@ -150,12 +150,23 @@ data class PageBookmarkItem(
 data class StudyDocSearchMatch(
     val pageNumber: Int,
     val source: String,
-    val snippet: String
+    val snippet: String,
+    val documentId: String = "",
+    val documentTitle: String = "",
+    val sourceKind: StudyDocSearchSource = StudyDocSearchSource.fromWire(source),
+    val matchCount: Int = 1,
+    val highlightRanges: List<SearchSnippetHighlight> = emptyList()
 )
 
 data class StudyDocSearchProgress(
     val scannedPages: Int,
-    val totalPages: Int
+    val totalPages: Int,
+    val indexedNativePages: Int = 0,
+    val indexedOcrPages: Int = 0,
+    val noSelectableTextPages: Int = 0,
+    val notIndexedPages: Int = 0,
+    val statusMessage: String = "",
+    val isPaused: Boolean = false
 )
 
 data class StudyDocOcrCropResult(
@@ -1068,9 +1079,10 @@ enum class QuickActionId(val wireName: String, val label: String) {
     LIBRARY("LIBRARY", "Library"),
     SEARCH("SEARCH", "Search"),
     ANNOTATE("ANNOTATE", "Annotate"),
-    NOTES_INSPECTOR("NOTES_INSPECTOR", "Notes"),
+    NOTES_INSPECTOR("NOTES_INSPECTOR", "Layers & Notes"),
     BOOKMARKS_OUTLINE("BOOKMARKS_OUTLINE", "Bookmarks"),
     PAGE_NAV("PAGE_NAV", "Pages"),
+    EXPORT_PRINT("EXPORT_PRINT", "Export & Print"),
     RECALL_COVER("RECALL_COVER", "Recall Cover"),
     SPLIT_SCREEN("SPLIT_SCREEN", "Split"),
     TAB_MANAGER("TAB_MANAGER", "Tabs"),
@@ -1091,15 +1103,42 @@ data class BottomQuickActionConfig(
     val autoHideImmersiveMs: Long = 3500L
 ) {
     companion object {
+        // [DEPRECATED 2026-12-09] Reason: Chunk 4B Flexcil bottom dock defaults to the 5 core quick tools (Page Overview, Layers & Notes, Export & Print, Bookmarks & Outline, Recall Cover). Restore if: pre-4B 6-item dock defaults are needed.
+        // val DEFAULT_ACTIONS = listOf(QuickActionId.LIBRARY, QuickActionId.SEARCH, QuickActionId.ANNOTATE, QuickActionId.BOOKMARKS_OUTLINE, QuickActionId.PAGE_NAV, QuickActionId.RECALL_COVER)
         val DEFAULT_ACTIONS = listOf(
-            QuickActionId.LIBRARY,
-            QuickActionId.SEARCH,
-            QuickActionId.ANNOTATE,
-            QuickActionId.BOOKMARKS_OUTLINE,
             QuickActionId.PAGE_NAV,
+            QuickActionId.NOTES_INSPECTOR,
+            QuickActionId.EXPORT_PRINT,
+            QuickActionId.BOOKMARKS_OUTLINE,
             QuickActionId.RECALL_COVER
         )
     }
+}
+
+fun resolveActiveOutlineChapterTitle(
+    embeddedOutlines: List<DocumentOutlineNode>,
+    customOutlines: List<DocumentOutlineNode>,
+    pageIndex: Int
+): String? {
+    val flattened = buildList {
+        fun walk(nodes: List<DocumentOutlineNode>) {
+            nodes.forEach { n ->
+                if (n.title.isNotBlank() && n.pageNumber >= 0) {
+                    add(n)
+                }
+                if (n.children.isNotEmpty()) {
+                    walk(n.children)
+                }
+            }
+        }
+        walk(customOutlines)
+        walk(embeddedOutlines)
+    }
+    if (flattened.isEmpty()) return null
+    val match = flattened
+        .filter { it.pageNumber <= pageIndex }
+        .maxWithOrNull(compareBy<DocumentOutlineNode> { it.pageNumber }.thenBy { it.level })
+    return match?.title?.trim()?.takeIf { it.isNotEmpty() }
 }
 
 data class DocumentSessionModel(

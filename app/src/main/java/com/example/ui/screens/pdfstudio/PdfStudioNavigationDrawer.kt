@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.ReadingHistoryEntity
 import com.example.data.StudyDocumentEntity
 import com.example.model.DocumentOutlineNode
+import com.example.model.HierarchicalBookmarkModel
 import com.example.model.PageBookmarkItem
 import com.example.ui.coordinators.PageAnnotationSnapshot
 import com.example.ui.theme.ExamTheme
@@ -90,14 +91,21 @@ internal fun PdfStudioNavDrawerContent(
     embeddedOutlines: List<DocumentOutlineNode>,
     customOutlines: List<DocumentOutlineNode>,
     namedBookmarks: List<PageBookmarkItem>,
+    hierarchicalBookmarks: List<HierarchicalBookmarkModel>,
     readingHistory: List<ReadingHistoryEntity>,
     annotationsByPage: Map<Int, PageAnnotationSnapshot>,
     loadThumbnail: suspend (StudyDocumentEntity, Int) -> Bitmap?,
     onJumpToPage: (Int) -> Unit,
-    onAddCustomOutline: (title: String, pageNumber: Int, level: Int) -> Unit,
+    onAddCustomOutline: (title: String, pageNumber: Int, level: Int, parentId: String?) -> Unit,
     onRenameCustomOutline: (nodeId: String, newTitle: String) -> Unit,
     onDeleteCustomOutline: (nodeId: String) -> Unit,
     onRemoveBookmark: (Int) -> Unit,
+    onCreateHierarchicalBookmark: (isFolder: Boolean, parentId: String?) -> Unit,
+    onEditHierarchicalBookmark: (HierarchicalBookmarkModel) -> Unit,
+    onDeleteHierarchicalBookmark: (bookmarkId: String, deleteChildren: Boolean) -> Unit,
+    onExportBookmarksJson: () -> Unit,
+    onExportBookmarksMarkdown: () -> Unit,
+    onOpenBookmarkImport: () -> Unit,
     onClearHistory: () -> Unit,
     onOpenSearch: () -> Unit,
     onCloseDrawer: () -> Unit,
@@ -124,9 +132,12 @@ internal fun PdfStudioNavDrawerContent(
     var newOutlineTitle by remember { mutableStateOf("") }
     var renamingNode by remember { mutableStateOf<DocumentOutlineNode?>(null) }
     var renameDraft by remember { mutableStateOf("") }
+    var addingSubchapterParent by remember { mutableStateOf<DocumentOutlineNode?>(null) }
+    var subchapterDraft by remember { mutableStateOf("") }
 
-    val bookmarkPages = remember(namedBookmarks) {
-        namedBookmarks.map { it.page }.toSet()
+    val bookmarkPages = remember(namedBookmarks, hierarchicalBookmarks) {
+        (namedBookmarks.map { it.page } +
+            hierarchicalBookmarks.filter { !it.isFolder }.map { it.pageNumber }).toSet()
     }
 
     val flattenedEmbedded = remember(embeddedOutlines) {
@@ -137,6 +148,16 @@ internal fun PdfStudioNavDrawerContent(
             }
         }
         flatten(embeddedOutlines)
+    }
+
+    val flattenedCustom = remember(customOutlines) {
+        fun flatten(nodes: List<DocumentOutlineNode>, depth: Int): List<DocumentOutlineNode> = buildList {
+            nodes.forEach { n ->
+                add(n.copy(level = depth.coerceAtLeast(n.level)))
+                if (n.children.isNotEmpty()) addAll(flatten(n.children, depth + 1))
+            }
+        }
+        flatten(customOutlines, 0)
     }
 
     val annotatedPagesList = remember(annotationsByPage) {
@@ -365,7 +386,7 @@ internal fun PdfStudioNavDrawerContent(
                             Button(
                                 onClick = {
                                     if (newOutlineTitle.isNotBlank()) {
-                                        onAddCustomOutline(newOutlineTitle.trim(), currentPage, 0)
+                                        onAddCustomOutline(newOutlineTitle.trim(), currentPage, 0, null)
                                         newOutlineTitle = ""
                                     }
                                 },
@@ -400,29 +421,34 @@ internal fun PdfStudioNavDrawerContent(
                                             onJumpToPage(node.pageNumber)
                                             onCloseDrawer()
                                         },
+                                        onAddChild = null,
                                         onRename = null,
                                         onDelete = null
                                     )
                                 }
                             }
 
-                            if (customOutlines.isNotEmpty()) {
+                            if (flattenedCustom.isNotEmpty()) {
                                 item {
                                     Text(
-                                        text = "Custom Study Outline (${customOutlines.size})",
+                                        text = "Custom Study Outline (${flattenedCustom.size})",
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = colors.tealDark,
                                         modifier = Modifier.padding(top = 4.dp)
                                     )
                                 }
-                                items(customOutlines, key = { "cust_${it.id}" }) { node ->
+                                items(flattenedCustom, key = { "cust_${it.id}" }) { node ->
                                     OutlineNodeRow(
                                         node = node,
                                         isCurrentPage = node.pageNumber == currentPage,
                                         onJump = {
                                             onJumpToPage(node.pageNumber)
                                             onCloseDrawer()
+                                        },
+                                        onAddChild = {
+                                            addingSubchapterParent = node
+                                            subchapterDraft = ""
                                         },
                                         onRename = {
                                             renamingNode = node
@@ -433,7 +459,7 @@ internal fun PdfStudioNavDrawerContent(
                                 }
                             }
 
-                            if (flattenedEmbedded.isEmpty() && customOutlines.isEmpty()) {
+                            if (flattenedEmbedded.isEmpty() && flattenedCustom.isEmpty()) {
                                 item {
                                     Box(
                                         modifier = Modifier
@@ -454,70 +480,20 @@ internal fun PdfStudioNavDrawerContent(
                 }
 
                 PdfNavTab.BOOKMARKS -> {
-                    if (namedBookmarks.isEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(24.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "No bookmarks saved yet. Tap the bookmark button in the top bar on any page.",
-                                fontSize = 12.sp,
-                                color = colors.inkMuted
-                            )
-                        }
-                    } else {
-                        LazyColumn(
-                            contentPadding = PaddingValues(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            items(namedBookmarks, key = { it.page }) { bm ->
-                                Surface(
-                                    onClick = {
-                                        onJumpToPage(bm.page)
-                                        onCloseDrawer()
-                                    },
-                                    shape = RoundedCornerShape(tokens.controlRadius),
-                                    color = if (bm.page == currentPage) colors.amberLight else colors.surfaceVariant,
-                                    border = BorderStroke(1.dp, if (bm.page == currentPage) colors.amber else colors.border),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 48.dp)
-                                        .testTag("pdf_drawer_bookmark_${bm.page}")
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = bm.label.ifBlank { "Bookmark" },
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = colors.inkBold,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                text = "Page ${bm.page + 1}",
-                                                fontSize = 10.5.sp,
-                                                color = colors.inkMuted
-                                            )
-                                        }
-                                        IconButton(
-                                            onClick = { onRemoveBookmark(bm.page) },
-                                            modifier = Modifier.size(48.dp)
-                                        ) {
-                                            Icon(Icons.Default.Delete, contentDescription = "Remove bookmark", tint = colors.red)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    // [DEPRECATED 2026-12-08] Reason: Replaced flat namedBookmarks drawer tab with PdfStudioHierarchicalBookmarksPane supporting nested folders, colour tags, revision importance, and JSON/Markdown import/export. Restore if: reverting Stage 3 bookmarks.
+                    PdfStudioHierarchicalBookmarksPane(
+                        bookmarks = hierarchicalBookmarks,
+                        currentPage = currentPage,
+                        onJumpToPage = onJumpToPage,
+                        onCreateBookmark = onCreateHierarchicalBookmark,
+                        onEditBookmark = onEditHierarchicalBookmark,
+                        onDeleteBookmark = onDeleteHierarchicalBookmark,
+                        onExportJson = onExportBookmarksJson,
+                        onExportMarkdown = onExportBookmarksMarkdown,
+                        onOpenImportDialog = onOpenBookmarkImport,
+                        onCloseDrawer = onCloseDrawer,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
 
                 PdfNavTab.HISTORY -> {
@@ -729,6 +705,61 @@ internal fun PdfStudioNavDrawerContent(
             }
         )
     }
+
+    addingSubchapterParent?.let { parent ->
+        AlertDialog(
+            onDismissRequest = { addingSubchapterParent = null },
+            containerColor = colors.surface,
+            title = {
+                Text(
+                    text = "Add Sub-Chapter under \"${parent.title}\"",
+                    fontWeight = FontWeight.Bold,
+                    color = colors.inkBold
+                )
+            },
+            text = {
+                OutlinedTextField(
+                    value = subchapterDraft,
+                    onValueChange = { subchapterDraft = it },
+                    label = { Text("Sub-chapter title (p.${currentPage + 1})") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("pdf_custom_outline_sub_input")
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (subchapterDraft.isNotBlank()) {
+                            onAddCustomOutline(
+                                subchapterDraft.trim(),
+                                currentPage,
+                                (parent.level + 1).coerceIn(1, 5),
+                                parent.id
+                            )
+                        }
+                        addingSubchapterParent = null
+                    },
+                    enabled = subchapterDraft.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.teal),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("pdf_custom_outline_sub_confirm_btn")
+                ) {
+                    Text("Add Sub-Chapter", fontWeight = FontWeight.Bold, color = contrastOn(colors.teal))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { addingSubchapterParent = null },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Cancel", color = colors.inkMuted)
+                }
+            }
+        )
+    }
 }
 
 @Composable
@@ -831,6 +862,7 @@ private fun OutlineNodeRow(
     node: DocumentOutlineNode,
     isCurrentPage: Boolean,
     onJump: () -> Unit,
+    onAddChild: (() -> Unit)?,
     onRename: (() -> Unit)?,
     onDelete: (() -> Unit)?
 ) {
@@ -850,7 +882,7 @@ private fun OutlineNodeRow(
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -867,6 +899,21 @@ private fun OutlineNodeRow(
                     color = colors.tealDark,
                     fontWeight = FontWeight.Bold
                 )
+            }
+            if (onAddChild != null) {
+                IconButton(
+                    onClick = onAddChild,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("pdf_outline_add_child_${node.id}")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "Add sub-chapter under ${node.title}",
+                        tint = colors.tealDark,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
             }
             if (onRename != null) {
                 IconButton(onClick = onRename, modifier = Modifier.size(48.dp)) {

@@ -160,5 +160,66 @@ interface StudyDocumentDao {
 
     @Query("DELETE FROM workspace_presets WHERE id = :presetId")
     suspend fun deleteWorkspacePresetById(presetId: String)
+
+    // =====================================================================
+    // Stage 3: Incremental Search Index & Hierarchical Bookmarks
+    // =====================================================================
+
+    @Query("SELECT * FROM page_search_index WHERE documentId = :documentId ORDER BY pageNumber ASC")
+    fun observePageIndexesForDocument(documentId: String): Flow<List<PageSearchIndexEntity>>
+
+    @Query("SELECT * FROM page_search_index WHERE documentId = :documentId ORDER BY pageNumber ASC")
+    suspend fun getPageIndexesForDocumentOnce(documentId: String): List<PageSearchIndexEntity>
+
+    @Query("SELECT * FROM page_search_index WHERE documentId = :documentId AND pageNumber = :pageNumber LIMIT 1")
+    suspend fun getPageIndexOnce(documentId: String, pageNumber: Int): PageSearchIndexEntity?
+
+    @Query("SELECT * FROM page_search_index ORDER BY documentId ASC, pageNumber ASC")
+    suspend fun getAllPageIndexesOnce(): List<PageSearchIndexEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertPageIndex(entry: PageSearchIndexEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertPageIndexes(entries: List<PageSearchIndexEntity>)
+
+    @Query("DELETE FROM page_search_index WHERE documentId = :documentId AND pageNumber = :pageNumber")
+    suspend fun invalidatePageIndex(documentId: String, pageNumber: Int)
+
+    @Query("DELETE FROM page_search_index WHERE documentId = :documentId")
+    suspend fun invalidateDocumentIndex(documentId: String)
+
+    @Query("SELECT COUNT(*) FROM page_search_index WHERE documentId NOT IN (SELECT id FROM study_documents)")
+    suspend fun countOrphanPageIndexes(): Int
+
+    @Query("SELECT * FROM hierarchical_bookmarks WHERE documentId = :documentId ORDER BY isFolder DESC, sortOrder ASC, pageNumber ASC, createdAt ASC")
+    fun observeHierarchicalBookmarksForDocument(documentId: String): Flow<List<HierarchicalBookmarkEntity>>
+
+    @Query("SELECT * FROM hierarchical_bookmarks ORDER BY isFolder DESC, sortOrder ASC, pageNumber ASC, createdAt ASC")
+    fun observeAllHierarchicalBookmarks(): Flow<List<HierarchicalBookmarkEntity>>
+
+    @Query("SELECT * FROM hierarchical_bookmarks WHERE documentId = :documentId ORDER BY isFolder DESC, sortOrder ASC, pageNumber ASC, createdAt ASC")
+    suspend fun getHierarchicalBookmarksForDocumentOnce(documentId: String): List<HierarchicalBookmarkEntity>
+
+    @Query("SELECT * FROM hierarchical_bookmarks ORDER BY documentId ASC, sortOrder ASC, pageNumber ASC")
+    suspend fun getAllHierarchicalBookmarksOnce(): List<HierarchicalBookmarkEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertHierarchicalBookmark(bookmark: HierarchicalBookmarkEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertHierarchicalBookmarks(bookmarks: List<HierarchicalBookmarkEntity>)
+
+    @Query("DELETE FROM hierarchical_bookmarks WHERE id = :id")
+    suspend fun deleteHierarchicalBookmarkById(id: String)
+
+    @Query("DELETE FROM hierarchical_bookmarks WHERE id IN (:ids)")
+    suspend fun deleteHierarchicalBookmarksByIds(ids: List<String>)
+
+    @Query("DELETE FROM hierarchical_bookmarks WHERE documentId = :documentId")
+    suspend fun deleteAllHierarchicalBookmarksForDocument(documentId: String)
+
+    @Query("SELECT COUNT(*) FROM hierarchical_bookmarks WHERE documentId NOT IN (SELECT id FROM study_documents)")
+    suspend fun countOrphanHierarchicalBookmarks(): Int
 }
 

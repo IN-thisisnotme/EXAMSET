@@ -94,10 +94,100 @@ export interface StudyDocBookmarkEntry {
   createdAt?: number;
 }
 
+export type PageIndexStatus =
+  | 'NOT_INDEXED'
+  | 'INDEXED_NATIVE'
+  | 'INDEXED_OCR'
+  | 'NO_SELECTABLE_TEXT'
+  | 'FAILED';
+
+export type StudyDocSearchScope =
+  | 'CURRENT_PAGE'
+  | 'CURRENT_DOCUMENT'
+  | 'PAGE_RANGE'
+  | 'ALL_OPEN_TABS'
+  | 'ENTIRE_LIBRARY';
+
+export type StudyDocSearchSource = 'NATIVE' | 'OCR' | 'NOTE' | 'BOOKMARK';
+
+export interface SearchSnippetHighlight {
+  start: number;
+  endExclusive: number;
+}
+
+export interface StudyDocSearchFilters {
+  scope: StudyDocSearchScope;
+  pageRangeStart: number;
+  pageRangeEnd: number;
+  exactPhrase: boolean;
+  wholeWord: boolean;
+  caseSensitive: boolean;
+  sources: StudyDocSearchSource[];
+}
+
+export interface PageSearchIndexRecord {
+  id: string; // `${documentId}:${pageNumber}`
+  documentId: string;
+  pageNumber: number; // 0-indexed
+  textContent: string;
+  sourceType: 'NATIVE' | 'OCR' | 'NONE';
+  status: PageIndexStatus;
+  updatedAt: number;
+}
+
+export interface StudyDocIndexSummary {
+  documentId: string;
+  totalPages: number;
+  indexedNativePages: number;
+  indexedOcrPages: number;
+  noSelectableTextPages: number;
+  failedPages: number;
+  notIndexedPages: number;
+  isIndexing: boolean;
+  isPaused: boolean;
+}
+
+export type BookmarkImportance = 'LOW' | 'NORMAL' | 'HIGH' | 'CRITICAL';
+
+export interface HierarchicalBookmark {
+  id: string;
+  documentId: string;
+  parentId: string | null;
+  isFolder: boolean;
+  pageNumber: number; // 0-indexed
+  title: string;
+  description: string;
+  category: string;
+  colorHex: string;
+  importance: BookmarkImportance;
+  anchorSnippet: string;
+  anchorRect?: NormalizedRect | null;
+  sortOrder: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface StudyDocSearchMatch {
   pageNumber: number;
-  source: 'PDF' | 'Note';
+  source: 'PDF' | 'Note' | 'Native' | 'OCR' | 'Bookmark';
   snippet: string;
+  documentId?: string;
+  documentTitle?: string;
+  sourceKind?: StudyDocSearchSource;
+  matchCount?: number;
+  highlightRanges?: SearchSnippetHighlight[];
+}
+
+export function createDefaultSearchFilters(totalPages = 1): StudyDocSearchFilters {
+  return {
+    scope: 'CURRENT_DOCUMENT',
+    pageRangeStart: 1,
+    pageRangeEnd: Math.max(1, totalPages),
+    exactPhrase: false,
+    wholeWord: false,
+    caseSensitive: false,
+    sources: ['NATIVE', 'OCR', 'NOTE', 'BOOKMARK'],
+  };
 }
 
 export type ReadingMode = 'CONTINUOUS' | 'SINGLE_PAGE' | 'TWO_PAGE';
@@ -784,17 +874,19 @@ export type QuickActionId =
   | 'NOTES_INSPECTOR'
   | 'BOOKMARKS_OUTLINE'
   | 'PAGE_NAV'
+  | 'EXPORT_PRINT'
   | 'RECALL_COVER'
   | 'SPLIT_SCREEN'
   | 'TAB_MANAGER'
   | 'MORE';
 
+// [DEPRECATED 2026-12-09] Reason: Chunk 4B Flexcil bottom dock defaults to the 5 core quick tools (Page Overview, Layers & Notes, Export & Print, Bookmarks & Outline, Recall Cover). Restore if: pre-4B 6-item dock defaults are needed.
+// export const DEFAULT_QUICK_ACTIONS: QuickActionId[] = ['LIBRARY', 'SEARCH', 'ANNOTATE', 'BOOKMARKS_OUTLINE', 'PAGE_NAV', 'RECALL_COVER'];
 export const DEFAULT_QUICK_ACTIONS: QuickActionId[] = [
-  'LIBRARY',
-  'SEARCH',
-  'ANNOTATE',
-  'BOOKMARKS_OUTLINE',
   'PAGE_NAV',
+  'NOTES_INSPECTOR',
+  'EXPORT_PRINT',
+  'BOOKMARKS_OUTLINE',
   'RECALL_COVER',
 ];
 
@@ -816,6 +908,40 @@ export function createDefaultBottomQuickActionConfig(): BottomQuickActionConfig 
     floatingToolbarCollapsed: false,
     autoHideImmersiveMs: 3500,
   };
+}
+
+export function resolveActiveOutlineChapterTitle(
+  embeddedOutlines: DocumentOutlineNode[],
+  customOutlines: DocumentOutlineNode[],
+  pageIndex: number
+): string | null {
+  const flattened: DocumentOutlineNode[] = [];
+  const walk = (nodes: DocumentOutlineNode[]) => {
+    for (const n of nodes) {
+      if (n.title && n.title.trim() && Number.isFinite(n.pageNumber) && n.pageNumber >= 0) {
+        flattened.push(n);
+      }
+      if (n.children && n.children.length > 0) {
+        walk(n.children);
+      }
+    }
+  };
+  walk(customOutlines);
+  walk(embeddedOutlines);
+  if (flattened.length === 0) return null;
+  let best: DocumentOutlineNode | null = null;
+  for (const n of flattened) {
+    if (n.pageNumber <= pageIndex) {
+      if (
+        !best ||
+        n.pageNumber > best.pageNumber ||
+        (n.pageNumber === best.pageNumber && n.level >= best.level)
+      ) {
+        best = n;
+      }
+    }
+  }
+  return best ? best.title.trim() || null : null;
 }
 
 export interface DocumentSession {

@@ -7,13 +7,17 @@ import android.provider.OpenableColumns
 import com.example.data.AppDatabase
 import com.example.data.DocumentAnnotationEntity
 import com.example.data.ExamSetPreferences
+import com.example.data.HierarchicalBookmarkEntity
+import com.example.data.PageSearchIndexEntity
 import com.example.data.ReadingHistoryEntity
 import com.example.data.StudyDocumentEntity
 import com.example.model.AnnotationLayerKey
+import com.example.model.BookmarkImportance
 import com.example.model.CoverSheetState
 import com.example.model.DocumentOutlineNode
 import com.example.model.DocumentSessionModel
 import com.example.model.DocumentViewerPrefs
+import com.example.model.HierarchicalBookmarkModel
 import com.example.model.ImportPolicyPreset
 import com.example.model.ImportQuotaState
 import com.example.model.LimitExceededDetails
@@ -21,14 +25,20 @@ import com.example.model.MaskTapeBox
 import com.example.model.NormalizedRect
 import com.example.model.PageAnnotationsPayload
 import com.example.model.PageBookmarkItem
+import com.example.model.PageIndexStatus
 import com.example.model.PdfLinkHitbox
 import com.example.model.ReadingAppearance
 import com.example.model.ReadingMode
 import com.example.model.ReadingRulerState
 import com.example.model.SplitDirection
+import com.example.model.StudyDocIndexSummary
 import com.example.model.StudyDocOcrCropResult
+import com.example.model.StudyDocSearchFilters
 import com.example.model.StudyDocSearchMatch
 import com.example.model.StudyDocSearchProgress
+import com.example.model.StudyDocSearchScope
+import com.example.model.StudyDocSearchSource
+import com.example.model.StudyDocStage3Codec
 import com.example.model.StudyDocumentGeometry
 import com.example.model.StudyDocumentJsonCodec
 import com.example.model.TabGroupModel
@@ -316,6 +326,9 @@ class StudyDocumentCoordinator(
     private val forwardStackBySession = HashMap<String, List<Int>>()
     private val searchQueryBySession = HashMap<String, String>()
     private val searchResultsBySession = HashMap<String, List<StudyDocSearchMatch>>()
+    private val searchFiltersBySession = HashMap<String, StudyDocSearchFilters>()
+    private val searchMatchIdxBySession = HashMap<String, Int>()
+    private val searchStaleBySession = HashMap<String, Boolean>()
 
     val canUndoCurrentPage: StateFlow<Boolean> = combine(
         historyByPage,
@@ -337,11 +350,63 @@ class StudyDocumentCoordinator(
     private val _searchResults = MutableStateFlow<List<StudyDocSearchMatch>>(emptyList())
     val searchResults: StateFlow<List<StudyDocSearchMatch>> = _searchResults.asStateFlow()
 
+    private val _searchFilters = MutableStateFlow(StudyDocSearchFilters())
+    val searchFilters: StateFlow<StudyDocSearchFilters> = _searchFilters.asStateFlow()
+
+    private val _activeSearchMatchIndex = MutableStateFlow(-1)
+    val activeSearchMatchIndex: StateFlow<Int> = _activeSearchMatchIndex.asStateFlow()
+
+    private val _searchResultsStale = MutableStateFlow(false)
+    val searchResultsStale: StateFlow<Boolean> = _searchResultsStale.asStateFlow()
+
     private val _isSearching = MutableStateFlow(false)
     val isSearching: StateFlow<Boolean> = _isSearching.asStateFlow()
 
     private val _searchProgress = MutableStateFlow(StudyDocSearchProgress(0, 0))
     val searchProgress: StateFlow<StudyDocSearchProgress> = _searchProgress.asStateFlow()
+
+    private val _indexingDocId = MutableStateFlow<String?>(null)
+    private val _indexingPaused = MutableStateFlow(false)
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val activeDocIndexSummary: StateFlow<StudyDocIndexSummary> = combine(
+        activeDocument,
+        _activeDocumentId.flatMapLatest { docId ->
+            if (docId == null) flowOf(emptyList()) else dao.observePageIndexesForDocument(docId)
+        },
+        _indexingDocId,
+        _indexingPaused
+    ) { doc, entries, indexingDocId, isPaused ->
+        if (doc == null) {
+            StudyDocIndexSummary()
+        } else {
+            StudyDocOcrEngine.computeIndexSummary(
+                documentId = doc.id,
+                totalPages = doc.pageCount,
+                entries = entries,
+                isIndexing = indexingDocId == doc.id,
+                isPaused = isPaused && indexingDocId == null
+            )
+        }
+    }.stateIn(scope, SharingStarted.Eagerly, StudyDocIndexSummary())
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    val activeHierarchicalBookmarks: StateFlow<List<HierarchicalBookmarkModel>> =
+        _activeDocumentId.flatMapLatest { docId ->
+            if (docId == null) {
+                flowOf(emptyList())
+            } else {
+                dao.observeHierarchicalBookmarksForDocument(docId).map { list ->
+                    list.map { it.toModel() }
+                }
+            }
+        }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    val allHierarchicalBookmarks: StateFlow<List<HierarchicalBookmarkModel>> =
+        dao.observeAllHierarchicalBookmarks()
+            .map { list -> list.map { it.toModel() } }
+            .catch { emit(emptyList()) }
+            .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     private val _isRunningOcr = MutableStateFlow(false)
     val isRunningOcr: StateFlow<Boolean> = _isRunningOcr.asStateFlow()
@@ -359,6 +424,7 @@ class StudyDocumentCoordinator(
     private var scrollSaveJob: Job? = null
     private var readingHistoryJob: Job? = null
     private var searchJob: Job? = null
+    private var indexingJob: Job? = null
     private var ocrJob: Job? = null
     private var lastRenderTargetWidthPx: Int = 1080
     private var loadedSessionId: String? = null
@@ -648,6 +714,9 @@ class StudyDocumentCoordinator(
         forwardStackBySession[prevSessId] = _forwardPageStack.value
         searchQueryBySession[prevSessId] = _searchQuery.value
         searchResultsBySession[prevSessId] = _searchResults.value
+        searchFiltersBySession[prevSessId] = _searchFilters.value
+        searchMatchIdxBySession[prevSessId] = _activeSearchMatchIndex.value
+        searchStaleBySession[prevSessId] = _searchResultsStale.value
     }
 
     fun openDocument(
@@ -742,6 +811,11 @@ class StudyDocumentCoordinator(
         _forwardPageStack.value = forwardStackBySession[session.sessionId].orEmpty()
         _searchQuery.value = searchQueryBySession[session.sessionId] ?: session.searchQuery
         _searchResults.value = searchResultsBySession[session.sessionId].orEmpty()
+        _searchFilters.value = (searchFiltersBySession[session.sessionId] ?: StudyDocSearchFilters(pageRangeEnd = doc.pageCount.coerceAtLeast(1)))
+            .normalized(doc.pageCount)
+        _activeSearchMatchIndex.value = searchMatchIdxBySession[session.sessionId]
+            ?: if (_searchResults.value.isNotEmpty()) 0 else -1
+        _searchResultsStale.value = searchStaleBySession[session.sessionId] ?: false
         _isSearching.value = false
         _searchProgress.value = StudyDocSearchProgress(0, doc.pageCount)
         _isPresentationMode.value = false
@@ -758,6 +832,19 @@ class StudyDocumentCoordinator(
         requestRenderPage(startPage, lastRenderTargetWidthPx, doc)
         if (!sameDocument) {
             loadDocumentStructure(doc)
+            ensureLegacyBookmarksMigrated(doc)
+        }
+    }
+
+    private fun ensureLegacyBookmarksMigrated(doc: StudyDocumentEntity) {
+        scope.launch(Dispatchers.IO) {
+            val legacy = StudyDocumentJsonCodec.parseNamedBookmarks(doc.bookmarksJson)
+            if (legacy.isEmpty()) return@launch
+            val existing = dao.getHierarchicalBookmarksForDocumentOnce(doc.id).map { it.toModel() }
+            val toInsert = StudyDocStage3Codec.legacyBookmarksToHierarchical(doc.id, legacy, existing)
+            if (toInsert.isNotEmpty()) {
+                dao.upsertHierarchicalBookmarks(toInsert.map { it.toEntity() })
+            }
         }
     }
 
@@ -787,7 +874,9 @@ class StudyDocumentCoordinator(
         scrollSaveJob?.cancel()
         readingHistoryJob?.cancel()
         searchJob?.cancel()
+        indexingJob?.cancel()
         ocrJob?.cancel()
+        _indexingDocId.value = null
         _activeDocumentId.value = null
         _pageBitmap.value = null
         _isPresentationMode.value = false
@@ -798,6 +887,8 @@ class StudyDocumentCoordinator(
         _renderError.value = null
         _searchQuery.value = ""
         _searchResults.value = emptyList()
+        _activeSearchMatchIndex.value = -1
+        _searchResultsStale.value = false
         _isSearching.value = false
         _searchProgress.value = StudyDocSearchProgress(0, 0)
         _isRunningOcr.value = false
@@ -1189,6 +1280,7 @@ class StudyDocumentCoordinator(
             mutatePage(pageNumber, nextPayload, nextMasks)
             return
         }
+        markSearchResultsStaleIfActive()
         scope.launch {
             dao.upsertPageAnnotation(
                 DocumentAnnotationEntity(
@@ -1228,7 +1320,7 @@ class StudyDocumentCoordinator(
         _isPresentationMode.value = enabled
     }
 
-    fun addCustomOutlineNode(title: String, pageNumber: Int, level: Int = 0) {
+    fun addCustomOutlineNode(title: String, pageNumber: Int, level: Int = 0, parentId: String? = null) {
         val doc = activeDocument.value ?: return
         val cleanTitle = title.trim().ifBlank { "Chapter / Note" }
         val clampedPage = pageNumber.coerceIn(0, (doc.pageCount - 1).coerceAtLeast(0))
@@ -1236,11 +1328,17 @@ class StudyDocumentCoordinator(
             id = "custom_${UUID.randomUUID().toString().take(8)}",
             title = cleanTitle,
             pageNumber = clampedPage,
-            level = level.coerceIn(0, 4),
+            level = level.coerceIn(0, 5),
             isCustom = true
         )
         updatePrefs { prefs ->
-            prefs.copy(customOutline = (prefs.customOutline + newNode).sortedBy { it.pageNumber })
+            prefs.copy(
+                customOutline = StudyDocStage3Codec.insertCustomOutlineChild(
+                    nodes = prefs.customOutline,
+                    parentId = parentId,
+                    newNode = newNode
+                )
+            )
         }
         onStatusMessage("Added outline entry \"$cleanTitle\" (p.${clampedPage + 1})")
     }
@@ -1250,41 +1348,69 @@ class StudyDocumentCoordinator(
         if (clean.isEmpty()) return
         updatePrefs { prefs ->
             prefs.copy(
-                customOutline = prefs.customOutline.map { node ->
-                    if (node.id == nodeId) node.copy(title = clean) else node
-                }
+                customOutline = StudyDocStage3Codec.renameCustomOutlineRecursive(
+                    nodes = prefs.customOutline,
+                    nodeId = nodeId,
+                    newTitle = clean
+                )
             )
         }
     }
 
     fun deleteCustomOutlineNode(nodeId: String) {
         updatePrefs { prefs ->
-            prefs.copy(customOutline = prefs.customOutline.filterNot { it.id == nodeId })
+            prefs.copy(
+                customOutline = StudyDocStage3Codec.deleteCustomOutlineRecursive(
+                    nodes = prefs.customOutline,
+                    nodeId = nodeId
+                )
+            )
         }
+    }
+
+    private suspend fun syncLegacyBookmarksFromHierarchical(docId: String) {
+        val doc = dao.getDocumentById(docId) ?: return
+        val hier = dao.getHierarchicalBookmarksForDocumentOnce(docId)
+            .filter { !it.isFolder }
+            .sortedWith(compareBy<HierarchicalBookmarkEntity> { it.pageNumber }.thenBy { it.sortOrder })
+        val legacyList = hier.distinctBy { it.pageNumber }.map { item ->
+            PageBookmarkItem(
+                page = item.pageNumber.coerceAtLeast(0),
+                label = item.title,
+                createdAt = item.createdAt
+            )
+        }
+        dao.updateBookmarks(docId, StudyDocumentJsonCodec.encodeNamedBookmarks(legacyList))
     }
 
     fun toggleBookmarkCurrentPage() {
         val doc = activeDocument.value ?: return
         val page = _currentPage.value
-        val current = StudyDocumentJsonCodec.parseNamedBookmarks(doc.bookmarksJson).toMutableList()
-        val existingIdx = current.indexOfFirst { it.page == page }
-        val added = if (existingIdx >= 0) {
-            current.removeAt(existingIdx)
-            false
-        } else {
-            current.add(
-                PageBookmarkItem(
-                    page = page,
-                    label = "Page ${page + 1}",
-                    createdAt = System.currentTimeMillis()
-                )
-            )
-            true
-        }
-        val encoded = StudyDocumentJsonCodec.encodeNamedBookmarks(current)
         scope.launch {
-            dao.updateBookmarks(doc.id, encoded)
-            onStatusMessage(if (added) "Bookmarked page ${page + 1}" else "Removed bookmark on page ${page + 1}")
+            val currentHier = dao.getHierarchicalBookmarksForDocumentOnce(doc.id)
+            val existingPageItem = currentHier.firstOrNull { !it.isFolder && it.pageNumber == page }
+            if (existingPageItem != null) {
+                dao.deleteHierarchicalBookmarkById(existingPageItem.id)
+                syncLegacyBookmarksFromHierarchical(doc.id)
+                markSearchResultsStaleIfActive()
+                onStatusMessage("Removed bookmark on page ${page + 1}")
+            } else {
+                val now = System.currentTimeMillis()
+                val newItem = HierarchicalBookmarkEntity(
+                    id = "bm_${UUID.randomUUID().toString().take(8)}",
+                    documentId = doc.id,
+                    parentId = null,
+                    isFolder = false,
+                    pageNumber = page,
+                    title = "Page ${page + 1}",
+                    createdAt = now,
+                    updatedAt = now
+                )
+                dao.upsertHierarchicalBookmark(newItem)
+                syncLegacyBookmarksFromHierarchical(doc.id)
+                markSearchResultsStaleIfActive()
+                onStatusMessage("Bookmarked page ${page + 1}")
+            }
         }
     }
 
@@ -1292,47 +1418,305 @@ class StudyDocumentCoordinator(
         val doc = activeDocument.value ?: return
         val clamped = pageNumber.coerceIn(0, (doc.pageCount - 1).coerceAtLeast(0))
         val cleanLabel = label.trim().ifBlank { "Page ${clamped + 1}" }
-        val current = StudyDocumentJsonCodec.parseNamedBookmarks(doc.bookmarksJson).toMutableList()
-        val idx = current.indexOfFirst { it.page == clamped }
-        val entry = PageBookmarkItem(
-            page = clamped,
-            label = cleanLabel,
-            createdAt = if (idx >= 0 && current[idx].createdAt > 0L) current[idx].createdAt else System.currentTimeMillis()
-        )
-        if (idx >= 0) {
-            current[idx] = entry
-        } else {
-            current.add(entry)
-        }
-        val encoded = StudyDocumentJsonCodec.encodeNamedBookmarks(current)
         scope.launch {
-            dao.updateBookmarks(doc.id, encoded)
+            val existing = dao.getHierarchicalBookmarksForDocumentOnce(doc.id)
+                .firstOrNull { !it.isFolder && it.pageNumber == clamped }
+            val now = System.currentTimeMillis()
+            val entity = existing?.copy(title = cleanLabel, updatedAt = now)
+                ?: HierarchicalBookmarkEntity(
+                    id = "bm_${UUID.randomUUID().toString().take(8)}",
+                    documentId = doc.id,
+                    parentId = null,
+                    isFolder = false,
+                    pageNumber = clamped,
+                    title = cleanLabel,
+                    createdAt = now,
+                    updatedAt = now
+                )
+            dao.upsertHierarchicalBookmark(entity)
+            syncLegacyBookmarksFromHierarchical(doc.id)
+            markSearchResultsStaleIfActive()
             onStatusMessage("Saved bookmark \"$cleanLabel\" (p.${clamped + 1})")
         }
     }
 
     fun removeNamedBookmark(pageNumber: Int) {
         val doc = activeDocument.value ?: return
-        val current = StudyDocumentJsonCodec.parseNamedBookmarks(doc.bookmarksJson)
-            .filterNot { it.page == pageNumber }
-        val encoded = StudyDocumentJsonCodec.encodeNamedBookmarks(current)
         scope.launch {
-            dao.updateBookmarks(doc.id, encoded)
+            val toRemove = dao.getHierarchicalBookmarksForDocumentOnce(doc.id)
+                .filter { !it.isFolder && it.pageNumber == pageNumber }
+                .map { it.id }
+            if (toRemove.isNotEmpty()) {
+                dao.deleteHierarchicalBookmarksByIds(toRemove)
+            }
+            syncLegacyBookmarksFromHierarchical(doc.id)
+            markSearchResultsStaleIfActive()
             onStatusMessage("Removed bookmark on page ${pageNumber + 1}")
         }
+    }
+
+    fun upsertHierarchicalBookmark(
+        bookmarkId: String? = null,
+        title: String,
+        isFolder: Boolean = false,
+        parentId: String? = null,
+        pageNumber: Int = _currentPage.value,
+        description: String = "",
+        category: String = "",
+        colorHex: String = "#F59E0B",
+        importance: BookmarkImportance = BookmarkImportance.NORMAL,
+        anchorSnippet: String = "",
+        anchorRect: NormalizedRect? = null
+    ) {
+        val doc = activeDocument.value ?: return
+        val cleanTitle = StudyDocStage3Codec.sanitizeShortText(title, 140)
+            .ifBlank { if (isFolder) "New Folder" else "Page ${pageNumber + 1}" }
+        val clampedPage = if (isFolder) 0 else pageNumber.coerceIn(0, (doc.pageCount - 1).coerceAtLeast(0))
+        scope.launch {
+            val existingList = dao.getHierarchicalBookmarksForDocumentOnce(doc.id).map { it.toModel() }
+            val byId = existingList.associateBy { it.id }
+            val targetId = bookmarkId?.takeIf { it.isNotBlank() } ?: "bm_${UUID.randomUUID().toString().take(10)}"
+            val safeParentId = parentId?.takeIf { pid ->
+                pid.isNotBlank() && !StudyDocStage3Codec.wouldCreateBookmarkCycle(targetId, pid, byId)
+            }
+            if (!parentId.isNullOrBlank() && safeParentId == null) {
+                onStatusMessage("Ignored invalid parent folder (cycle or max depth reached).")
+            }
+            val now = System.currentTimeMillis()
+            val prev = byId[targetId]
+            val model = HierarchicalBookmarkModel(
+                id = targetId,
+                documentId = doc.id,
+                parentId = safeParentId,
+                isFolder = isFolder,
+                pageNumber = clampedPage,
+                title = cleanTitle,
+                description = StudyDocStage3Codec.sanitizeShortText(description, 400),
+                category = StudyDocStage3Codec.sanitizeShortText(category, 60),
+                colorHex = StudyDocStage3Codec.sanitizeHexColor(colorHex),
+                importance = importance,
+                anchorSnippet = StudyDocStage3Codec.sanitizeShortText(anchorSnippet, 240),
+                anchorRect = anchorRect ?: prev?.anchorRect,
+                sortOrder = prev?.sortOrder ?: existingList.size,
+                createdAt = prev?.createdAt ?: now,
+                updatedAt = now
+            )
+            dao.upsertHierarchicalBookmark(model.toEntity())
+            syncLegacyBookmarksFromHierarchical(doc.id)
+            markSearchResultsStaleIfActive()
+            onStatusMessage(if (isFolder) "Saved folder \"$cleanTitle\"" else "Saved bookmark \"$cleanTitle\"")
+        }
+    }
+
+    fun moveHierarchicalBookmark(bookmarkId: String, newParentId: String?) {
+        val doc = activeDocument.value ?: return
+        scope.launch {
+            val all = dao.getHierarchicalBookmarksForDocumentOnce(doc.id).map { it.toModel() }
+            val byId = all.associateBy { it.id }
+            val item = byId[bookmarkId] ?: return@launch
+            if (!newParentId.isNullOrBlank() &&
+                StudyDocStage3Codec.wouldCreateBookmarkCycle(bookmarkId, newParentId, byId)
+            ) {
+                onStatusMessage("Cannot move a folder inside itself or its own subfolder.")
+                return@launch
+            }
+            dao.upsertHierarchicalBookmark(
+                item.copy(parentId = newParentId?.takeIf { it.isNotBlank() }, updatedAt = System.currentTimeMillis()).toEntity()
+            )
+            markSearchResultsStaleIfActive()
+        }
+    }
+
+    fun deleteHierarchicalBookmark(bookmarkId: String, deleteChildren: Boolean = true) {
+        val doc = activeDocument.value ?: return
+        scope.launch {
+            val all = dao.getHierarchicalBookmarksForDocumentOnce(doc.id).map { it.toModel() }
+            if (deleteChildren) {
+                val toDelete = StudyDocStage3Codec.collectDescendantIds(bookmarkId, all).toList()
+                if (toDelete.isNotEmpty()) {
+                    dao.deleteHierarchicalBookmarksByIds(toDelete)
+                }
+            } else {
+                all.filter { it.parentId == bookmarkId }.forEach { child ->
+                    dao.upsertHierarchicalBookmark(
+                        child.copy(parentId = null, updatedAt = System.currentTimeMillis()).toEntity()
+                    )
+                }
+                dao.deleteHierarchicalBookmarkById(bookmarkId)
+            }
+            syncLegacyBookmarksFromHierarchical(doc.id)
+            markSearchResultsStaleIfActive()
+            onStatusMessage("Removed bookmark")
+        }
+    }
+
+    fun exportActiveBookmarksJson(): String? {
+        val doc = activeDocument.value ?: return null
+        return StudyDocStage3Codec.exportBookmarksToJson(doc.title, activeHierarchicalBookmarks.value)
+    }
+
+    fun exportActiveBookmarksMarkdown(): String? {
+        val doc = activeDocument.value ?: return null
+        return StudyDocStage3Codec.exportBookmarksToMarkdown(doc.title, activeHierarchicalBookmarks.value)
+    }
+
+    fun importBookmarksForActiveDoc(rawContent: String, isMarkdown: Boolean, replaceExisting: Boolean = false) {
+        val doc = activeDocument.value ?: return
+        scope.launch {
+            try {
+                val parsed = if (isMarkdown) {
+                    StudyDocStage3Codec.parseImportedBookmarksMarkdown(rawContent, doc.id, doc.pageCount)
+                } else {
+                    StudyDocStage3Codec.parseImportedBookmarksJson(rawContent, doc.id, doc.pageCount)
+                }
+                if (parsed.imported.isEmpty()) {
+                    onStatusMessage("No valid bookmarks found in import file.")
+                    return@launch
+                }
+                if (replaceExisting) {
+                    dao.deleteAllHierarchicalBookmarksForDocument(doc.id)
+                }
+                dao.upsertHierarchicalBookmarks(parsed.imported.map { it.toEntity() })
+                syncLegacyBookmarksFromHierarchical(doc.id)
+                markSearchResultsStaleIfActive()
+                val warnNote = if (parsed.warnings.isNotEmpty()) " (${parsed.warnings.size} warning(s))" else ""
+                onStatusMessage("Imported ${parsed.imported.size} bookmark item(s)$warnNote")
+            } catch (e: Exception) {
+                onStatusMessage(e.message ?: "Bookmark import failed validation.")
+            }
+        }
+    }
+
+    private fun markSearchResultsStaleIfActive() {
+        val sessionKey = loadedSessionId ?: _activeDocumentId.value?.let { "doc:$it" } ?: return
+        if (_searchResults.value.isNotEmpty()) {
+            _searchResultsStale.value = true
+            searchStaleBySession[sessionKey] = true
+        }
+    }
+
+    fun updateSearchFilters(nextFilters: StudyDocSearchFilters) {
+        val total = activeDocument.value?.pageCount ?: 1
+        val normalized = nextFilters.normalized(total)
+        _searchFilters.value = normalized
+        val sessionKey = loadedSessionId ?: _activeDocumentId.value?.let { "doc:$it" }
+        if (sessionKey != null) {
+            searchFiltersBySession[sessionKey] = normalized
+        }
+        if (_searchQuery.value.isNotBlank()) {
+            searchActiveDocument(_searchQuery.value)
+        }
+    }
+
+    fun startOrResumeBackgroundIndexing(forceReindex: Boolean = false) {
+        val doc = activeDocument.value ?: return
+        indexingJob?.cancel()
+        _indexingPaused.value = false
+        indexingJob = scope.launch {
+            _indexingDocId.value = doc.id
+            try {
+                val summary = StudyDocOcrEngine.indexDocumentIncremental(
+                    context = application,
+                    dao = dao,
+                    document = doc,
+                    forceReindex = forceReindex,
+                    onProgress = { prog ->
+                        if (_activeDocumentId.value == doc.id) {
+                            _searchProgress.value = prog
+                        }
+                    }
+                )
+                onStatusMessage(
+                    if (summary.noSelectableTextPages == doc.pageCount) {
+                        "Indexed ${doc.title}: no selectable text or OCR text detected."
+                    } else {
+                        "Indexed ${summary.indexedPages}/${doc.pageCount} pages (${summary.indexedNativePages} native, ${summary.indexedOcrPages} OCR)."
+                    }
+                )
+                if (_searchQuery.value.isNotBlank()) {
+                    _searchResultsStale.value = true
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                onStatusMessage(e.message ?: "Indexing paused due to an error.")
+            } finally {
+                if (_indexingDocId.value == doc.id) {
+                    _indexingDocId.value = null
+                }
+            }
+        }
+    }
+
+    fun pauseOrCancelIndexing() {
+        indexingJob?.cancel()
+        indexingJob = null
+        _indexingDocId.value = null
+        _indexingPaused.value = true
+        onStatusMessage("Background indexing paused — progress saved.")
+    }
+
+    fun invalidatePageSearchIndex(documentId: String, pageNumber: Int) {
+        scope.launch {
+            StudyDocOcrEngine.invalidatePageIndex(application, dao, documentId, pageNumber)
+            markSearchResultsStaleIfActive()
+            onStatusMessage("Invalidated search index for page ${pageNumber + 1}.")
+        }
+    }
+
+    fun openDocumentAndJump(documentId: String, pageNumber: Int) {
+        val doc = documentsFlow.value.firstOrNull { it.id == documentId } ?: return
+        val clamped = pageNumber.coerceIn(0, (doc.pageCount - 1).coerceAtLeast(0))
+        if (_activeDocumentId.value == documentId) {
+            selectPage(clamped)
+            return
+        }
+        val existingSess = sessionController.openSessions.value.firstOrNull { it.documentId == documentId }
+        if (existingSess != null) {
+            activateTabSession(existingSess.sessionId)
+            selectPage(clamped)
+        } else {
+            openDocument(documentId, doc, duplicateView = false, startPageOverride = clamped)
+        }
+    }
+
+    fun selectSearchMatch(index: Int) {
+        val list = _searchResults.value
+        if (index !in list.indices) return
+        _activeSearchMatchIndex.value = index
+        loadedSessionId?.let { searchMatchIdxBySession[it] = index }
+        val hit = list[index]
+        val targetDocId = hit.documentId.ifBlank { _activeDocumentId.value ?: return }
+        openDocumentAndJump(targetDocId, hit.pageNumber)
+    }
+
+    fun stepSearchMatch(delta: Int): StudyDocSearchMatch? {
+        val list = _searchResults.value
+        if (list.isEmpty()) return null
+        val cur = _activeSearchMatchIndex.value
+        val next = if (cur < 0) 0 else ((cur + delta) % list.size + list.size) % list.size
+        selectSearchMatch(next)
+        return list[next]
     }
 
     fun searchActiveDocument(query: String) {
         val doc = activeDocument.value ?: return
         val sessionKey = loadedSessionId ?: "doc:${doc.id}"
+        val normalizedFilters = _searchFilters.value.normalized(doc.pageCount)
+        _searchFilters.value = normalizedFilters
+        searchFiltersBySession[sessionKey] = normalizedFilters
         _searchQuery.value = query
         searchQueryBySession[sessionKey] = query
+        _searchResultsStale.value = false
+        searchStaleBySession[sessionKey] = false
         sessionController.updateActiveSessionState(persistNow = false) { it.copy(searchQuery = query) }
         searchJob?.cancel()
         val trimmed = query.trim()
         if (trimmed.isEmpty()) {
             _searchResults.value = emptyList()
             searchResultsBySession[sessionKey] = emptyList()
+            _activeSearchMatchIndex.value = -1
+            searchMatchIdxBySession[sessionKey] = -1
             _isSearching.value = false
             _searchProgress.value = StudyDocSearchProgress(0, doc.pageCount)
             return
@@ -1341,28 +1725,89 @@ class StudyDocumentCoordinator(
             _isSearching.value = true
             _searchProgress.value = StudyDocSearchProgress(0, doc.pageCount)
             try {
-                val annPayloadMap = withContext(Dispatchers.IO) {
-                    dao.getAnnotationsForDocumentOnce(doc.id).associate { entity ->
-                        entity.pageNumber to StudyDocumentJsonCodec.parsePageAnnotations(entity.annotationsJson)
+                val allDocs = documentsFlow.value
+                val openDocIds = sessionController.openSessions.value.map { it.documentId }.toSet()
+                val targetDocs = when (normalizedFilters.scope) {
+                    StudyDocSearchScope.CURRENT_PAGE,
+                    StudyDocSearchScope.CURRENT_DOCUMENT,
+                    StudyDocSearchScope.PAGE_RANGE -> listOf(doc)
+                    StudyDocSearchScope.ALL_OPEN_TABS ->
+                        allDocs.filter { it.id in openDocIds }.ifEmpty { listOf(doc) }
+                    StudyDocSearchScope.ENTIRE_LIBRARY -> allDocs
+                }
+
+                suspend fun runSnapshotPass() {
+                    val indexMap = HashMap<String, List<PageSearchIndexEntity>>()
+                    val annMap = HashMap<String, Map<Int, PageAnnotationsPayload>>()
+                    val bmMap = HashMap<String, List<HierarchicalBookmarkEntity>>()
+                    withContext(Dispatchers.IO) {
+                        for (td in targetDocs) {
+                            indexMap[td.id] = dao.getPageIndexesForDocumentOnce(td.id)
+                            annMap[td.id] = dao.getAnnotationsForDocumentOnce(td.id).associate { entity ->
+                                entity.pageNumber to StudyDocumentJsonCodec.parsePageAnnotations(entity.annotationsJson)
+                            }
+                            bmMap[td.id] = dao.getHierarchicalBookmarksForDocumentOnce(td.id)
+                        }
+                    }
+                    val hits = StudyDocOcrEngine.searchInMemorySnapshots(
+                        documents = allDocs,
+                        activeDocumentId = doc.id,
+                        currentPage = _currentPage.value,
+                        openTabDocumentIds = openDocIds,
+                        query = trimmed,
+                        filters = normalizedFilters,
+                        indexEntriesByDoc = indexMap,
+                        annotationsByDoc = annMap,
+                        hierarchicalBookmarksByDoc = bmMap
+                    )
+                    searchResultsBySession[sessionKey] = hits
+                    val nextIdx = if (hits.isEmpty()) -1 else 0
+                    searchMatchIdxBySession[sessionKey] = nextIdx
+                    if (_activeDocumentId.value == doc.id && (loadedSessionId ?: "doc:${doc.id}") == sessionKey) {
+                        _searchResults.value = hits
+                        _activeSearchMatchIndex.value = nextIdx
                     }
                 }
-                StudyDocOcrEngine.searchDocument(
-                    context = application,
-                    document = doc,
-                    annotationsByPage = annPayloadMap,
-                    query = trimmed,
-                    onProgress = { scanned, total ->
-                        if (_activeDocumentId.value == doc.id) {
-                            _searchProgress.value = StudyDocSearchProgress(scanned, total)
+
+                // 1. Immediate pass over existing indexed pages, notes & bookmarks
+                runSnapshotPass()
+
+                // 2. Incrementally index missing target pages if NATIVE or OCR sources are active
+                val needsPageText = StudyDocSearchSource.NATIVE in normalizedFilters.sources ||
+                    StudyDocSearchSource.OCR in normalizedFilters.sources
+                if (needsPageText) {
+                    for (td in targetDocs) {
+                        ensureActive()
+                        val pageRangeForDoc: List<Int>? = when {
+                            td.id == doc.id && normalizedFilters.scope == StudyDocSearchScope.CURRENT_PAGE ->
+                                listOf(_currentPage.value.coerceIn(0, (td.pageCount - 1).coerceAtLeast(0)))
+                            td.id == doc.id && normalizedFilters.scope == StudyDocSearchScope.PAGE_RANGE ->
+                                ((normalizedFilters.pageRangeStart - 1) until normalizedFilters.pageRangeEnd)
+                                    .filter { it in 0 until td.pageCount }
+                            else -> null
                         }
-                    },
-                    onPartialResults = { hits ->
-                        searchResultsBySession[sessionKey] = hits
-                        if (_activeDocumentId.value == doc.id && (loadedSessionId ?: "doc:${doc.id}") == sessionKey) {
-                            _searchResults.value = hits
+                        _indexingDocId.value = td.id
+                        try {
+                            StudyDocOcrEngine.indexDocumentIncremental(
+                                context = application,
+                                dao = dao,
+                                document = td,
+                                forceReindex = false,
+                                pageNumbers = pageRangeForDoc,
+                                onProgress = { prog ->
+                                    if (_activeDocumentId.value == doc.id) {
+                                        _searchProgress.value = prog.copy(
+                                            statusMessage = if (targetDocs.size > 1) "${td.title}: ${prog.statusMessage}" else prog.statusMessage
+                                        )
+                                    }
+                                }
+                            )
+                        } finally {
+                            if (_indexingDocId.value == td.id) _indexingDocId.value = null
                         }
+                        runSnapshotPass()
                     }
-                )
+                }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (e: Exception) {
@@ -1370,6 +1815,7 @@ class StudyDocumentCoordinator(
                     onStatusMessage(e.message ?: "Search failed on ${doc.title}")
                 }
             } finally {
+                _indexingDocId.value = null
                 if (_activeDocumentId.value == doc.id) {
                     _isSearching.value = false
                 }
@@ -1379,18 +1825,25 @@ class StudyDocumentCoordinator(
 
     fun cancelSearch() {
         searchJob?.cancel()
+        _indexingDocId.value = null
+        _indexingPaused.value = true
         _isSearching.value = false
     }
 
     fun clearSearch() {
         searchJob?.cancel()
+        _indexingDocId.value = null
         _isSearching.value = false
         _searchQuery.value = ""
         _searchResults.value = emptyList()
+        _activeSearchMatchIndex.value = -1
+        _searchResultsStale.value = false
         val sessionKey = loadedSessionId ?: _activeDocumentId.value?.let { "doc:$it" }
         if (sessionKey != null) {
             searchQueryBySession[sessionKey] = ""
             searchResultsBySession[sessionKey] = emptyList()
+            searchMatchIdxBySession[sessionKey] = -1
+            searchStaleBySession[sessionKey] = false
         }
         sessionController.updateActiveSessionState(persistNow = false) { it.copy(searchQuery = "") }
         _searchProgress.value = StudyDocSearchProgress(0, activeDocument.value?.pageCount ?: 0)
@@ -1447,6 +1900,7 @@ class StudyDocumentCoordinator(
         val docId = _activeDocumentId.value ?: return
         val prevSnapshot = activeAnnotationsByPage.value[pageNumber]
             ?: PageAnnotationSnapshot(PageAnnotationsPayload(), emptyList())
+        markSearchResultsStaleIfActive()
 
         historyByPage.value = historyByPage.value.toMutableMap().apply {
             val cur = this[pageNumber] ?: PageHistoryStacks()
@@ -1677,8 +2131,48 @@ class StudyDocumentCoordinator(
         scrollSaveJob?.cancel()
         readingHistoryJob?.cancel()
         searchJob?.cancel()
+        indexingJob?.cancel()
         ocrJob?.cancel()
         bitmapCache.clear()
         thumbnailCache.clear()
     }
 }
+
+private fun HierarchicalBookmarkEntity.toModel(): HierarchicalBookmarkModel =
+    HierarchicalBookmarkModel(
+        id = id,
+        documentId = documentId,
+        parentId = parentId,
+        isFolder = isFolder,
+        pageNumber = pageNumber,
+        title = title,
+        description = description,
+        category = category,
+        colorHex = colorHex,
+        importance = BookmarkImportance.fromWire(importance),
+        anchorSnippet = anchorSnippet,
+        anchorRect = StudyDocStage3Codec.parseNormalizedRect(anchorRectJson),
+        sortOrder = sortOrder,
+        createdAt = createdAt,
+        updatedAt = updatedAt
+    )
+
+private fun HierarchicalBookmarkModel.toEntity(): HierarchicalBookmarkEntity =
+    HierarchicalBookmarkEntity(
+        id = id,
+        documentId = documentId,
+        parentId = parentId,
+        isFolder = isFolder,
+        pageNumber = pageNumber,
+        title = title,
+        description = description,
+        category = category,
+        colorHex = StudyDocStage3Codec.sanitizeHexColor(colorHex),
+        importance = importance.wireName,
+        anchorSnippet = anchorSnippet,
+        anchorRectJson = StudyDocStage3Codec.encodeNormalizedRect(anchorRect),
+        sortOrder = sortOrder,
+        createdAt = createdAt,
+        updatedAt = updatedAt
+    )
+

@@ -21,6 +21,9 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -109,6 +112,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -126,6 +130,7 @@ import com.example.data.StudyDocumentEntity
 import com.example.model.AnnotationLayerKey
 import com.example.model.BottomQuickActionConfig
 import com.example.model.DocumentSessionModel
+import com.example.model.HierarchicalBookmarkModel
 import com.example.model.HighlightKind
 import com.example.model.LimitExceededReason
 import com.example.model.PageAnnotationsPayload
@@ -143,15 +148,20 @@ import com.example.model.StudyDocumentJsonCodec
 import com.example.model.TabLayoutMode
 import com.example.model.UPSC_PRELIMS_SUBJECTS
 import com.example.model.WorkspaceVisibility
+import com.example.model.resolveActiveOutlineChapterTitle
 import com.example.model.ZoomMode
 import com.example.ui.MainViewModel
+import com.example.ui.components.rememberStableSafeDrawingPadding
 import com.example.ui.theme.ExamTheme
+import com.example.ui.theme.PdfReaderCharcoalTheme
 import com.example.ui.theme.contrastOn
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private fun formatFileBytes(bytes: Long): String =
     StudyDocumentGeometry.formatBytesHuman(bytes)
@@ -162,11 +172,11 @@ internal fun PdfStudioScreen(
     modifier: Modifier = Modifier
 ) {
     val activeDocument by viewModel.activeStudyDocument.collectAsStateWithLifecycle()
-    val isPresentationMode by viewModel.isStudyDocPresentationMode.collectAsStateWithLifecycle()
-
-    BackHandler(enabled = activeDocument != null && !isPresentationMode) {
-        viewModel.closeActiveStudyDocument()
-    }
+    // [DEPRECATED 2026-12-09] Reason: BackHandler moved inside PdfStudioReaderScreen with full Stage 4A panel/drawer/visibility priority via resolvePdfReaderBackAction(). Restore if: reader back logic is hoisted back to PdfStudioScreen.
+    // val isPresentationMode by viewModel.isStudyDocPresentationMode.collectAsStateWithLifecycle()
+    // BackHandler(enabled = activeDocument != null && !isPresentationMode) {
+    //     viewModel.closeActiveStudyDocument()
+    // }
 
     val doc = activeDocument
     if (doc == null) {
@@ -175,11 +185,14 @@ internal fun PdfStudioScreen(
             modifier = modifier
         )
     } else {
-        PdfStudioReaderScreen(
-            viewModel = viewModel,
-            document = doc,
-            modifier = modifier
-        )
+        val globalIsDarkTheme = ExamTheme.colors.isDark
+        PdfReaderCharcoalTheme(restoreGlobalDarkThemeOnDispose = globalIsDarkTheme) {
+            PdfStudioReaderScreen(
+                viewModel = viewModel,
+                document = doc,
+                modifier = modifier
+            )
+        }
     }
 }
 
@@ -1266,6 +1279,11 @@ private fun PdfStudioReaderScreen(
     val canRedo by viewModel.canRedoStudyDocPage.collectAsStateWithLifecycle()
     val docSearchQuery by viewModel.studyDocSearchQuery.collectAsStateWithLifecycle()
     val docSearchResults by viewModel.studyDocSearchResults.collectAsStateWithLifecycle()
+    val searchFilters by viewModel.studyDocSearchFilters.collectAsStateWithLifecycle()
+    val activeSearchMatchIndex by viewModel.studyDocActiveSearchMatchIndex.collectAsStateWithLifecycle()
+    val searchResultsStale by viewModel.studyDocSearchResultsStale.collectAsStateWithLifecycle()
+    val docIndexSummary by viewModel.studyDocIndexSummary.collectAsStateWithLifecycle()
+    val hierarchicalBookmarks by viewModel.activeStudyDocHierarchicalBookmarks.collectAsStateWithLifecycle()
     val isSearchingDoc by viewModel.isSearchingStudyDoc.collectAsStateWithLifecycle()
     val docSearchProgress by viewModel.studyDocSearchProgress.collectAsStateWithLifecycle()
     val isRunningOcr by viewModel.isRunningStudyDocOcr.collectAsStateWithLifecycle()
@@ -1331,14 +1349,34 @@ private fun PdfStudioReaderScreen(
     var showCustomZoomDialog by remember { mutableStateOf(false) }
     var customZoomInput by remember { mutableStateOf("125") }
 
-    var searchDraft by rememberSaveable(document.id) { mutableStateOf("") }
-    var showBookmarkDialog by remember { mutableStateOf(false) }
-    var bookmarkLabelDraft by remember { mutableStateOf("") }
+    var searchDraft by rememberSaveable(document.id) { mutableStateOf(docSearchQuery) }
+    LaunchedEffect(docSearchQuery, activeTabSession?.sessionId) {
+        if (docSearchQuery != searchDraft) {
+            searchDraft = docSearchQuery
+        }
+    }
+    // [DEPRECATED 2026-12-08] Reason: Replaced flat named bookmark dialog state with hierarchical bookmark editor and JSON/Markdown import dialogs. Restore if: reverting Stage 3 bookmarks.
+    // var showBookmarkDialog by remember { mutableStateOf(false) }
+    // var bookmarkLabelDraft by remember { mutableStateOf("") }
+    var showHierarchicalBookmarkEditor by remember { mutableStateOf(false) }
+    var editingBookmarkItem by remember { mutableStateOf<HierarchicalBookmarkModel?>(null) }
+    var bookmarkEditorIsFolder by remember { mutableStateOf(false) }
+    var bookmarkEditorParentId by remember { mutableStateOf<String?>(null) }
+    var showBookmarkImportDialog by remember { mutableStateOf(false) }
+    var pendingBookmarkExportPayload by remember { mutableStateOf<String?>(null) }
+    var pendingBookmarkImportReplace by remember { mutableStateOf(false) }
+
     var showDirectJumpDialog by remember { mutableStateOf(false) }
     var directJumpInput by remember { mutableStateOf("") }
     var directJumpError by remember { mutableStateOf<String?>(null) }
+    var showFloatingPageHud by rememberSaveable { mutableStateOf(false) }
+    var showExportPrintDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
     var pendingExternalUri by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(activeTabSession?.sessionId) {
+        showFloatingPageHud = false
+    }
 
     // Chunk 2C & 2E: Tab Manager, Groups/Presets, Split-Screen & Context Dialog States
     var showTabManagerDialog by rememberSaveable { mutableStateOf(false) }
@@ -1444,6 +1482,105 @@ private fun PdfStudioReaderScreen(
         }
     }
 
+    val exportBookmarksJsonLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        val payload = pendingBookmarkExportPayload ?: viewModel.exportStudyDocBookmarksJson()
+        pendingBookmarkExportPayload = null
+        if (uri != null && !payload.isNullOrBlank()) {
+            coroutineScope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openOutputStream(uri)?.use { os ->
+                            os.write(payload.toByteArray(Charsets.UTF_8))
+                        } ?: error("Cannot open output file")
+                    }.isSuccess
+                }
+                android.widget.Toast.makeText(
+                    context,
+                    if (ok) "Bookmarks JSON exported" else "Failed to export bookmarks JSON",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    val exportBookmarksMarkdownLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/markdown")
+    ) { uri ->
+        val payload = pendingBookmarkExportPayload ?: viewModel.exportStudyDocBookmarksMarkdown()
+        pendingBookmarkExportPayload = null
+        if (uri != null && !payload.isNullOrBlank()) {
+            coroutineScope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openOutputStream(uri)?.use { os ->
+                            os.write(payload.toByteArray(Charsets.UTF_8))
+                        } ?: error("Cannot open output file")
+                    }.isSuccess
+                }
+                android.widget.Toast.makeText(
+                    context,
+                    if (ok) "Bookmarks Markdown exported" else "Failed to export bookmarks Markdown",
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    val importBookmarksLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val replaceExisting = pendingBookmarkImportReplace
+        pendingBookmarkImportReplace = false
+        if (uri != null) {
+            coroutineScope.launch {
+                val readRes = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+                            val buf = input.readNBytes(2 * 1024 * 1024 + 1)
+                            if (buf.size > 2 * 1024 * 1024) error("Import file exceeds 2 MB safety limit")
+                            buf
+                        } ?: error("Unable to read selected file")
+                        String(bytes, Charsets.UTF_8)
+                    }
+                }
+                readRes.onSuccess { raw ->
+                    val uriStr = uri.toString().lowercase(Locale.ROOT)
+                    val mime = context.contentResolver.getType(uri)?.lowercase(Locale.ROOT).orEmpty()
+                    val isMd = uriStr.endsWith(".md") || uriStr.endsWith(".markdown") ||
+                        mime.contains("markdown") ||
+                        (!raw.trimStart().startsWith("{") && !raw.trimStart().startsWith("["))
+                    viewModel.importStudyDocBookmarks(raw, isMd, replaceExisting)
+                }.onFailure { err ->
+                    android.widget.Toast.makeText(
+                        context,
+                        err.message ?: "Failed to read bookmark file",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+    }
+
+    val triggerExportBookmarksJson = {
+        val safeBase = document.title
+            .replace(Regex("""[^a-zA-Z0-9._-]"""), "_")
+            .substringBeforeLast('.')
+            .ifBlank { "study_doc" }
+        pendingBookmarkExportPayload = viewModel.exportStudyDocBookmarksJson()
+        exportBookmarksJsonLauncher.launch("${safeBase}_bookmarks.json")
+    }
+
+    val triggerExportBookmarksMarkdown = {
+        val safeBase = document.title
+            .replace(Regex("""[^a-zA-Z0-9._-]"""), "_")
+            .substringBeforeLast('.')
+            .ifBlank { "study_doc" }
+        pendingBookmarkExportPayload = viewModel.exportStudyDocBookmarksMarkdown()
+        exportBookmarksMarkdownLauncher.launch("${safeBase}_bookmarks.md")
+    }
+
     val pageSnapshot = annotationsByPage[currentPage]
     val pagePayload = pageSnapshot?.payload ?: PageAnnotationsPayload()
     val pageMasks = pageSnapshot?.masks ?: emptyList()
@@ -1455,7 +1592,10 @@ private fun PdfStudioReaderScreen(
         StudyDocumentJsonCodec.parseNamedBookmarks(document.bookmarksJson)
     }
     val currentBookmarkItem = namedBookmarks.firstOrNull { it.page == currentPage }
-    val isCurrentBookmarked = currentBookmarkItem != null
+    val currentHierBookmarkOnPage = remember(hierarchicalBookmarks, currentPage) {
+        hierarchicalBookmarks.firstOrNull { !it.isFolder && it.pageNumber == currentPage }
+    }
+    val isCurrentBookmarked = currentHierBookmarkOnPage != null || currentBookmarkItem != null
 
     // Chunk 2D: Immersive & Distraction-Free Chrome Visibility + Auto-Hide
     var isImmersiveChromeRevealed by rememberSaveable(workspaceVisibility) {
@@ -1493,22 +1633,49 @@ private fun PdfStudioReaderScreen(
             immersiveInteractionNonce++
         }
     }
-    val onStageSingleTap: (() -> Unit)? = if (!isPresentationMode && workspaceVisibility == WorkspaceVisibility.IMMERSIVE) {
+    val onStageSingleTap: (() -> Unit)? = if (
+        !isPresentationMode &&
+        (workspaceVisibility == WorkspaceVisibility.IMMERSIVE || showFloatingPageHud)
+    ) {
         {
-            isImmersiveChromeRevealed = !isImmersiveChromeRevealed
-            if (isImmersiveChromeRevealed) immersiveInteractionNonce++
+            if (showFloatingPageHud) {
+                showFloatingPageHud = false
+            }
+            if (workspaceVisibility == WorkspaceVisibility.IMMERSIVE) {
+                isImmersiveChromeRevealed = !isImmersiveChromeRevealed
+                if (isImmersiveChromeRevealed) immersiveInteractionNonce++
+            }
         }
     } else null
 
-    // BackHandler for Presentation Mode, Visibility Modes & Open Drawer
-    BackHandler(enabled = isPresentationMode) {
-        viewModel.setStudyDocPresentationMode(false)
-    }
-    BackHandler(enabled = !isPresentationMode && workspaceVisibility != WorkspaceVisibility.STANDARD) {
-        viewModel.setPdfWorkspaceVisibility(WorkspaceVisibility.STANDARD)
-    }
-    BackHandler(enabled = !isPresentationMode && drawerState.isOpen) {
-        coroutineScope.launch { drawerState.close() }
+    // [DEPRECATED 2026-12-09] Reason: Consolidated multiple separate BackHandlers into single deterministic Stage 4A priority order (presentation -> drawer -> rail -> page HUD -> open panels -> visibility -> close document). Restore if: separate per-state BackHandlers are desired.
+    BackHandler(enabled = true) {
+        when (
+            resolvePdfReaderBackAction(
+                isPresentationMode = isPresentationMode,
+                isDrawerOpen = drawerState.isOpen,
+                isExpandedRailOpen = isExpandedTabletLayout && showExpandedRail,
+                showFloatingPageHud = showFloatingPageHud,
+                showSearchPanel = showSearchPanel,
+                showViewPanel = showViewPanel,
+                showLayerPanel = showLayerPanel,
+                showCoverPanel = showCoverPanel,
+                workspaceVisibility = workspaceVisibility
+            )
+        ) {
+            PdfReaderBackAction.EXIT_PRESENTATION -> viewModel.setStudyDocPresentationMode(false)
+            PdfReaderBackAction.CLOSE_DRAWER -> {
+                coroutineScope.launch { drawerState.close() }
+            }
+            PdfReaderBackAction.CLOSE_EXPANDED_RAIL -> showExpandedRail = false
+            PdfReaderBackAction.CLOSE_PAGE_HUD -> showFloatingPageHud = false
+            PdfReaderBackAction.CLOSE_SEARCH_PANEL -> showSearchPanel = false
+            PdfReaderBackAction.CLOSE_VIEW_PANEL -> showViewPanel = false
+            PdfReaderBackAction.CLOSE_LAYER_PANEL -> showLayerPanel = false
+            PdfReaderBackAction.CLOSE_COVER_PANEL -> showCoverPanel = false
+            PdfReaderBackAction.RESET_VISIBILITY -> viewModel.setPdfWorkspaceVisibility(WorkspaceVisibility.STANDARD)
+            PdfReaderBackAction.CLOSE_DOCUMENT -> viewModel.closeActiveStudyDocument()
+        }
     }
 
     val navDrawerContent: @Composable () -> Unit = {
@@ -1518,14 +1685,35 @@ private fun PdfStudioReaderScreen(
             embeddedOutlines = embeddedOutlines,
             customOutlines = viewerPrefs.customOutline,
             namedBookmarks = namedBookmarks,
+            hierarchicalBookmarks = hierarchicalBookmarks,
             readingHistory = readingHistory,
             annotationsByPage = annotationsByPage,
             loadThumbnail = { doc, page -> viewModel.loadStudyDocThumbnailBitmap(doc, page) },
             onJumpToPage = { page -> viewModel.selectStudyDocPage(page, recordNavigationJump = true) },
-            onAddCustomOutline = { title, page, level -> viewModel.addStudyDocCustomOutline(title, page, level) },
+            onAddCustomOutline = { title, page, level, parentId ->
+                viewModel.addStudyDocCustomOutline(title, page, level, parentId)
+            },
             onRenameCustomOutline = { id, title -> viewModel.renameStudyDocCustomOutline(id, title) },
             onDeleteCustomOutline = { id -> viewModel.deleteStudyDocCustomOutline(id) },
             onRemoveBookmark = { page -> viewModel.removeStudyDocNamedBookmark(page) },
+            onCreateHierarchicalBookmark = { isFolder, parentId ->
+                editingBookmarkItem = null
+                bookmarkEditorIsFolder = isFolder
+                bookmarkEditorParentId = parentId
+                showHierarchicalBookmarkEditor = true
+            },
+            onEditHierarchicalBookmark = { item ->
+                editingBookmarkItem = item
+                bookmarkEditorIsFolder = item.isFolder
+                bookmarkEditorParentId = item.parentId
+                showHierarchicalBookmarkEditor = true
+            },
+            onDeleteHierarchicalBookmark = { bmId, deleteChildren ->
+                viewModel.deleteStudyDocHierarchicalBookmark(bmId, deleteChildren)
+            },
+            onExportBookmarksJson = triggerExportBookmarksJson,
+            onExportBookmarksMarkdown = triggerExportBookmarksMarkdown,
+            onOpenBookmarkImport = { showBookmarkImportDialog = true },
             onClearHistory = { viewModel.clearStudyDocReadingHistory() },
             onOpenSearch = {
                 showSearchPanel = true
@@ -1544,6 +1732,9 @@ private fun PdfStudioReaderScreen(
         )
     }
 
+    val readerSafeInsets = rememberStableSafeDrawingPadding()
+    val readerLayoutDir = LocalLayoutDirection.current
+
     val readerBodyContent: @Composable (metrics: PdfResponsiveWorkspaceMetrics) -> Unit = { metrics ->
         val isExpandedWidth = metrics.isExpandedTablet
         val screenWidthPx = metrics.estimatedTargetWidthPx
@@ -1553,39 +1744,62 @@ private fun PdfStudioReaderScreen(
                 viewModel.requestRenderStudyDocPage(currentPage, targetWidthPx)
             }
         }
+        val stageBgColor = if (isPresentationMode) Color(0xFF0B0F17) else colors.background
+        val expandedRailActive = !isPresentationMode && isExpandedWidth && showExpandedRail
+        val stageSafeInsets = PaddingValues(
+            start = if (expandedRailActive) 0.dp else readerSafeInsets.calculateStartPadding(readerLayoutDir),
+            top = readerSafeInsets.calculateTopPadding(),
+            end = readerSafeInsets.calculateEndPadding(readerLayoutDir),
+            bottom = readerSafeInsets.calculateBottomPadding()
+        )
+        val openNavDrawerForSection: (String?) -> Unit = { sectionKey ->
+            requestedDrawerSectionKey = sectionKey
+            onTouchImmersiveChrome()
+            if (isExpandedWidth) {
+                showExpandedRail = true
+            } else {
+                coroutineScope.launch { drawerState.open() }
+            }
+        }
+
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .background(if (isPresentationMode) Color(0xFF0B0F17) else colors.background)
+                .background(stageBgColor)
         ) {
-            if (!isPresentationMode && isExpandedWidth && showExpandedRail) {
+            if (expandedRailActive) {
                 Surface(
-                    tonalElevation = 2.dp,
+                    color = colors.surface,
+                    contentColor = colors.inkBold,
+                    tonalElevation = 0.dp,
                     border = BorderStroke(1.dp, colors.border),
                     modifier = Modifier
                         .width(300.dp)
                         .fillMaxHeight()
+                        .padding(
+                            start = readerSafeInsets.calculateStartPadding(readerLayoutDir),
+                            top = readerSafeInsets.calculateTopPadding(),
+                            bottom = readerSafeInsets.calculateBottomPadding()
+                        )
                 ) {
                     navDrawerContent()
                 }
             }
 
-            Column(
+            val showBottomDock = effectiveChromeVisible &&
+                quickActionConfig.visible &&
+                quickActionConfig.actions.isNotEmpty()
+
+            PdfReaderSlotHost(
+                safeInsets = stageSafeInsets,
+                topChromeVisible = effectiveChromeVisible,
+                documentTabsVisible = effectiveChromeVisible && metrics.showPersistentTabStrip && openSessions.isNotEmpty(),
+                bottomDockVisible = showBottomDock,
+                stageBackgroundColor = stageBgColor,
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight()
-            ) {
-                val openNavDrawerForSection: (String?) -> Unit = { sectionKey ->
-                    requestedDrawerSectionKey = sectionKey
-                    onTouchImmersiveChrome()
-                    if (isExpandedWidth) {
-                        showExpandedRail = true
-                    } else {
-                        coroutineScope.launch { drawerState.open() }
-                    }
-                }
-
-                if (effectiveChromeVisible) {
+                    .fillMaxHeight(),
+                topChromeContent = {
                     // Compact Top Command Bar (strict separation: Hamburger Nav vs Three-Dot Overflow)
                     PdfStudioTopCommandBar(
                         document = document,
@@ -1627,8 +1841,10 @@ private fun PdfStudioReaderScreen(
                         },
                         onToggleBookmarkDialog = {
                             onTouchImmersiveChrome()
-                            bookmarkLabelDraft = currentBookmarkItem?.label ?: "Page ${currentPage + 1}"
-                            showBookmarkDialog = true
+                            editingBookmarkItem = currentHierBookmarkOnPage
+                            bookmarkEditorIsFolder = false
+                            bookmarkEditorParentId = currentHierBookmarkOnPage?.parentId
+                            showHierarchicalBookmarkEditor = true
                         },
                         onOpenTabManager = {
                             onTouchImmersiveChrome()
@@ -1686,53 +1902,18 @@ private fun PdfStudioReaderScreen(
                             viewModel.reopenLastClosedPdfTab()
                         },
                         workspaceVisibility = workspaceVisibility,
-                        onSetWorkspaceVisibility = { viewModel.setPdfWorkspaceVisibility(it) }
+                        onSetWorkspaceVisibility = { viewModel.setPdfWorkspaceVisibility(it) },
+                        isAnnotationActive = !quickActionConfig.floatingToolbarCollapsed && activeTool != StudioTool.PAN_ZOOM,
+                        onOpenPageOverview = { openNavDrawerForSection("PAGES") },
+                        onToggleQuickAnnotation = {
+                            onTouchImmersiveChrome()
+                            viewModel.updatePdfQuickActionConfig(
+                                quickActionConfig.copy(
+                                    floatingToolbarCollapsed = !quickActionConfig.floatingToolbarCollapsed
+                                )
+                            )
+                        }
                     )
-
-                    // Adaptive Compact Horizontal Document Tab Strip
-                    if (metrics.showPersistentTabStrip && openSessions.isNotEmpty()) {
-                        PdfStudioDocumentTabStrip(
-                            sessions = openSessions,
-                            documentsById = documentsById,
-                            tabGroups = tabGroups,
-                            activeSessionId = activeTabSession?.sessionId,
-                            closedSessionsCount = closedSessions.size,
-                            metrics = metrics,
-                            onActivateTab = {
-                                onTouchImmersiveChrome()
-                                viewModel.activatePdfTabSession(it)
-                            },
-                            onCloseTab = {
-                                onTouchImmersiveChrome()
-                                viewModel.closePdfTabSession(it)
-                            },
-                            onAddFromLibrary = { viewModel.closeActiveStudyDocument() },
-                            onDuplicateTab = {
-                                onTouchImmersiveChrome()
-                                viewModel.duplicatePdfTabSession(it)
-                            },
-                            onTogglePin = {
-                                onTouchImmersiveChrome()
-                                viewModel.togglePinPdfTab(it)
-                            },
-                            onToggleLock = {
-                                onTouchImmersiveChrome()
-                                viewModel.toggleLockPdfTab(it)
-                            },
-                            onCloseOthers = { viewModel.closeOtherPdfTabSessions(it) },
-                            onCloseToRight = { viewModel.closePdfTabSessionsToRight(it) },
-                            onCloseUnpinned = { viewModel.closeUnpinnedPdfTabSessions() },
-                            onCloseAll = { viewModel.closeAllPdfTabSessions() },
-                            onReopenLastClosed = { viewModel.reopenLastClosedPdfTab() },
-                            onRequestRenameLabel = { renameTargetSession = it },
-                            onRequestColorTag = { colorTagTargetSession = it },
-                            onRequestMoveToGroup = { moveGroupTargetSession = it },
-                            onOpenInSplitScreen = { targetSess ->
-                                requestStartSplitScreen(SplitDirection.VERTICAL, targetSess.sessionId)
-                            },
-                            onShowDocumentInfo = { docEntity -> infoTargetDoc = docEntity }
-                        )
-                    }
 
                     // [DEPRECATED 2026-12-08] Reason: Replaced top-docked annotation bar with movable/dockable/collapsible PdfStudioFloatingAnnotationToolbar inside the reading stage Box for vertical space efficiency. Restore if: reverting floating stage toolbar.
                     // PdfStudioToolBar(...)
@@ -2063,150 +2244,35 @@ private fun PdfStudioReaderScreen(
                     }
 
                     AnimatedVisibility(visible = showSearchPanel) {
-                        Surface(
-                            color = colors.surfaceElevated,
-                            border = BorderStroke(1.dp, colors.border),
-                            shape = RoundedCornerShape(tokens.cardRadius),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    OutlinedTextField(
-                                        value = searchDraft,
-                                        onValueChange = { searchDraft = it },
-                                        placeholder = { Text("Search document OCR text & notes…", fontSize = 12.sp) },
-                                        singleLine = true,
-                                        trailingIcon = {
-                                            if (searchDraft.isNotEmpty() || docSearchQuery.isNotEmpty()) {
-                                                IconButton(
-                                                    onClick = {
-                                                        searchDraft = ""
-                                                        viewModel.clearStudyDocSearch()
-                                                    },
-                                                    modifier = Modifier.size(48.dp)
-                                                ) {
-                                                    Icon(Icons.Default.Close, contentDescription = "Clear search")
-                                                }
-                                            }
-                                        },
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .testTag("pdf_in_doc_search_input")
-                                    )
-                                    Button(
-                                        onClick = { viewModel.searchStudyDoc(searchDraft) },
-                                        enabled = searchDraft.isNotBlank(),
-                                        colors = ButtonDefaults.buttonColors(containerColor = colors.teal),
-                                        modifier = Modifier
-                                            .heightIn(min = 48.dp)
-                                            .testTag("pdf_in_doc_search_submit_btn")
-                                    ) {
-                                        Text("Find", fontWeight = FontWeight.Bold, color = contrastOn(colors.teal))
-                                    }
-                                }
-
-                                if (isSearchingDoc) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        val total = docSearchProgress.totalPages.coerceAtLeast(1)
-                                        val frac = (docSearchProgress.scannedPages.toFloat() / total.toFloat()).coerceIn(0f, 1f)
-                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text(
-                                                text = "Indexing & scanning page ${docSearchProgress.scannedPages}/$total…",
-                                                fontSize = 11.sp,
-                                                color = colors.tealDark,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                            LinearProgressIndicator(
-                                                progress = { frac },
-                                                color = colors.teal,
-                                                trackColor = colors.borderLight,
-                                                modifier = Modifier.fillMaxWidth()
-                                            )
-                                        }
-                                        TextButton(
-                                            onClick = { viewModel.cancelStudyDocSearch() },
-                                            modifier = Modifier.heightIn(min = 48.dp)
-                                        ) {
-                                            Text("Stop", color = colors.red, fontWeight = FontWeight.Bold)
-                                        }
-                                    }
-                                }
-
-                                if (docSearchQuery.isNotBlank() && !isSearchingDoc && docSearchResults.isEmpty()) {
-                                    Text(
-                                        text = "No matches for \"$docSearchQuery\" in notes or OCR page text.",
-                                        fontSize = 11.5.sp,
-                                        color = colors.inkMuted
-                                    )
-                                } else if (docSearchResults.isNotEmpty()) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .heightIn(max = 170.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Text(
-                                            text = "${docSearchResults.size} match(es) — tap to jump:",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = colors.inkBold
-                                        )
-                                        docSearchResults.take(8).forEachIndexed { idx, hit ->
-                                            Surface(
-                                                onClick = { viewModel.selectStudyDocPage(hit.pageNumber) },
-                                                shape = RoundedCornerShape(tokens.controlRadius),
-                                                color = colors.surface,
-                                                border = BorderStroke(0.8.dp, colors.border),
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .heightIn(min = 48.dp)
-                                                    .testTag("pdf_search_hit_$idx")
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Surface(
-                                                        shape = RoundedCornerShape(tokens.pillRadius),
-                                                        color = if (hit.source == "Note") colors.amberLight else colors.tealLight
-                                                    ) {
-                                                        Text(
-                                                            text = "p.${hit.pageNumber + 1} • ${hit.source}",
-                                                            fontSize = 10.sp,
-                                                            fontWeight = FontWeight.Bold,
-                                                            color = if (hit.source == "Note") colors.amber else colors.tealDark,
-                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                                        )
-                                                    }
-                                                    Text(
-                                                        text = hit.snippet,
-                                                        fontSize = 11.sp,
-                                                        color = colors.inkBold,
-                                                        maxLines = 2,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                        modifier = Modifier.weight(1f)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        // [DEPRECATED 2026-12-08] Reason: Replaced basic inline search Surface with Stage 3 PdfStudioSearchPanel supporting multi-scope, exact/whole-word/case filters, source filters, Prev/Next, and incremental background indexing. Restore if: reverting Stage 3 search.
+                        PdfStudioSearchPanel(
+                            queryDraft = searchDraft,
+                            activeQuery = docSearchQuery,
+                            filters = searchFilters,
+                            results = docSearchResults,
+                            activeResultIndex = activeSearchMatchIndex,
+                            isSearching = isSearchingDoc,
+                            isStale = searchResultsStale,
+                            progress = docSearchProgress,
+                            indexSummary = docIndexSummary,
+                            currentDocId = document.id,
+                            currentPage = currentPage,
+                            totalPages = document.pageCount,
+                            onQueryDraftChange = { searchDraft = it },
+                            onUpdateFilters = { next -> viewModel.updateStudyDocSearchFilters(next) },
+                            onSubmitSearch = { q -> viewModel.searchStudyDoc(q) },
+                            onCancelSearch = { viewModel.cancelStudyDocSearch() },
+                            onClearSearch = {
+                                searchDraft = ""
+                                viewModel.clearStudyDocSearch()
+                            },
+                            onSelectMatch = { idx -> viewModel.selectStudyDocSearchMatch(idx) },
+                            onStepMatch = { delta -> viewModel.stepStudyDocSearchMatch(delta) },
+                            onStartOrResumeIndexing = { viewModel.startOrResumeStudyDocIndexing(false) },
+                            onPauseIndexing = { viewModel.pauseStudyDocIndexing() },
+                            onInvalidateCurrentPage = { viewModel.invalidateStudyDocPageIndex(document.id, currentPage) },
+                            onClosePanel = { showSearchPanel = false }
+                        )
                     }
 
                     AnimatedVisibility(visible = showLayerPanel) {
@@ -2217,7 +2283,11 @@ private fun PdfStudioReaderScreen(
                             onToggleShowAll = { viewModel.toggleStudyDocShowAllAnnotations() },
                             onToggleLayer = { viewModel.toggleStudyDocLayerVisibility(it) },
                             onClearSelectedLayer = { viewModel.clearStudyDocLayer(selectedClearLayer) },
-                            onClearCurrentPage = { viewModel.clearStudyDocPage() }
+                            onClearCurrentPage = { viewModel.clearStudyDocPage() },
+                            onOpenNotesList = {
+                                showLayerPanel = false
+                                openNavDrawerForSection("NOTES")
+                            }
                         )
                     }
 
@@ -2274,10 +2344,70 @@ private fun PdfStudioReaderScreen(
                             )
                         }
                     }
-                }
-
-                // Main Reader Stage (Single-Pane or Split-Screen Comparison + Floating Toolbar)
-                Box(modifier = Modifier.weight(1f)) {
+                },
+                documentTabsContent = {
+                    PdfStudioDocumentTabStrip(
+                        sessions = openSessions,
+                        documentsById = documentsById,
+                        tabGroups = tabGroups,
+                        activeSessionId = activeTabSession?.sessionId,
+                        closedSessionsCount = closedSessions.size,
+                        metrics = metrics,
+                        onActivateTab = {
+                            onTouchImmersiveChrome()
+                            viewModel.activatePdfTabSession(it)
+                        },
+                        onCloseTab = {
+                            onTouchImmersiveChrome()
+                            viewModel.closePdfTabSession(it)
+                        },
+                        onAddFromLibrary = { viewModel.closeActiveStudyDocument() },
+                        onDuplicateTab = {
+                            onTouchImmersiveChrome()
+                            viewModel.duplicatePdfTabSession(it)
+                        },
+                        onTogglePin = {
+                            onTouchImmersiveChrome()
+                            viewModel.togglePinPdfTab(it)
+                        },
+                        onToggleLock = {
+                            onTouchImmersiveChrome()
+                            viewModel.toggleLockPdfTab(it)
+                        },
+                        onCloseOthers = { viewModel.closeOtherPdfTabSessions(it) },
+                        onCloseToRight = { viewModel.closePdfTabSessionsToRight(it) },
+                        onCloseUnpinned = { viewModel.closeUnpinnedPdfTabSessions() },
+                        onCloseAll = { viewModel.closeAllPdfTabSessions() },
+                        onReopenLastClosed = { viewModel.reopenLastClosedPdfTab() },
+                        onRequestRenameLabel = { renameTargetSession = it },
+                        onRequestColorTag = { colorTagTargetSession = it },
+                        onRequestMoveToGroup = { moveGroupTargetSession = it },
+                        onOpenInSplitScreen = { targetSess ->
+                            requestStartSplitScreen(SplitDirection.VERTICAL, targetSess.sessionId)
+                        },
+                        onShowDocumentInfo = { docEntity -> infoTargetDoc = docEntity },
+                        onOpenTabManager = {
+                            onTouchImmersiveChrome()
+                            showTabManagerDialog = true
+                        },
+                        onImportFromDevice = {
+                            onTouchImmersiveChrome()
+                            addTabImportLauncher.launch(arrayOf("application/pdf", "image/*"))
+                        },
+                        onOpenRecentHistory = { openNavDrawerForSection("HISTORY") },
+                        onDuplicateCurrentView = {
+                            onTouchImmersiveChrome()
+                            val sid = activeTabSession?.sessionId
+                            if (sid != null) {
+                                viewModel.duplicatePdfTabSession(sid)
+                            } else {
+                                viewModel.openStudyDocument(document.id)
+                            }
+                        }
+                    )
+                },
+                stageContent = {
+                    // Main Reader Stage (Single-Pane or Split-Screen Comparison + Floating Toolbar)
                     val renderPrimaryViewport: @Composable (Int) -> Unit = { paneWidthPx ->
                         when (readingMode) {
                             ReadingMode.SINGLE_PAGE -> {
@@ -2707,16 +2837,16 @@ private fun PdfStudioReaderScreen(
                             }
                         }
                     }
-
-                    // Presentation Floating Bottom HUD
+                },
+                floatingPageHudContent = {
                     if (isPresentationMode) {
+                        // Presentation Floating Bottom HUD (slotted into FloatingPageHudSlot)
                         Surface(
                             shape = RoundedCornerShape(tokens.pillRadius),
                             color = colors.navyBanner.copy(alpha = 0.92f),
                             border = BorderStroke(1.dp, colors.teal),
                             shadowElevation = 6.dp,
                             modifier = Modifier
-                                .align(Alignment.BottomCenter)
                                 .padding(14.dp)
                                 .testTag("pdf_presentation_hud")
                         ) {
@@ -2752,170 +2882,116 @@ private fun PdfStudioReaderScreen(
                                         .heightIn(min = 48.dp)
                                         .testTag("pdf_presentation_exit_btn")
                                 ) {
-                                    Icon(Icons.Default.FullscreenExit, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Default.FullscreenExit, contentDescription = null, tint = contrastOn(colors.teal), modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text("Exit", fontWeight = FontWeight.Bold, color = contrastOn(colors.teal))
                                 }
                             }
                         }
-                    }
-                }
-
-                // Bottom Compact Scrubber Bar
-                if (effectiveChromeVisible && document.pageCount > 1) {
-                    Surface(
-                        color = colors.surface,
-                        border = BorderStroke(0.75.dp, colors.border),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 4.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            IconButton(
-                                onClick = {
-                                    onTouchImmersiveChrome()
-                                    viewModel.selectStudyDocPage(currentPage - 1)
-                                },
-                                enabled = currentPage > 0,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("pdf_prev_page_btn")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.ChevronLeft,
-                                    contentDescription = "Previous page",
-                                    tint = if (currentPage > 0) colors.inkBold else colors.muted.copy(alpha = 0.4f)
-                                )
-                            }
-                            TextButton(
-                                onClick = {
-                                    onTouchImmersiveChrome()
-                                    viewModel.selectStudyDocPage(0)
-                                },
-                                enabled = currentPage > 0,
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("pdf_first_page_btn")
-                            ) {
-                                Text("First", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
-                            Slider(
-                                value = currentPage.toFloat().coerceIn(0f, (document.pageCount - 1).toFloat()),
-                                onValueChange = { nextVal ->
-                                    onTouchImmersiveChrome()
-                                    val target = nextVal.roundToInt().coerceIn(0, document.pageCount - 1)
-                                    if (target != currentPage) {
-                                        viewModel.selectStudyDocPage(target, recordNavigationJump = false)
-                                    }
-                                },
-                                valueRange = 0f..(document.pageCount - 1).coerceAtLeast(1).toFloat(),
-                                colors = SliderDefaults.colors(thumbColor = colors.teal, activeTrackColor = colors.teal),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("pdf_bottom_scrubber")
+                    } else {
+                        val activeChapterTitle = remember(embeddedOutlines, viewerPrefs.customOutline, currentPage) {
+                            resolveActiveOutlineChapterTitle(
+                                embeddedOutlines = embeddedOutlines,
+                                customOutlines = viewerPrefs.customOutline,
+                                pageIndex = currentPage
                             )
-                            TextButton(
-                                onClick = {
-                                    onTouchImmersiveChrome()
-                                    viewModel.selectStudyDocPage(document.pageCount - 1)
-                                },
-                                enabled = currentPage < document.pageCount - 1,
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("pdf_last_page_btn")
-                            ) {
-                                Text("Last", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
-                            IconButton(
-                                onClick = {
-                                    onTouchImmersiveChrome()
-                                    viewModel.selectStudyDocPage(currentPage + 1)
-                                },
-                                enabled = currentPage + 1 < document.pageCount,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("pdf_next_page_btn")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.ChevronRight,
-                                    contentDescription = "Next page",
-                                    tint = if (currentPage + 1 < document.pageCount) colors.inkBold else colors.muted.copy(alpha = 0.4f)
-                                )
-                            }
                         }
+                        PdfStudioFloatingPageHud(
+                            currentPage = currentPage,
+                            pageCount = document.pageCount,
+                            chapterTitle = activeChapterTitle,
+                            expanded = showFloatingPageHud,
+                            onExpandedChange = { nextExpanded ->
+                                showFloatingPageHud = nextExpanded
+                                if (nextExpanded) onTouchImmersiveChrome()
+                            },
+                            onJumpToPage = { page, record ->
+                                onTouchImmersiveChrome()
+                                viewModel.selectStudyDocPage(page, recordNavigationJump = record)
+                            }
+                        )
+                    }
+                },
+                bottomDockContent = {
+                    /*
+                     * [DEPRECATED 2026-12-09]
+                     * Reason: Chunk 4B replaced the permanently mounted full-width bottom page scrubber with the floating `14 / 128` pill and expandable navigator (`PdfStudioFloatingPageHud`) inside `FloatingPageHudSlot`.
+                     * Restore if: reverting to an always-visible bottom full-width page slider bar.
+                     *
+                     * if (document.pageCount > 1) { ... }
+                     */
+
+                    // Customizable Bottom Quick-Action Bar (zero blank space when hidden)
+                    if (quickActionConfig.visible && quickActionConfig.actions.isNotEmpty()) {
+                        PdfStudioBottomQuickActionBar(
+                            config = quickActionConfig,
+                            metrics = metrics,
+                            isAnnotationActive = !quickActionConfig.floatingToolbarCollapsed && activeTool != StudioTool.PAN_ZOOM,
+                            isSplitActive = splitDirection != SplitDirection.NONE,
+                            isCoverActive = viewerPrefs.coverSheet.enabled || showCoverPanel,
+                            openTabsCount = openSessions.size,
+                            onAction = { actionId ->
+                                onTouchImmersiveChrome()
+                                when (actionId) {
+                                    QuickActionId.LIBRARY -> viewModel.closeActiveStudyDocument()
+                                    QuickActionId.SEARCH -> {
+                                        showSearchPanel = !showSearchPanel
+                                        if (showSearchPanel) {
+                                            showLayerPanel = false
+                                            showCoverPanel = false
+                                            showViewPanel = false
+                                        }
+                                    }
+                                    QuickActionId.ANNOTATE -> {
+                                        if (quickActionConfig.floatingToolbarCollapsed) {
+                                            viewModel.updatePdfQuickActionConfig(
+                                                quickActionConfig.copy(floatingToolbarCollapsed = false)
+                                            )
+                                        } else {
+                                            viewModel.updatePdfQuickActionConfig(
+                                                quickActionConfig.copy(floatingToolbarCollapsed = true)
+                                            )
+                                        }
+                                    }
+                                    QuickActionId.NOTES_INSPECTOR -> {
+                                        showLayerPanel = !showLayerPanel
+                                        if (showLayerPanel) {
+                                            showCoverPanel = false
+                                            showSearchPanel = false
+                                            showViewPanel = false
+                                        }
+                                    }
+                                    QuickActionId.BOOKMARKS_OUTLINE -> openNavDrawerForSection("OUTLINE")
+                                    QuickActionId.PAGE_NAV -> openNavDrawerForSection("PAGES")
+                                    QuickActionId.EXPORT_PRINT -> showExportPrintDialog = true
+                                    QuickActionId.RECALL_COVER -> {
+                                        viewModel.updateStudyDocCoverSheet(
+                                            viewerPrefs.coverSheet.copy(enabled = !viewerPrefs.coverSheet.enabled)
+                                        )
+                                    }
+                                    QuickActionId.SPLIT_SCREEN -> {
+                                        if (splitDirection != SplitDirection.NONE) {
+                                            splitSecondaryModeNotes = false
+                                            viewModel.exitPdfSplitScreen()
+                                        } else {
+                                            requestStartSplitScreen(SplitDirection.VERTICAL, null)
+                                        }
+                                    }
+                                    QuickActionId.TAB_MANAGER -> showTabManagerDialog = true
+                                    QuickActionId.MORE -> {
+                                        showViewPanel = !showViewPanel
+                                        if (showViewPanel) {
+                                            showLayerPanel = false
+                                            showCoverPanel = false
+                                            showSearchPanel = false
+                                        }
+                                    }
+                                }
+                            }
+                        )
                     }
                 }
-
-                // Customizable Bottom Quick-Action Bar (zero blank space when hidden)
-                if (effectiveChromeVisible && quickActionConfig.visible && quickActionConfig.actions.isNotEmpty()) {
-                    PdfStudioBottomQuickActionBar(
-                        config = quickActionConfig,
-                        metrics = metrics,
-                        isAnnotationActive = !quickActionConfig.floatingToolbarCollapsed && activeTool != StudioTool.PAN_ZOOM,
-                        isSplitActive = splitDirection != SplitDirection.NONE,
-                        isCoverActive = viewerPrefs.coverSheet.enabled || showCoverPanel,
-                        openTabsCount = openSessions.size,
-                        onAction = { actionId ->
-                            onTouchImmersiveChrome()
-                            when (actionId) {
-                                QuickActionId.LIBRARY -> viewModel.closeActiveStudyDocument()
-                                QuickActionId.SEARCH -> {
-                                    showSearchPanel = !showSearchPanel
-                                    if (showSearchPanel) {
-                                        showLayerPanel = false
-                                        showCoverPanel = false
-                                        showViewPanel = false
-                                    }
-                                }
-                                QuickActionId.ANNOTATE -> {
-                                    if (quickActionConfig.floatingToolbarCollapsed) {
-                                        viewModel.updatePdfQuickActionConfig(
-                                            quickActionConfig.copy(floatingToolbarCollapsed = false)
-                                        )
-                                    } else {
-                                        viewModel.updatePdfQuickActionConfig(
-                                            quickActionConfig.copy(floatingToolbarCollapsed = true)
-                                        )
-                                    }
-                                }
-                                QuickActionId.NOTES_INSPECTOR -> openNavDrawerForSection("NOTES")
-                                QuickActionId.BOOKMARKS_OUTLINE -> openNavDrawerForSection("OUTLINE")
-                                QuickActionId.PAGE_NAV -> {
-                                    directJumpInput = (currentPage + 1).toString()
-                                    directJumpError = null
-                                    showDirectJumpDialog = true
-                                }
-                                QuickActionId.RECALL_COVER -> {
-                                    viewModel.updateStudyDocCoverSheet(
-                                        viewerPrefs.coverSheet.copy(enabled = !viewerPrefs.coverSheet.enabled)
-                                    )
-                                }
-                                QuickActionId.SPLIT_SCREEN -> {
-                                    if (splitDirection != SplitDirection.NONE) {
-                                        splitSecondaryModeNotes = false
-                                        viewModel.exitPdfSplitScreen()
-                                    } else {
-                                        requestStartSplitScreen(SplitDirection.VERTICAL, null)
-                                    }
-                                }
-                                QuickActionId.TAB_MANAGER -> showTabManagerDialog = true
-                                QuickActionId.MORE -> {
-                                    showViewPanel = !showViewPanel
-                                    if (showViewPanel) {
-                                        showLayerPanel = false
-                                        showCoverPanel = false
-                                        showSearchPanel = false
-                                    }
-                                }
-                            }
-                        }
-                    )
-                }
-            }
+            )
         }
     }
 
@@ -2944,7 +3020,17 @@ private fun PdfStudioReaderScreen(
                 gesturesEnabled = !isPresentationMode && activeTool == StudioTool.PAN_ZOOM,
                 drawerContent = {
                     ModalDrawerSheet(
-                        modifier = Modifier.widthIn(min = 270.dp, max = 330.dp)
+                        drawerContainerColor = colors.surface,
+                        drawerContentColor = colors.inkBold,
+                        drawerTonalElevation = 0.dp,
+                        windowInsets = WindowInsets(0),
+                        modifier = Modifier
+                            .widthIn(min = 270.dp, max = 330.dp)
+                            .padding(
+                                start = readerSafeInsets.calculateStartPadding(readerLayoutDir),
+                                top = readerSafeInsets.calculateTopPadding(),
+                                bottom = readerSafeInsets.calculateBottomPadding()
+                            )
                     ) {
                         navDrawerContent()
                     }
@@ -3153,114 +3239,48 @@ private fun PdfStudioReaderScreen(
         )
     }
 
-    // Named Bookmarks Dialog
-    if (showBookmarkDialog) {
-        AlertDialog(
-            onDismissRequest = { showBookmarkDialog = false },
-            containerColor = colors.surface,
-            title = {
-                Text(
-                    text = "Bookmark Page ${currentPage + 1}",
-                    fontWeight = FontWeight.ExtraBold,
-                    color = colors.inkBold
+    // [DEPRECATED 2026-12-08] Reason: Replaced flat Named Bookmarks dialog with Stage 3 PdfStudioBookmarkEditorDialog & PdfStudioBookmarkImportDialog supporting folders, category, colour, importance, passage anchors, and JSON/Markdown import/export. Restore if: reverting Stage 3 bookmarks.
+    if (showHierarchicalBookmarkEditor) {
+        PdfStudioBookmarkEditorDialog(
+            initialItem = editingBookmarkItem,
+            initialIsFolder = bookmarkEditorIsFolder,
+            initialParentId = bookmarkEditorParentId,
+            currentPage = currentPage,
+            totalPages = document.pageCount,
+            allBookmarks = hierarchicalBookmarks,
+            onDismiss = {
+                showHierarchicalBookmarkEditor = false
+                editingBookmarkItem = null
+            },
+            onSave = { bookmarkId, title, isFolder, parentId, pageNumber, description, category, colorHex, importance, anchorSnippet ->
+                viewModel.upsertStudyDocHierarchicalBookmark(
+                    bookmarkId = bookmarkId,
+                    title = title,
+                    isFolder = isFolder,
+                    parentId = parentId,
+                    pageNumber = pageNumber,
+                    description = description,
+                    category = category,
+                    colorHex = colorHex,
+                    importance = importance,
+                    anchorSnippet = anchorSnippet
                 )
             },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = bookmarkLabelDraft,
-                        onValueChange = { bookmarkLabelDraft = it },
-                        label = { Text("Bookmark label") },
-                        placeholder = { Text("e.g., Fundamental Rights Summary") },
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("pdf_bookmark_label_input")
-                    )
+            onDeleteExisting = { bmId ->
+                viewModel.deleteStudyDocHierarchicalBookmark(bmId, deleteChildren = true)
+            }
+        )
+    }
 
-                    if (namedBookmarks.isNotEmpty()) {
-                        HorizontalDivider(color = colors.borderLight)
-                        Text(
-                            text = "Saved Bookmarks (${namedBookmarks.size})",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.inkMuted
-                        )
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            namedBookmarks.forEach { bm ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    TextButton(
-                                        onClick = {
-                                            viewModel.selectStudyDocPage(bm.page)
-                                            showBookmarkDialog = false
-                                        },
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .heightIn(min = 48.dp)
-                                    ) {
-                                        Text(
-                                            text = "p.${bm.page + 1} • ${bm.label.ifBlank { "Bookmark" }}",
-                                            color = colors.tealDark,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = { viewModel.removeStudyDocNamedBookmark(bm.page) },
-                                        modifier = Modifier.size(48.dp)
-                                    ) {
-                                        Icon(Icons.Default.Delete, contentDescription = "Remove bookmark p.${bm.page + 1}", tint = colors.red)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+    if (showBookmarkImportDialog) {
+        PdfStudioBookmarkImportDialog(
+            onDismiss = { showBookmarkImportDialog = false },
+            onPickFile = { replaceExisting ->
+                pendingBookmarkImportReplace = replaceExisting
+                importBookmarksLauncher.launch(arrayOf("application/json", "text/markdown", "text/plain", "*/*"))
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        viewModel.upsertStudyDocNamedBookmark(currentPage, bookmarkLabelDraft)
-                        showBookmarkDialog = false
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.teal),
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("pdf_bookmark_save_btn")
-                ) {
-                    Text(
-                        text = if (isCurrentBookmarked) "Update Bookmark" else "Save Bookmark",
-                        fontWeight = FontWeight.Bold,
-                        color = contrastOn(colors.teal)
-                    )
-                }
-            },
-            dismissButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (isCurrentBookmarked) {
-                        TextButton(
-                            onClick = {
-                                viewModel.removeStudyDocNamedBookmark(currentPage)
-                                showBookmarkDialog = false
-                            },
-                            modifier = Modifier.heightIn(min = 48.dp)
-                        ) {
-                            Text("Remove", color = colors.red, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    TextButton(
-                        onClick = { showBookmarkDialog = false },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Text("Close", color = colors.inkMuted)
-                    }
-                }
+            onImportRaw = { rawContent, isMarkdown, replaceExisting ->
+                viewModel.importStudyDocBookmarks(rawContent, isMarkdown, replaceExisting)
             }
         )
     }
@@ -3499,6 +3519,78 @@ private fun PdfStudioReaderScreen(
             request = closeReq,
             onConfirmClose = { viewModel.confirmPendingPdfTabClose() },
             onDismiss = { viewModel.dismissPendingPdfTabClose() }
+        )
+    }
+
+    if (showExportPrintDialog) {
+        AlertDialog(
+            onDismissRequest = { showExportPrintDialog = false },
+            containerColor = colors.surface,
+            modifier = Modifier.testTag("pdf_export_print_dialog"),
+            title = {
+                Text(
+                    text = "Export & Share Document",
+                    fontWeight = FontWeight.ExtraBold,
+                    color = colors.inkBold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Export a flattened copy with annotations or share it directly. Your original source file remains untouched.",
+                        fontSize = 12.sp,
+                        color = colors.inkMuted
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            showExportPrintDialog = false
+                            triggerExportAnnotatedPdf()
+                        },
+                        enabled = !isExporting,
+                        border = BorderStroke(1.dp, colors.teal),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("pdf_dialog_export_btn")
+                    ) {
+                        Icon(Icons.Default.Download, contentDescription = null, tint = colors.tealDark, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.pdf_studio_export_pdf),
+                            fontWeight = FontWeight.Bold,
+                            color = colors.inkBold
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            showExportPrintDialog = false
+                            triggerShareAnnotatedPdf()
+                        },
+                        enabled = !isExporting,
+                        border = BorderStroke(1.dp, colors.border),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("pdf_dialog_share_btn")
+                    ) {
+                        Icon(Icons.Default.Share, contentDescription = null, tint = colors.tealDark, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.pdf_studio_share_pdf),
+                            fontWeight = FontWeight.Bold,
+                            color = colors.inkBold
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { showExportPrintDialog = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Close", color = colors.inkMuted)
+                }
+            }
         )
     }
 }

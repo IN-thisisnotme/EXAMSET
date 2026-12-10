@@ -598,6 +598,101 @@ function toPositionedTextItems(
   return out;
 }
 
+export interface PageTextExtractionResult {
+  text: string;
+  status: 'INDEXED_NATIVE' | 'INDEXED_OCR' | 'NO_SELECTABLE_TEXT';
+  sourceType: 'NATIVE' | 'OCR' | 'NONE';
+}
+
+export async function extractStudyDocPageTextWithFallback(params: {
+  bytes: Uint8Array;
+  mimeType: StudyDocMimeType;
+  pageNumber: number;
+  pdfHandle?: OpenStudyPdfHandle | null;
+  signal?: AbortSignal;
+  onCanvasOcrPage?: (canvas: HTMLCanvasElement, pageNumber: number) => Promise<string>;
+}): Promise<PageTextExtractionResult> {
+  if (params.signal?.aborted) {
+    throw new StudyDocRenderError('CANCELLED', 'Page text extraction cancelled.');
+  }
+
+  let nativeText = '';
+  let tempHandle: OpenStudyPdfHandle | null = null;
+  if (params.mimeType === 'application/pdf') {
+    const handle = params.pdfHandle ?? (tempHandle = await openPdfDocumentHandle(params.bytes));
+    try {
+      nativeText = (await handle.extractPageText(params.pageNumber, params.signal)).trim();
+      if (nativeText.length > 0) {
+        return {
+          text: nativeText,
+          status: 'INDEXED_NATIVE',
+          sourceType: 'NATIVE',
+        };
+      }
+      // Scanned or image-only PDF page: try optional canvas OCR hook / browser Shape Detection TextDetector
+      if (params.onCanvasOcrPage || typeof (globalThis as { TextDetector?: unknown }).TextDetector === 'function') {
+        const canvas = await handle.renderPage(params.pageNumber, 1080, params.signal);
+        try {
+          let ocrText = '';
+          if (params.onCanvasOcrPage) {
+            ocrText = (await params.onCanvasOcrPage(canvas, params.pageNumber)).trim();
+          } else {
+            const Ctor = (globalThis as { TextDetector?: new () => { detect: (img: HTMLCanvasElement) => Promise<Array<{ rawValue?: string }>> } }).TextDetector;
+            if (Ctor) {
+              const detector = new Ctor();
+              const blocks = await detector.detect(canvas);
+              ocrText = blocks.map((b) => (b.rawValue || '').trim()).filter(Boolean).join('\n').trim();
+            }
+          }
+          if (ocrText.length > 0) {
+            return {
+              text: ocrText,
+              status: 'INDEXED_OCR',
+              sourceType: 'OCR',
+            };
+          }
+        } finally {
+          releaseHtmlCanvasElement(canvas);
+        }
+      }
+    } finally {
+      if (tempHandle) {
+        await tempHandle.dispose().catch(() => undefined);
+      }
+    }
+  } else if (params.onCanvasOcrPage || typeof (globalThis as { TextDetector?: unknown }).TextDetector === 'function') {
+    const canvas = await renderImageBytesToCanvas(params.bytes, params.mimeType, 1080, params.signal);
+    try {
+      let ocrText = '';
+      if (params.onCanvasOcrPage) {
+        ocrText = (await params.onCanvasOcrPage(canvas, params.pageNumber)).trim();
+      } else {
+        const Ctor = (globalThis as { TextDetector?: new () => { detect: (img: HTMLCanvasElement) => Promise<Array<{ rawValue?: string }>> } }).TextDetector;
+        if (Ctor) {
+          const detector = new Ctor();
+          const blocks = await detector.detect(canvas);
+          ocrText = blocks.map((b) => (b.rawValue || '').trim()).filter(Boolean).join('\n').trim();
+        }
+      }
+      if (ocrText.length > 0) {
+        return {
+          text: ocrText,
+          status: 'INDEXED_OCR',
+          sourceType: 'OCR',
+        };
+      }
+    } finally {
+      releaseHtmlCanvasElement(canvas);
+    }
+  }
+
+  return {
+    text: '',
+    status: 'NO_SELECTABLE_TEXT',
+    sourceType: 'NONE',
+  };
+}
+
 export async function searchStudyDocumentText(params: {
   bytes: Uint8Array;
   mimeType: StudyDocMimeType;

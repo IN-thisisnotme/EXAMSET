@@ -17,6 +17,7 @@ import {
 import type {
   DocumentAnnotationRecord,
   DocumentOutlineNode,
+  HierarchicalBookmark,
   ReadingHistoryEntry,
   StudyDocBookmarkEntry,
   StudyDocMimeType,
@@ -24,6 +25,8 @@ import type {
 } from '../../types/studyDocs';
 import { renderStudyDocumentPage, type OpenStudyPdfHandle } from '../../utils/pdfRendererAdapter';
 import type { PageRenderLruCache } from '../../utils/pageRenderCache';
+import { PdfStudioHierarchicalBookmarksPane } from './PdfStudioBookmarksComponents';
+import { useTheme } from '../../theme/ThemeProvider';
 
 export type NavDrawerTab = 'PAGES' | 'OUTLINE' | 'BOOKMARKS' | 'HISTORY';
 
@@ -36,6 +39,7 @@ interface PdfStudioNavDrawerProps {
   thumbCache: PageRenderLruCache<HTMLCanvasElement>;
   currentPage: number;
   bookmarks: StudyDocBookmarkEntry[];
+  hierarchicalBookmarks: HierarchicalBookmark[];
   embeddedOutline: DocumentOutlineNode[];
   customOutline: DocumentOutlineNode[];
   annotationsByPage: Map<number, DocumentAnnotationRecord>;
@@ -43,9 +47,20 @@ interface PdfStudioNavDrawerProps {
   onJumpToPage: (pageIndex: number) => void;
   onOpenDocumentHistoryItem: (entry: ReadingHistoryEntry) => void;
   onClearReadingHistory: () => void;
-  onAddCustomOutline: (title: string, pageNumber: number) => void;
+  onAddCustomOutline: (
+    title: string,
+    pageNumber: number,
+    level?: number,
+    parentId?: string | null
+  ) => void;
   onRenameCustomOutline: (nodeId: string, title: string) => void;
   onDeleteCustomOutline: (nodeId: string) => void;
+  onCreateHierarchicalBookmark: (isFolder: boolean, parentId: string | null) => void;
+  onEditHierarchicalBookmark: (item: HierarchicalBookmark) => void;
+  onDeleteHierarchicalBookmark: (bookmarkId: string, deleteChildren: boolean) => void;
+  onExportBookmarksJson: () => void;
+  onExportBookmarksMarkdown: () => void;
+  onOpenBookmarkImport: () => void;
   onOpenAnnotationsFilter: () => void;
   onOpenSearchPanel: () => void;
   requestedTab?: NavDrawerTab | null;
@@ -77,6 +92,7 @@ const PageThumbnailCard: React.FC<{
   thumbCache,
   onSelect,
 }) => {
+  const { colors, tokens } = useTheme();
   const hostRef = useRef<HTMLDivElement | null>(null);
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const [visible, setVisible] = useState(false);
@@ -136,25 +152,31 @@ const PageThumbnailCard: React.FC<{
         ref={hostRef as unknown as React.RefObject<HTMLButtonElement>}
         type="button"
         onClick={onSelect}
-        className={`flex w-full items-center gap-2.5 rounded-xl border p-2 text-left transition ${
-          isActive
-            ? 'border-teal-600 bg-teal-50/80 dark:bg-teal-900/30'
-            : 'border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800/60'
-        }`}
+        className="flex w-full items-center gap-2.5 rounded-xl border p-2 text-left transition"
+        style={{
+          backgroundColor: isActive ? colors.tealLight : colors.surfaceVariant,
+          borderColor: isActive ? colors.teal : colors.border,
+          borderRadius: `${tokens.controlRadiusPx}px`,
+        }}
       >
         <div
           ref={canvasHostRef}
-          className="flex h-12 w-9 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 bg-slate-100 text-[10px] text-slate-400"
+          className="flex h-12 w-9 shrink-0 items-center justify-center overflow-hidden rounded border text-[10px] font-bold"
+          style={{
+            backgroundColor: colors.bg,
+            borderColor: colors.border,
+            color: colors.inkMuted,
+          }}
         >
           {pageNumber + 1}
         </div>
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-100">
+          <div className="flex items-center gap-1.5 text-xs font-bold" style={{ color: colors.inkBold }}>
             <span>Page {pageNumber + 1}</span>
-            {isBookmarked && <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />}
+            {isBookmarked && <Star className="h-3.5 w-3.5" style={{ color: colors.amber, fill: colors.amber }} />}
           </div>
           {annCount > 0 && (
-            <div className="text-[10px] text-teal-700 dark:text-teal-300">
+            <div className="text-[10px] font-semibold" style={{ color: colors.tealDark }}>
               {annCount} annotation{annCount === 1 ? '' : 's'}
             </div>
           )}
@@ -168,26 +190,36 @@ const PageThumbnailCard: React.FC<{
       ref={hostRef as unknown as React.RefObject<HTMLButtonElement>}
       type="button"
       onClick={onSelect}
-      className={`group flex flex-col items-center rounded-xl border p-1.5 transition ${
-        isActive
-          ? 'border-teal-600 bg-teal-50/80 ring-2 ring-teal-500/30 dark:bg-teal-900/30'
-          : 'border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800/60'
-      }`}
+      className="group flex flex-col items-center rounded-xl border p-1.5 transition"
+      style={{
+        backgroundColor: isActive ? colors.tealLight : colors.surfaceVariant,
+        borderColor: isActive ? colors.teal : colors.border,
+        boxShadow: isActive ? `0 0 0 1px ${colors.teal}` : 'none',
+        borderRadius: `${tokens.controlRadiusPx}px`,
+      }}
     >
       <div
         ref={canvasHostRef}
-        className="relative flex aspect-[3/4] w-full items-center justify-center overflow-hidden rounded border border-slate-200 bg-slate-100 text-xs font-bold text-slate-400"
+        className="relative flex aspect-[3/4] w-full items-center justify-center overflow-hidden rounded border text-xs font-bold"
+        style={{
+          backgroundColor: colors.bg,
+          borderColor: colors.border,
+          color: colors.inkMuted,
+        }}
       >
         <span>{pageNumber + 1}</span>
       </div>
       <div className="mt-1 flex w-full items-center justify-between px-0.5 text-[10px] font-semibold">
-        <span className={isActive ? 'text-teal-700 dark:text-teal-300' : 'text-slate-600 dark:text-slate-300'}>
+        <span style={{ color: isActive ? colors.tealDark : colors.inkMuted }}>
           {pageNumber + 1}
         </span>
         <span className="flex items-center gap-0.5">
-          {isBookmarked && <Star className="h-3 w-3 fill-amber-400 text-amber-500" />}
+          {isBookmarked && <Star className="h-3 w-3" style={{ color: colors.amber, fill: colors.amber }} />}
           {annCount > 0 && (
-            <span className="rounded bg-teal-100 px-1 text-[9px] text-teal-800 dark:bg-teal-900 dark:text-teal-200">
+            <span
+              className="rounded px-1 text-[9px] font-bold"
+              style={{ backgroundColor: colors.tealLight, color: colors.tealDark }}
+            >
               {annCount}
             </span>
           )}
@@ -206,6 +238,7 @@ export const PdfStudioNavDrawer: React.FC<PdfStudioNavDrawerProps> = ({
   thumbCache,
   currentPage,
   bookmarks,
+  hierarchicalBookmarks,
   embeddedOutline,
   customOutline,
   annotationsByPage,
@@ -216,16 +249,25 @@ export const PdfStudioNavDrawer: React.FC<PdfStudioNavDrawerProps> = ({
   onAddCustomOutline,
   onRenameCustomOutline,
   onDeleteCustomOutline,
+  onCreateHierarchicalBookmark,
+  onEditHierarchicalBookmark,
+  onDeleteHierarchicalBookmark,
+  onExportBookmarksJson,
+  onExportBookmarksMarkdown,
+  onOpenBookmarkImport,
   onOpenAnnotationsFilter,
   onOpenSearchPanel,
   requestedTab,
   onClearRequestedTab,
 }) => {
+  const { colors, tokens } = useTheme();
   const [tab, setTab] = useState<NavDrawerTab>('PAGES');
   const [pagesLayout, setPagesLayout] = useState<'GRID' | 'LIST'>('GRID');
   const [newChapterTitle, setNewChapterTitle] = useState('');
   const [editingNodeId, setEditingNodeId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState('');
+  const [addingSubParentId, setAddingSubParentId] = useState<string | null>(null);
+  const [subChapterTitle, setSubChapterTitle] = useState('');
 
   useEffect(() => {
     if (requestedTab) {
@@ -236,7 +278,10 @@ export const PdfStudioNavDrawer: React.FC<PdfStudioNavDrawerProps> = ({
 
   if (!isOpen) return null;
 
-  const bookmarkedSet = new Set(bookmarks.map((b) => b.page));
+  const bookmarkedSet = new Set([
+    ...bookmarks.map((b) => b.page),
+    ...hierarchicalBookmarks.filter((b) => !b.isFolder).map((b) => b.pageNumber),
+  ]);
 
   const countAnnotations = (pageIdx: number): number => {
     const rec = annotationsByPage.get(pageIdx);
@@ -253,14 +298,25 @@ export const PdfStudioNavDrawer: React.FC<PdfStudioNavDrawerProps> = ({
   const renderOutlineItems = (nodes: DocumentOutlineNode[]) =>
     nodes.map((node) => (
       <div key={node.id} style={{ paddingLeft: `${node.level * 12}px` }} className="space-y-1">
-        <div className="flex items-center justify-between gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
+        <div
+          className="flex items-center justify-between gap-1 rounded-lg border px-2.5 py-1.5 text-xs"
+          style={{
+            backgroundColor: colors.surfaceVariant,
+            borderColor: colors.border,
+          }}
+        >
           {editingNodeId === node.id ? (
             <div className="flex flex-1 items-center gap-1">
               <input
                 type="text"
                 value={editingTitle}
                 onChange={(e) => setEditingTitle(e.target.value)}
-                className="flex-1 rounded border border-teal-500 px-1.5 py-0.5 text-xs"
+                className="flex-1 rounded border px-1.5 py-0.5 text-xs"
+                style={{
+                  backgroundColor: colors.bg,
+                  borderColor: colors.teal,
+                  color: colors.inkBold,
+                }}
               />
               <button
                 type="button"
@@ -268,7 +324,8 @@ export const PdfStudioNavDrawer: React.FC<PdfStudioNavDrawerProps> = ({
                   onRenameCustomOutline(node.id, editingTitle);
                   setEditingNodeId(null);
                 }}
-                className="rounded bg-teal-600 px-2 py-0.5 text-[10px] font-bold text-white"
+                className="rounded px-2 py-0.5 text-[10px] font-bold"
+                style={{ backgroundColor: colors.teal, color: colors.onAccentText }}
               >
                 Save
               </button>
@@ -279,10 +336,13 @@ export const PdfStudioNavDrawer: React.FC<PdfStudioNavDrawerProps> = ({
               onClick={() => onJumpToPage(node.pageNumber)}
               className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left"
             >
-              <span className="truncate font-semibold text-slate-800 dark:text-slate-200">
+              <span className="truncate font-semibold" style={{ color: colors.inkBold }}>
                 {node.title}
               </span>
-              <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              <span
+                className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums"
+                style={{ backgroundColor: colors.bg, color: colors.inkMuted }}
+              >
                 p.{node.pageNumber + 1}
               </span>
             </button>
@@ -291,12 +351,25 @@ export const PdfStudioNavDrawer: React.FC<PdfStudioNavDrawerProps> = ({
             <div className="flex shrink-0 items-center gap-0.5">
               <button
                 type="button"
+                aria-label={`Add sub-chapter under ${node.title}`}
+                onClick={() => {
+                  setAddingSubParentId((cur) => (cur === node.id ? null : node.id));
+                  setSubChapterTitle('');
+                }}
+                className="rounded px-1 py-0.5 text-[10px] font-bold"
+                style={{ color: colors.tealDark }}
+              >
+                +Sub
+              </button>
+              <button
+                type="button"
                 aria-label="Rename outline"
                 onClick={() => {
                   setEditingNodeId(node.id);
                   setEditingTitle(node.title);
                 }}
-                className="rounded p-1 text-slate-400 hover:text-slate-700"
+                className="rounded p-1"
+                style={{ color: colors.inkMuted }}
               >
                 <Edit3 className="h-3 w-3" />
               </button>
@@ -304,13 +377,51 @@ export const PdfStudioNavDrawer: React.FC<PdfStudioNavDrawerProps> = ({
                 type="button"
                 aria-label="Delete outline"
                 onClick={() => onDeleteCustomOutline(node.id)}
-                className="rounded p-1 text-slate-400 hover:text-rose-600"
+                className="rounded p-1"
+                style={{ color: colors.red }}
               >
                 <Trash2 className="h-3 w-3" />
               </button>
             </div>
           )}
         </div>
+        {node.isCustom && addingSubParentId === node.id && (
+          <div
+            className="ml-3 flex items-center gap-1 rounded-lg border p-1.5"
+            style={{ backgroundColor: colors.tealLight, borderColor: colors.teal }}
+          >
+            <input
+              type="text"
+              value={subChapterTitle}
+              onChange={(e) => setSubChapterTitle(e.target.value)}
+              placeholder={`Sub-chapter (p.${currentPage + 1})…`}
+              className="min-w-0 flex-1 rounded border px-2 py-0.5 text-[11px]"
+              style={{
+                backgroundColor: colors.bg,
+                borderColor: colors.border,
+                color: colors.inkBold,
+              }}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                if (!subChapterTitle.trim()) return;
+                onAddCustomOutline(
+                  subChapterTitle.trim(),
+                  currentPage,
+                  Math.min(5, node.level + 1),
+                  node.id
+                );
+                setSubChapterTitle('');
+                setAddingSubParentId(null);
+              }}
+              className="rounded px-2 py-0.5 text-[10px] font-bold"
+              style={{ backgroundColor: colors.teal, color: colors.onAccentText }}
+            >
+              Add
+            </button>
+          </div>
+        )}
         {node.children && node.children.length > 0 && (
           <div className="space-y-1">{renderOutlineItems(node.children)}</div>
         )}
@@ -320,14 +431,26 @@ export const PdfStudioNavDrawer: React.FC<PdfStudioNavDrawerProps> = ({
   return (
     <aside
       aria-label="Document Navigation Drawer"
-      className="fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col border-r border-slate-200 bg-white shadow-2xl md:static md:inset-auto md:z-auto md:h-full md:shadow-none dark:border-slate-700 dark:bg-slate-900"
+      data-testid="pdf-nav-drawer"
+      className="fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] flex-col border-r shadow-2xl md:static md:inset-auto md:z-auto md:h-full md:shadow-none"
+      style={{
+        backgroundColor: colors.surface,
+        borderColor: colors.border,
+        color: colors.ink,
+        paddingTop: 'env(safe-area-inset-top, 0px)',
+        paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+        paddingLeft: 'env(safe-area-inset-left, 0px)',
+      }}
     >
-      <div className="flex items-center justify-between border-b border-slate-200 px-3 py-2.5 dark:border-slate-700">
+      <div
+        className="flex items-center justify-between border-b px-3 py-2.5"
+        style={{ borderColor: colors.border }}
+      >
         <div className="min-w-0">
-          <div className="text-xs font-extrabold text-slate-900 dark:text-slate-100 truncate">
+          <div className="text-xs font-extrabold truncate" style={{ color: colors.inkBold }}>
             {doc.title}
           </div>
-          <div className="text-[10px] text-slate-500">
+          <div className="text-[10px]" style={{ color: colors.inkMuted }}>
             {doc.pageCount} page{doc.pageCount === 1 ? '' : 's'} • Navigator
           </div>
         </div>
@@ -335,14 +458,18 @@ export const PdfStudioNavDrawer: React.FC<PdfStudioNavDrawerProps> = ({
           type="button"
           onClick={onClose}
           aria-label="Close navigator"
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+          className="flex h-9 w-9 items-center justify-center rounded-lg"
+          style={{ color: colors.inkMuted }}
         >
           <X className="h-4 w-4" />
         </button>
       </div>
 
       {/* Section tabs + quick shortcuts */}
-      <div className="grid grid-cols-4 gap-1 border-b border-slate-200 p-1.5 dark:border-slate-700">
+      <div
+        className="grid grid-cols-4 gap-1 border-b p-1.5"
+        style={{ borderColor: colors.border }}
+      >
         {(
           [
             { id: 'PAGES', label: 'Pages', Icon: Grid },
@@ -355,11 +482,12 @@ export const PdfStudioNavDrawer: React.FC<PdfStudioNavDrawerProps> = ({
             key={id}
             type="button"
             onClick={() => setTab(id)}
-            className={`flex flex-col items-center justify-center rounded-lg py-1.5 text-[10px] font-bold transition ${
+            className="flex flex-col items-center justify-center rounded-lg py-1.5 text-[10px] font-bold transition"
+            style={
               tab === id
-                ? 'bg-teal-600 text-white'
-                : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-            }`}
+                ? { backgroundColor: colors.teal, color: colors.onAccentText }
+                : { backgroundColor: 'transparent', color: colors.inkMuted }
+            }
           >
             <Icon className="mb-0.5 h-3.5 w-3.5" />
             {label}
@@ -367,21 +495,34 @@ export const PdfStudioNavDrawer: React.FC<PdfStudioNavDrawerProps> = ({
         ))}
       </div>
 
-      <div className="flex items-center gap-1.5 border-b border-slate-200 px-2.5 py-1.5 dark:border-slate-700">
+      <div
+        className="flex items-center gap-1.5 border-b px-2.5 py-1.5"
+        style={{ borderColor: colors.border }}
+      >
         <button
           type="button"
           onClick={onOpenAnnotationsFilter}
-          className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+          className="flex flex-1 items-center justify-center gap-1 rounded-lg border py-1 text-[11px] font-semibold"
+          style={{
+            backgroundColor: colors.surfaceVariant,
+            borderColor: colors.border,
+            color: colors.inkBold,
+          }}
         >
-          <FileText className="h-3 w-3 text-teal-600" />
+          <FileText className="h-3 w-3" style={{ color: colors.teal }} />
           Annotations
         </button>
         <button
           type="button"
           onClick={onOpenSearchPanel}
-          className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+          className="flex flex-1 items-center justify-center gap-1 rounded-lg border py-1 text-[11px] font-semibold"
+          style={{
+            backgroundColor: colors.surfaceVariant,
+            borderColor: colors.border,
+            color: colors.inkBold,
+          }}
         >
-          <Search className="h-3 w-3 text-teal-600" />
+          <Search className="h-3 w-3" style={{ color: colors.teal }} />
           Search
         </button>
       </div>
@@ -391,7 +532,7 @@ export const PdfStudioNavDrawer: React.FC<PdfStudioNavDrawerProps> = ({
         {tab === 'PAGES' && (
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-500">
+              <span className="text-[11px] font-bold" style={{ color: colors.inkMuted }}>
                 Thumbnails ({doc.pageCount})
               </span>
               <div className="flex items-center gap-1">
@@ -399,9 +540,12 @@ export const PdfStudioNavDrawer: React.FC<PdfStudioNavDrawerProps> = ({
                   type="button"
                   aria-label="Grid layout"
                   onClick={() => setPagesLayout('GRID')}
-                  className={`rounded p-1 ${
-                    pagesLayout === 'GRID' ? 'bg-teal-100 text-teal-800' : 'text-slate-400'
-                  }`}
+                  className="rounded p-1"
+                  style={
+                    pagesLayout === 'GRID'
+                      ? { backgroundColor: colors.tealLight, color: colors.tealDark }
+                      : { color: colors.inkMuted }
+                  }
                 >
                   <Grid className="h-3.5 w-3.5" />
                 </button>
@@ -409,9 +553,12 @@ export const PdfStudioNavDrawer: React.FC<PdfStudioNavDrawerProps> = ({
                   type="button"
                   aria-label="List layout"
                   onClick={() => setPagesLayout('LIST')}
-                  className={`rounded p-1 ${
-                    pagesLayout === 'LIST' ? 'bg-teal-100 text-teal-800' : 'text-slate-400'
-                  }`}
+                  className="rounded p-1"
+                  style={
+                    pagesLayout === 'LIST'
+                      ? { backgroundColor: colors.tealLight, color: colors.tealDark }
+                      : { color: colors.inkMuted }
+                  }
                 >
                   <List className="h-3.5 w-3.5" />
                 </button>
@@ -441,8 +588,14 @@ export const PdfStudioNavDrawer: React.FC<PdfStudioNavDrawerProps> = ({
 
         {tab === 'OUTLINE' && (
           <div className="space-y-3">
-            <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-2 dark:border-slate-700 dark:bg-slate-800/50">
-              <div className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+            <div
+              className="space-y-1.5 rounded-xl border p-2"
+              style={{
+                backgroundColor: colors.surfaceVariant,
+                borderColor: colors.border,
+              }}
+            >
+              <div className="text-[11px] font-bold" style={{ color: colors.inkBold }}>
                 Add Custom Chapter / Marker (Page {currentPage + 1})
               </div>
               <div className="flex gap-1.5">
@@ -451,7 +604,12 @@ export const PdfStudioNavDrawer: React.FC<PdfStudioNavDrawerProps> = ({
                   value={newChapterTitle}
                   onChange={(e) => setNewChapterTitle(e.target.value)}
                   placeholder="Chapter or topic title…"
-                  className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs dark:border-slate-600 dark:bg-slate-900"
+                  className="min-w-0 flex-1 rounded-lg border px-2 py-1 text-xs"
+                  style={{
+                    backgroundColor: colors.bg,
+                    borderColor: colors.border,
+                    color: colors.inkBold,
+                  }}
                 />
                 <button
                   type="button"
@@ -460,7 +618,8 @@ export const PdfStudioNavDrawer: React.FC<PdfStudioNavDrawerProps> = ({
                     onAddCustomOutline(newChapterTitle.trim(), currentPage);
                     setNewChapterTitle('');
                   }}
-                  className="flex items-center gap-1 rounded-lg bg-teal-600 px-2.5 py-1 text-xs font-bold text-white"
+                  className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold"
+                  style={{ backgroundColor: colors.teal, color: colors.onAccentText }}
                 >
                   <Plus className="h-3.5 w-3.5" /> Add
                 </button>
@@ -469,7 +628,7 @@ export const PdfStudioNavDrawer: React.FC<PdfStudioNavDrawerProps> = ({
 
             {customOutline.length > 0 && (
               <div className="space-y-1.5">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: colors.inkMuted }}>
                   Custom Sections
                 </div>
                 {renderOutlineItems(customOutline)}
@@ -477,13 +636,16 @@ export const PdfStudioNavDrawer: React.FC<PdfStudioNavDrawerProps> = ({
             )}
 
             <div className="space-y-1.5">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: colors.inkMuted }}>
                 PDF Table of Contents
               </div>
               {embeddedOutline.length > 0 ? (
                 renderOutlineItems(embeddedOutline)
               ) : (
-                <div className="rounded-xl border border-dashed border-slate-200 p-3 text-center text-[11px] text-slate-500 dark:border-slate-700">
+                <div
+                  className="rounded-xl border border-dashed p-3 text-center text-[11px]"
+                  style={{ borderColor: colors.border, color: colors.inkMuted }}
+                >
                   No embedded PDF TOC found. Add your own study chapters above.
                 </div>
               )}
@@ -492,49 +654,40 @@ export const PdfStudioNavDrawer: React.FC<PdfStudioNavDrawerProps> = ({
         )}
 
         {tab === 'BOOKMARKS' && (
-          <div className="space-y-1.5">
-            {bookmarks.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500 dark:border-slate-700">
-                No bookmarks yet. Tap the star icon while reading to save pages.
-              </div>
-            ) : (
-              bookmarks.map((bm) => (
-                <button
-                  key={bm.page}
-                  type="button"
-                  onClick={() => onJumpToPage(bm.page)}
-                  className={`flex w-full items-center justify-between rounded-xl border p-2.5 text-left text-xs ${
-                    bm.page === currentPage
-                      ? 'border-amber-500 bg-amber-50/70 dark:bg-amber-900/20'
-                      : 'border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  <span className="truncate font-semibold text-slate-800 dark:text-slate-100">
-                    {bm.label || `Page ${bm.page + 1}`}
-                  </span>
-                  <span className="ml-2 shrink-0 font-bold text-amber-600">p.{bm.page + 1}</span>
-                </button>
-              ))
-            )}
-          </div>
+          // [DEPRECATED 2026-12-08] Reason: Replaced flat bookmarks list with PdfStudioHierarchicalBookmarksPane supporting nested folders, categories, importance filters, and JSON/Markdown import/export. Restore if: reverting Stage 3 bookmarks.
+          <PdfStudioHierarchicalBookmarksPane
+            bookmarks={hierarchicalBookmarks}
+            currentPage={currentPage}
+            onJumpToPage={onJumpToPage}
+            onCreateBookmark={onCreateHierarchicalBookmark}
+            onEditBookmark={onEditHierarchicalBookmark}
+            onDeleteBookmark={onDeleteHierarchicalBookmark}
+            onExportJson={onExportBookmarksJson}
+            onExportMarkdown={onExportBookmarksMarkdown}
+            onOpenImportModal={onOpenBookmarkImport}
+          />
         )}
 
         {tab === 'HISTORY' && (
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-500">Recent Visits</span>
+              <span className="text-[11px] font-bold" style={{ color: colors.inkMuted }}>Recent Visits</span>
               {readingHistory.length > 0 && (
                 <button
                   type="button"
                   onClick={onClearReadingHistory}
-                  className="text-[11px] font-semibold text-rose-600 hover:underline"
+                  className="text-[11px] font-semibold hover:underline"
+                  style={{ color: colors.red }}
                 >
                   Clear History
                 </button>
               )}
             </div>
             {readingHistory.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500 dark:border-slate-700">
+              <div
+                className="rounded-xl border border-dashed p-4 text-center text-xs"
+                style={{ borderColor: colors.border, color: colors.inkMuted }}
+              >
                 Reading history is empty. Pages you study appear here automatically.
               </div>
             ) : (
@@ -543,18 +696,25 @@ export const PdfStudioNavDrawer: React.FC<PdfStudioNavDrawerProps> = ({
                   key={h.id}
                   type="button"
                   onClick={() => onOpenDocumentHistoryItem(h)}
-                  className="flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200 p-2 text-left text-xs hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
+                  className="flex w-full items-center justify-between gap-2 rounded-xl border p-2 text-left text-xs"
+                  style={{
+                    backgroundColor: colors.surfaceVariant,
+                    borderColor: colors.border,
+                  }}
                 >
                   <div className="min-w-0">
-                    <div className="truncate font-semibold text-slate-800 dark:text-slate-100">
+                    <div className="truncate font-semibold" style={{ color: colors.inkBold }}>
                       {h.documentTitle}
                     </div>
-                    <div className="flex items-center gap-1 text-[10px] text-slate-500">
+                    <div className="flex items-center gap-1 text-[10px]" style={{ color: colors.inkMuted }}>
                       <Clock className="h-2.5 w-2.5" />
                       Page {h.pageNumber + 1}
                     </div>
                   </div>
-                  <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                  <span
+                    className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold"
+                    style={{ backgroundColor: colors.bg, color: colors.inkMuted }}
+                  >
                     Open
                   </span>
                 </button>

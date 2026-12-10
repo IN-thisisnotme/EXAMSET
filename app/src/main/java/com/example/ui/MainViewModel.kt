@@ -1230,6 +1230,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val studyDocSearchQuery: StateFlow<String> get() = studyDocumentCoordinator.searchQuery
     val studyDocSearchResults: StateFlow<List<com.example.model.StudyDocSearchMatch>>
         get() = studyDocumentCoordinator.searchResults
+    val studyDocSearchFilters: StateFlow<com.example.model.StudyDocSearchFilters>
+        get() = studyDocumentCoordinator.searchFilters
+    val studyDocActiveSearchMatchIndex: StateFlow<Int>
+        get() = studyDocumentCoordinator.activeSearchMatchIndex
+    val studyDocSearchResultsStale: StateFlow<Boolean>
+        get() = studyDocumentCoordinator.searchResultsStale
+    val studyDocIndexSummary: StateFlow<com.example.model.StudyDocIndexSummary>
+        get() = studyDocumentCoordinator.activeDocIndexSummary
+    val activeStudyDocHierarchicalBookmarks: StateFlow<List<com.example.model.HierarchicalBookmarkModel>>
+        get() = studyDocumentCoordinator.activeHierarchicalBookmarks
     val isSearchingStudyDoc: StateFlow<Boolean> get() = studyDocumentCoordinator.isSearching
     val studyDocSearchProgress: StateFlow<com.example.model.StudyDocSearchProgress>
         get() = studyDocumentCoordinator.searchProgress
@@ -1315,8 +1325,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         studyDocumentCoordinator.updateReadingRuler(ruler)
     fun setStudyDocPresentationMode(enabled: Boolean) =
         studyDocumentCoordinator.setPresentationMode(enabled)
-    fun addStudyDocCustomOutline(title: String, pageNumber: Int, level: Int = 0) =
-        studyDocumentCoordinator.addCustomOutlineNode(title, pageNumber, level)
+    fun addStudyDocCustomOutline(
+        title: String,
+        pageNumber: Int,
+        level: Int = 0,
+        parentId: String? = null
+    ) = studyDocumentCoordinator.addCustomOutlineNode(title, pageNumber, level, parentId)
     fun renameStudyDocCustomOutline(nodeId: String, newTitle: String) =
         studyDocumentCoordinator.renameCustomOutlineNode(nodeId, newTitle)
     fun deleteStudyDocCustomOutline(nodeId: String) =
@@ -1332,6 +1346,56 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         studyDocumentCoordinator.upsertNamedBookmark(pageNumber, label)
     fun removeStudyDocNamedBookmark(pageNumber: Int) =
         studyDocumentCoordinator.removeNamedBookmark(pageNumber)
+    fun upsertStudyDocHierarchicalBookmark(
+        bookmarkId: String? = null,
+        title: String,
+        isFolder: Boolean = false,
+        parentId: String? = null,
+        pageNumber: Int = studyDocumentCoordinator.currentPage.value,
+        description: String = "",
+        category: String = "",
+        colorHex: String = "#F59E0B",
+        importance: com.example.model.BookmarkImportance = com.example.model.BookmarkImportance.NORMAL,
+        anchorSnippet: String = "",
+        anchorRect: com.example.model.NormalizedRect? = null
+    ) = studyDocumentCoordinator.upsertHierarchicalBookmark(
+        bookmarkId = bookmarkId,
+        title = title,
+        isFolder = isFolder,
+        parentId = parentId,
+        pageNumber = pageNumber,
+        description = description,
+        category = category,
+        colorHex = colorHex,
+        importance = importance,
+        anchorSnippet = anchorSnippet,
+        anchorRect = anchorRect
+    )
+    fun moveStudyDocHierarchicalBookmark(bookmarkId: String, newParentId: String?) =
+        studyDocumentCoordinator.moveHierarchicalBookmark(bookmarkId, newParentId)
+    fun deleteStudyDocHierarchicalBookmark(bookmarkId: String, deleteChildren: Boolean = true) =
+        studyDocumentCoordinator.deleteHierarchicalBookmark(bookmarkId, deleteChildren)
+    fun exportStudyDocBookmarksJson(): String? =
+        studyDocumentCoordinator.exportActiveBookmarksJson()
+    fun exportStudyDocBookmarksMarkdown(): String? =
+        studyDocumentCoordinator.exportActiveBookmarksMarkdown()
+    fun importStudyDocBookmarks(rawContent: String, isMarkdown: Boolean, replaceExisting: Boolean = false) =
+        studyDocumentCoordinator.importBookmarksForActiveDoc(rawContent, isMarkdown, replaceExisting)
+    fun updateStudyDocSearchFilters(filters: com.example.model.StudyDocSearchFilters) =
+        studyDocumentCoordinator.updateSearchFilters(filters)
+    fun startOrResumeStudyDocIndexing(forceReindex: Boolean = false) =
+        studyDocumentCoordinator.startOrResumeBackgroundIndexing(forceReindex)
+    fun pauseStudyDocIndexing() = studyDocumentCoordinator.pauseOrCancelIndexing()
+    fun invalidateStudyDocPageIndex(documentId: String, pageNumber: Int) =
+        studyDocumentCoordinator.invalidatePageSearchIndex(documentId, pageNumber)
+    fun selectStudyDocSearchMatch(index: Int) = studyDocumentCoordinator.selectSearchMatch(index)
+    fun stepStudyDocSearchMatch(delta: Int) = studyDocumentCoordinator.stepSearchMatch(delta)
+    fun openStudyDocAndJump(documentId: String, pageNumber: Int) {
+        studyDocumentCoordinator.openDocumentAndJump(documentId, pageNumber)
+        if (_selectedTab.value != 8) {
+            selectTab(8)
+        }
+    }
     fun searchStudyDoc(query: String) = studyDocumentCoordinator.searchActiveDocument(query)
     fun cancelStudyDocSearch() = studyDocumentCoordinator.cancelSearch()
     fun clearStudyDocSearch() = studyDocumentCoordinator.clearSearch()

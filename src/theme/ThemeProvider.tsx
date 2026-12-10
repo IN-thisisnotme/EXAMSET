@@ -25,6 +25,7 @@ import {
   sanitizeProfileOverrides,
   type ThemeMode,
 } from './colors';
+import { PDF_READER_CHARCOAL_PALETTE } from './pdfReaderTheme';
 
 export { isAppearanceCustomized, sanitizeAppearance, sanitizeProfileOverrides };
 
@@ -825,6 +826,23 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+};
+
+/**
+ * Scopes descendant components (toolbars, strips, search panel, dialogs, split panes)
+ * to the Stage 4A Charcoal Reader design system regardless of global ExamSet theme.
+ */
+export const PdfReaderThemeScope: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const outer = useTheme();
+  const scoped = useMemo<ThemeContextValue>(
+    () => ({
+      ...outer,
+      isDark: true,
+      colors: PDF_READER_CHARCOAL_PALETTE,
+    }),
+    [outer]
+  );
+  return <ThemeContext.Provider value={scoped}>{children}</ThemeContext.Provider>;
 };
 
 export function useTheme(): ThemeContextValue {

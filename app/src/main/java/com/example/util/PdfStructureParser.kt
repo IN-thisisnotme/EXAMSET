@@ -319,4 +319,402 @@ object PdfStructureParser {
         }
         return ""
     }
+
+    // =====================================================================
+    // Stage 3: Bounded Native PDF Text Stream Extraction (API 24-34 fallback)
+    // =====================================================================
+
+    private const val MAX_INFLATED_STREAM_BYTES = 2 * 1024 * 1024
+
+    fun extractPageNativeText(file: File, pageNumber: Int): String {
+        if (pageNumber < 0) return ""
+        return extractDocumentNativeTexts(file, pageRange = pageNumber..pageNumber)[pageNumber].orEmpty()
+    }
+
+    fun extractDocumentNativeTexts(file: File, pageRange: IntRange? = null): Map<Int, String> {
+        if (!file.exists() || !file.isFile || file.length() <= 0L || file.length() > MAX_DIRECT_PARSE_BYTES) {
+            return emptyMap()
+        }
+        return runCatching {
+            val bytes = file.readBytes()
+            extractDocumentNativeTextsFromBytes(bytes, pageRange)
+        }.getOrDefault(emptyMap())
+    }
+
+    fun extractDocumentNativeTextsFromBytes(
+        bytes: ByteArray,
+        pageRange: IntRange? = null
+    ): Map<Int, String> {
+        if (bytes.isEmpty() || bytes.size > MAX_DIRECT_PARSE_BYTES) return emptyMap()
+        val rawLatin = String(bytes, Charsets.ISO_8859_1)
+        if (Regex("""/Encrypt\s+\d+\s+\d+\s+R""").containsMatchIn(rawLatin)) {
+            return emptyMap()
+        }
+        val objects = parseIndirectObjects(rawLatin)
+        if (objects.isEmpty()) return emptyMap()
+        val orderedPageObjIds = extractOrderedPageObjectIds(objects)
+        if (orderedPageObjIds.isEmpty()) return emptyMap()
+
+        val result = linkedMapOf<Int, String>()
+        orderedPageObjIds.forEachIndexed { pageIdx, pageObjId ->
+            if (pageRange != null && pageIdx !in pageRange) return@forEachIndexed
+            val pageBody = objects[pageObjId] ?: return@forEachIndexed
+            val toUnicode = buildToUnicodeMapForPage(pageBody, objects)
+            val streamIds = extractPageContentStreamIds(pageBody)
+            if (streamIds.isEmpty()) {
+                val inlineText = extractTextFromContentBytes(
+                    pageBody.toByteArray(Charsets.ISO_8859_1),
+                    toUnicode
+                )
+                if (inlineText.isNotBlank()) result[pageIdx] = inlineText
+                return@forEachIndexed
+            }
+            val pageChunks = buildList {
+                streamIds.forEach { sid ->
+                    val streamObj = objects[sid] ?: return@forEach
+                    val inflated = decodeObjectStreamBytes(streamObj) ?: return@forEach
+                    val text = extractTextFromContentBytes(inflated, toUnicode)
+                    if (text.isNotBlank()) add(text)
+                }
+            }
+            val merged = pageChunks.joinToString("\n").trim()
+            if (merged.isNotBlank()) {
+                result[pageIdx] = merged
+            }
+        }
+        return result
+    }
+
+    private fun extractPageContentStreamIds(pageBody: String): List<Int> {
+        val arrayMatch = Regex("""/Contents\s*\[(.*?)]""", setOf(RegexOption.DOT_MATCHES_ALL)).find(pageBody)
+        if (arrayMatch != null) {
+            return Regex("""(\d+)\s+\d+\s+R""").findAll(arrayMatch.groupValues[1])
+                .mapNotNull { it.groupValues[1].toIntOrNull() }
+                .toList()
+        }
+        val singleMatch = Regex("""/Contents\s+(\d+)\s+\d+\s+R""").find(pageBody)
+        val singleId = singleMatch?.groupValues?.get(1)?.toIntOrNull()
+        return if (singleId != null) listOf(singleId) else emptyList()
+    }
+
+    private fun decodeObjectStreamBytes(objBody: String): ByteArray? {
+        val streamMarker = Regex("""\bstream\r?\n""").find(objBody) ?: return null
+        val dictPart = objBody.substring(0, streamMarker.range.first)
+        val dataStart = streamMarker.range.last + 1
+        val endStreamIdx = objBody.indexOf("endstream", startIndex = dataStart)
+        if (endStreamIdx <= dataStart) return null
+        var dataEnd = endStreamIdx
+        while (dataEnd > dataStart && (objBody[dataEnd - 1] == '\n' || objBody[dataEnd - 1] == '\r')) {
+            dataEnd--
+        }
+        if (dataEnd <= dataStart) return ByteArray(0)
+        val rawStreamBytes = objBody.substring(dataStart, dataEnd).toByteArray(Charsets.ISO_8859_1)
+        val isFlate = Regex("""/FlateDecode\b""").containsMatchIn(dictPart)
+        if (!isFlate) return rawStreamBytes
+        return inflateBounded(rawStreamBytes)
+    }
+
+    private fun inflateBounded(compressed: ByteArray): ByteArray? {
+        if (compressed.isEmpty()) return ByteArray(0)
+        val inflater = java.util.zip.Inflater()
+        return try {
+            inflater.setInput(compressed)
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(8192)
+            var total = 0
+            while (!inflater.finished()) {
+                val n = inflater.inflate(buf)
+                if (n <= 0) {
+                    if (inflater.needsInput() || inflater.needsDictionary()) break
+                } else {
+                    total += n
+                    if (total > MAX_INFLATED_STREAM_BYTES) {
+                        out.write(buf, 0, n - (total - MAX_INFLATED_STREAM_BYTES))
+                        break
+                    }
+                    out.write(buf, 0, n)
+                }
+            }
+            out.toByteArray()
+        } catch (_: Exception) {
+            null
+        } finally {
+            runCatching { inflater.end() }
+        }
+    }
+
+    private fun buildToUnicodeMapForPage(
+        pageBody: String,
+        objects: Map<Int, String>
+    ): Map<String, String> {
+        val resourcesRef = Regex("""/Resources\s+(\d+)\s+\d+\s+R""").find(pageBody)?.groupValues?.get(1)?.toIntOrNull()
+        val resourcesBody = resourcesRef?.let { objects[it] } ?: pageBody
+        val fontRef = Regex("""/Font\s+(\d+)\s+\d+\s+R""").find(resourcesBody)?.groupValues?.get(1)?.toIntOrNull()
+        val fontSection = fontRef?.let { objects[it] } ?: resourcesBody
+        val toUnicodeRefs = LinkedHashSet<Int>()
+        for (m in Regex("""/\S+\s+(\d+)\s+\d+\s+R""").findAll(fontSection)) {
+            val fontObjId = m.groupValues[1].toIntOrNull() ?: continue
+            val fontBody = objects[fontObjId] ?: continue
+            val tuId = Regex("""/ToUnicode\s+(\d+)\s+\d+\s+R""").find(fontBody)?.groupValues?.get(1)?.toIntOrNull()
+            if (tuId != null) toUnicodeRefs.add(tuId)
+        }
+        val directTu = Regex("""/ToUnicode\s+(\d+)\s+\d+\s+R""").find(fontSection)?.groupValues?.get(1)?.toIntOrNull()
+        if (directTu != null) toUnicodeRefs.add(directTu)
+        if (toUnicodeRefs.isEmpty()) return emptyMap()
+
+        val cmap = HashMap<String, String>()
+        toUnicodeRefs.forEach { tuId ->
+            val tuBody = objects[tuId] ?: return@forEach
+            val bytes = decodeObjectStreamBytes(tuBody) ?: return@forEach
+            parseToUnicodeCMap(String(bytes, Charsets.ISO_8859_1), cmap)
+        }
+        return cmap
+    }
+
+    private fun parseToUnicodeCMap(cmapText: String, target: MutableMap<String, String>) {
+        val bfCharRegex = Regex("""beginbfchar\s*(.*?)\s*endbfchar""", setOf(RegexOption.DOT_MATCHES_ALL))
+        for (sec in bfCharRegex.findAll(cmapText)) {
+            for (pair in Regex("""<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>""").findAll(sec.groupValues[1])) {
+                val srcHex = pair.groupValues[1].uppercase(java.util.Locale.ROOT)
+                val dst = decodeUtf16HexString(pair.groupValues[2])
+                if (dst.isNotEmpty()) target[srcHex] = dst
+            }
+        }
+        val bfRangeRegex = Regex("""beginbfrange\s*(.*?)\s*endbfrange""", setOf(RegexOption.DOT_MATCHES_ALL))
+        for (sec in bfRangeRegex.findAll(cmapText)) {
+            for (range in Regex("""<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>""").findAll(sec.groupValues[1])) {
+                val lo = range.groupValues[1].toIntOrNull(16) ?: continue
+                val hi = range.groupValues[2].toIntOrNull(16) ?: continue
+                val dstStart = range.groupValues[3].toIntOrNull(16) ?: continue
+                val hexWidth = range.groupValues[1].length.coerceAtLeast(2)
+                val count = (hi - lo + 1).coerceIn(0, 512)
+                for (offset in 0 until count) {
+                    val key = (lo + offset).toString(16).uppercase(java.util.Locale.ROOT).padStart(hexWidth, '0')
+                    target[key] = Char(dstStart + offset).toString()
+                }
+            }
+        }
+    }
+
+    private fun decodeUtf16HexString(hex: String): String {
+        val clean = hex.replace(Regex("""\s+"""), "")
+        if (clean.length < 2) return ""
+        val bytes = clean.chunked(2).mapNotNull { it.toIntOrNull(16)?.toByte() }.toByteArray()
+        return if (bytes.size % 2 == 0 && (bytes.size >= 2 && (bytes[0] == 0.toByte() || bytes.size > 2))) {
+            String(bytes, Charsets.UTF_16BE)
+        } else {
+            String(bytes, Charsets.ISO_8859_1)
+        }
+    }
+
+    private fun decodeLiteralContentString(rawInner: String): String {
+        val sb = StringBuilder(rawInner.length)
+        var i = 0
+        while (i < rawInner.length) {
+            val ch = rawInner[i]
+            if (ch == '\\' && i + 1 < rawInner.length) {
+                val next = rawInner[i + 1]
+                when (next) {
+                    'n' -> { sb.append('\n'); i += 2 }
+                    'r' -> { sb.append('\r'); i += 2 }
+                    't' -> { sb.append('\t'); i += 2 }
+                    'b', 'f' -> { i += 2 }
+                    '(', ')', '\\' -> { sb.append(next); i += 2 }
+                    '\r', '\n' -> { i += 2 }
+                    in '0'..'7' -> {
+                        var oct = 0
+                        var digits = 0
+                        while (digits < 3 && i + 1 + digits < rawInner.length && rawInner[i + 1 + digits] in '0'..'7') {
+                            oct = oct * 8 + (rawInner[i + 1 + digits] - '0')
+                            digits++
+                        }
+                        sb.append(oct.toChar())
+                        i += 1 + digits
+                    }
+                    else -> { sb.append(next); i += 2 }
+                }
+            } else {
+                sb.append(ch)
+                i++
+            }
+        }
+        return sb.toString()
+    }
+
+    private fun decodeHexContentString(rawHex: String, toUnicode: Map<String, String>): String {
+        val clean = rawHex.replace(Regex("""\s+"""), "").uppercase(java.util.Locale.ROOT)
+        if (clean.isEmpty()) return ""
+        if (toUnicode.isNotEmpty()) {
+            val keyLens = toUnicode.keys.map { it.length }.distinct().sortedDescending()
+            val sb = StringBuilder()
+            var pos = 0
+            var matched = false
+            while (pos < clean.length) {
+                var found: String? = null
+                for (len in keyLens) {
+                    if (pos + len <= clean.length) {
+                        val slice = clean.substring(pos, pos + len)
+                        val mapped = toUnicode[slice]
+                        if (mapped != null) {
+                            found = mapped
+                            pos += len
+                            matched = true
+                            break
+                        }
+                    }
+                }
+                if (found != null) {
+                    sb.append(found)
+                } else {
+                    val step = if (pos + 2 <= clean.length) 2 else 1
+                    val byteVal = clean.substring(pos, pos + step).toIntOrNull(16) ?: 32
+                    if (byteVal in 32..126) sb.append(byteVal.toChar())
+                    pos += step
+                }
+            }
+            if (matched) return sb.toString()
+        }
+        val bytes = clean.chunked(2).mapNotNull { it.toIntOrNull(16)?.toByte() }.toByteArray()
+        if (bytes.size >= 2 && bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte()) {
+            return String(bytes, 2, bytes.size - 2, Charsets.UTF_16BE)
+        }
+        return String(bytes, Charsets.ISO_8859_1)
+    }
+
+    private fun extractTextFromContentBytes(
+        contentBytes: ByteArray,
+        toUnicode: Map<String, String>
+    ): String {
+        if (contentBytes.isEmpty()) return ""
+        val content = String(contentBytes, Charsets.ISO_8859_1)
+        val sb = StringBuilder()
+        var i = 0
+        val len = content.length
+        while (i < len) {
+            when {
+                content[i] == '(' -> {
+                    // Read balanced literal string (...) then inspect operator
+                    var depth = 1
+                    val start = i + 1
+                    var j = start
+                    while (j < len && depth > 0) {
+                        val c = content[j]
+                        if (c == '\\') {
+                            j += 2
+                            continue
+                        }
+                        if (c == '(') depth++ else if (c == ')') depth--
+                        j++
+                    }
+                    val literal = if (depth == 0) decodeLiteralContentString(content.substring(start, j - 1)) else ""
+                    var k = j
+                    while (k < len && content[k].isWhitespace()) k++
+                    val op = if (k < len) content.substring(k, minOf(len, k + 2)) else ""
+                    if (op.startsWith("Tj") || op.startsWith("'") || op.startsWith("\"")) {
+                        sb.append(literal)
+                        if (op.startsWith("'") || op.startsWith("\"")) sb.append('\n')
+                    }
+                    i = j
+                }
+                content[i] == '<' && (i + 1 < len && content[i + 1] != '<') -> {
+                    val endIdx = content.indexOf('>', startIndex = i + 1)
+                    if (endIdx > i) {
+                        val hexInner = content.substring(i + 1, endIdx)
+                        var k = endIdx + 1
+                        while (k < len && content[k].isWhitespace()) k++
+                        if (k + 1 < len && content[k] == 'T' && content[k + 1] == 'j') {
+                            sb.append(decodeHexContentString(hexInner, toUnicode))
+                        }
+                        i = endIdx + 1
+                    } else {
+                        i++
+                    }
+                }
+                content[i] == '[' -> {
+                    var j = i + 1
+                    val arrItems = StringBuilder()
+                    var inParen = false
+                    var inHex = false
+                    while (j < len) {
+                        val c = content[j]
+                        if (inParen) {
+                            if (c == '\\' && j + 1 < len) {
+                                j += 2
+                                continue
+                            }
+                            if (c == ')') {
+                                inParen = false
+                            }
+                            j++
+                        } else if (inHex) {
+                            if (c == '>') inHex = false
+                            j++
+                        } else {
+                            if (c == '(') inParen = true
+                            else if (c == '<') inHex = true
+                            else if (c == ']') break
+                            j++
+                        }
+                    }
+                    var k = (j + 1).coerceAtMost(len)
+                    while (k < len && content[k].isWhitespace()) k++
+                    if (k + 1 < len && content[k] == 'T' && content[k + 1] == 'J') {
+                        val arraySlice = content.substring(i + 1, j.coerceAtMost(len))
+                        var p = 0
+                        while (p < arraySlice.length) {
+                            val ch = arraySlice[p]
+                            if (ch == '(') {
+                                var depth = 1
+                                var q = p + 1
+                                while (q < arraySlice.length && depth > 0) {
+                                    if (arraySlice[q] == '\\') { q += 2; continue }
+                                    if (arraySlice[q] == '(') depth++ else if (arraySlice[q] == ')') depth--
+                                    q++
+                                }
+                                if (depth == 0) {
+                                    arrItems.append(decodeLiteralContentString(arraySlice.substring(p + 1, q - 1)))
+                                }
+                                p = q
+                            } else if (ch == '<') {
+                                val endH = arraySlice.indexOf('>', p + 1)
+                                if (endH > p) {
+                                    arrItems.append(decodeHexContentString(arraySlice.substring(p + 1, endH), toUnicode))
+                                    p = endH + 1
+                                } else p++
+                            } else if (ch == '-' || ch.isDigit()) {
+                                var q = p + 1
+                                while (q < arraySlice.length && (arraySlice[q].isDigit() || arraySlice[q] == '.')) q++
+                                val num = arraySlice.substring(p, q).toFloatOrNull() ?: 0f
+                                if (num <= -140f && arrItems.isNotEmpty() && arrItems.last() != ' ') {
+                                    arrItems.append(' ')
+                                }
+                                p = q
+                            } else {
+                                p++
+                            }
+                        }
+                        sb.append(arrItems)
+                    }
+                    i = (j + 1).coerceAtMost(len)
+                }
+                content.startsWith("T*", i) || content.startsWith("ET", i) -> {
+                    if (sb.isNotEmpty() && sb.last() != '\n') sb.append('\n')
+                    i += 2
+                }
+                content.startsWith("Td", i) || content.startsWith("TD", i) || content.startsWith("Tm", i) -> {
+                    if (sb.isNotEmpty() && !sb.last().isWhitespace()) sb.append(' ')
+                    i += 2
+                }
+                else -> i++
+            }
+        }
+        val cleaned = sb.toString()
+            .replace(Regex("""[ \t\x0B\f\r]+"""), " ")
+            .replace(Regex(""" *\n+ *"""), "\n")
+            .trim()
+        if (cleaned.isEmpty()) return ""
+        val readableCount = cleaned.count { it.isLetterOrDigit() || it.isWhitespace() || it in ".,;:!?()-/'\"%" }
+        val ratio = readableCount.toFloat() / cleaned.length.toFloat()
+        return if (ratio >= 0.50f) cleaned else ""
+    }
 }
