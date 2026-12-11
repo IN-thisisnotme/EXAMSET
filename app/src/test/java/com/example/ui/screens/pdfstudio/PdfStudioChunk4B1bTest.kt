@@ -70,13 +70,13 @@ class PdfStudioChunk4B1bTest {
     )
 
     @Test
-    fun topCommandBar_showsModeMicTimerTabsHandleAndCollapseTrigger() {
+    fun topCommandBar_showsFourIconsModeCycleLongPressHideNotesCrimsonDotAndCollapseTrigger() {
         val doc = sampleDoc("d1", "Polity_Notes.pdf")
         val session = DocumentSessionModel(sessionId = "s1", documentId = "d1", tabOrder = 0)
         var collapseClicks = 0
         var audioClicks = 0
-        var tabSwitcherClicks = 0
-        var selectedMode = PdfAnnotationInteractionMode.READING_ANNOTATION
+        var cycleClicks = 0
+        var hideNotesToggled = 0
 
         composeTestRule.setContent {
             ExamSetTheme(darkTheme = false) {
@@ -112,42 +112,44 @@ class PdfStudioChunk4B1bTest {
                         onShareAnnotatedPdf = {},
                         onOpenSettings = {},
                         onReopenLastClosedTab = {},
-                        interactionMode = selectedMode,
-                        onSetInteractionMode = { selectedMode = it },
+                        interactionMode = PdfAnnotationInteractionMode.READING_ANNOTATION,
+                        onSetInteractionMode = {},
                         tabBarHidden = true,
-                        onOpenTabSwitcher = { tabSwitcherClicks++ },
                         onOpenAudioRecorder = { audioClicks++ },
                         isRecordingAudio = true,
                         recordingElapsedSec = 72,
-                        onToggleChromeCollapsed = { collapseClicks++ }
+                        onToggleChromeCollapsed = { collapseClicks++ },
+                        onCycleReadingMode = { cycleClicks++ },
+                        onToggleHideDrawnAnnotations = { hideNotesToggled++ }
                     )
                 }
             }
         }
 
-        composeTestRule.onNodeWithTag("pdf_tab_switcher_handle_btn").assertIsDisplayed().performClick()
+        // Subtle crimson dot without timer text or tab badge clutter
+        composeTestRule.onNodeWithTag("pdf_tab_switcher_handle_btn").assertDoesNotExist()
         composeTestRule.onNodeWithTag("pdf_audio_entry_btn").assertIsDisplayed().performClick()
-        composeTestRule.onNodeWithTag("pdf_audio_timer_pill").assertIsDisplayed()
-        composeTestRule.onNodeWithText("01:12").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("pdf_audio_recording_dot", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("01:12").assertDoesNotExist()
         composeTestRule.onNodeWithTag("pdf_collapse_chrome_btn").assertIsDisplayed().performClick()
 
+        // Tap Mode cycles; long-press toggles Hide Drawn Notes
         composeTestRule.onNodeWithTag("pdf_reading_mode_btn").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("pdf_reading_mode_item_READING_ONLY_LOCKED").performClick()
-
-        assertEquals(1, tabSwitcherClicks)
+        assertEquals(1, cycleClicks)
         assertEquals(1, audioClicks)
         assertEquals(1, collapseClicks)
-        assertEquals(PdfAnnotationInteractionMode.READING_ONLY_LOCKED, selectedMode)
+        assertEquals(0, hideNotesToggled)
     }
 
     @Test
-    fun collapsedCornerHud_handlesRestoreNotesTabsBadgeMicAndExpand() {
+    fun collapsedCornerHud_rendersIconOnlyCirclesWithoutTextAndRestoresHiddenNotes() {
         var mode by mutableStateOf(PdfAnnotationInteractionMode.READING_HIDE_ANNOTATIONS)
         var expandClicks = 0
         var tabsClicks = 0
         var penClicks = 0
         var micClicks = 0
+        var restoreClicks = 0
 
         composeTestRule.setContent {
             ExamSetTheme(darkTheme = false) {
@@ -165,7 +167,11 @@ class PdfStudioChunk4B1bTest {
                             onSelectInteractionMode = { mode = it },
                             onOpenTabSwitcher = { tabsClicks++ },
                             onOpenAudioSheet = { micClicks++ },
-                            onExpandChrome = { expandClicks++ }
+                            onExpandChrome = { expandClicks++ },
+                            onToggleHideDrawnAnnotations = {
+                                restoreClicks++
+                                mode = PdfAnnotationInteractionMode.READING_ANNOTATION
+                            }
                         )
                     }
                 }
@@ -176,11 +182,18 @@ class PdfStudioChunk4B1bTest {
         composeTestRule.onNodeWithTag("pdf_collapsed_pen_launcher_btn").performClick()
         composeTestRule.onNodeWithTag("pdf_collapsed_tabs_btn").assertIsDisplayed().performClick()
         composeTestRule.onNodeWithTag("pdf_collapsed_mic_btn").performClick()
-        composeTestRule.onNodeWithTag("pdf_collapsed_mic_timer").assertIsDisplayed()
-        composeTestRule.onNodeWithText("00:19").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("pdf_collapsed_mic_recording_dot", useUnmergedTree = true).assertIsDisplayed()
+
+        // Zero text in icon-only corner HUD
+        composeTestRule.onNodeWithText("00:19").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Show Notes").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Clean").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Edit").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Read").assertDoesNotExist()
 
         composeTestRule.onNodeWithTag("pdf_collapsed_show_annotations_pill").assertIsDisplayed().performClick()
         composeTestRule.waitForIdle()
+        assertEquals(1, restoreClicks)
         assertEquals(PdfAnnotationInteractionMode.READING_ANNOTATION, mode)
         composeTestRule.onNodeWithTag("pdf_collapsed_show_annotations_pill").assertDoesNotExist()
 

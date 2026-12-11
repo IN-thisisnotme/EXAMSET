@@ -33,7 +33,7 @@ export const PdfStudioFloatingPageHud: React.FC<PdfStudioFloatingPageHudProps> =
   chapterTitle,
   expanded,
   pillVisible = true,
-  alignCornerEnd = false,
+  alignCornerEnd = true,
   onExpandedChange,
   onJumpToPage,
 }) => {
@@ -304,30 +304,26 @@ export const PdfStudioFloatingPageHud: React.FC<PdfStudioFloatingPageHudProps> =
         }`}
       >
         <span
-          className="h-6 rounded-full border px-2.5 flex items-center gap-1 text-[11px] leading-none shadow-lg"
+          className="h-7 rounded-full border px-3 flex items-center gap-1 text-[11px] leading-none shadow-lg backdrop-blur-md"
           style={{
-            backgroundColor: colors.surface,
+            backgroundColor: 'rgba(27, 31, 38, 0.88)',
             borderColor: expanded ? colors.teal : colors.border,
             color: colors.inkBold,
           }}
         >
+          <span className="font-medium" style={{ color: colors.inkMuted }}>
+            Page
+          </span>
           <span
+            data-testid="pdf-floating-page-hud-pill-num"
             className="font-extrabold tabular-nums"
             style={{ color: expanded ? colors.tealDark : colors.inkBold }}
           >
             {safePage + 1}
           </span>
           <span className="font-medium tabular-nums" style={{ color: colors.inkMuted }}>
-            / {safePageCount}
+            of {safePageCount}
           </span>
-          {chapterTitle && !expanded && (
-            <span
-              className="hidden sm:inline max-w-[130px] truncate text-[10px]"
-              style={{ color: colors.inkMuted }}
-            >
-              • {chapterTitle}
-            </span>
-          )}
         </span>
       </button>
     </div>

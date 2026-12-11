@@ -75,9 +75,11 @@ class PdfStudioChunk2CUiTest {
             quickActionVisible = true
         )
 
-        var drawerClicked = false
+        var backClicked = false
+        var cycleClicked = false
         var activatedId: String? = null
         var viewToggled = false
+        var showMoreDrawer = true
 
         composeTestRule.setContent {
             ExamSetTheme(darkTheme = false) {
@@ -94,8 +96,8 @@ class PdfStudioChunk2CUiTest {
                         isExporting = false,
                         isSplitActive = false,
                         metrics = metrics,
-                        onBackToLibrary = {},
-                        onToggleNavDrawer = { drawerClicked = true },
+                        onBackToLibrary = { backClicked = true },
+                        onToggleNavDrawer = {},
                         onOpenDirectJump = {},
                         onToggleSearch = {},
                         onToggleBookmarkDialog = {},
@@ -104,7 +106,7 @@ class PdfStudioChunk2CUiTest {
                         onImportFromDevice = {},
                         onOpenRecentHistory = {},
                         onDuplicateCurrentView = {},
-                        onToggleViewPanel = { viewToggled = true },
+                        onToggleViewPanel = {},
                         onEnterPresentationMode = {},
                         onToggleSplitScreen = {},
                         onOpenGroupsAndPresets = {},
@@ -112,7 +114,10 @@ class PdfStudioChunk2CUiTest {
                         onExportAnnotatedPdf = {},
                         onShareAnnotatedPdf = {},
                         onOpenSettings = {},
-                        onReopenLastClosedTab = {}
+                        onReopenLastClosedTab = {},
+                        onCycleReadingMode = { cycleClicked = true },
+                        onOpenAudioRecorder = {},
+                        onToggleChromeCollapsed = {}
                     )
                     PdfStudioDocumentTabStrip(
                         sessions = listOf(s1, s2),
@@ -138,6 +143,37 @@ class PdfStudioChunk2CUiTest {
                         onOpenInSplitScreen = {},
                         onShowDocumentInfo = {}
                     )
+                    if (showMoreDrawer) {
+                        PdfStudioMoreDrawer(
+                            currentPage = 14,
+                            openTabsCount = 2,
+                            closedSessionsCount = 1,
+                            isSplitActive = false,
+                            hideDrawnAnnotations = false,
+                            isCoverActive = false,
+                            isCurrentBookmarked = false,
+                            tabBarHidden = false,
+                            workspaceVisibility = WorkspaceVisibility.STANDARD,
+                            onDismiss = { showMoreDrawer = false },
+                            onOpenSettings = {},
+                            onToggleSplitScreen = {},
+                            onToggleHideDrawnAnnotations = {},
+                            onShowDocumentInfo = {},
+                            onToggleSearch = {},
+                            onToggleViewPanel = { viewToggled = true },
+                            onToggleCoverSheet = {},
+                            onToggleBookmark = {},
+                            onToggleTabBarHidden = {},
+                            onOpenTabSwitcher = {},
+                            onOpenTabManager = {},
+                            onDuplicateCurrentView = {},
+                            onReopenLastClosedTab = {},
+                            onOpenRecentHistory = {},
+                            onOpenGroupsAndPresets = {},
+                            onEnterPresentationMode = {},
+                            onSetWorkspaceVisibility = {}
+                        )
+                    }
                 }
             }
         }
@@ -145,19 +181,20 @@ class PdfStudioChunk2CUiTest {
         composeTestRule.onNodeWithTag("pdf_top_command_bar").assertIsDisplayed()
         composeTestRule.onNodeWithTag("pdf_document_tab_strip").assertIsDisplayed()
         composeTestRule.onNodeWithText("Polity FR Ch 7").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Modern_History_Spectrum.pdf").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Modern_History_Spectrum").assertIsDisplayed()
 
-        // Hamburger exclusively triggers Navigation Drawer
-        composeTestRule.onNodeWithTag("pdf_reader_drawer_btn").performClick()
-        assertTrue(drawerClicked)
+        // Displaced top bar icons now live cleanly in bottom dock & More Drawer
+        composeTestRule.onNodeWithTag("pdf_reader_back_btn").performClick()
+        assertTrue(backClicked)
+        composeTestRule.onNodeWithTag("pdf_reading_mode_btn").performClick()
+        assertTrue(cycleClicked)
 
         // Clicking second tab activates it
         composeTestRule.onNodeWithTag("pdf_tab_chip_s2").performClick()
         assertEquals("s2", activatedId)
 
-        // Three-Dot Overflow exposes View Modes & Appearance separately from Navigation Drawer
-        composeTestRule.onNodeWithTag("pdf_three_dot_overflow_btn").performClick()
-        composeTestRule.onNodeWithText("View Modes & Appearance").performClick()
+        // More Drawer exposes View Modes & Appearance separately from top bar
+        composeTestRule.onNodeWithTag("pdf_more_view_panel_row").performClick()
         assertTrue(viewToggled)
     }
 

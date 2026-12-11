@@ -367,12 +367,20 @@ object WebVaultJsonAdapter {
                     val incUpdated = annObj.optLong("updatedAt", System.currentTimeMillis())
                     val existingAnn = docDao.getPageAnnotation(targetDocId, pageNum)
                     if (existingAnn == null || incUpdated >= existingAnn.updatedAt) {
+                        val rawAnn = annObj.optJSONObject("annotations")?.toString() ?: "{}"
+                        val rawMasks = annObj.optJSONArray("masks")?.toString() ?: "[]"
+                        val migratedAnn = com.example.model.StudyDocumentJsonCodec.encodePageAnnotations(
+                            com.example.model.StudyDocumentJsonCodec.parsePageAnnotations(rawAnn)
+                        )
+                        val migratedMasks = com.example.model.StudyDocumentJsonCodec.encodeMasks(
+                            com.example.model.StudyDocumentJsonCodec.parseMasks(rawMasks)
+                        )
                         docDao.upsertPageAnnotation(
                             DocumentAnnotationEntity(
                                 documentId = targetDocId,
                                 pageNumber = pageNum,
-                                annotationsJson = annObj.optJSONObject("annotations")?.toString() ?: "{}",
-                                masksJson = annObj.optJSONArray("masks")?.toString() ?: "[]",
+                                annotationsJson = migratedAnn,
+                                masksJson = migratedMasks,
                                 updatedAt = incUpdated
                             )
                         )

@@ -536,26 +536,52 @@ internal fun PdfStudioSettingsDialog(
                     )
                 }
 
+                // [DEPRECATED 2026-12-11] Legacy Float Left/Right dock chips retired in Chunk 4C; replaced with Vertical/Horizontal capsule orientation + Reset Position.
+                Text(
+                    text = "Floating Annotation Capsule Orientation",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.inkBold
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    FilterChip(
-                        selected = draftQuickConfig.floatingToolbarLeft,
-                        onClick = { draftQuickConfig = draftQuickConfig.copy(floatingToolbarLeft = true) },
-                        label = { Text("Float Left", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                    )
-                    FilterChip(
-                        selected = !draftQuickConfig.floatingToolbarLeft,
-                        onClick = { draftQuickConfig = draftQuickConfig.copy(floatingToolbarLeft = false) },
-                        label = { Text("Float Right", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                    )
+                    com.example.model.FloatingToolbarOrientation.entries.forEach { orient ->
+                        val selected = draftQuickConfig.floatingToolbarOrientation == orient
+                        FilterChip(
+                            selected = selected,
+                            onClick = {
+                                draftQuickConfig = draftQuickConfig.copy(
+                                    floatingToolbarOrientation = orient,
+                                    portraitLayout = draftQuickConfig.portraitLayout?.copy(orientation = orient),
+                                    landscapeLayout = draftQuickConfig.landscapeLayout?.copy(orientation = orient)
+                                )
+                            },
+                            label = { Text(orient.label, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("pdf_settings_capsule_orient_${orient.wireName.lowercase()}")
+                        )
+                    }
+                }
+                OutlinedButton(
+                    onClick = {
+                        draftQuickConfig = draftQuickConfig.copy(
+                            floatingToolbarXNorm = 0.94f,
+                            floatingToolbarYNorm = 0.45f,
+                            floatingToolbarOrientation = com.example.model.FloatingToolbarOrientation.VERTICAL,
+                            portraitLayout = null,
+                            landscapeLayout = null
+                        )
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("pdf_settings_capsule_reset_btn")
+                ) {
+                    Text("Reset Floating Capsule Position", fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
 
                 Text(

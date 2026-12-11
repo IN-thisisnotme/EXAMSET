@@ -4,6 +4,7 @@ import {
   type DocumentSession,
   type PdfWorkspacePolicyPrefs,
   type SplitDirection,
+  stripDocumentExtension,
   type StudyDocumentRecord,
   type TabGroup,
   type WorkspacePreset,
@@ -395,8 +396,8 @@ export function resolveTabDisplayTitle(
   doc?: StudyDocumentRecord | null
 ): string {
   const custom = session.tabLabel.trim();
-  if (custom.length > 0) return custom;
-  return doc?.title || 'Document';
+  if (custom.length > 0) return stripDocumentExtension(custom);
+  return stripDocumentExtension(doc?.title || 'Document');
 }
 
 export function filterWorkspaceTabs(params: {

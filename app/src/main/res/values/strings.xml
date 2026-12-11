@@ -77,4 +77,14 @@
     <string name="pdf_bookmarks_export_json">Export JSON</string>
     <string name="pdf_bookmarks_export_md">Export Markdown</string>
     <string name="pdf_bookmarks_import_btn">Import</string>
+    <string name="pdf_capsule_drag_handle">Reposition floating annotation capsule</string>
+    <string name="pdf_capsule_flip_vertical">Switch capsule to vertical</string>
+    <string name="pdf_capsule_flip_horizontal">Switch capsule to horizontal</string>
+    <string name="pdf_capsule_collapse">Collapse annotation capsule</string>
+    <string name="pdf_capsule_expand">Expand annotation capsule</string>
+    <string name="pdf_capsule_add_preset">Add pen preset</string>
+    <string name="pdf_capsule_pen_config_title">Pen Preset Config</string>
+    <string name="pdf_capsule_position_menu_title">Capsule Position &amp; Layout</string>
+    <string name="pdf_capsule_reset_position">Reset Position</string>
+    <string name="pdf_capsule_orientation_setting">Annotation Capsule Orientation</string>
 </resources>

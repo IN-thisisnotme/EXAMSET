@@ -84,7 +84,7 @@ internal fun PdfStudioFloatingPageHud(
     onJumpToPage: (Int, Boolean) -> Unit,
     modifier: Modifier = Modifier,
     pillVisible: Boolean = true,
-    alignEnd: Boolean = false
+    alignEnd: Boolean = true
 ) {
     val colors = ExamTheme.colors
     val tokens = ExamTheme.tokens
@@ -345,7 +345,7 @@ internal fun PdfStudioFloatingPageHud(
             }
         }
 
-        // Compact 24dp Visual Pill (`14 / 128`) inside accessible 48dp touch container; auto-fades after idle
+        // Translucent bottom-right 28dp `Page X of Y` pill inside accessible 48dp touch container
         AnimatedVisibility(
             visible = expanded || pillVisible,
             enter = fadeIn(),
@@ -370,19 +370,25 @@ internal fun PdfStudioFloatingPageHud(
             ) {
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = charcoal.surfaceElevated.copy(alpha = 0.92f),
+                    color = charcoal.surfaceElevated.copy(alpha = 0.88f),
                     border = BorderStroke(
                         1.dp,
                         if (expanded) charcoal.accentAmber else charcoal.border
                     ),
                     shadowElevation = 4.dp,
-                    modifier = Modifier.height(24.dp)
+                    modifier = Modifier.height(28.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
+                        Text(
+                            text = "Page",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = charcoal.textSecondary
+                        )
                         Text(
                             text = "${safePage + 1}",
                             fontSize = 11.5.sp,
@@ -392,23 +398,12 @@ internal fun PdfStudioFloatingPageHud(
                             modifier = Modifier.testTag("pdf_floating_page_hud_pill_num")
                         )
                         Text(
-                            text = "/ $safePageCount",
+                            text = "of $safePageCount",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
                             color = charcoal.textSecondary,
                             style = TextStyle(fontFeatureSettings = "tnum")
                         )
-                        if (!chapterTitle.isNullOrBlank() && !expanded) {
-                            Spacer(modifier = Modifier.width(2.dp))
-                            Text(
-                                text = "• $chapterTitle",
-                                fontSize = 11.sp,
-                                color = charcoal.textSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.widthIn(max = 120.dp)
-                            )
-                        }
                     }
                 }
             }

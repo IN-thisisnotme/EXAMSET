@@ -3,6 +3,7 @@ import { GripHorizontal, GripVertical, X } from 'lucide-react';
 import {
   getAppearanceFilterCss,
   getAppearanceSurfacePalette,
+  mapPenFamilyToInkPenFamily,
   normalizeRotationDegrees,
   resolveWebPdfInteractionBehavior,
   rotateNormPoint,
@@ -17,8 +18,10 @@ import {
   type PageAnnotationsPayload,
   type PdfInteractionBehavior,
   type PdfLinkHitbox,
+  type PenPresetItem,
   type ReadingAppearance,
   type ShapeBoxAnnotation,
+  type StrokeInputSource,
   type StudioTool,
   type TextNoteAnnotation,
 } from '../../types/studyDocs';
@@ -46,6 +49,7 @@ interface PdfStudioAnnotationCanvasProps {
   highlightVariant: HighlightVariant;
   activeColorHex: string;
   strokeWidthNorm: number;
+  activePenPreset?: PenPresetItem;
   payload: PageAnnotationsPayload;
   masks: MaskTapeBox[];
   viewerPrefs: DocumentViewerPrefs;
@@ -157,6 +161,7 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
   highlightVariant,
   activeColorHex,
   strokeWidthNorm,
+  activePenPreset,
   payload,
   masks,
   viewerPrefs,
@@ -172,6 +177,9 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
   const lastTapTimeRef = useRef<number>(0);
   const singleTapTimerRef = useRef<number | null>(null);
   const tapCandidateRef = useRef<{ x: number; y: number } | null>(null);
+  const livePressuresRef = useRef<number[]>([]);
+  const liveTimestampsRef = useRef<number[]>([]);
+  const strokeInputSourceRef = useRef<StrokeInputSource>('UNKNOWN');
 
   const [dragStart, setDragStart] = useState<NormalizedPoint | null>(null);
   const [dragCurrent, setDragCurrent] = useState<NormalizedPoint | null>(null);
@@ -310,6 +318,32 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
         },
         masks
       );
+      return;
+    }
+
+    const markups = payload.textMarkups ?? [];
+    const tmIdx = markups.findIndex((tm) => {
+      if (tm.rect && pointNearRect(pt, tm.rect, 0.015)) return true;
+      return tm.quads.some((q) => {
+        const minX = Math.min(q.p1.x, q.p2.x, q.p3.x, q.p4.x);
+        const minY = Math.min(q.p1.y, q.p2.y, q.p3.y, q.p4.y);
+        const maxX = Math.max(q.p1.x, q.p2.x, q.p3.x, q.p4.x);
+        const maxY = Math.max(q.p1.y, q.p2.y, q.p3.y, q.p4.y);
+        return pointNearRect(
+          pt,
+          { x: minX, y: minY, width: Math.max(0.002, maxX - minX), height: Math.max(0.002, maxY - minY) },
+          0.015
+        );
+      });
+    });
+    if (tmIdx >= 0) {
+      onMutatePage(
+        {
+          ...payload,
+          textMarkups: markups.filter((_, idx) => idx !== tmIdx),
+        },
+        masks
+      );
     }
   };
 
@@ -354,8 +388,21 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
     setDragCurrent(pt);
     if (effectiveTool === 'INK' || (effectiveTool === 'HIGHLIGHT' && highlightVariant === 'FREEHAND')) {
       setLivePoints([pt]);
+      const pSample = Number.isFinite(e.pressure) && e.pressure > 0 ? Math.min(1, Math.max(0, e.pressure)) : 0.5;
+      livePressuresRef.current = [pSample];
+      liveTimestampsRef.current = [Math.max(0, Math.round(e.timeStamp || Date.now()))];
+      strokeInputSourceRef.current =
+        e.pointerType === 'pen'
+          ? 'STYLUS'
+          : e.pointerType === 'touch'
+          ? 'TOUCH'
+          : e.pointerType === 'mouse'
+          ? 'MOUSE'
+          : 'UNKNOWN';
     } else {
       setLivePoints([]);
+      livePressuresRef.current = [];
+      liveTimestampsRef.current = [];
     }
   };
 
@@ -373,6 +420,10 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
       setLivePoints((prev) => {
         const last = prev[prev.length - 1];
         if (!last || Math.hypot(pt.x - last.x, pt.y - last.y) >= 0.004) {
+          const pSample = Number.isFinite(e.pressure) && e.pressure > 0 ? Math.min(1, Math.max(0, e.pressure)) : 0.5;
+          livePressuresRef.current.push(pSample);
+          const prevTs = liveTimestampsRef.current[liveTimestampsRef.current.length - 1] ?? 0;
+          liveTimestampsRef.current.push(Math.max(prevTs, Math.round(e.timeStamp || Date.now())));
           return [...prev, pt];
         }
         return prev;
@@ -406,18 +457,37 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
       setDragStart(null);
       setDragCurrent(null);
       setLivePoints([]);
+      livePressuresRef.current = [];
+      liveTimestampsRef.current = [];
       return;
     }
     const endPt = dragCurrent || dragStart;
 
     if (effectiveTool === 'INK') {
       const pts = livePoints.length > 0 ? livePoints : [dragStart, endPt];
+      const pressures =
+        livePressuresRef.current.length === pts.length
+          ? [...livePressuresRef.current]
+          : pts.map(() => 0.5);
+      const timestampsMs =
+        liveTimestampsRef.current.length === pts.length
+          ? [...liveTimestampsRef.current]
+          : undefined;
+      const hasVariedPressure = pressures.some((p) => Math.abs(p - 0.5) > 0.02);
       const nextStroke: InkStrokeAnnotation = {
         id: makeUid('ink'),
         colorHex: activeColorHex,
         strokeWidthNorm,
         points: pts,
         createdAt: Date.now(),
+        penFamily: activePenPreset ? mapPenFamilyToInkPenFamily(activePenPreset.family) : 'BALLPOINT',
+        opacity: activePenPreset ? Math.min(1, Math.max(0.05, activePenPreset.opacity)) : 1.0,
+        lineStyle: 'SOLID',
+        inputSource: strokeInputSourceRef.current,
+        pressureSensitivityEnabled: activePenPreset?.family === 'FOUNTAIN' || hasVariedPressure,
+        straightLineEnabled: activePenPreset?.straightLineEnabled ?? false,
+        pressures,
+        ...(timestampsMs ? { timestampsMs } : {}),
       };
       onMutatePage({ ...payload, inkStrokes: [...payload.inkStrokes, nextStroke] }, masks);
     } else if (effectiveTool === 'HIGHLIGHT') {
@@ -674,19 +744,163 @@ export const PdfStudioAnnotationCanvas: React.FC<PdfStudioAnnotationCanvasProps>
               return null;
             })}
 
+          {/* 1b. Text Markups (Highlight, Underline, Strikethrough, Squiggly) */}
+          {vis.highlights &&
+            (payload.textMarkups ?? []).map((tm) => {
+              const color = tm.colorHex || '#FACC15';
+              const op = Math.min(1, Math.max(0.1, tm.opacity ?? 0.34));
+              const lw = Math.max(2.5, (tm.strokeWidthNorm || 0.004) * svgViewW);
+              const quadRects: NormalizedRect[] =
+                tm.quads && tm.quads.length > 0
+                  ? tm.quads.map((q) => {
+                      const pMin = toScreenPt({
+                        x: Math.min(q.p1.x, q.p2.x, q.p3.x, q.p4.x),
+                        y: Math.min(q.p1.y, q.p2.y, q.p3.y, q.p4.y),
+                      });
+                      const pMax = toScreenPt({
+                        x: Math.max(q.p1.x, q.p2.x, q.p3.x, q.p4.x),
+                        y: Math.max(q.p1.y, q.p2.y, q.p3.y, q.p4.y),
+                      });
+                      return rectFromPoints(pMin, pMax);
+                    })
+                  : tm.rect
+                  ? [rotateNormRect(tm.rect, normRot)]
+                  : [];
+              return (
+                <g key={tm.id} opacity={op}>
+                  {quadRects.map((rr, idx) => {
+                    const x1 = rr.x * svgViewW;
+                    const y1 = rr.y * svgViewH;
+                    const x2 = (rr.x + rr.width) * svgViewW;
+                    const y2 = (rr.y + rr.height) * svgViewH;
+                    if (tm.kind === 'HIGHLIGHT') {
+                      return (
+                        <rect
+                          key={`${tm.id}_q${idx}`}
+                          x={x1}
+                          y={y1}
+                          width={x2 - x1}
+                          height={y2 - y1}
+                          fill={color}
+                          rx={2}
+                        />
+                      );
+                    }
+                    if (tm.kind === 'UNDERLINE') {
+                      return (
+                        <line
+                          key={`${tm.id}_q${idx}`}
+                          x1={x1}
+                          y1={y2}
+                          x2={x2}
+                          y2={y2}
+                          stroke={color}
+                          strokeWidth={lw}
+                          strokeLinecap="round"
+                        />
+                      );
+                    }
+                    if (tm.kind === 'STRIKETHROUGH') {
+                      const midY = (y1 + y2) * 0.5;
+                      return (
+                        <line
+                          key={`${tm.id}_q${idx}`}
+                          x1={x1}
+                          y1={midY}
+                          x2={x2}
+                          y2={midY}
+                          stroke={color}
+                          strokeWidth={lw}
+                          strokeLinecap="round"
+                        />
+                      );
+                    }
+                    // SQUIGGLY
+                    const step = Math.max(8, lw * 2.4);
+                    const amp = Math.max(2, lw * 0.7);
+                    const pts: string[] = [`${x1.toFixed(1)},${y2.toFixed(1)}`];
+                    let cx = x1;
+                    let up = true;
+                    while (cx < x2) {
+                      const nx = Math.min(x2, cx + step);
+                      const mx = (cx + nx) * 0.5;
+                      pts.push(`${mx.toFixed(1)},${(up ? y2 - amp : y2 + amp).toFixed(1)}`);
+                      pts.push(`${nx.toFixed(1)},${y2.toFixed(1)}`);
+                      cx = nx;
+                      up = !up;
+                    }
+                    return (
+                      <polyline
+                        key={`${tm.id}_q${idx}`}
+                        points={pts.join(' ')}
+                        fill="none"
+                        stroke={color}
+                        strokeWidth={Math.max(1.8, lw * 0.85)}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    );
+                  })}
+                </g>
+              );
+            })}
+
           {/* 2. Ink Strokes */}
           {vis.ink &&
-            payload.inkStrokes.map((st) => (
-              <polyline
-                key={st.id}
-                points={toSvgPoints(st.points)}
-                fill="none"
-                stroke={st.colorHex || '#0F766E'}
-                strokeWidth={Math.max(1.8, (st.strokeWidthNorm || 0.004) * svgViewW)}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            ))}
+            payload.inkStrokes.map((st) => {
+              if (st.points.length === 0) return null;
+              const baseSw = Math.max(1.8, (st.strokeWidthNorm || 0.004) * svgViewW);
+              const opacity = Math.min(1, Math.max(0.05, st.opacity ?? 1.0));
+              const dashArray =
+                st.lineStyle === 'DASHED'
+                  ? `${(baseSw * 3.5).toFixed(1)} ${(baseSw * 2.2).toFixed(1)}`
+                  : st.lineStyle === 'DOTTED'
+                  ? `${baseSw.toFixed(1)} ${(baseSw * 2).toFixed(1)}`
+                  : undefined;
+              if (
+                st.pressureSensitivityEnabled &&
+                st.pressures &&
+                st.pressures.length === st.points.length &&
+                !dashArray &&
+                st.points.length > 1
+              ) {
+                return (
+                  <g key={st.id} opacity={opacity}>
+                    {st.points.slice(1).map((pt, idx) => {
+                      const a = toScreenPt(st.points[idx]);
+                      const b = toScreenPt(pt);
+                      const avgP = Math.min(1, Math.max(0, (st.pressures![idx] + st.pressures![idx + 1]) * 0.5));
+                      const segSw = Math.max(1.5, baseSw * (0.55 + avgP * 0.9));
+                      return (
+                        <line
+                          key={`${st.id}_seg${idx}`}
+                          x1={a.x * svgViewW}
+                          y1={a.y * svgViewH}
+                          x2={b.x * svgViewW}
+                          y2={b.y * svgViewH}
+                          stroke={st.colorHex || '#0F766E'}
+                          strokeWidth={segSw}
+                          strokeLinecap="round"
+                        />
+                      );
+                    })}
+                  </g>
+                );
+              }
+              return (
+                <polyline
+                  key={st.id}
+                  points={toSvgPoints(st.points)}
+                  fill="none"
+                  stroke={st.colorHex || '#0F766E'}
+                  strokeOpacity={opacity}
+                  strokeWidth={baseSw}
+                  strokeDasharray={dashArray}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              );
+            })}
 
           {/* 3. Geometric Shapes */}
           {vis.shapes &&

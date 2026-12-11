@@ -847,13 +847,40 @@ class PdfWorkspaceSessionController(
         setTabBarHidden(!_tabBarHidden.value)
     }
 
+    private var lastNonHiddenInteractionMode: com.example.model.PdfAnnotationInteractionMode =
+        if (_interactionMode.value == com.example.model.PdfAnnotationInteractionMode.READING_HIDE_ANNOTATIONS) {
+            com.example.model.PdfAnnotationInteractionMode.READING_ANNOTATION
+        } else {
+            _interactionMode.value
+        }
+
     fun setInteractionMode(mode: com.example.model.PdfAnnotationInteractionMode) {
+        if (mode != com.example.model.PdfAnnotationInteractionMode.READING_HIDE_ANNOTATIONS) {
+            lastNonHiddenInteractionMode = mode
+        }
         _interactionMode.value = mode
         appPreferences.setPdfInteractionMode(mode)
     }
 
     fun cycleInteractionMode() {
         setInteractionMode(_interactionMode.value.next())
+    }
+
+    fun cycleReadingModeStage() {
+        val nextStep = com.example.model.nextReaderModeCycleStep(
+            tabBarHidden = _tabBarHidden.value,
+            interactionMode = _interactionMode.value
+        )
+        setTabBarHidden(nextStep.tabBarHidden)
+        setInteractionMode(nextStep.interactionMode)
+    }
+
+    fun toggleHideDrawnAnnotations() {
+        val nextMode = com.example.model.toggleHideDrawnAnnotations(
+            currentMode = _interactionMode.value,
+            restoreMode = lastNonHiddenInteractionMode
+        )
+        setInteractionMode(nextMode)
     }
 
     fun updateQuickActionConfig(config: BottomQuickActionConfig) {

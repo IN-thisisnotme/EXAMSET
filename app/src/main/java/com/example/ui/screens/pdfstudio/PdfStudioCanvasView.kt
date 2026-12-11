@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -79,11 +80,13 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.model.AnnotationLineStyle
 import com.example.model.CoverSheetOrientation
 import com.example.model.CoverSheetState
 import com.example.model.DocumentViewerPrefs
 import com.example.model.HighlightAnnotation
 import com.example.model.HighlightKind
+import com.example.model.InkPenFamily
 import com.example.model.InkStrokeAnnotation
 import com.example.model.MaskTapeBox
 import com.example.model.NormalizedPoint
@@ -93,12 +96,16 @@ import com.example.model.PdfAnnotationInteractionMode
 import com.example.model.PdfInteractionBehavior
 import com.example.model.PdfLinkAction
 import com.example.model.PdfLinkHitbox
+import com.example.model.PenFamily
+import com.example.model.PenPresetItem
 import com.example.model.ReadingAppearance
 import com.example.model.ReadingRulerState
 import com.example.model.ShapeBoxAnnotation
 import com.example.model.ShapeKind
+import com.example.model.StrokeInputSource
 import com.example.model.StudioTool
 import com.example.model.StudyDocumentGeometry
+import com.example.model.TextMarkupKind
 import com.example.model.TextNoteAnnotation
 import com.example.model.ZoomMode
 import com.example.model.resolvePdfInteractionBehavior
@@ -229,7 +236,8 @@ internal fun PdfStudioCanvasView(
     onMeaningfulScrollDelta: (() -> Unit)? = null,
     interactionBehavior: PdfInteractionBehavior? = null,
     renderDiagnostic: StudyDocRenderDiagnostic? = null,
-    onUnlockDocument: (() -> Unit)? = null
+    onUnlockDocument: (() -> Unit)? = null,
+    activePenPreset: PenPresetItem? = null
 ) {
     val colors = ExamTheme.colors
     val tokens = ExamTheme.tokens
@@ -292,6 +300,7 @@ internal fun PdfStudioCanvasView(
     val currentHighlightKind by rememberUpdatedState(highlightVariant)
     val currentColor by rememberUpdatedState(activeColorHex)
     val currentStrokeNorm by rememberUpdatedState(strokeWidthNorm)
+    val currentPenPreset by rememberUpdatedState(activePenPreset)
     val currentCover by rememberUpdatedState(viewerPrefs.coverSheet.clamped())
     val currentRot by rememberUpdatedState(normRot)
     val currentRuler by rememberUpdatedState(readingRuler.clamped())
@@ -362,6 +371,21 @@ internal fun PdfStudioCanvasView(
         }
         if (hlIdx >= 0) {
             onMutatePage(p.copy(highlights = p.highlights.filterIndexed { i, _ -> i != hlIdx }), m)
+            return
+        }
+        val tmIdx = p.textMarkups.indexOfFirst { tm ->
+            val rectHit = tm.rect != null && pointNearRect(canonicalPt, tm.rect, 0.015f)
+            val quadHit = tm.quads.any { q ->
+                val minX = minOf(q.p1.x, q.p2.x, q.p3.x, q.p4.x)
+                val minY = minOf(q.p1.y, q.p2.y, q.p3.y, q.p4.y)
+                val maxX = maxOf(q.p1.x, q.p2.x, q.p3.x, q.p4.x)
+                val maxY = maxOf(q.p1.y, q.p2.y, q.p3.y, q.p4.y)
+                pointNearRect(canonicalPt, NormalizedRect(minX, minY, max(0.002f, maxX - minX), max(0.002f, maxY - minY)), 0.015f)
+            }
+            rectHit || quadHit
+        }
+        if (tmIdx >= 0) {
+            onMutatePage(p.copy(textMarkups = p.textMarkups.filterIndexed { i, _ -> i != tmIdx }), m)
         }
     }
 
@@ -420,6 +444,8 @@ internal fun PdfStudioCanvasView(
                 payload.highlights.isNotEmpty() ||
                 payload.textNotes.isNotEmpty() ||
                 payload.shapes.isNotEmpty() ||
+                payload.textMarkups.isNotEmpty() ||
+                payload.canvasObjects.isNotEmpty() ||
                 masks.isNotEmpty()
         }
 
@@ -541,6 +567,15 @@ internal fun PdfStudioCanvasView(
                                 val startPt = normCanonical(down.position)
                                 val tool = currentTool
                                 val pts = mutableListOf(startPt)
+                                val downPressure = down.pressure.let { if (it.isNaN() || it <= 0f) 0.5f else it.coerceIn(0f, 1f) }
+                                val pressures = mutableListOf(downPressure)
+                                val timestamps = mutableListOf(down.uptimeMillis.coerceAtLeast(0L))
+                                val inputSource = when (down.type) {
+                                    PointerType.Stylus, PointerType.Eraser -> StrokeInputSource.STYLUS
+                                    PointerType.Touch -> StrokeInputSource.TOUCH
+                                    PointerType.Mouse -> StrokeInputSource.MOUSE
+                                    else -> StrokeInputSource.UNKNOWN
+                                }
                                 var lastPt = startPt
 
                                 if (tool == StudioTool.ERASER) {
@@ -569,6 +604,10 @@ internal fun PdfStudioCanvasView(
                                                 val prev = pts.lastOrNull()
                                                 if (prev == null || hypot(curPt.x - prev.x, curPt.y - prev.y) >= 0.0035f) {
                                                     pts.add(curPt)
+                                                    val pSample = change.pressure.let { if (it.isNaN() || it <= 0f) 0.5f else it.coerceIn(0f, 1f) }
+                                                    pressures.add(pSample)
+                                                    val prevTs = timestamps.lastOrNull() ?: 0L
+                                                    timestamps.add(maxOf(prevTs, change.uptimeMillis.coerceAtLeast(0L)))
                                                     livePoints = pts.toList()
                                                 }
                                             } else {
@@ -594,11 +633,21 @@ internal fun PdfStudioCanvasView(
                                         val finalPts = pts.toList()
                                         livePoints = emptyList()
                                         if (finalPts.isNotEmpty()) {
+                                            val preset = currentPenPreset
+                                            val hasVariedPressure = pressures.any { kotlin.math.abs(it - 0.5f) > 0.02f }
                                             val stroke = InkStrokeAnnotation(
                                                 id = makeAnnoId("ink"),
                                                 colorHex = currentColor,
                                                 strokeWidthNorm = currentStrokeNorm,
-                                                points = finalPts
+                                                points = finalPts,
+                                                penFamily = preset?.family?.mappedInkPenFamily() ?: InkPenFamily.BALLPOINT,
+                                                opacity = preset?.opacity?.coerceIn(0.05f, 1.0f) ?: 1.0f,
+                                                lineStyle = AnnotationLineStyle.SOLID,
+                                                inputSource = inputSource,
+                                                pressureSensitivityEnabled = preset?.family == PenFamily.FOUNTAIN || hasVariedPressure,
+                                                straightLineEnabled = preset?.straightLineEnabled ?: false,
+                                                pressures = pressures.toList(),
+                                                timestampsMs = timestamps.toList()
                                             )
                                             onMutatePage(
                                                 currentPayload.copy(inkStrokes = currentPayload.inkStrokes + stroke),
@@ -750,16 +799,115 @@ internal fun PdfStudioCanvasView(
                                     )
                                 }
                             }
+                            payload.textMarkups.forEach { tm ->
+                                val base = parsePdfStudioHexColor(tm.colorHex, Color(0xFFFACC15))
+                                val c = base.copy(alpha = tm.opacity.coerceIn(0.1f, 1.0f))
+                                val lineWidth = (tm.strokeWidthNorm * w).coerceAtLeast(3f)
+                                val quadRects = if (tm.quads.isNotEmpty()) {
+                                    tm.quads.map { q ->
+                                        val pMin = NormalizedPoint(
+                                            minOf(q.p1.x, q.p2.x, q.p3.x, q.p4.x),
+                                            minOf(q.p1.y, q.p2.y, q.p3.y, q.p4.y)
+                                        )
+                                        val pMax = NormalizedPoint(
+                                            maxOf(q.p1.x, q.p2.x, q.p3.x, q.p4.x),
+                                            maxOf(q.p1.y, q.p2.y, q.p3.y, q.p4.y)
+                                        )
+                                        rectFromNormPoints(
+                                            StudyDocumentGeometry.rotateNormPoint(pMin, normRot),
+                                            StudyDocumentGeometry.rotateNormPoint(pMax, normRot)
+                                        )
+                                    }
+                                } else {
+                                    listOfNotNull(tm.rect?.let { rotateRectForDisplay(it, normRot) })
+                                }
+                                quadRects.forEach { dr ->
+                                    val x1 = dr.x * w
+                                    val y1 = dr.y * h
+                                    val x2 = (dr.x + dr.width) * w
+                                    val y2 = (dr.y + dr.height) * h
+                                    when (tm.kind) {
+                                        TextMarkupKind.HIGHLIGHT -> {
+                                            drawRect(
+                                                color = c,
+                                                topLeft = Offset(x1, y1),
+                                                size = Size(x2 - x1, y2 - y1)
+                                            )
+                                        }
+                                        TextMarkupKind.UNDERLINE -> {
+                                            drawLine(
+                                                color = c,
+                                                start = Offset(x1, y2),
+                                                end = Offset(x2, y2),
+                                                strokeWidth = lineWidth,
+                                                cap = StrokeCap.Round
+                                            )
+                                        }
+                                        TextMarkupKind.STRIKETHROUGH -> {
+                                            val midY = (y1 + y2) * 0.5f
+                                            drawLine(
+                                                color = c,
+                                                start = Offset(x1, midY),
+                                                end = Offset(x2, midY),
+                                                strokeWidth = lineWidth,
+                                                cap = StrokeCap.Round
+                                            )
+                                        }
+                                        TextMarkupKind.SQUIGGLY -> {
+                                            val path = Path()
+                                            val step = max(6f, lineWidth * 2.2f)
+                                            val amp = max(2f, lineWidth * 0.7f)
+                                            var curX = x1
+                                            var up = true
+                                            path.moveTo(curX, y2)
+                                            while (curX < x2) {
+                                                val nextX = min(x2, curX + step)
+                                                val midX = (curX + nextX) * 0.5f
+                                                path.lineTo(midX, if (up) y2 - amp else y2 + amp)
+                                                path.lineTo(nextX, y2)
+                                                curX = nextX
+                                                up = !up
+                                            }
+                                            drawPath(
+                                                path = path,
+                                                color = c,
+                                                style = Stroke(width = max(1.8f, lineWidth * 0.85f), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
 
                         if (vis.ink) {
                             payload.inkStrokes.forEach { st ->
                                 if (st.points.isEmpty()) return@forEach
                                 val c = parsePdfStudioHexColor(st.colorHex, Color(0xFF0F766E))
-                                val sw = (st.strokeWidthNorm * w).coerceAtLeast(2.5f)
+                                    .copy(alpha = st.opacity.coerceIn(0.05f, 1.0f))
+                                val baseSw = (st.strokeWidthNorm * w).coerceAtLeast(2.5f)
+                                val pathEffect = when (st.lineStyle) {
+                                    AnnotationLineStyle.DASHED -> PathEffect.dashPathEffect(floatArrayOf(baseSw * 3.5f, baseSw * 2.2f), 0f)
+                                    AnnotationLineStyle.DOTTED -> PathEffect.dashPathEffect(floatArrayOf(baseSw, baseSw * 2f), 0f)
+                                    AnnotationLineStyle.SOLID -> null
+                                }
                                 if (st.points.size == 1) {
                                     val p = StudyDocumentGeometry.rotateNormPoint(st.points.first(), normRot)
-                                    drawCircle(c, radius = sw / 2f, center = Offset(p.x * w, p.y * h))
+                                    val pr = st.pressures.firstOrNull()?.coerceIn(0.25f, 1.5f) ?: 1f
+                                    drawCircle(c, radius = (baseSw * pr) / 2f, center = Offset(p.x * w, p.y * h))
+                                } else if (st.pressureSensitivityEnabled && st.pressures.size == st.points.size && pathEffect == null) {
+                                    for (i in 1 until st.points.size) {
+                                        val a = StudyDocumentGeometry.rotateNormPoint(st.points[i - 1], normRot)
+                                        val b = StudyDocumentGeometry.rotateNormPoint(st.points[i], normRot)
+                                        val avgP = ((st.pressures[i - 1] + st.pressures[i]) * 0.5f).coerceIn(0f, 1f)
+                                        val segSw = (baseSw * (0.55f + avgP * 0.9f)).coerceAtLeast(1.8f)
+                                        drawLine(
+                                            color = c,
+                                            start = Offset(a.x * w, a.y * h),
+                                            end = Offset(b.x * w, b.y * h),
+                                            strokeWidth = segSw,
+                                            cap = StrokeCap.Round
+                                        )
+                                    }
                                 } else {
                                     val path = Path()
                                     st.points.forEachIndexed { i, rawPt ->
@@ -770,7 +918,7 @@ internal fun PdfStudioCanvasView(
                                     drawPath(
                                         path = path,
                                         color = c,
-                                        style = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                                        style = Stroke(width = baseSw, cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = pathEffect)
                                     )
                                 }
                             }

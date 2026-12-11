@@ -4,12 +4,14 @@ import {
   createDefaultBottomQuickActionConfig,
   cyclePdfInteractionMode,
   type DocumentSession,
+  nextReaderModeCycleStep,
   type PdfAnnotationInteractionMode,
   type PdfWorkspacePolicyPrefs,
   type SplitDirection,
   type StudyDocumentRecord,
   type TabGroup,
   type TabLayoutMode,
+  toggleHideDrawnAnnotations,
   type WorkspacePreset,
   type WorkspaceVisibility,
 } from '../types/studyDocs';
@@ -663,18 +665,64 @@ export function usePdfWorkspaceSessions(params: {
     updatePolicy((c) => ({ ...c, tabBarHidden: !c.tabBarHidden }));
   }, [updatePolicy]);
 
+  const lastNonHiddenInteractionModeRef = useRef<PdfAnnotationInteractionMode>(
+    policyPrefs.interactionMode && policyPrefs.interactionMode !== 'READING_HIDE_ANNOTATIONS'
+      ? policyPrefs.interactionMode
+      : 'READING_ANNOTATION'
+  );
+
   const setInteractionMode = useCallback(
     (mode: PdfAnnotationInteractionMode) => {
+      if (mode !== 'READING_HIDE_ANNOTATIONS') {
+        lastNonHiddenInteractionModeRef.current = mode;
+      }
       updatePolicy((c) => ({ ...c, interactionMode: mode }));
     },
     [updatePolicy]
   );
 
   const cycleInteractionMode = useCallback(() => {
-    updatePolicy((c) => ({
-      ...c,
-      interactionMode: cyclePdfInteractionMode(c.interactionMode ?? 'READING_ANNOTATION'),
-    }));
+    updatePolicy((c) => {
+      const nextMode = cyclePdfInteractionMode(c.interactionMode ?? 'READING_ANNOTATION');
+      if (nextMode !== 'READING_HIDE_ANNOTATIONS') {
+        lastNonHiddenInteractionModeRef.current = nextMode;
+      }
+      return {
+        ...c,
+        interactionMode: nextMode,
+      };
+    });
+  }, [updatePolicy]);
+
+  const cycleReadingModeStage = useCallback(() => {
+    updatePolicy((c) => {
+      const step = nextReaderModeCycleStep(
+        Boolean(c.tabBarHidden),
+        c.interactionMode ?? 'READING_ANNOTATION'
+      );
+      lastNonHiddenInteractionModeRef.current = step.interactionMode;
+      return {
+        ...c,
+        tabBarHidden: step.tabBarHidden,
+        interactionMode: step.interactionMode,
+      };
+    });
+  }, [updatePolicy]);
+
+  const toggleHideDrawnAnnotationsMode = useCallback(() => {
+    updatePolicy((c) => {
+      const nextMode = toggleHideDrawnAnnotations(
+        c.interactionMode ?? 'READING_ANNOTATION',
+        lastNonHiddenInteractionModeRef.current
+      );
+      if (nextMode !== 'READING_HIDE_ANNOTATIONS') {
+        lastNonHiddenInteractionModeRef.current = nextMode;
+      }
+      return {
+        ...c,
+        interactionMode: nextMode,
+      };
+    });
   }, [updatePolicy]);
 
   return {
@@ -729,5 +777,7 @@ export function usePdfWorkspaceSessions(params: {
     toggleTabBarHidden,
     setInteractionMode,
     cycleInteractionMode,
+    cycleReadingModeStage,
+    toggleHideDrawnAnnotationsMode,
   };
 }

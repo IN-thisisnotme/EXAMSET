@@ -311,11 +311,14 @@ object WebVaultExportBuilder {
             }
             val annsArr = JSONArray().apply {
                 docAnnotations.forEach { a ->
+                    val migratedJson = com.example.model.StudyDocumentJsonCodec.encodePageAnnotations(
+                        com.example.model.StudyDocumentJsonCodec.parsePageAnnotations(a.annotationsJson)
+                    )
                     put(JSONObject().apply {
                         put("id", "${a.documentId}:${a.pageNumber}")
                         put("documentId", a.documentId)
                         put("pageNumber", a.pageNumber)
-                        put("annotations", runCatching { JSONObject(a.annotationsJson) }.getOrDefault(JSONObject()))
+                        put("annotations", runCatching { JSONObject(migratedJson) }.getOrDefault(JSONObject()))
                         put("masks", runCatching { JSONArray(a.masksJson) }.getOrDefault(JSONArray()))
                         put("updatedAt", a.updatedAt)
                     })

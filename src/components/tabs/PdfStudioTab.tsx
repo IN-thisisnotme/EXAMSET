@@ -41,6 +41,7 @@ import {
   detectAndValidateDocumentSignature,
   getTwoPageSpreadPairs,
   isStudyDocPageBookmarked,
+  mapPenFamilyToHighlightKind,
   normalizeDocumentViewerPrefs,
   normalizeRotationDegrees,
   normalizeStudyDocBookmarks,
@@ -65,6 +66,7 @@ import {
   type PageSearchIndexRecord,
   type PdfAnnotationInteractionMode,
   type PdfLinkHitbox,
+  type PenPresetItem,
   type QuickActionId,
   type ReadingAppearance,
   type ReadingHistoryEntry,
@@ -196,6 +198,7 @@ import {
   PdfStudioPageDiagnosticCard,
   PdfStudioPasswordModal,
 } from '../pdfstudio/PdfStudioDiagnosticUi';
+import { PdfStudioMoreDrawer } from '../pdfstudio/PdfStudioMoreDrawer';
 
 interface PdfStudioTabProps {
   documents: StudyDocumentRecord[];
@@ -391,11 +394,24 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
   >(() => new Map());
   const [historyByPage, setHistoryByPage] = useState<Record<number, PageUndoRedoState>>({});
 
-  const [activeTool, setActiveTool] = useState<StudioTool>('PAN_ZOOM');
+  const [activeTool, setActiveTool] = useState<StudioTool>(
+    () => workspacePolicyPrefs.quickActionConfig.floatingCapsuleActiveTool ?? 'PAN_ZOOM'
+  );
+  const [activePenPreset, setActivePenPreset] = useState<PenPresetItem | undefined>(() => {
+    const cfg = workspacePolicyPrefs.quickActionConfig;
+    const list = cfg.floatingCapsulePenPresets;
+    return list?.find((p) => p.id === cfg.floatingCapsuleActivePresetId) ?? list?.[0];
+  });
   const [shapeVariant, setShapeVariant] = useState<ShapeVariant>('RECT');
-  const [highlightVariant, setHighlightVariant] = useState<HighlightVariant>('BOX');
-  const [activeColorHex, setActiveColorHex] = useState<string>('#FACC15');
-  const [strokeWidthNorm, setStrokeWidthNorm] = useState<number>(0.004);
+  const [highlightVariant, setHighlightVariant] = useState<HighlightVariant>(() =>
+    activePenPreset ? mapPenFamilyToHighlightKind(activePenPreset.family) : 'BOX'
+  );
+  const [activeColorHex, setActiveColorHex] = useState<string>(
+    () => workspacePolicyPrefs.quickActionConfig.floatingCapsuleColorHex ?? '#FACC15'
+  );
+  const [strokeWidthNorm, setStrokeWidthNorm] = useState<number>(
+    () => workspacePolicyPrefs.quickActionConfig.floatingCapsuleStrokeWidthNorm ?? 0.004
+  );
 
   const [showLayerPanel, setShowLayerPanel] = useState<boolean>(false);
   const [showCoverPanel, setShowCoverPanel] = useState<boolean>(false);
@@ -480,6 +496,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
   const [showCollapsedPenCapsule, setShowCollapsedPenCapsule] = useState<boolean>(false);
   const [showTabSwitcherSheet, setShowTabSwitcherSheet] = useState<boolean>(false);
   const [showAudioSheet, setShowAudioSheet] = useState<boolean>(false);
+  const [showMoreDrawer, setShowMoreDrawer] = useState<boolean>(false);
   const canToggleBrowserFullscreen =
     typeof document !== 'undefined' && Boolean(document.fullscreenEnabled);
   const [isBrowserFullscreen, setIsBrowserFullscreen] = useState<boolean>(false);
@@ -1230,6 +1247,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
     }
     const action = resolveWebPdfReaderBackAction({
       isPresentationMode,
+      showMoreDrawer,
       showAudioSheet,
       showTabSwitcher: showTabSwitcherSheet,
       showJumpModal,
@@ -1260,6 +1278,9 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
     switch (action) {
       case 'EXIT_PRESENTATION':
         setIsPresentationMode(false);
+        return true;
+      case 'CLOSE_MORE_DRAWER':
+        setShowMoreDrawer(false);
         return true;
       case 'CLOSE_AUDIO_SHEET':
         setShowAudioSheet(false);
@@ -1337,6 +1358,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
   }, [
     activeDoc,
     isPresentationMode,
+    showMoreDrawer,
     showAudioSheet,
     showTabSwitcherSheet,
     showJumpModal,
@@ -1752,14 +1774,8 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
     }
   }, [documents, activeDoc, closeActiveDocument]);
 
-  // Adjust sensible default ink/highlight color when switching tools
-  useEffect(() => {
-    if (activeTool === 'HIGHLIGHT') {
-      setActiveColorHex((prev) => (prev === '#1E293B' ? '#FACC15' : prev));
-    } else if (activeTool === 'INK' || activeTool === 'SHAPE_BOX') {
-      setActiveColorHex((prev) => (prev === '#FACC15' ? '#0F766E' : prev));
-    }
-  }, [activeTool]);
+  // [DEPRECATED 2026-12-11] Reason: Chunk 4C unified pen presets carry their own color & tool defaults directly. Restore if: per-tool auto-color override is wanted.
+  // useEffect(() => { ... }, [activeTool]);
 
   // Determine exact pages that should be actively materialized in memory for the current reading mode
   const twoPagePairs = useMemo(
@@ -2157,14 +2173,14 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
   const handleClearLayer = (layer: LayerKey) => {
     const p = currentPageRecord.annotations;
     const m = currentPageRecord.masks;
-    if (layer === 'highlights' && p.highlights.length > 0) {
-      mutateSpecificPage(currentPage, { ...p, highlights: [] }, m);
+    if (layer === 'highlights' && (p.highlights.length > 0 || (p.textMarkups?.length ?? 0) > 0)) {
+      mutateSpecificPage(currentPage, { ...p, highlights: [], textMarkups: [] }, m);
     } else if (layer === 'ink' && p.inkStrokes.length > 0) {
       mutateSpecificPage(currentPage, { ...p, inkStrokes: [] }, m);
     } else if (layer === 'textNotes' && p.textNotes.length > 0) {
       mutateSpecificPage(currentPage, { ...p, textNotes: [] }, m);
-    } else if (layer === 'shapes' && p.shapes.length > 0) {
-      mutateSpecificPage(currentPage, { ...p, shapes: [] }, m);
+    } else if (layer === 'shapes' && (p.shapes.length > 0 || (p.canvasObjects?.length ?? 0) > 0)) {
+      mutateSpecificPage(currentPage, { ...p, shapes: [], canvasObjects: [] }, m);
     } else if (layer === 'masks' && m.length > 0) {
       mutateSpecificPage(currentPage, p, []);
     }
@@ -2177,6 +2193,8 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
       p.inkStrokes.length > 0 ||
       p.textNotes.length > 0 ||
       p.shapes.length > 0 ||
+      (p.textMarkups?.length ?? 0) > 0 ||
+      (p.canvasObjects?.length ?? 0) > 0 ||
       currentPageRecord.masks.length > 0;
     if (!hasAnything) return;
     mutateSpecificPage(currentPage, createEmptyPageAnnotations(), []);
@@ -3550,6 +3568,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
         highlightVariant={highlightVariant}
         activeColorHex={activeColorHex}
         strokeWidthNorm={strokeWidthNorm}
+        activePenPreset={activePenPreset}
         payload={pageRec.annotations}
         masks={pageRec.masks}
         viewerPrefs={viewerPrefs}
@@ -3610,7 +3629,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
         setShowTabManagerModal(true);
         break;
       case 'MORE':
-        setShowSettingsModal(true);
+        setShowMoreDrawer((v) => !v);
         break;
     }
   };
@@ -3656,11 +3675,11 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
         onChange={(e) => void handleImportRelinkFile(e.target.files?.[0] || null)}
       />
 
-      {/* Slot 1: TopChromeSlot (Flexcil Icon-Only Top Command Bar + Progress Strip) */}
+      {/* Slot 1: TopChromeSlot (Flexcil Slim 42px 4-Icon Command Bar) */}
       {effectiveChromeVisible && (
         <div
           data-testid="pdf-top-chrome-slot"
-          className="shrink-0 es-pdf-slot-top border-b px-1.5 sm:px-2.5 py-1 space-y-1"
+          className="shrink-0 es-pdf-slot-top border-b px-1"
           style={{ backgroundColor: colors.surface, borderColor: colors.border }}
         >
           <PdfStudioTopCommandBar
@@ -3774,6 +3793,14 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
               touchImmersiveChrome();
               workspaceSessions.setInteractionMode(mode);
             }}
+            onCycleReadingMode={() => {
+              touchImmersiveChrome();
+              workspaceSessions.cycleReadingModeStage();
+            }}
+            onToggleHideDrawnAnnotations={() => {
+              touchImmersiveChrome();
+              workspaceSessions.toggleHideDrawnAnnotationsMode();
+            }}
             tabBarHidden={tabBarHidden}
             onToggleTabBarHidden={() => {
               touchImmersiveChrome();
@@ -3799,17 +3826,6 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
               setShowFloatingPageHud(false);
             }}
           />
-
-          {/* Monotonic Reading Progress Strip */}
-          <div
-            className="w-full h-1 rounded-full overflow-hidden"
-            style={{ backgroundColor: colors.bg }}
-          >
-            <div
-              className="h-full transition-all"
-              style={{ width: `${progressPct}%`, backgroundColor: colors.teal }}
-            />
-          </div>
         </div>
       )}
 
@@ -4739,7 +4755,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
             </div>
           )}
 
-          {/* Movable, Left/Right-dockable, Collapsible Floating Annotation Toolbar */}
+          {/* Chunk 4C Free 2D XY Floating Annotation Capsule (Vertical <-> Horizontal, Full Memory) */}
           {interactionBehavior.showFloatingAnnotationCapsule &&
             (effectiveChromeVisible || (isChromeCollapsed && showCollapsedPenCapsule)) && (
             <PdfStudioFloatingAnnotationToolbar
@@ -4753,15 +4769,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
               viewerPrefs={viewerPrefs}
               showLayerPanel={showLayerPanel}
               showCoverPanel={showCoverPanel}
-              isDockedLeft={workspacePolicyPrefs.quickActionConfig.floatingToolbarLeft}
               isCollapsed={workspacePolicyPrefs.quickActionConfig.floatingToolbarCollapsed}
-              onToggleDockedSide={() => {
-                touchImmersiveChrome();
-                workspaceSessions.updateQuickActionConfig({
-                  ...workspacePolicyPrefs.quickActionConfig,
-                  floatingToolbarLeft: !workspacePolicyPrefs.quickActionConfig.floatingToolbarLeft,
-                });
-              }}
               onToggleCollapsed={() => {
                 touchImmersiveChrome();
                 workspaceSessions.updateQuickActionConfig({
@@ -4772,6 +4780,10 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
               onSelectTool={(t) => {
                 touchImmersiveChrome();
                 setActiveTool(t);
+                workspaceSessions.updateQuickActionConfig({
+                  ...workspacePolicyPrefs.quickActionConfig,
+                  floatingCapsuleActiveTool: t,
+                });
               }}
               onSelectShapeVariant={(sv) => {
                 touchImmersiveChrome();
@@ -4784,11 +4796,26 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
               onSelectColorHex={(hex) => {
                 touchImmersiveChrome();
                 setActiveColorHex(hex);
+                workspaceSessions.updateQuickActionConfig({
+                  ...workspacePolicyPrefs.quickActionConfig,
+                  floatingCapsuleColorHex: hex,
+                });
               }}
               onSelectStrokeWidth={(w) => {
                 touchImmersiveChrome();
                 setStrokeWidthNorm(w);
+                workspaceSessions.updateQuickActionConfig({
+                  ...workspacePolicyPrefs.quickActionConfig,
+                  floatingCapsuleStrokeWidthNorm: w,
+                });
               }}
+              quickActionConfig={workspacePolicyPrefs.quickActionConfig}
+              isLandscape={workspaceMetrics.isLandscape}
+              onUpdateQuickActionConfig={(nextCfg) => {
+                touchImmersiveChrome();
+                workspaceSessions.updateQuickActionConfig(nextCfg);
+              }}
+              onActivePenPresetChanged={(preset) => setActivePenPreset(preset)}
               onUndo={() => {
                 touchImmersiveChrome();
                 handleUndo();
@@ -4863,6 +4890,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
               audioClipsCount={activeAudioClips.length}
               isTabBarHidden={tabBarHidden}
               openTabsCount={workspaceSessions.openSessions.length}
+              isPenLauncherActive={showCollapsedPenCapsule}
               isBrowserFullscreen={isBrowserFullscreen}
               canToggleBrowserFullscreen={canToggleBrowserFullscreen}
               onBack={closeActiveDocument}
@@ -4875,6 +4903,10 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
                 }
               }}
               onSelectInteractionMode={(mode) => workspaceSessions.setInteractionMode(mode)}
+              onCycleReadingMode={() => workspaceSessions.cycleReadingModeStage()}
+              onToggleHideDrawnAnnotations={() =>
+                workspaceSessions.toggleHideDrawnAnnotationsMode()
+              }
               onOpenTabSwitcher={() => setShowTabSwitcherSheet(true)}
               onOpenAudioSheet={() => setShowAudioSheet(true)}
               onToggleBrowserFullscreen={() => void toggleBrowserFullscreen()}
@@ -4948,6 +4980,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
                       highlightVariant={highlightVariant}
                       activeColorHex={activeColorHex}
                       strokeWidthNorm={strokeWidthNorm}
+                      activePenPreset={activePenPreset}
                       annotationSyncVersion={secondaryAnnotationSyncVersion}
                       interactionBehavior={interactionBehavior}
                       onUpdateSession={(sid, updater, persist) =>
@@ -5000,7 +5033,7 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
         <div
           data-testid="pdf-floating-page-hud-slot"
           className={`pointer-events-none absolute inset-x-0 bottom-3 z-40 flex px-3 es-pdf-slot-hud ${
-            !isPresentationMode && isChromeCollapsed ? 'justify-end' : 'justify-center'
+            !isPresentationMode && !showFloatingPageHud ? 'justify-end' : 'justify-center'
           }`}
         >
           {isPresentationMode ? (
@@ -5056,8 +5089,8 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
                 currentPage
               )}
               expanded={showFloatingPageHud}
-              pillVisible={showFloatingPageHudPill || isChromeCollapsed}
-              alignCornerEnd={isChromeCollapsed}
+              pillVisible={true}
+              alignCornerEnd={!showFloatingPageHud}
               onExpandedChange={(next) => {
                 setShowFloatingPageHud(next);
                 if (next) {
@@ -5076,11 +5109,11 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
         </div>
       </div>
 
-      {/* Slot 5: BottomDockSlot (Compact Flexcil-inspired utility dock; zero space when hidden or presentation mode) */}
+      {/* Slot 5: BottomDockSlot (Slim 44px 4-Icon Utility Dock) */}
       {showBottomDock && (
         <div
           data-testid="pdf-bottom-dock-slot"
-          className="shrink-0 es-pdf-slot-bottom border-t px-2 sm:px-3 py-1.5"
+          className="shrink-0 es-pdf-slot-bottom border-t px-1"
           style={{ backgroundColor: colors.surface, borderColor: colors.border }}
         >
       {/* [DEPRECATED 2026-12-09] Reason: Permanently mounted bottom scrubber replaced by compact PdfStudioFloatingPageHud (`14 / 128`) in Stage 4B. Restore if: always-visible scrubber bar is requested.
@@ -5205,6 +5238,8 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
               !workspacePolicyPrefs.quickActionConfig.floatingToolbarCollapsed &&
               activeTool !== 'PAN_ZOOM'
             }
+            isInspectorActive={showLayerPanel}
+            isMoreActive={showMoreDrawer}
             isSplitActive={workspacePolicyPrefs.splitDirection !== 'NONE'}
             isCoverActive={viewerPrefs.coverSheet.enabled || showCoverPanel}
             openTabsCount={workspaceSessions.openSessions.length}
@@ -5755,6 +5790,59 @@ export const PdfStudioTab: React.FC<PdfStudioTabProps> = ({
         onTogglePlayClip={togglePlayAudioClip}
         onDeleteClip={(clipId) => deleteAudioClip(activeDoc.id, clipId)}
         onClose={() => setShowAudioSheet(false)}
+      />
+
+      <PdfStudioMoreDrawer
+        isOpen={showMoreDrawer}
+        currentPage={currentPage}
+        openTabsCount={workspaceSessions.openSessions.length}
+        closedSessionsCount={workspaceSessions.closedSessions.length}
+        isSplitActive={workspacePolicyPrefs.splitDirection !== 'NONE'}
+        hideDrawnAnnotations={interactionMode === 'READING_HIDE_ANNOTATIONS'}
+        isCoverActive={viewerPrefs.coverSheet.enabled || showCoverPanel}
+        isCurrentBookmarked={isCurrentBookmarked}
+        tabBarHidden={tabBarHidden}
+        workspaceVisibility={workspaceVisibility}
+        canToggleBrowserFullscreen={canToggleBrowserFullscreen}
+        isBrowserFullscreen={isBrowserFullscreen}
+        onDismiss={() => setShowMoreDrawer(false)}
+        onOpenSettings={() => setShowSettingsModal(true)}
+        onToggleSplitScreen={() => {
+          if (workspacePolicyPrefs.splitDirection !== 'NONE') {
+            workspaceSessions.setSplitScreen('NONE');
+          } else {
+            requestStartSplitScreen('VERTICAL');
+          }
+        }}
+        onToggleHideDrawnAnnotations={() => workspaceSessions.toggleHideDrawnAnnotationsMode()}
+        onShowDocumentInfo={() => setInfoTargetDoc(activeDoc)}
+        onToggleSearch={() => setShowSearchPanel((v) => !v)}
+        onToggleViewPanel={() => setShowViewPanel((v) => !v)}
+        onToggleCoverSheet={() =>
+          handleUpdateCoverSheet({
+            ...viewerPrefs.coverSheet,
+            enabled: !viewerPrefs.coverSheet.enabled,
+          })
+        }
+        onToggleBookmark={() => openBookmarkManager()}
+        onToggleTabBarHidden={() => workspaceSessions.toggleTabBarHidden()}
+        onOpenTabSwitcher={() => setShowTabSwitcherSheet(true)}
+        onOpenTabManager={() => setShowTabManagerModal(true)}
+        onDuplicateCurrentView={() => {
+          const sid = workspaceSessions.activeSession?.sessionId;
+          if (sid) void duplicateTabSession(sid);
+          else void openDocument(activeDoc, currentPage, { duplicateView: true });
+        }}
+        onReopenLastClosedTab={() => void workspaceSessions.reopenLastClosedSession()}
+        onOpenRecentHistory={() => {
+          void refreshReadingHistory();
+          setRequestedDrawerTab('HISTORY');
+          setShowNavDrawer(true);
+        }}
+        onOpenGroupsAndPresets={() => setShowPresetsModal(true)}
+        onEnterPresentationMode={() => setIsPresentationMode(true)}
+        onToggleBrowserFullscreen={() => void toggleBrowserFullscreen()}
+        onSetWorkspaceVisibility={(vis) => workspaceSessions.setWorkspaceVisibility(vis)}
       />
 
       {showExportPrintModal && (

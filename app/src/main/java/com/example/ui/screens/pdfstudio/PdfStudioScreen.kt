@@ -138,6 +138,7 @@ import com.example.model.AnnotationLayerKey
 import com.example.model.BottomQuickActionConfig
 import com.example.model.ContinuousVisibleItemGeometry
 import com.example.model.DocumentSessionModel
+import com.example.model.FloatingToolbarOrientation
 import com.example.model.HierarchicalBookmarkModel
 import com.example.model.HighlightKind
 import com.example.model.LimitExceededReason
@@ -147,6 +148,7 @@ import com.example.model.PdfInteractionBehavior
 import com.example.model.PdfLinkHitbox
 import com.example.model.PdfResponsiveWorkspaceMetrics
 import com.example.model.PdfWorkspaceLayoutResolver
+import com.example.model.PenPresetItem
 import com.example.model.QuickActionId
 import com.example.model.ReadingAppearance
 import com.example.model.ReadingMode
@@ -1325,11 +1327,20 @@ private fun PdfStudioReaderScreen(
     // True full-screen edge-to-edge immersion for the active reader window
     PdfStudioSystemBarsEffect(enabled = true)
 
-    var activeTool by rememberSaveable { mutableStateOf(StudioTool.PAN_ZOOM) }
+    var activeTool by rememberSaveable { mutableStateOf(quickActionConfig.floatingCapsuleActiveTool) }
+    var activePenPreset by remember {
+        mutableStateOf(
+            quickActionConfig.floatingCapsulePenPresets.firstOrNull {
+                it.id == quickActionConfig.floatingCapsuleActivePresetId
+            } ?: quickActionConfig.floatingCapsulePenPresets.firstOrNull()
+        )
+    }
     var shapeVariant by rememberSaveable { mutableStateOf(ShapeKind.RECT) }
-    var highlightVariant by rememberSaveable { mutableStateOf(HighlightKind.BOX) }
-    var activeColorHex by rememberSaveable { mutableStateOf("#FACC15") }
-    var strokeWidthNorm by rememberSaveable { mutableFloatStateOf(0.004f) }
+    var highlightVariant by rememberSaveable {
+        mutableStateOf(activePenPreset?.family?.mappedHighlightKind() ?: HighlightKind.BOX)
+    }
+    var activeColorHex by rememberSaveable { mutableStateOf(quickActionConfig.floatingCapsuleColorHex) }
+    var strokeWidthNorm by rememberSaveable { mutableFloatStateOf(quickActionConfig.floatingCapsuleStrokeWidthNorm) }
 
     var showLayerPanel by rememberSaveable { mutableStateOf(false) }
     var showCoverPanel by rememberSaveable { mutableStateOf(false) }
@@ -1400,6 +1411,7 @@ private fun PdfStudioReaderScreen(
     var showCollapsedPenCapsule by rememberSaveable(activeSessionKey) { mutableStateOf(false) }
     var showTabSwitcherSheet by rememberSaveable { mutableStateOf(false) }
     var showAudioSheet by rememberSaveable { mutableStateOf(false) }
+    var showMoreDrawer by rememberSaveable { mutableStateOf(false) }
     val audioController = rememberPdfAudioRecorderController(document.id)
 
     LaunchedEffect(interactionMode) {
@@ -1459,6 +1471,7 @@ private fun PdfStudioReaderScreen(
         showViewPanel = false
         showLayerPanel = false
         showCoverPanel = false
+        showMoreDrawer = false
         requestedDrawerSectionKey = null
         focusManager.clearFocus()
         if (drawerState.isOpen) {
@@ -1722,6 +1735,7 @@ private fun PdfStudioReaderScreen(
                 isPresentationMode = isPresentationMode,
                 showAudioSheet = showAudioSheet,
                 showTabSwitcherSheet = showTabSwitcherSheet,
+                showMoreDrawer = showMoreDrawer,
                 isDrawerOpen = drawerState.isOpen,
                 isExpandedRailOpen = isExpandedTabletLayout && showExpandedRail,
                 showFloatingPageHud = showFloatingPageHud,
@@ -1736,6 +1750,7 @@ private fun PdfStudioReaderScreen(
             PdfReaderBackAction.EXIT_PRESENTATION -> viewModel.setStudyDocPresentationMode(false)
             PdfReaderBackAction.CLOSE_AUDIO_SHEET -> showAudioSheet = false
             PdfReaderBackAction.CLOSE_TAB_SWITCHER -> showTabSwitcherSheet = false
+            PdfReaderBackAction.CLOSE_MORE_DRAWER -> showMoreDrawer = false
             PdfReaderBackAction.CLOSE_DRAWER -> {
                 drawerActionGeneration++
                 focusManager.clearFocus()
@@ -1886,7 +1901,7 @@ private fun PdfStudioReaderScreen(
             val showBottomDock = effectiveChromeVisible &&
                 quickActionConfig.visible &&
                 quickActionConfig.actions.isNotEmpty()
-            val hudBottomEnd = isChromeCollapsed && !showFloatingPageHud && !isPresentationMode
+            val hudBottomEnd = !showFloatingPageHud && !isPresentationMode
 
             PdfReaderSlotHost(
                 safeInsets = stageSafeInsets,
@@ -2044,9 +2059,18 @@ private fun PdfStudioReaderScreen(
                         },
                         isRecordingAudio = audioController.isRecording,
                         recordingElapsedSec = audioController.recordingElapsedSec,
+                        onCycleReadingMode = {
+                            onTouchImmersiveChrome()
+                            viewModel.cyclePdfReadingModeStage()
+                        },
+                        onToggleHideDrawnAnnotations = {
+                            onTouchImmersiveChrome()
+                            viewModel.togglePdfHideDrawnAnnotations()
+                        },
                         onToggleChromeCollapsed = {
                             isChromeCollapsed = true
                             showCollapsedPenCapsule = false
+                            showMoreDrawer = false
                             showSearchPanel = false
                             showViewPanel = false
                             showLayerPanel = false
@@ -2604,6 +2628,7 @@ private fun PdfStudioReaderScreen(
                                     cachedAspectRatio = viewModel.getCachedStudyDocPageAspectRatio(document.id, currentPage),
                                     onMeaningfulScrollDelta = revealFloatingPageHudPill,
                                     interactionBehavior = interactionBehavior,
+                                    activePenPreset = activePenPreset,
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
@@ -2654,6 +2679,7 @@ private fun PdfStudioReaderScreen(
                                         },
                                         onStageSingleTap = onStageSingleTap,
                                         interactionBehavior = interactionBehavior,
+                                        activePenPreset = activePenPreset,
                                         modifier = Modifier.fillMaxSize()
                                     )
                                 }
@@ -2697,6 +2723,7 @@ private fun PdfStudioReaderScreen(
                                     },
                                     onStageSingleTap = onStageSingleTap,
                                     interactionBehavior = interactionBehavior,
+                                    activePenPreset = activePenPreset,
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
@@ -2895,7 +2922,7 @@ private fun PdfStudioReaderScreen(
                         }
                     }
 
-                    // Floating, Movable, Dockable, Collapsible Annotation Toolbar (Chunk 2D + 4B-1b)
+                    // Floating, Movable, Vertical <-> Horizontal, Collapsible Annotation Capsule (Chunk 4C)
                     if (!isPresentationMode &&
                         interactionBehavior.showFloatingAnnotationToolbar &&
                         (effectiveChromeVisible || (isChromeCollapsed && showCollapsedPenCapsule))
@@ -2911,14 +2938,8 @@ private fun PdfStudioReaderScreen(
                             viewerPrefs = viewerPrefs,
                             showLayerPanel = showLayerPanel,
                             showCoverPanel = showCoverPanel,
-                            isDockedLeft = quickActionConfig.floatingToolbarLeft,
+                            // [DEPRECATED 2026-12-11] Legacy isDockedLeft / onToggleDockedSide replaced by free 2D XY capsule + orientation memory.
                             isCollapsed = if (isChromeCollapsed) false else quickActionConfig.floatingToolbarCollapsed,
-                            onToggleDockedSide = {
-                                onTouchImmersiveChrome()
-                                viewModel.updatePdfQuickActionConfig(
-                                    quickActionConfig.copy(floatingToolbarLeft = !quickActionConfig.floatingToolbarLeft)
-                                )
-                            },
                             onToggleCollapsed = {
                                 onTouchImmersiveChrome()
                                 if (isChromeCollapsed) {
@@ -2932,11 +2953,9 @@ private fun PdfStudioReaderScreen(
                             onSelectTool = { tool ->
                                 onTouchImmersiveChrome()
                                 activeTool = tool
-                                if (tool == StudioTool.HIGHLIGHT && activeColorHex !in listOf("#FACC15", "#0F766E", "#2563EB")) {
-                                    activeColorHex = "#FACC15"
-                                } else if (tool == StudioTool.INK && activeColorHex == "#FACC15") {
-                                    activeColorHex = "#0F766E"
-                                }
+                                viewModel.updatePdfQuickActionConfig(
+                                    quickActionConfig.copy(floatingCapsuleActiveTool = tool)
+                                )
                             },
                             onSelectShapeVariant = {
                                 onTouchImmersiveChrome()
@@ -2949,10 +2968,25 @@ private fun PdfStudioReaderScreen(
                             onSelectColorHex = {
                                 onTouchImmersiveChrome()
                                 activeColorHex = it
+                                viewModel.updatePdfQuickActionConfig(
+                                    quickActionConfig.copy(floatingCapsuleColorHex = it)
+                                )
                             },
                             onSelectStrokeWidth = {
                                 onTouchImmersiveChrome()
                                 strokeWidthNorm = it
+                                viewModel.updatePdfQuickActionConfig(
+                                    quickActionConfig.copy(floatingCapsuleStrokeWidthNorm = it)
+                                )
+                            },
+                            quickActionConfig = quickActionConfig,
+                            isLandscape = metrics.isLandscape,
+                            onUpdateQuickActionConfig = { nextCfg ->
+                                onTouchImmersiveChrome()
+                                viewModel.updatePdfQuickActionConfig(nextCfg)
+                            },
+                            onActivePenPresetChanged = { preset ->
+                                activePenPreset = preset
                             },
                             onUndo = {
                                 onTouchImmersiveChrome()
@@ -3042,6 +3076,8 @@ private fun PdfStudioReaderScreen(
                                 }
                             },
                             onSelectInteractionMode = { mode -> viewModel.setPdfInteractionMode(mode) },
+                            onCycleReadingMode = { viewModel.cyclePdfReadingModeStage() },
+                            onToggleHideDrawnAnnotations = { viewModel.togglePdfHideDrawnAnnotations() },
                             onOpenTabSwitcher = { showTabSwitcherSheet = true },
                             onOpenAudioSheet = { showAudioSheet = true },
                             onExpandChrome = {
@@ -3185,7 +3221,7 @@ private fun PdfStudioReaderScreen(
                             pageCount = document.pageCount,
                             chapterTitle = activeChapterTitle,
                             expanded = showFloatingPageHud,
-                            pillVisible = showFloatingPageHudPill || isChromeCollapsed,
+                            pillVisible = true,
                             alignEnd = hudBottomEnd,
                             onExpandedChange = { nextExpanded ->
                                 showFloatingPageHud = nextExpanded
@@ -3211,7 +3247,7 @@ private fun PdfStudioReaderScreen(
                      * if (document.pageCount > 1) { ... }
                      */
 
-                    // Customizable Bottom Quick-Action Bar (zero blank space when hidden)
+                    // Slim 4-Icon Bottom Bar (zero blank space when hidden)
                     if (quickActionConfig.visible && quickActionConfig.actions.isNotEmpty()) {
                         PdfStudioBottomQuickActionBar(
                             config = quickActionConfig,
@@ -3220,6 +3256,8 @@ private fun PdfStudioReaderScreen(
                             isSplitActive = splitDirection != SplitDirection.NONE,
                             isCoverActive = viewerPrefs.coverSheet.enabled || showCoverPanel,
                             openTabsCount = openSessions.size,
+                            isInspectorActive = showLayerPanel,
+                            isMoreActive = showMoreDrawer,
                             onAction = { actionId ->
                                 onTouchImmersiveChrome()
                                 when (actionId) {
@@ -3269,12 +3307,7 @@ private fun PdfStudioReaderScreen(
                                     }
                                     QuickActionId.TAB_MANAGER -> showTabManagerDialog = true
                                     QuickActionId.MORE -> {
-                                        showViewPanel = !showViewPanel
-                                        if (showViewPanel) {
-                                            showLayerPanel = false
-                                            showCoverPanel = false
-                                            showSearchPanel = false
-                                        }
+                                        showMoreDrawer = true
                                     }
                                 }
                             }
@@ -3330,6 +3363,121 @@ private fun PdfStudioReaderScreen(
                 readerBodyContent(responsiveMetrics)
             }
         }
+    }
+
+    if (showMoreDrawer) {
+        PdfStudioMoreDrawer(
+            currentPage = currentPage,
+            openTabsCount = openSessions.size.coerceAtLeast(1),
+            closedSessionsCount = closedSessions.size,
+            isSplitActive = splitDirection != SplitDirection.NONE,
+            hideDrawnAnnotations = interactionMode == PdfAnnotationInteractionMode.READING_HIDE_ANNOTATIONS,
+            isCoverActive = viewerPrefs.coverSheet.enabled,
+            isCurrentBookmarked = isCurrentBookmarked,
+            tabBarHidden = tabBarHidden,
+            workspaceVisibility = workspaceVisibility,
+            onDismiss = { showMoreDrawer = false },
+            onOpenSettings = {
+                onTouchImmersiveChrome()
+                showSettingsDialog = true
+            },
+            onToggleSplitScreen = {
+                onTouchImmersiveChrome()
+                if (splitDirection != SplitDirection.NONE) {
+                    splitSecondaryModeNotes = false
+                    viewModel.exitPdfSplitScreen()
+                } else {
+                    requestStartSplitScreen(SplitDirection.VERTICAL, null)
+                }
+            },
+            onToggleHideDrawnAnnotations = {
+                onTouchImmersiveChrome()
+                viewModel.togglePdfHideDrawnAnnotations()
+            },
+            onShowDocumentInfo = {
+                onTouchImmersiveChrome()
+                infoTargetDoc = document
+            },
+            onToggleSearch = {
+                onTouchImmersiveChrome()
+                showSearchPanel = !showSearchPanel
+                if (showSearchPanel) {
+                    showLayerPanel = false
+                    showCoverPanel = false
+                    showViewPanel = false
+                }
+            },
+            onToggleViewPanel = {
+                onTouchImmersiveChrome()
+                showViewPanel = !showViewPanel
+                if (showViewPanel) {
+                    showLayerPanel = false
+                    showCoverPanel = false
+                    showSearchPanel = false
+                }
+            },
+            onToggleCoverSheet = {
+                onTouchImmersiveChrome()
+                viewModel.updateStudyDocCoverSheet(
+                    viewerPrefs.coverSheet.copy(enabled = !viewerPrefs.coverSheet.enabled)
+                )
+            },
+            onToggleBookmark = {
+                onTouchImmersiveChrome()
+                editingBookmarkItem = currentHierBookmarkOnPage
+                bookmarkEditorIsFolder = false
+                bookmarkEditorParentId = currentHierBookmarkOnPage?.parentId
+                showHierarchicalBookmarkEditor = true
+            },
+            onToggleTabBarHidden = {
+                onTouchImmersiveChrome()
+                viewModel.togglePdfTabBarHidden()
+            },
+            onOpenTabSwitcher = {
+                onTouchImmersiveChrome()
+                showTabSwitcherSheet = true
+            },
+            onOpenTabManager = {
+                onTouchImmersiveChrome()
+                showTabManagerDialog = true
+            },
+            onDuplicateCurrentView = {
+                onTouchImmersiveChrome()
+                val sid = activeTabSession?.sessionId
+                if (sid != null) {
+                    viewModel.duplicatePdfTabSession(sid)
+                } else {
+                    viewModel.openStudyDocument(document.id)
+                }
+            },
+            onReopenLastClosedTab = {
+                onTouchImmersiveChrome()
+                viewModel.reopenLastClosedPdfTab()
+            },
+            onOpenRecentHistory = {
+                requestedDrawerSectionKey = "HISTORY"
+                onTouchImmersiveChrome()
+                val gen = ++drawerActionGeneration
+                val targetSession = activeSessionKey
+                if (isExpandedTabletLayout) {
+                    if (drawerActionGeneration == gen && activeSessionKey == targetSession) {
+                        showExpandedRail = true
+                    }
+                } else {
+                    coroutineScope.launch {
+                        if (drawerActionGeneration == gen && activeSessionKey == targetSession) {
+                            drawerState.open()
+                        }
+                    }
+                }
+            },
+            onOpenGroupsAndPresets = {
+                onTouchImmersiveChrome()
+                showGroupsPresetsDialog = true
+            },
+            onEnterPresentationMode = { viewModel.setStudyDocPresentationMode(true) },
+            onSetWorkspaceVisibility = { viewModel.setPdfWorkspaceVisibility(it) }
+        )
     }
 
     // Direct Page Jump Dialog
@@ -3976,6 +4124,7 @@ internal fun ContinuousPdfViewport(
     loadPageResult: (suspend (StudyDocumentEntity, Int, Int) -> StudyDocPageRenderResult)? = null,
     renderRetrySignal: Int = 0,
     onRequestUnlockDocument: ((String, Int?, String?) -> Unit)? = null,
+    activePenPreset: PenPresetItem? = null,
     modifier: Modifier = Modifier
 ) {
     val maxPageIdx = (document.pageCount - 1).coerceAtLeast(0)
@@ -4093,7 +4242,8 @@ internal fun ContinuousPdfViewport(
                 interactionBehavior = interactionBehavior,
                 loadPageResult = loadPageResult,
                 renderRetrySignal = renderRetrySignal,
-                onRequestUnlockDocument = onRequestUnlockDocument
+                onRequestUnlockDocument = onRequestUnlockDocument,
+                activePenPreset = activePenPreset
             )
         }
     }
@@ -4132,6 +4282,7 @@ internal fun TwoPageSpreadViewport(
     loadPageResult: (suspend (StudyDocumentEntity, Int, Int) -> StudyDocPageRenderResult)? = null,
     renderRetrySignal: Int = 0,
     onRequestUnlockDocument: ((String, Int?, String?) -> Unit)? = null,
+    activePenPreset: PenPresetItem? = null,
     modifier: Modifier = Modifier
 ) {
     val spreads = remember(document.pageCount) {
@@ -4191,7 +4342,8 @@ internal fun TwoPageSpreadViewport(
                         interactionBehavior = interactionBehavior,
                         loadPageResult = loadPageResult,
                         renderRetrySignal = renderRetrySignal,
-                        onRequestUnlockDocument = onRequestUnlockDocument
+                        onRequestUnlockDocument = onRequestUnlockDocument,
+                        activePenPreset = activePenPreset
                     )
                 }
                 Box(modifier = Modifier.weight(1f)) {
@@ -4226,7 +4378,8 @@ internal fun TwoPageSpreadViewport(
                         interactionBehavior = interactionBehavior,
                         loadPageResult = loadPageResult,
                         renderRetrySignal = renderRetrySignal,
-                        onRequestUnlockDocument = onRequestUnlockDocument
+                        onRequestUnlockDocument = onRequestUnlockDocument,
+                        activePenPreset = activePenPreset
                     )
                 }
             }
@@ -4265,7 +4418,8 @@ internal fun TwoPageSpreadViewport(
                     interactionBehavior = interactionBehavior,
                     loadPageResult = loadPageResult,
                     renderRetrySignal = renderRetrySignal,
-                    onRequestUnlockDocument = onRequestUnlockDocument
+                    onRequestUnlockDocument = onRequestUnlockDocument,
+                    activePenPreset = activePenPreset
                 )
                 spread.rightPage?.let { rp ->
                     ContinuousOrSpreadPageItem(
@@ -4298,7 +4452,8 @@ internal fun TwoPageSpreadViewport(
                         interactionBehavior = interactionBehavior,
                         loadPageResult = loadPageResult,
                         renderRetrySignal = renderRetrySignal,
-                        onRequestUnlockDocument = onRequestUnlockDocument
+                        onRequestUnlockDocument = onRequestUnlockDocument,
+                        activePenPreset = activePenPreset
                     )
                 }
             }
@@ -4340,7 +4495,8 @@ private fun ContinuousOrSpreadPageItem(
     interactionBehavior: PdfInteractionBehavior? = null,
     loadPageResult: (suspend (StudyDocumentEntity, Int, Int) -> StudyDocPageRenderResult)? = null,
     renderRetrySignal: Int = 0,
-    onRequestUnlockDocument: ((String, Int?, String?) -> Unit)? = null
+    onRequestUnlockDocument: ((String, Int?, String?) -> Unit)? = null,
+    activePenPreset: PenPresetItem? = null
 ) {
     val colors = ExamTheme.colors
     var pageBitmap by remember(document.id, pageIndex, targetWidthPx) { mutableStateOf<Bitmap?>(null) }
@@ -4441,7 +4597,8 @@ private fun ContinuousOrSpreadPageItem(
             maxAvailableWidthDp = maxAvailableWidthDp,
             onStageSingleTap = onStageSingleTap,
             cachedAspectRatio = cachedAspectRatio,
-            interactionBehavior = interactionBehavior
+            interactionBehavior = interactionBehavior,
+            activePenPreset = activePenPreset
         )
     }
 }

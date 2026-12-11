@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -70,7 +71,7 @@ class PdfStudioChunk4BUiTest {
     )
 
     @Test
-    fun topCommandBar_rendersIconOnlyFlexcilToolbarWithoutTitleOrTopPageBadge() {
+    fun topCommandBar_rendersSlimFourIconFlexcilToolbarWithoutTitleOrTopPageBadge() {
         val doc = sampleDoc("d1", "Indian_Polity_Laxmikanth.pdf")
         val session = DocumentSessionModel(
             sessionId = "s1",
@@ -79,11 +80,9 @@ class PdfStudioChunk4BUiTest {
             currentPage = 13
         )
         var backClicks = 0
-        var overviewClicks = 0
-        var annotateClicks = 0
-        var searchClicks = 0
-        var splitClicks = 0
-        var settingsClicks = 0
+        var modeCycles = 0
+        var audioClicks = 0
+        var collapseClicks = 0
 
         composeTestRule.setContent {
             ExamSetTheme(darkTheme = false) {
@@ -103,7 +102,7 @@ class PdfStudioChunk4BUiTest {
                         onBackToLibrary = { backClicks++ },
                         onToggleNavDrawer = {},
                         onOpenDirectJump = {},
-                        onToggleSearch = { searchClicks++ },
+                        onToggleSearch = {},
                         onToggleBookmarkDialog = {},
                         onOpenTabManager = {},
                         onAddFromLibrary = {},
@@ -112,52 +111,52 @@ class PdfStudioChunk4BUiTest {
                         onDuplicateCurrentView = {},
                         onToggleViewPanel = {},
                         onEnterPresentationMode = {},
-                        onToggleSplitScreen = { splitClicks++ },
+                        onToggleSplitScreen = {},
                         onOpenGroupsAndPresets = {},
                         onShowDocumentInfo = {},
                         onExportAnnotatedPdf = {},
                         onShareAnnotatedPdf = {},
-                        onOpenSettings = { settingsClicks++ },
+                        onOpenSettings = {},
                         onReopenLastClosedTab = {},
-                        onOpenPageOverview = { overviewClicks++ },
-                        onToggleQuickAnnotation = { annotateClicks++ }
+                        onCycleReadingMode = { modeCycles++ },
+                        onOpenAudioRecorder = { audioClicks++ },
+                        onToggleChromeCollapsed = { collapseClicks++ }
                     )
                 }
             }
         }
 
+        // Strictly 4 icon-only controls in Top Bar
         composeTestRule.onNodeWithTag("pdf_top_command_bar").assertIsDisplayed()
         composeTestRule.onNodeWithTag("pdf_reader_back_btn").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("pdf_reader_drawer_btn").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("pdf_top_quick_annotate_btn").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("pdf_in_doc_search_toggle_btn").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("pdf_top_split_btn").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("pdf_three_dot_overflow_btn").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("pdf_top_settings_btn").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("pdf_reading_mode_btn").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("pdf_audio_entry_btn").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("pdf_collapse_chrome_btn").assertIsDisplayed()
 
-        // No redundant document title or top page badge in the top utility bar
+        // Displaced icons & document title / page badge no longer clutter Top Bar
+        composeTestRule.onNodeWithTag("pdf_reader_drawer_btn").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("pdf_top_quick_annotate_btn").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("pdf_in_doc_search_toggle_btn").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("pdf_top_split_btn").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("pdf_three_dot_overflow_btn").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("pdf_top_settings_btn").assertDoesNotExist()
         composeTestRule.onNodeWithText("Indian_Polity_Laxmikanth.pdf").assertDoesNotExist()
         composeTestRule.onNodeWithTag("pdf_page_badge_btn").assertDoesNotExist()
 
-        // Accessibility descriptions exist on icon-only controls
-        composeTestRule.onNodeWithContentDescription("Back to document library").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Page overview grid, outline, and bookmarks").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Search inside document").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Reader settings").assertIsDisplayed()
+        // Accessibility descriptions exist on all 4 icon-only controls
+        composeTestRule.onNodeWithContentDescription("Back to Study Library").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Document audio notes").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Collapse toolbars into corner HUD").assertIsDisplayed()
 
         composeTestRule.onNodeWithTag("pdf_reader_back_btn").performClick()
-        composeTestRule.onNodeWithTag("pdf_reader_drawer_btn").performClick()
-        composeTestRule.onNodeWithTag("pdf_top_quick_annotate_btn").performClick()
-        composeTestRule.onNodeWithTag("pdf_in_doc_search_toggle_btn").performClick()
-        composeTestRule.onNodeWithTag("pdf_top_split_btn").performClick()
-        composeTestRule.onNodeWithTag("pdf_top_settings_btn").performClick()
+        composeTestRule.onNodeWithTag("pdf_reading_mode_btn").performClick()
+        composeTestRule.onNodeWithTag("pdf_audio_entry_btn").performClick()
+        composeTestRule.onNodeWithTag("pdf_collapse_chrome_btn").performClick()
 
         assertEquals(1, backClicks)
-        assertEquals(1, overviewClicks)
-        assertEquals(1, annotateClicks)
-        assertEquals(1, searchClicks)
-        assertEquals(1, splitClicks)
-        assertEquals(1, settingsClicks)
+        assertEquals(1, modeCycles)
+        assertEquals(1, audioClicks)
+        assertEquals(1, collapseClicks)
     }
 
     @Test
@@ -234,7 +233,7 @@ class PdfStudioChunk4BUiTest {
     }
 
     @Test
-    fun bottomQuickActionBar_rendersFiveFlexcilDefaultToolsAcrossPhoneAndTablet() {
+    fun bottomQuickActionBar_rendersFourIconOnlyFlexcilDefaultToolsAcrossPhoneAndTablet() {
         val clicked = mutableListOf<QuickActionId>()
 
         composeTestRule.setContent {
@@ -269,16 +268,22 @@ class PdfStudioChunk4BUiTest {
                 QuickActionId.PAGE_NAV,
                 QuickActionId.NOTES_INSPECTOR,
                 QuickActionId.EXPORT_PRINT,
-                QuickActionId.BOOKMARKS_OUTLINE,
-                QuickActionId.RECALL_COVER
+                QuickActionId.MORE
             ),
             BottomQuickActionConfig.DEFAULT_ACTIONS
         )
-        composeTestRule.onNodeWithText("Pages").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Layers & Notes").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Export & Print").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Bookmarks").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Recall Cover").assertIsDisplayed()
+        // Icon-only: zero text labels rendered
+        composeTestRule.onNodeWithText("Pages").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Layers & Notes").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Export & Print").assertDoesNotExist()
+        composeTestRule.onNodeWithText("More").assertDoesNotExist()
+
+        // All 4 primary tags present on both phone & tablet rows
+        composeTestRule.onAllNodesWithTag("pdf_quick_action_page_nav")[0].assertIsDisplayed().performClick()
+        composeTestRule.onAllNodesWithTag("pdf_quick_action_notes_inspector")[0].assertIsDisplayed().performClick()
+        composeTestRule.onAllNodesWithTag("pdf_quick_action_export_print")[0].assertIsDisplayed().performClick()
+        composeTestRule.onAllNodesWithTag("pdf_quick_action_more")[0].assertIsDisplayed().performClick()
+        assertEquals(BottomQuickActionConfig.DEFAULT_ACTIONS, clicked)
     }
 
     @Test
@@ -313,10 +318,11 @@ class PdfStudioChunk4BUiTest {
             }
         }
 
-        // Initial collapsed pill shows 14 / 128 and popover is hidden
+        // Initial collapsed pill shows `Page 14 of 128` and popover is hidden
         composeTestRule.onNodeWithTag("pdf_floating_page_hud_pill").assertIsDisplayed()
-        composeTestRule.onNodeWithText("14").assertIsDisplayed()
-        composeTestRule.onNodeWithText("/ 128").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Page", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("pdf_floating_page_hud_pill_num", useUnmergedTree = true).assertTextEquals("14")
+        composeTestRule.onNodeWithText("of 128", useUnmergedTree = true).assertIsDisplayed()
         composeTestRule.onNodeWithTag("pdf_floating_page_hud_expanded").assertDoesNotExist()
 
         // Tap pill to expand compact navigator

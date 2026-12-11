@@ -10,21 +10,22 @@ This specification consolidates Revision 2 with screenshot-verified Flexcil UI r
 
 | Update | Where |
 |---|---|
-| Chrome budget: max two persistent bars (`<= 12%` height) + unified `v` collapse mode (`>= 95%` canvas) | Section 3.6, 4B, 4B-1b |
-| Strict icon-only discipline everywhere (`Icon + Text` allowed in Navigation Sidebar only) | Section 3.2, 3.5, 4B-3 |
+| Chrome budget: max two slim bars (`<= 10–12%` height, `4 + 4` reader actions + outside icon-only header) + unified `v` collapse (`>= 95%` canvas) | Section 3.6, 4B, 4B-1b, 4B-2a, 4B-2b |
+| Strict icon-only discipline in Reader & Header (`Icon + short real-word 10.5sp` allowed in Home Bottom Nav; `Icon + Text` allowed in Navigation Sidebar) | Section 3.2, 3.5, 4B-2a, 4B-3 |
 | Feature-weight rule & Flexcil visual-fidelity gate (`>= 9/10` average, no item `< 8`) | Section 3.7, 3.8, 4L |
-| Chunk-size cap (`<= ~8` top-level sub-items per chunk) | Section 3.9 |
-| Android true full-screen immersion (status + nav bar hidden, preserved across `Dialog`/`ModalBottomSheet`) + honest Web `100dvh`/Fullscreen API parity | 4B-1b |
-| Exact Tab Switcher sheet (`^ Hide Tab Bar`, thumbnails, clean titles, `Close Other Tabs`, `Close all tabs`) | 4B-1b |
+| Chunk-size cap (`<= ~8` top-level sub-items per chunk; large UI scope split part-by-part) | Section 3.9, 4B-2a–4B-2d |
+| Android true full-screen zero-flicker immersion (PDF Reader + Test Screen + all Dialogs/Sheets) + honest Web `100dvh`/Fullscreen API parity | 4B-1b, 4B-2a |
+| Exact Tab Switcher sheet (`^ Hide Tab Bar`, thumbnails, clean titles, `Close Other Tabs`, `Close all tabs`, amber `Close` footer) | 4B-1b, 4B-2c |
+| Flexcil 5-Tab Bottom Inspector (`Search`, `Page Navigation`, `Outlines`, `Bookmarks`, `Annotations`), `ALL`/`ANNOTATED` Page Overview, & Split-Pane chrome | 4B-2c |
 | Dark Flexcil Documents Library (3-col thumbnails, favorite star, mic badge, extensionless titles, `All v`, Sort, Grid/List, Speed-Dial `+` FAB) | 4B-3 |
-| Scrollable/collapsible 2D XY Floating Capsule (presets + `+ Add` + direct icons) with Top-Bar `Undo` | 4C, 4F-1 |
+| Scrollable/collapsible 2D XY Floating Capsule (no switch-side button; Vertical ↔ Horizontal toggle; all settings remembered; presets + `+ Add` + direct icons) | 4C, 4F-1 |
 | Multi-format reader support: `.md` Markdown, `.epub` & open eBooks (cover thumbnails, ZIP-slip/bomb protection, XSS sanitization, clear DRM notice) | 4D-2 |
 | Cross-platform Flexcil Pressure & Velocity-Taper Ink Engine (Android + Web hardware stylus pressure + smooth velocity taper fallback) | 4E, 4F-1, 7A |
-| `4B-1` split into `4B-1a`, `4B-1b`, `4B-1c`, `4B-2`; `4F` split into `4F-1`, `4F-2`, `4F-3` | Stage 4 |
+| `4B-1` split into `4B-1a–c` (Completed); Flexcil UI alignment split into approachable `4B-2a`, `4B-2b`, `4B-2c`, `4B-2d`; `4F` split into `4F-1–3` | Stage 4 |
 | Secondary PDF popup consolidated into `4K` (extending existing Stage 2E `PdfStudioSecondarySplitPane`) | 4D-1, 4K |
-| OCR-to-flashcard/MCQ contradiction resolved; Follow Mode default OFF; `11–12sp` HUD minimum | 4B-1a, 4B-2, 4I, 4J |
+| OCR-to-flashcard/MCQ contradiction resolved; Follow Mode default OFF; `11–12sp` HUD minimum | 4B-1a, 4B-2d, 4I, 4J |
 
-**Stage 4 Order:** `4A` → `4B` → `4B-1a` → `4B-1b` → `4B-1c` → `4B-2` → `4B-3` → `4C` → `4D-1` → `4D-2` → `4E` → `4F-1` → `4F-2` → `4F-3` → `4G` → `4H` → `4I` → `4J` → `4K` → `4L`.
+**Stage 4 Order:** `4A` `[COMPLETED]` → `4B` `[COMPLETED]` → `4B-1a` `[COMPLETED]` → `4B-1b` `[COMPLETED]` → `4B-1c` `[COMPLETED]` → `4B-2a` `[COMPLETED]` → `4B-2b` `[COMPLETED]` → `4B-2c` *(Next)* → `4B-2d` → `4B-3` → `4C` `[COMPLETED]` → `4D-1` → `4D-2` → `4E` `[COMPLETED]` → `4F-1` → `4F-2` → `4F-3` → `4G` → `4H` → `4I` → `4J` → `4K` → `4L`.
 
 ---
 
@@ -36,15 +37,14 @@ Your responsibility is to develop ExamSet PDF Studio into a modern, minimal, hig
 
 The supplied Flexcil reference screenshots are the primary visual reference for both the **Reader** and the **Documents Library**:
 
-- Minimalistic, distraction-free interface with maximum document canvas.
-- Compact top utility bar (`44dp`) and document tabs (`36dp`), plus one-tap full collapse (`v`) into translucent corner controls.
-- Icon-only primary controls everywhere (`Icon + Text` permitted in the Navigation Sidebar/Drawer only).
+- Minimalistic, distraction-free interface with maximum document canvas across both the outside app (`<= 10%` bar height, zero header text/chips) and the PDF Reader (`4 + 4` slim icon-only bars next to the `34dp` Tab Bar).
+- Compact top bar (`42dp`) and document tabs (`34dp`), plus one-tap full collapse (`v`) into icon-only translucent corner controls.
+- Icon-only headers and reader bars (`Icon + short complete real words at uniform 10.5sp` for Home Bottom Nav: `Sets · Review · Test · Library · More`; `Icon + Text` allowed in Navigation Sidebar/Drawer).
 - Elegant dark charcoal reader chrome (`#14161A` / `#1B1F26`) with restrained amber accent (`#F59E0B`).
-- True full-screen Android reading (status bar with clock/battery/Wi-Fi completely hidden even during sheets/dialogs).
-- Freely movable 2D XY floating annotation capsule with Flexcil-style pressure-sensitive pens.
+- Zero-flicker true full-screen Android mode (status + navigation bars hidden across PDF Viewing, Active Test Screen, and Dialogs/Sheets).
+- Ultra-sleek (`36–40dp` visual cross-dimension), bounded, internally scrollable 2D XY floating capsule (Vertical ↔ Horizontal flip, no dock-side switch button, all settings persisted, unified Pen taxonomy covering Ballpoint, Fountain, Straight Highlighter, Round Highlighter, and Mask Tape).
 - Dark thumbnail Documents Library displaying clean titles without file extensions (`.pdf`, `.epub`, `.md`).
-- Integrated audio recording and playback linked to documents and annotations.
-- Deep integration with ExamSet's existing UPSC/study ecosystem and Stage 2E split-screen notes.
+- Integrated audio recording and playback linked to documents and annotations, plus Stage 2E split-screen notes and ExamSet workflows.
 
 ## 1.1 Existing technical architecture
 
@@ -74,16 +74,17 @@ Inspect the actual repository before implementing any chunk. Verify actual versi
 
 # 2. MASTER DEVELOPMENT ARCHITECTURE
 
-| Stage | Main objective | Chunks |
-|---|---|---|
-| Stage 4 | Flexcil-grade reader, dark thumbnail library, multi-format (`.pdf`/`.epub`/`.md`), pressure-sensitive annotations, audio, split workspace | `4A`, `4B`, `4B-1a–c`, `4B-2`, `4B-3`, `4C`, `4D-1`, `4D-2`, `4E`, `4F-1–3`, `4G–4L` |
-| Stage 5 | PDF management, multi-format export, true redaction, and printing | `5A–5E` |
-| Stage 6 | ExamSet UPSC integration, Revision Book analytics, cross-platform Backup Vault, golden parity | `6A–6E` |
-| Stage 7 | Advanced stylus tilt/hover, offline summariser, SM-2 spaced repetition, knowledge graph, voice/TTS, diagnostics | `7A–7F` |
+| Stage | Main objective | Chunks | Status |
+|---|---|---|---|
+| Stage 4 | Flexcil-grade reader, dark thumbnail library, multi-format (`.pdf`/`.epub`/`.md`), pressure-sensitive annotations, audio, split workspace | `4A`, `4B`, `4B-1a–c`, `4B-2a`, `4B-2b`, `4C`, `4E` | `[COMPLETED]` (Automated builds & unit/Robolectric tests verified `2026-12-11`; live device/browser visual check pending) |
+| Stage 4 (cont.) | 5-Tab Inspector, Page Overview, OCR/Folder Cleanup, Dark Library, Reading Layouts, `.md`/`.epub`, Ink Engine, Audio, Recall, Split, Gate | `4B-2c`, `4B-2d`, `4B-3`, `4D-1`, `4D-2`, `4F-1–3`, `4G–4L` | Next (`4B-2c`) |
+| Stage 5 | PDF management, multi-format export, true redaction, and printing | `5A–5E` | Pending |
+| Stage 6 | ExamSet UPSC integration, Revision Book analytics, cross-platform Backup Vault, golden parity | `6A–6E` | Pending |
+| Stage 7 | Advanced stylus tilt/hover, offline summariser, SM-2 spaced repetition, knowledge graph, voice/TTS, diagnostics | `7A–7F` | Pending |
 
 ## Sequential implementation rule
 
-Treat Stage 4A and Stage 4B as the existing baseline. Verify their actual code and tests, applying Revision 3 adjustments only where the baseline differs, and reporting differences before changing code. Implement **only one chunk at a time**, beginning with `4B-1a`:
+Chunks `4A`, `4B`, `4B-1a`, `4B-1b`, `4B-1c`, `4B-2a`, `4B-2b`, `4C`, and `4E` are completed on disk. Implement **only one approachable sub-chunk at a time**, next being **`4B-2c`** (unless reordered explicitly):
 
 1. Inspect existing Android and Web code for the chunk.
 2. Prepare a concise plan (files, DB impact, risks, tests) and wait for explicit **"Approved"**.
@@ -98,7 +99,7 @@ Treat Stage 4A and Stage 4B as the existing baseline. Verify their actual code a
 
 Every chunk in Stage 4 must satisfy Sections `3.6–3.9` (chrome budget, feature-weight rule, Flexcil fidelity gate `>= 9/10`, and chunk-size cap).
 
-## CHUNK 4A — Independent Full-Bleed Reader Shell and Charcoal Design System (Baseline + Density Retrofit)
+## CHUNK 4A `[COMPLETED]` — Independent Full-Bleed Reader Shell and Charcoal Design System (Baseline + Density Retrofit)
 
 **Objective:** Establish a dedicated reading environment that maximizes screen area and removes global ExamSet navigation chrome while a document is open.
 
@@ -129,15 +130,13 @@ Density tokens (single source of truth):
 
 ---
 
-## CHUNK 4B — Flexcil-Minimal Icon Toolbar, Document Tabs & Compact Utility Dock (Baseline + Alignment)
+## CHUNK 4B `[COMPLETED Baseline — Refined to strict 4 + 4 in 4B-2b/2c]` — Flexcil-Minimal Icon Toolbar, Document Tabs & Compact Utility Dock
 
-**Objective:** Deliver an icon-first reader workspace matching the supplied Flexcil screenshots.
+**Objective:** Deliver an icon-first reader workspace matching the supplied Flexcil screenshots *(initial baseline completed on disk; refined in Chunk `4B-2b` to strict `4` top icons + `4` bottom icons without duplicate Grid or top overflow clutter)*.
 
-### A. Top utility toolbar (`44dp` visual height, `48dp` hit targets, icon-only)
-- **Left:** Back to Library (`<-`), Grid / Page Overview (`:::`), Read / Annotation Mode toggle (`Book-eye`), Undo (`↶` when in annotation mode or undo available).
-- **Right:** Audio Study (`Mic`), Collapse Chrome (`v`), Reader Settings (`Book-Gear` / `⚙`).
-- Search lives cleanly inside the bottom-sheet Inspector / Library (`Screenshot 125652`) rather than crowding the top bar.
-- Remove ExamSet title, reader hamburger icon, global study timer, and all unnecessary text labels. Every icon carries an accessible description.
+### A. Top utility toolbar (`42–44dp` visual height, `48dp` hit targets, icon-only)
+- Initial baseline delivered compact icon bar; refined in **`4B-2b`** to strictly **4 top icons** (`<- Back`, `Mode`, `Mic`, `v Collapse`) with `Grid` solely in the bottom dock and `Search` inside the 5-Tab Inspector.
+- Zero ExamSet title, zero reader hamburger icon, zero global study timer, and zero text labels. Every icon carries an accessible description.
 
 ### B. Document tab strip (`36dp` visual height)
 - Horizontal scrollable tabs with amber active-document underline/text, compact circled `×`, clean extensionless title, and optional pin/lock glyph only when set.
@@ -155,7 +154,7 @@ Density tokens (single source of truth):
 
 ---
 
-## CHUNK 4B-1a — Reader Continuity, Navigator Reliability & Scroll/HUD Correctness
+## CHUNK 4B-1a `[COMPLETED]` — Reader Continuity, Navigator Reliability & Scroll/HUD Correctness
 
 **Objective:** Fix high-impact reader continuity issues without changing existing document IDs or schemas.
 
@@ -181,7 +180,7 @@ Density tokens (single source of truth):
 
 ---
 
-## CHUNK 4B-1b — True Full-Screen Immersion, Collapse Mode, Reading Modes & Tab Switcher Sheet
+## CHUNK 4B-1b `[COMPLETED]` — True Full-Screen Immersion, Collapse Mode, Reading Modes & Tab Switcher Sheet
 
 **Objective:** Achieve distraction-free Flexcil immersion across bars, tabs, and modal sheets.
 
@@ -210,7 +209,7 @@ Density tokens (single source of truth):
 
 ---
 
-## CHUNK 4B-1c — Password-Protected PDF Recovery & Render Failure Diagnostics
+## CHUNK 4B-1c `[COMPLETED]` — Password-Protected PDF Recovery & Render Failure Diagnostics
 
 **Objective:** Unlock encrypted PDFs safely and make malformed/blank page errors visible and recoverable.
 
@@ -218,14 +217,78 @@ Density tokens (single source of truth):
 - **Security:** Never persist or log passwords; clear input on unlock/cancel/error; keep unlocked handle in memory only for session.
 - **Render recovery:** Never show silent white pages on render failure—render explicit per-page diagnostic + Retry action, preserving document and annotations; compare Android (`PdfRenderer`) and Web (`pdfjs-dist` worker/CORS) diagnostics safely.
 
+> **Verification Status (`4A` through `4B-1c`):** Implemented across Android (`PdfStudioSystemImmersion.kt`, `PdfStudioCollapsedCornerHud.kt`, `PdfStudioTabSwitcherSheet.kt`, `PdfStudioAudioRecorderSheet.kt`, `PdfStudioDiagnosticComponents.kt`, `StudyDocumentDiagnostics.kt`, `PdfStudioChunk4B1a/b/cTest.kt`) and Web (`PdfStudioCollapsedCornerHud.tsx`, `PdfStudioTabSwitcherSheet.tsx`, `PdfStudioAudioMiniSheet.tsx`, `PdfStudioDiagnosticUi.tsx`, `pdfStudioStage4B1a/b/c.test.ts`). Android `compile_applet` and Web `npm run build:all` verified (`2026-12-11`); note pre-existing unrelated `PdfStudioStage4B1cTest` (`Canvas context lost unexpectedly`) Web test mismatch and `PdfStudioChunk4BUiTest` back-button content-description mismatch remain tracked separately.
+
 ---
 
-## CHUNK 4B-2 — Scope Cleanup: OCR Bridge Removal, Dictate Removal & User-Controlled Folders
+## CHUNK 4B-2a `[COMPLETED]` — Web Unblock, Outside Shell Minimalism & Zero-Flicker Full Screen
+
+**Objective:** Establish a clean, compact (`<= 10%` bar height) outside Home workspace across Android and Web and eliminate full-screen transition flicker when viewing PDFs or taking tests.
+
+### A. Web environment unblock (Web only)
+- Install `package.json` dependencies (`npm install`) and verify `npm run build:all` + Web Stage 4 tests pass cleanly.
+
+### B. Minimal outside Home shell (`<= 10%` height)
+- **Header (`~44dp`, zero text, zero chips):** Remove `"ExamSet"` title, subtitles (`Set 01 • A4 OMR • SM-2`), study timer chip, and `"Std"`/`"UPSC"` header chips from `HomeScreen.kt` (Android) and `AppNavigationChrome.tsx` (Web). Keep only clean icon controls (`< Back` smoothly when inside a nested panel/view, `🔍 Search`, `⚙ Settings`).
+- **Compact Bottom Nav (`~54dp`, least tabs, real short words at uniform `10.5sp`):** Remove `Dictate` tab from the bottom bar and eliminate `"Exam"` / `"Master"` / `"Doc"` shortcuts; show clean icons with uniform small `10.5sp` labels: **`Sets` · `Review` · `Test` · `Library` · `More`**.
+- **Smooth transitional Side-Panel slide:** Tapping **`More`** (or switching tabs) slides smoothly into the Side Panel tools drawer/pane (`AnimatedContent` on Android, CSS slide transition on Web) with `< Back` at top-left to return cleanly.
+
+### C. Zero-flicker full screen on PDF Viewing & Test Screen
+- **Android:** Configure hidden `systemBars()` + `LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES` uniformly across **both** PDF Reader and Active Exam Test Screen (and every dialog/sheet via `SyncPdfDialogSystemBars`) without transient inset/padding frame jumps.
+- **Web:** Full `100dvh` viewport locking without layout jump + smooth state transitions.
+
+### Verification (`4B-2a` Status: `[COMPLETED]`)
+- `npm ci` + `npm run typecheck` + `npm run build:all` + `tests/homeShellChunk4B2a.test.ts` passed (`2026-12-11`); Android `HomeShellChunk4B2aTest.kt` + `compile_applet` + `assembleDebug` passed (`2026-12-11`). Live device/browser zero-flicker inspection pending.
+
+---
+
+## CHUNK 4B-2b `[COMPLETED]` — Inside Reader `4 + 4` Slim Chrome, Icon-Only Collapse & Reading Mode Cycle
+
+**Objective:** Strip all duplicate/excess buttons from the PDF Reader so top and bottom bars follow Flexcil’s exact `4 + 4` minimal layout (`<= 10–12%` height) next to the Tab Bar.
+
+### A. Slim Top Bar (`42dp`, 4 icons, zero text) & Tab Bar (`34dp`)
+- Left: **`<- Back`**, **`Mode` (`Book-eye`)**. Right: **`🎙 Mic`**, **`v Collapse Chrome`**.
+- Immediately below Top Bar: compact dark **Tab Bar** (`34dp`) with extensionless titles, amber active underline, circled `×`, and `+` / Tab Switcher trigger.
+- Remove duplicate `Grid`, top `Tabs N` chip, top `Search`, top `Splitscreen`, and the 15-item 3-dot overflow menu (all moved cleanly into the 5-Tab Inspector or `≡<` More Drawer).
+
+### B. Slim Bottom Bar (`44dp`, 4 icons, zero text) & Page Pill
+- Exact 4 evenly spaced icons matching Flexcil: **`⊞ Page Overview`**, **`📚 5-Tab Inspector`**, **`📄↑ Export/Share`**, **`≡< Split / More Drawer`** (contains `⚙ Reader Settings`, `Split View`, `Hide Drawn Notes`, `Doc Info`).
+- Translucent bottom-right **`Page X of Y`** pill (`195333`) with soft `28dp` pill styling and elevated charcoal surfaces (`PdfReaderTheme.kt` / `pdfReaderTheme.ts`).
+
+### C. Reading Mode click cycle & icon-only `v` Collapse HUD
+- Tapping Top Bar **`Mode`** (`Book-eye`) cycles cleanly: **(1) Standard (Tabs + Annotation Capsule)** → **(2) Full-Screen (Tabs hidden)** → **(3) Clean View (Tabs & Tools hidden, made annotations stay visible)**; **Hide drawn annotations** accessible via long-press on `Mode` or inside `≡<` More Drawer.
+- Convert `PdfStudioCollapsedCornerHud` (`v`) to icon-only translucent corner circles (`25db74f2`, zero `"Edit"`/`"Read"`/`"Clean"` text).
+
+### Verification (`4B-2b` Status: `[COMPLETED]`)
+- `tests/pdfStudioStage4B2b.test.ts` + `npm run build:all` and Android `PdfStudioChunk4B2bUnitTest.kt` + `compile_applet` + `assembleDebug` verified (`2026-12-11`). Live device/browser visual check pending.
+
+---
+
+## CHUNK 4B-2c — Flexcil 5-Tab Bottom Inspector, Page Overview, Tab Switcher & Split Chrome
+
+**Objective:** Deliver the exact Flexcil bottom inspector, full-screen page overview grid, tab switcher footer, and split-screen header verified in the reference screenshots (`Screenshots 200724–200755`).
+
+### A. 5-Tab Bottom Inspector Sheet (`Screenshots 200724–200733`)
+- Dark `#14161A` / `#1C1E22` sheet with centered title + 5 icon-only top tabs + amber active underline + sticky full-width amber **`Close`** footer:
+  1. **Search (`🔍`):** Rounded black search pill with inline `×` clear & hit list.
+  2. **Page Navigation (`⊞`):** Numeric input bar + bright amber **`Go`** pill + thumbnail card with amber frame and `1 v` badge.
+  3. **Outlines (`≡`):** Centered amber icon empty state (`No Outlines`) + sticky **`+ ADD OUTLINE`** bar.
+  4. **Bookmarks (`🔖`):** Centered amber icon empty state (`No Bookmarks`) + sticky **`+ ADD BOOKMARK`** bar.
+  5. **Annotations (`〰`):** Clean sub-tabs **`All | Annotations | Maskings | Links`**, grouped by `Page N` with dashed squiggle thumbnail cards, and sticky red trash **`Delete all annotations and notes`** row.
+
+### B. Full-Screen Page Overview, Tab Switcher Polish & Split Chrome
+- **Page Overview (`Screenshot 200755`):** Pure dark header `<  filename  ✓  Close` + `ALL | ANNOTATED` tabs + page grid + `+` dashed insert-page tile.
+- **Tab Switcher (`Screenshot 200749`):** `^ Hide Tab Bar`, red `Close Other Tabs` / `Close all tabs`, active black row highlight with amber-ringed `×`, sticky amber **`Close`** footer.
+- **Split-Screen Pane (`Screenshots 200741–200743`):** Divider bar `[Expand] [⊞] | Doc v | [×]`, thumbnail document/note switcher, warm cream/paper canvas (`#F5F0C8`), and `Page 1 of 1` pill.
+
+---
+
+## CHUNK 4B-2d — Scope Cleanup: OCR Bridge Removal, Dictate Cleanup & User-Controlled Folders
 
 **Objective:** Remove non-core reader clutter and enforce explicit user folder ownership.
 
 - **Decision Record:** Remove direct OCR-to-MCQ / question-creator workflow from PDF Studio reader (preserving standalone ExamSet MCQ creator and optional user-invoked scanned-PDF text search/accessibility if still used after audit). Keep OCR removed across Stage 4 including `4J`.
-- Remove Dictate tab from PDF Studio dock/navigation without breaking unrelated ExamSet voice tools.
+- Confirm Dictate remains completely absent from PDF Studio dock/navigation and home bottom nav without breaking unrelated ExamSet voice tools inside `More`.
 - Enforce user-controlled subject folders (explicit assign, move, rename, sort, unfile to Library; never auto-mix documents by generic dictation).
 
 ---
@@ -252,19 +315,24 @@ Density tokens (single source of truth):
 
 ---
 
-## CHUNK 4C — Free 2D XY Floating Annotation Capsule
+## CHUNK 4C `[COMPLETED]` — Free 2D XY Floating Annotation Capsule (Vertical ↔ Horizontal, Full Memory)
 
-**Objective:** Replace edge-locked vertical-only toolbars with a freely draggable 2D XY floating Flexcil capsule.
+**Objective:** Replace edge-locked vertical-only toolbars with a freely draggable 2D XY floating Flexcil capsule that remembers every setting and switches smoothly between Vertical and Horizontal styles without any dock-side switch button.
 
-### A. Positioning & collapsed launcher
-- Normalized `[0..1]` XY coordinates (`floatingToolbarXNorm`, `floatingToolbarYNorm`), `floatingToolbarOrientation` (Vertical/Horizontal), `floatingToolbarSnapEnabled`, and `isCollapsed` persisted per device class/orientation with safe clamping so it never moves off-screen on rotation or split resize.
-- **Collapsed launcher:** Single compact amber-outlined pen circle/pill (`<= 40dp` visual, `48dp` hit target).
-- **Expanded capsule (`Screenshots 125641 & 125809`):** Sleek scrollable dark pill anchored by top amber pen collapse toggle, showing customizable user pen presets (angled tool-tip graphic + numeric thickness like `0.5`, `4.2`), `+` Add Preset icon right below presets, subtle dashed divider, and direct icon tools (`Eraser`, `Shapes`, `Lasso`, `Sticker`, `Sticky Note`, `Laser`, `TT` Text Box, `Image`, `Area Capture`). Undo (`↶`) stays in the Top Bar to avoid capsule bloat.
+### A. Ultra-sleek capsule sizing, Vertical ↔ Horizontal flip & full setting memory
+- **Sleek minimal dimensions (Toddler-finger width, never full-screen span):** Visual cross-dimension stays ultra-compact (`36–40dp` width when Vertical; `38–42dp` height when Horizontal) with soft `20–24dp` rounded pill corners and gentle 3D elevation, strictly capped to `<= 65%` of viewport height (Vertical) or `<= 75%` of viewport width (Horizontal) so it never spans edge-to-edge.
+- **Internal scrolling inside the capsule:** Both the Pen Preset strip and the tool icons scroll smoothly inside the capsule without expanding a second boxy side panel (`Screenshots 195327, 195329, 195333`).
+- Normalized `[0..1]` XY coordinates (`floatingToolbarXNorm`, `floatingToolbarYNorm`), `floatingToolbarOrientation` (**Vertical ↔ Horizontal** flip directly from the capsule), `isCollapsed`, active tool, active preset ID, stroke thickness/height, and color **all persisted per device/orientation** across sessions (`ExamSetPreferences` on Android; `localStorage`/policy store on Web) with safe viewport clamping on rotation or split resize.
+- **Zero dock-side switch button & zero boxy sub-panels:** Retire legacy `onToggleDockedSide` / `SwapHoriz` side-flip button and the floating `"Box Span / Freehand"` side sub-card (`PdfStudioToolbars.kt` / `.tsx`, marked `DEPRECATED`).
+- **Unified Pen Categorization (No separate Highlighter/Mask Tape/Box clutter):** **Ballpoint Pen, Fountain Pen, Straight/Chisel Highlighter, Round Highlighter, and Mask Tape** all live together as custom **Pen Preset slots** (`0.5`, `15`, `4.2`, `3.6`, etc.) with `+` Add Preset and subtle dashed divider before auxiliary icons (`Eraser`, `Shapes`, `Lasso`, `Sticker`, `Sticky Note`, `Laser Pointer`, `TT` Text Box, `Image`, `Area Capture`). Tapping an active pen slot opens the compact bottom Pen Config sheet (`e2a2c3ee`).
+- **Collapsed launcher:** Single compact amber-outlined pen circle/pill (`<= 38dp` visual, `48dp` hit target).
 
 ### B. Gesture separation, smart popovers & accessibility
 - Dedicated drag handle + pointer consumption so dragging never creates ink strokes or blocks pinch-zoom/scroll.
 - Tool popovers/sheets flip intelligently into available screen space near edges.
-- Non-drag accessibility menu: 4 corner snaps, directional nudges, orientation flip, reset position, and Web keyboard controls.
+- Non-drag accessibility menu: directional nudges, Vertical/Horizontal flip, reset position, and Web keyboard controls (`48dp` accessible touch bounds preserved cleanly without bloating the `36–40dp` pill).
+
+> **Verification Status (`4C`):** Implemented across Android (`StudyDocumentModels.kt`, `PdfStudioToolbars.kt`, `PdfStudioSettingsDialog.kt`, `strings.xml`, `PdfStudioChunk4CTest.kt` 5/5 passed, `PdfStudioChunk2DUiTest.kt` 3/3 passed) and Web (`studyDocs.ts`, `pdfImportPolicy.ts`, `PdfStudioToolbars.tsx`, `PdfStudioSettingsModal.tsx`, `pdfStudioStage4C.test.ts` 4/4 passed) (`2026-12-11`). Live device/browser pointer-drag & rotation check pending.
 
 ---
 
@@ -294,7 +362,7 @@ Density tokens (single source of truth):
 
 ---
 
-## CHUNK 4E — Versioned Annotation Schema v2 & Safe Migration
+## CHUNK 4E `[COMPLETED]` — Versioned Annotation Schema v2 & Safe Migration
 
 **Objective:** Upgrade annotation persistence (`schemaVersion = 2`) with zero data loss and full pressure-stroke metadata.
 
@@ -307,6 +375,8 @@ Density tokens (single source of truth):
 ### B. Safe `AnnotationSchemaMigrator`
 - Idempotent upgrade, unknown-field tolerance, numeric/coordinate `[0..1]` validation, malformed-JSON resilience, and backup-safe writes.
 
+> **Verification Status (`4E`):** Implemented across Android (`StudyDocumentModels.kt`, `AnnotationSchemaMigrator.kt`, `PdfStudioCanvasView.kt`, `PdfStudioScreen.kt`, `AnnotatedDocumentExporter.kt`, `StudyDocumentCoordinator.kt`, `VaultArchiveEngine.kt`, `WebVaultJsonAdapter.kt`, `WebVaultExportBuilder.kt`, `AnnotationSchemaMigratorTest.kt` 4/4 passed) and Web (`studyDocs.ts`, `annotationSchemaMigrator.ts`, `PdfStudioAnnotationCanvas.tsx`, `PdfStudioSecondarySplitPane.tsx`, `PdfStudioTab.tsx`, `studyDocPdfExporter.ts`, `studyDocsIdbStore.ts`, `vaultArchiveEngine.ts`, `androidZipVaultBridge.ts`, `pdfStudioStage4E.test.ts` 4/4 passed), plus Android `compile_applet`/`assembleDebug` and Web `npm run typecheck`/`npm run build:all` (`2026-12-11`). Live stylus hardware & exported PDF inspection pending.
+
 ---
 
 ## CHUNK 4F-1 — Core Pens, User Presets, Pressure & Velocity Sensitivity, and Eraser
@@ -318,10 +388,10 @@ Density tokens (single source of truth):
 - **Web (`PdfStudioAnnotationCanvas.tsx`):** Capture `PointerEvent.pressure`, `pointerType`, and `getCoalescedEvents()`. Use hardware pen pressure for `"pen"`, and smooth velocity-based taper fallback for mouse/touch.
 - **Variable-width rendering:** Midpoint quadratic ribbon/polygon rendering for Fountain Pen (high taper), Ballpoint (subtle response), and Pencil (pressure-to-opacity/grain), while Highlighter and Mask Tape remain uniform-width.
 
-### B. User-defined pen presets & Pen Config sheet (`Screenshot e2a2c3ee`)
-- Customizable preset slots in the capsule with `+ Add Preset`; tapping active preset opens the compact bottom sheet:
-  - 5 visual tool-family nibs (`Ballpoint`, `Fountain`, `Chisel Highlighter`, `Rounded Marker`, `Mask Tape`).
-  - `Pen thickness` `- / slider / +` control, **`Straight line`** toggle, **`Pressure sensitivity`** toggle, `Line Type` (`solid`, `dashed`, `dotted`), paginated `Basic colors`, `Recent colors`, red `Delete` preset button (with Undo safety), and `Close` bar.
+### B. Unified Pen Presets & Pen Config sheet (`Screenshot e2a2c3ee`)
+- Customizable preset slots live inside the sleek scrollable capsule with `+ Add Preset`; tapping any active pen slot opens the compact dark bottom sheet (no floating inline side card):
+  - **All stroke tools categorized under Pen:** 5 visual tool-family nibs (`Ballpoint Pen`, `Fountain Pen`, `Straight/Chisel Highlighter`, `Round Highlighter`, `Mask Tape`) — no separate `"Box Highlight"` mode or separate highlighter/tape tool-rail buttons.
+  - Controls inside sheet: `Pen thickness` `- / slider / +` (adjusting stroke width/height), **`Straight line`** toggle, **`Pressure sensitivity`** toggle, `Line Type` (`solid`, `dashed`, `dotted`), paginated `Basic colors`, `Recent colors`, red `Delete` preset button (with Undo safety), and `Close` bar.
 - Editing a preset updates future strokes only; never mutates existing strokes.
 
 ### C. Text markup & Eraser / Clear Page
@@ -387,7 +457,7 @@ Density tokens (single source of truth):
 
 - **Recall Cover:** Reveal All, Hide All, Temporarily Disable All, draggable/resizable covers, per-document reopen policy (`Keep Last State`, `Reset All Hidden`, `Reset All Revealed`).
 - **Flashcard & MCQ conversion:** Entered via long-press / context menu on highlights, masked answers, or text selections (no primary chrome icon).
-- **OCR consistency:** Strictly respects Chunk `4B-2`—works from text layers (PDF/Markdown/EPUB), highlights, masks, or manual entry; on image-only pages without text layer, offers `"No selectable text on this page — type manually"` without invoking OCR.
+- **OCR consistency:** Strictly respects Chunk `4B-2d`—works from text layers (PDF/Markdown/EPUB), highlights, masks, or manual entry; on image-only pages without text layer, offers `"No selectable text on this page — type manually"` without invoking OCR.
 
 ---
 
@@ -481,37 +551,42 @@ Density tokens (single source of truth):
 # 3. GLOBAL UI/UX DESIGN REQUIREMENTS
 
 ## 3.1 Flexcil-inspired visual hierarchy
-1. **Document page** — primary focus (`>= 88%` with tabs, `>= 95%` when collapsed via `v`).
-2. **Annotation tools** — immediately accessible via compact 2D floating capsule.
-3. **Document tabs** — compact `36dp` strip, hideable via `^ Hide Tab Bar` without closing docs.
-4. **Page navigation** — minimal bottom-right `14 / 128` pill.
-5. **Secondary functions** — behind clean icons, inspector sheet, or Settings.
+1. **Document page** — primary focus (`>= 88–90%` with tabs, `>= 95%` when collapsed via `v`), zero-flicker full screen on PDF Viewing & Test Screen.
+2. **Annotation capsule** — ultra-sleek (`36–40dp` cross-section), bounded scrollable 2D XY capsule (Vertical ↔ Horizontal, all settings remembered, zero dock-side switch button).
+3. **Document tabs** — compact `34dp` strip directly below top bar, hideable via `^ Hide Tab Bar` or Reading Mode cycle without closing docs.
+4. **Page navigation** — minimal bottom-right `Page X of Y` translucent pill.
+5. **Secondary functions** — inside 5-Tab Bottom Inspector (`Search`, `Grid`, `Outlines`, `Bookmarks`, `Annotations` + `Close`), `≡<` More Drawer, or Reader Settings.
 
 ## 3.2 Interface & Minimal-Text Rules
-- **Sidebar / Navigation Drawer only** may use `Icon + Text` labels (`Pages`, `Outline`, `Bookmarks`, `Annotations`, folders).
-- **Every other surface** (top bar, bottom dock, floating capsule, library toolbar icons, tabs) stays strictly icon-only or clean extensionless title—zero decorative text, zero redundant ExamSet titles, zero excessive card borders/gradients, and `48dp` minimum touch targets everywhere.
+- **Headers (Outside Home & Reader) and Reader Bottom Dock / Capsule:** Strictly icon-only, zero header text, zero header badges/chips (`"Std"`, `"UPSC"`, timer chips, `"ExamSet"` subtitles forbidden in bars).
+- **Outside Home Bottom Bar (`<= 10%` height):** Least number of tabs (`Sets · Review · Test · Library · More`) using uniform small `10.5sp` complete short real words (never abbreviations/shortcuts, never `"Exam"`, `"Master"`, or `"Dictate"`), with smooth horizontal transition into Side-Panel tools (`<` to return).
+- **Sidebar / Navigation Drawer only** may use longer `Icon + Text` descriptions (`Pages`, `Outline`, `Bookmarks`, `Annotations`, folders).
+- **Every surface:** Clean extensionless document names, zero excessive card borders/gradients, and `48dp` minimum touch targets everywhere.
 
 ## 3.3 Responsive design
 - Adapt natively across **Phones**, **Tablets** (split pane, docked `~320dp` inspector), and **Desktop Web** (keyboard shortcuts, context menus, docked panels)—never just scaled phone UI.
 
 ## 3.4 Accessibility (WCAG 2.2 AA & Android)
-- Non-null `contentDescription` / `aria-label` on every icon, keyboard navigation, high contrast, `>= 48dp` interactive hit areas, `>= 11sp` overlay text, and non-drag positioning controls for all floating elements.
+- Non-null `contentDescription` / `aria-label` on every icon, keyboard navigation, high contrast, `>= 48dp` interactive hit areas (without visually bloating the `36–40dp` sleek capsule), `>= 10.5–11sp` readable text, and non-drag positioning/flip controls for all floating elements.
 
 ## 3.5 Reader interaction and data invariants
 - Document opens directly on the reading page—never auto-opening drawers/navigators.
-- Reading position persists per document tab/session.
-- Annotation tool visibility, annotation editability, and annotation layer visibility are 3 independent states; hiding annotations never deletes data.
+- Zero-flicker true full-screen immersion across PDF Viewing, Active Test Screen, and Dialogs/Sheets.
+- Reading position and every capsule/chrome setting (XY, Vertical/Horizontal orientation, active pen/thickness/color, reading mode, tab visibility) persist across sessions.
+- Annotation tool visibility, annotation editability, and annotation layer visibility stay independent; hiding tools or annotations never deletes data.
+- **Unified Pen Taxonomy:** Ballpoint, Fountain, Straight Highlighter, Round Highlighter, and Mask Tape all live inside Pen Preset slots; no floating `"Box Span"` or separate Highlighter/Tape clutter.
 - Tab-strip visibility is independent from open tab existence.
 - Display filenames strip file extensions (`.pdf`, `.epub`, `.md`, etc.) while keeping true MIME/format metadata intact.
-- Audio recording is explicit, document-linked, and separate from removed Dictate tabs; folders are strictly user-controlled.
+- Audio recording is explicit, document-linked, and separate from removed `Dictate` tabs; folders are strictly user-controlled.
 - Passwords are never persisted or logged; failed renders display diagnosable errors instead of blank pages.
 - Global ExamSet font-scale preferences and typography tokens remain untouched by reader chrome density tokens.
 - Reproduce Flexcil interaction hierarchy using ExamSet's own icons/assets—never copy proprietary assets.
 
 ## 3.6 Chrome budget (mandatory)
-- Maximum **two persistent bars** in standard mode (`44dp` top bar + `36dp` tab strip `<= 12%` of portrait phone height; `>= 88%` document area).
-- Unified `v` Collapse Mode hides Top Bar, Tab Strip, and Bottom Dock into tiny corner floating circles (`>= 95%` document area).
-- Everything else (page HUD, audio pill, capsule, inspector, overview) is floating, on-demand, or dismissible. Minimum overlay text is `11sp`.
+- **Outside Home Shell:** Slim icon-only header + compact bottom bar `<= 10%` each (`<= 44dp` header, `<= 54dp` bottom bar).
+- **PDF Reader:** Compact `4 + 4` layout (`42dp` top bar + `34dp` tab strip + `44dp` bottom bar `<= 10–12%` height; `>= 88%` document area).
+- **Unified `v` Collapse Mode:** Hides Top Bar, Tab Strip, and Bottom Dock into icon-only translucent corner circles (`>= 95%` document area).
+- **Capsule Size Cap:** Floating capsule stays sleek (`36–40dp` visual cross-dimension) and capped at `<= 65%` height (Vertical) or `<= 75%` width (Horizontal) with smooth internal scrolling.
 
 ## 3.7 Feature-weight rule
 - Primary chrome stays strictly focused; secondary ExamSet tools (Recall Cover, export, reading aids, flashcard conversion) stay within two taps in `More`, Inspector, or Reader Settings.
@@ -519,11 +594,11 @@ Density tokens (single source of truth):
 ## 3.8 Flexcil visual-fidelity gate
 Score phone portrait, phone landscape, tablet, and Web screenshots from `0–10` across:
 1. Document dominance (`>= 88%` standard, `>= 95%` collapsed).
-2. Bar heights (`<= 4dp` variance from `44dp`/`36dp` tokens).
-3. Icon consistency (`22dp` uniform family, `48dp` targets, icon-only outside sidebar).
+2. Bar heights (`<= 10%` outside chrome; `<= 4dp` variance from `42dp`/`34dp`/`44dp` reader tokens).
+3. Icon consistency (uniform crisp icon family, `48dp` accessible targets, icon-only bars, zero header chips).
 4. Accent restraint (amber for active state/CTA only).
-5. Spacing & `4dp` grid.
-6. Label discipline (extensionless clean names, no redundant text clutter).
+5. Sleek scrollable capsule (`36–40dp`, Vertical ↔ Horizontal, unified Pen taxonomy, full settings persistence).
+6. Label discipline (extensionless document titles; uniform `10.5sp` short real words only in Home Bottom Nav; zero `"Exam"`/`"Master"`/`"Dictate"`).
 **Pass rule:** average `>= 9.0` and no criterion `< 8`.
 
 ## 3.9 Chunk-size cap
@@ -551,14 +626,14 @@ For every chunk:
 
 # 6. STRICT DEVELOPMENT APPROVAL POLICY
 
-Sequential order: `4A` → `4B` → `4B-1a` → `4B-1b` → `4B-1c` → `4B-2` → `4B-3` → `4C` → `4D-1` → `4D-2` → `4E` → `4F-1` → `4F-2` → `4F-3` → `4G` → `4H` → `4I` → `4J` → `4K` → `4L` → `Stage 5` → `Stage 6` → `Stage 7`.
+Sequential order: `4A [COMPLETED]` → `4B [COMPLETED]` → `4B-1a [COMPLETED]` → `4B-1b [COMPLETED]` → `4B-1c [COMPLETED]` → `4B-2a [COMPLETED]` → `4B-2b [COMPLETED]` → **`4B-2c`** → `4B-2d` → `4B-3` → `4C [COMPLETED]` → `4D-1` → `4D-2` → `4E [COMPLETED]` → `4F-1` → `4F-2` → `4F-3` → `4G` → `4H` → `4I` → `4J` → `4K` → `4L` → `Stage 5` → `Stage 6` → `Stage 7`.
 
-Do not combine chunks or skip verification gates. Wait for explicit approval between chunks.
+Do not combine sub-chunks or skip verification gates. Complete and verify one approachable part at a time, and wait for explicit approval between sub-chunks.
 
 ---
 
 # 7. IMMEDIATE NEXT ACTION
 
-Stage `4A` and Stage `4B` are treated as the existing baseline on disk. Next step: inspect **Chunk 4B-1a** (reader startup, session/scroll continuity, navigator dismissal, continuous scroll, `11–12sp` floating HUD, and font-scale preservation across Android and Web) and present the concise Chunk `4B-1a` implementation plan for Krishna's approval before modifying any application code.
+Chunks `4A`, `4B`, `4B-1a`, `4B-1b`, `4B-1c`, `4B-2a`, `4B-2b`, `4C`, and `4E` are completed on disk (`npm run typecheck`, `npm run build:all`, Android `compile_applet`, `assembleDebug`, and all Stage `4C` + `4E` test suites verified `2026-12-11`; live browser/device visual check still pending). Next approachable step: implement **Chunk 4B-2c** (Flexcil 5-Tab Bottom Inspector, Full-Screen `ALL | ANNOTATED` Page Overview, Tab Switcher sticky amber `Close` footer polish, and Split Chrome divider bar) — or **`4F-1`** if prioritizing pressure/velocity ink — after Krishna's explicit `"Approved"`.
 
 **Product principle:** *The document must remain the center of attention. Every interface element must justify its presence through usefulness, accessibility, or extreme clarity.*

@@ -395,7 +395,7 @@ test('Chunk 2C Web tab display title, searchable group filtering, and bulk close
   );
 
   assert.equal(resolveTabDisplayTitle(open[2], docsById.get(open[2].documentId)), 'Parliament Compare');
-  assert.equal(resolveTabDisplayTitle(open[0], docsById.get(open[0].documentId)), 'Book_0.pdf');
+  assert.equal(resolveTabDisplayTitle(open[0], docsById.get(open[0].documentId)), 'Book_0');
 
   const byLabel = filterWorkspaceTabs({
     sessions: open,
@@ -436,7 +436,7 @@ test('Chunk 2D quick-action bar hides cleanly with zero reserved space, labels e
   assert.equal(def.floatingToolbarLeft, false);
   assert.equal(def.floatingToolbarCollapsed, false);
   assert.equal(def.autoHideImmersiveMs, 3500);
-  assert.equal(def.actions.length, 5);
+  assert.equal(def.actions.length, 4);
 
   const phoneMetrics = resolveWebPdfWorkspaceMetrics({
     logicalWidthPx: 390,

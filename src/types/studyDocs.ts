@@ -35,12 +35,63 @@ export interface HighlightAnnotation {
   createdAt: number;
 }
 
+export const ANNOTATION_SCHEMA_VERSION = 2;
+
+export type TextMarkupKind = 'HIGHLIGHT' | 'UNDERLINE' | 'STRIKETHROUGH' | 'SQUIGGLY';
+
+export interface NormalizedQuad {
+  p1: NormalizedPoint;
+  p2: NormalizedPoint;
+  p3: NormalizedPoint;
+  p4: NormalizedPoint;
+}
+
+export interface TextMarkupAnnotation {
+  id: string;
+  kind: TextMarkupKind;
+  colorHex: string;
+  opacity: number;
+  quads: NormalizedQuad[];
+  rect?: NormalizedRect;
+  strokeWidthNorm: number;
+  createdAt: number;
+}
+
+export type InkPenFamily =
+  | 'BALLPOINT'
+  | 'FOUNTAIN'
+  | 'HIGHLIGHTER'
+  | 'ROUND_MARKER'
+  | 'PENCIL'
+  | 'MASK_TAPE';
+
+export type AnnotationLineStyle = 'SOLID' | 'DASHED' | 'DOTTED';
+export type AnnotationBlendMode = 'NORMAL' | 'MULTIPLY' | 'SCREEN';
+export type StrokeInputSource = 'STYLUS' | 'TOUCH' | 'MOUSE' | 'UNKNOWN';
+export type NoteAnchorType = 'POINT' | 'RECT' | 'TEXT_SELECTION';
+export type CanvasObjectKind =
+  | 'SHAPE'
+  | 'STICKER'
+  | 'IMAGE_SNIPPET'
+  | 'TEXT_BOX'
+  | 'CALLOUT'
+  | 'LASER_TRACE';
+
 export interface InkStrokeAnnotation {
   id: string;
   colorHex: string;
   strokeWidthNorm: number;
   points: NormalizedPoint[];
   createdAt: number;
+  penFamily?: InkPenFamily;
+  opacity?: number;
+  lineStyle?: AnnotationLineStyle;
+  blendMode?: AnnotationBlendMode;
+  inputSource?: StrokeInputSource;
+  pressureSensitivityEnabled?: boolean;
+  straightLineEnabled?: boolean;
+  pressures?: number[];
+  timestampsMs?: number[];
 }
 
 export interface TextNoteAnnotation {
@@ -49,6 +100,11 @@ export interface TextNoteAnnotation {
   text: string;
   colorHex: string;
   createdAt: number;
+  anchorType?: NoteAnchorType;
+  anchorRect?: NormalizedRect;
+  topicTags?: string[];
+  backlinks?: string[];
+  audioCueIds?: string[];
 }
 
 export interface ShapeBoxAnnotation {
@@ -59,6 +115,25 @@ export interface ShapeBoxAnnotation {
   end?: NormalizedPoint;
   colorHex: string;
   strokeWidthNorm: number;
+  createdAt: number;
+}
+
+export interface CanvasObjectAnnotation {
+  id: string;
+  kind: CanvasObjectKind;
+  rect: NormalizedRect;
+  points?: NormalizedPoint[];
+  colorHex: string;
+  fillColorHex?: string;
+  strokeWidthNorm: number;
+  opacity: number;
+  lineStyle: AnnotationLineStyle;
+  text?: string;
+  label?: string;
+  assetRef?: string;
+  rotationDeg?: number;
+  zIndex?: number;
+  metadata?: Record<string, string>;
   createdAt: number;
 }
 
@@ -662,23 +737,44 @@ export function getEffectiveLayerVisibility(prefs: DocumentViewerPrefs): Effecti
 }
 
 export interface PageAnnotationsPayload {
+  schemaVersion?: number;
   highlights: HighlightAnnotation[];
   inkStrokes: InkStrokeAnnotation[];
   textNotes: TextNoteAnnotation[];
   shapes: ShapeBoxAnnotation[];
+  textMarkups?: TextMarkupAnnotation[];
+  canvasObjects?: CanvasObjectAnnotation[];
+  unknownExtensions?: Record<string, unknown>;
 }
 
 export function createEmptyPageAnnotations(): PageAnnotationsPayload {
   return {
+    schemaVersion: ANNOTATION_SCHEMA_VERSION,
     highlights: [],
     inkStrokes: [],
     textNotes: [],
     shapes: [],
+    textMarkups: [],
+    canvasObjects: [],
   };
+}
+
+export function isPageAnnotationsEmpty(payload: PageAnnotationsPayload | null | undefined): boolean {
+  if (!payload) return true;
+  return (
+    (payload.highlights?.length ?? 0) === 0 &&
+    (payload.inkStrokes?.length ?? 0) === 0 &&
+    (payload.textNotes?.length ?? 0) === 0 &&
+    (payload.shapes?.length ?? 0) === 0 &&
+    (payload.textMarkups?.length ?? 0) === 0 &&
+    (payload.canvasObjects?.length ?? 0) === 0 &&
+    Object.keys(payload.unknownExtensions ?? {}).length === 0
+  );
 }
 
 export function clonePageAnnotationsPayload(payload: PageAnnotationsPayload): PageAnnotationsPayload {
   return {
+    schemaVersion: payload.schemaVersion ?? ANNOTATION_SCHEMA_VERSION,
     highlights: payload.highlights.map((h) => ({
       ...h,
       rect: h.rect ? { ...h.rect } : undefined,
@@ -687,10 +783,16 @@ export function clonePageAnnotationsPayload(payload: PageAnnotationsPayload): Pa
     inkStrokes: payload.inkStrokes.map((s) => ({
       ...s,
       points: s.points.map((p) => ({ ...p })),
+      pressures: s.pressures ? [...s.pressures] : undefined,
+      timestampsMs: s.timestampsMs ? [...s.timestampsMs] : undefined,
     })),
     textNotes: payload.textNotes.map((t) => ({
       ...t,
       position: { ...t.position },
+      anchorRect: t.anchorRect ? { ...t.anchorRect } : undefined,
+      topicTags: t.topicTags ? [...t.topicTags] : undefined,
+      backlinks: t.backlinks ? [...t.backlinks] : undefined,
+      audioCueIds: t.audioCueIds ? [...t.audioCueIds] : undefined,
     })),
     shapes: payload.shapes.map((sh) => ({
       ...sh,
@@ -698,6 +800,25 @@ export function clonePageAnnotationsPayload(payload: PageAnnotationsPayload): Pa
       start: sh.start ? { ...sh.start } : undefined,
       end: sh.end ? { ...sh.end } : undefined,
     })),
+    textMarkups: (payload.textMarkups ?? []).map((tm) => ({
+      ...tm,
+      quads: tm.quads.map((q) => ({
+        p1: { ...q.p1 },
+        p2: { ...q.p2 },
+        p3: { ...q.p3 },
+        p4: { ...q.p4 },
+      })),
+      rect: tm.rect ? { ...tm.rect } : undefined,
+    })),
+    canvasObjects: (payload.canvasObjects ?? []).map((co) => ({
+      ...co,
+      rect: { ...co.rect },
+      points: co.points ? co.points.map((p) => ({ ...p })) : undefined,
+      metadata: co.metadata ? { ...co.metadata } : undefined,
+    })),
+    ...(payload.unknownExtensions && Object.keys(payload.unknownExtensions).length > 0
+      ? { unknownExtensions: JSON.parse(JSON.stringify(payload.unknownExtensions)) }
+      : {}),
   };
 }
 
@@ -882,9 +1003,8 @@ export type QuickActionId =
   | 'TAB_MANAGER'
   | 'MORE';
 
-// [DEPRECATED 2026-12-09] Reason: Chunk 4B Flexcil bottom dock defaults to the 5 core quick tools (Page Overview, Layers & Notes, Export & Print, Bookmarks & Outline, Recall Cover). Restore if: pre-4B 6-item dock defaults are needed.
-// export const DEFAULT_QUICK_ACTIONS: QuickActionId[] = ['LIBRARY', 'SEARCH', 'ANNOTATE', 'BOOKMARKS_OUTLINE', 'PAGE_NAV', 'RECALL_COVER'];
-export const DEFAULT_QUICK_ACTIONS: QuickActionId[] = [
+// [DEPRECATED 2026-12-11] Reason: Chunk 4B-2b Flexcil slim bottom bar uses strictly 4 icon-only actions (Pages, Inspector, Export/Share, More). Restore if: 5-item bottom bar defaults are needed.
+export const LEGACY_FIVE_DEFAULT_QUICK_ACTIONS: QuickActionId[] = [
   'PAGE_NAV',
   'NOTES_INSPECTOR',
   'EXPORT_PRINT',
@@ -892,13 +1012,217 @@ export const DEFAULT_QUICK_ACTIONS: QuickActionId[] = [
   'RECALL_COVER',
 ];
 
+export const DEFAULT_QUICK_ACTIONS: QuickActionId[] = [
+  'PAGE_NAV',
+  'NOTES_INSPECTOR',
+  'EXPORT_PRINT',
+  'MORE',
+];
+
+export function migrateLegacyQuickActions(parsedActions: QuickActionId[]): QuickActionId[] {
+  if (parsedActions.length === 0) return [...DEFAULT_QUICK_ACTIONS];
+  if (
+    parsedActions.length === LEGACY_FIVE_DEFAULT_QUICK_ACTIONS.length &&
+    parsedActions.every((a, i) => a === LEGACY_FIVE_DEFAULT_QUICK_ACTIONS[i])
+  ) {
+    return [...DEFAULT_QUICK_ACTIONS];
+  }
+  return parsedActions;
+}
+
+export type FloatingToolbarOrientation = 'VERTICAL' | 'HORIZONTAL';
+
+export type PenFamily =
+  | 'BALLPOINT'
+  | 'FOUNTAIN'
+  | 'HIGHLIGHTER_STRAIGHT'
+  | 'HIGHLIGHTER_ROUND'
+  | 'MASK_TAPE';
+
+export function mapPenFamilyToStudioTool(family: PenFamily): StudioTool {
+  switch (family) {
+    case 'BALLPOINT':
+    case 'FOUNTAIN':
+      return 'INK';
+    case 'HIGHLIGHTER_STRAIGHT':
+    case 'HIGHLIGHTER_ROUND':
+      return 'HIGHLIGHT';
+    case 'MASK_TAPE':
+      return 'MASK_TAPE';
+  }
+}
+
+export function mapPenFamilyToHighlightKind(family: PenFamily): 'BOX' | 'FREEHAND' {
+  return family === 'HIGHLIGHTER_ROUND' ? 'FREEHAND' : 'BOX';
+}
+
+export function mapPenFamilyToInkPenFamily(family: PenFamily): InkPenFamily {
+  switch (family) {
+    case 'FOUNTAIN':
+      return 'FOUNTAIN';
+    case 'HIGHLIGHTER_STRAIGHT':
+      return 'HIGHLIGHTER';
+    case 'HIGHLIGHTER_ROUND':
+      return 'ROUND_MARKER';
+    case 'MASK_TAPE':
+      return 'MASK_TAPE';
+    case 'BALLPOINT':
+    default:
+      return 'BALLPOINT';
+  }
+}
+
+export interface PenPresetItem {
+  id: string;
+  family: PenFamily;
+  label: string;
+  colorHex: string;
+  strokeWidthNorm: number;
+  opacity: number;
+  straightLineEnabled: boolean;
+}
+
+export const DEFAULT_PEN_PRESETS: PenPresetItem[] = [
+  {
+    id: 'pen_ballpoint',
+    family: 'BALLPOINT',
+    label: '0.5',
+    colorHex: '#1E293B',
+    strokeWidthNorm: 0.0028,
+    opacity: 1.0,
+    straightLineEnabled: false,
+  },
+  {
+    id: 'pen_fountain',
+    family: 'FOUNTAIN',
+    label: '1.5',
+    colorHex: '#0F766E',
+    strokeWidthNorm: 0.0045,
+    opacity: 1.0,
+    straightLineEnabled: false,
+  },
+  {
+    id: 'pen_highlighter_straight',
+    family: 'HIGHLIGHTER_STRAIGHT',
+    label: '4.2',
+    colorHex: '#FACC15',
+    strokeWidthNorm: 0.022,
+    opacity: 0.36,
+    straightLineEnabled: true,
+  },
+  {
+    id: 'pen_highlighter_round',
+    family: 'HIGHLIGHTER_ROUND',
+    label: '3.6',
+    colorHex: '#2563EB',
+    strokeWidthNorm: 0.018,
+    opacity: 0.34,
+    straightLineEnabled: false,
+  },
+  {
+    id: 'pen_mask_tape',
+    family: 'MASK_TAPE',
+    label: 'M',
+    colorHex: '#0F172A',
+    strokeWidthNorm: 0.012,
+    opacity: 0.96,
+    straightLineEnabled: false,
+  },
+];
+
+export interface FloatingCapsuleOrientationMemory {
+  xNorm: number;
+  yNorm: number;
+  orientation: FloatingToolbarOrientation;
+}
+
+export interface ClampedFloatingCapsulePx {
+  leftPx: number;
+  topPx: number;
+  xNorm: number;
+  yNorm: number;
+}
+
+export interface EdgeSmartPopoverPlacement {
+  openOnLeadingSide: boolean;
+  alignCrossEnd: boolean;
+}
+
+export function clampFloatingCapsulePx(params: {
+  xNorm: number;
+  yNorm: number;
+  stageWidthPx: number;
+  stageHeightPx: number;
+  capsuleWidthPx: number;
+  capsuleHeightPx: number;
+  marginPx?: number;
+}): ClampedFloatingCapsulePx {
+  const safeStageW = Number.isFinite(params.stageWidthPx) ? Math.max(120, params.stageWidthPx) : 360;
+  const safeStageH = Number.isFinite(params.stageHeightPx) ? Math.max(120, params.stageHeightPx) : 640;
+  const safeMargin = Math.max(0, params.marginPx ?? 8);
+  const safeCapW = Math.min(Math.max(24, safeStageW - safeMargin * 2), Math.max(24, params.capsuleWidthPx));
+  const safeCapH = Math.min(Math.max(24, safeStageH - safeMargin * 2), Math.max(24, params.capsuleHeightPx));
+  const minX = safeMargin;
+  const maxX = Math.max(minX, safeStageW - safeCapW - safeMargin);
+  const minY = safeMargin;
+  const maxY = Math.max(minY, safeStageH - safeCapH - safeMargin);
+  const cleanX = Math.min(1, Math.max(0, Number.isFinite(params.xNorm) ? params.xNorm : 0.94));
+  const cleanY = Math.min(1, Math.max(0, Number.isFinite(params.yNorm) ? params.yNorm : 0.45));
+  const leftPx = Math.min(maxX, Math.max(minX, minX + cleanX * (maxX - minX)));
+  const topPx = Math.min(maxY, Math.max(minY, minY + cleanY * (maxY - minY)));
+  return {
+    leftPx,
+    topPx,
+    xNorm: maxX > minX ? Math.min(1, Math.max(0, (leftPx - minX) / (maxX - minX))) : 0,
+    yNorm: maxY > minY ? Math.min(1, Math.max(0, (topPx - minY) / (maxY - minY))) : 0,
+  };
+}
+
+export function resolveEdgeSmartPopoverPlacement(params: {
+  capsuleLeftPx: number;
+  capsuleTopPx: number;
+  capsuleWidthPx: number;
+  capsuleHeightPx: number;
+  stageWidthPx: number;
+  stageHeightPx: number;
+  orientation: FloatingToolbarOrientation;
+}): EdgeSmartPopoverPlacement {
+  const centerX = params.capsuleLeftPx + params.capsuleWidthPx * 0.5;
+  const centerY = params.capsuleTopPx + params.capsuleHeightPx * 0.5;
+  if (params.orientation === 'VERTICAL') {
+    const spaceLeft = params.capsuleLeftPx;
+    const spaceRight = Math.max(0, params.stageWidthPx - (params.capsuleLeftPx + params.capsuleWidthPx));
+    return {
+      openOnLeadingSide: spaceLeft >= spaceRight,
+      alignCrossEnd: centerY > params.stageHeightPx * 0.55,
+    };
+  }
+  const spaceTop = params.capsuleTopPx;
+  const spaceBottom = Math.max(0, params.stageHeightPx - (params.capsuleTopPx + params.capsuleHeightPx));
+  return {
+    openOnLeadingSide: spaceTop >= spaceBottom,
+    alignCrossEnd: centerX > params.stageWidthPx * 0.55,
+  };
+}
+
 export interface BottomQuickActionConfig {
   visible: boolean;
   compactOnPhone: boolean;
   actions: QuickActionId[];
+  /** @deprecated Replaced by free 2D XY floatingToolbarXNorm/YNorm in Chunk 4C; retained for migration. */
   floatingToolbarLeft: boolean;
   floatingToolbarCollapsed: boolean;
   autoHideImmersiveMs: number;
+  floatingToolbarOrientation?: FloatingToolbarOrientation;
+  floatingToolbarXNorm?: number;
+  floatingToolbarYNorm?: number;
+  portraitLayout?: FloatingCapsuleOrientationMemory | null;
+  landscapeLayout?: FloatingCapsuleOrientationMemory | null;
+  floatingCapsuleActiveTool?: StudioTool;
+  floatingCapsuleActivePresetId?: string;
+  floatingCapsuleColorHex?: string;
+  floatingCapsuleStrokeWidthNorm?: number;
+  floatingCapsulePenPresets?: PenPresetItem[];
 }
 
 export function createDefaultBottomQuickActionConfig(): BottomQuickActionConfig {
@@ -909,6 +1233,64 @@ export function createDefaultBottomQuickActionConfig(): BottomQuickActionConfig 
     floatingToolbarLeft: false,
     floatingToolbarCollapsed: false,
     autoHideImmersiveMs: 3500,
+    floatingToolbarOrientation: 'VERTICAL',
+    floatingToolbarXNorm: 0.94,
+    floatingToolbarYNorm: 0.45,
+    portraitLayout: null,
+    landscapeLayout: null,
+    floatingCapsuleActiveTool: 'PAN_ZOOM',
+    floatingCapsuleActivePresetId: DEFAULT_PEN_PRESETS[0].id,
+    floatingCapsuleColorHex: '#FACC15',
+    floatingCapsuleStrokeWidthNorm: 0.004,
+    floatingCapsulePenPresets: DEFAULT_PEN_PRESETS.map((p) => ({ ...p })),
+  };
+}
+
+export function resolveFloatingCapsuleLayout(
+  config: BottomQuickActionConfig,
+  isLandscape: boolean
+): FloatingCapsuleOrientationMemory {
+  const oriented = isLandscape ? config.landscapeLayout : config.portraitLayout;
+  if (oriented) {
+    return {
+      xNorm: Math.min(1, Math.max(0, oriented.xNorm)),
+      yNorm: Math.min(1, Math.max(0, oriented.yNorm)),
+      orientation: oriented.orientation === 'HORIZONTAL' ? 'HORIZONTAL' : 'VERTICAL',
+    };
+  }
+  const fallbackX =
+    typeof config.floatingToolbarXNorm === 'number' && Number.isFinite(config.floatingToolbarXNorm)
+      ? config.floatingToolbarXNorm
+      : config.floatingToolbarLeft
+      ? 0.04
+      : 0.94;
+  const fallbackY =
+    typeof config.floatingToolbarYNorm === 'number' && Number.isFinite(config.floatingToolbarYNorm)
+      ? config.floatingToolbarYNorm
+      : 0.45;
+  return {
+    xNorm: Math.min(1, Math.max(0, fallbackX)),
+    yNorm: Math.min(1, Math.max(0, fallbackY)),
+    orientation: config.floatingToolbarOrientation === 'HORIZONTAL' ? 'HORIZONTAL' : 'VERTICAL',
+  };
+}
+
+export function updateFloatingCapsuleLayoutMemory(
+  config: BottomQuickActionConfig,
+  next: { xNorm: number; yNorm: number; orientation: FloatingToolbarOrientation; isLandscape: boolean }
+): BottomQuickActionConfig {
+  const cleanMem: FloatingCapsuleOrientationMemory = {
+    xNorm: Math.min(1, Math.max(0, Number.isFinite(next.xNorm) ? next.xNorm : 0.94)),
+    yNorm: Math.min(1, Math.max(0, Number.isFinite(next.yNorm) ? next.yNorm : 0.45)),
+    orientation: next.orientation === 'HORIZONTAL' ? 'HORIZONTAL' : 'VERTICAL',
+  };
+  return {
+    ...config,
+    floatingToolbarOrientation: cleanMem.orientation,
+    floatingToolbarXNorm: cleanMem.xNorm,
+    floatingToolbarYNorm: cleanMem.yNorm,
+    portraitLayout: next.isLandscape ? config.portraitLayout ?? null : cleanMem,
+    landscapeLayout: next.isLandscape ? cleanMem : config.landscapeLayout ?? null,
   };
 }
 
@@ -1061,6 +1443,68 @@ export function resolveWebPdfInteractionBehavior(
     effectiveCanvasTool: requestedTool,
     effectiveVisibility: baseVis,
   };
+}
+
+export type ReaderModeCycleStage = 'STANDARD' | 'FULL_SCREEN' | 'CLEAN_VIEW';
+
+export interface ReaderModeCycleStep {
+  stage: ReaderModeCycleStage;
+  tabBarHidden: boolean;
+  interactionMode: PdfAnnotationInteractionMode;
+}
+
+export function resolveReaderModeCycleStage(
+  tabBarHidden: boolean,
+  interactionMode: PdfAnnotationInteractionMode
+): ReaderModeCycleStage {
+  if (interactionMode === 'READING_ONLY_LOCKED') return 'CLEAN_VIEW';
+  if (interactionMode === 'READING_HIDE_ANNOTATIONS') {
+    return tabBarHidden ? 'CLEAN_VIEW' : 'STANDARD';
+  }
+  return tabBarHidden ? 'FULL_SCREEN' : 'STANDARD';
+}
+
+export function nextReaderModeCycleStep(
+  tabBarHidden: boolean,
+  interactionMode: PdfAnnotationInteractionMode
+): ReaderModeCycleStep {
+  if (interactionMode === 'READING_HIDE_ANNOTATIONS') {
+    return {
+      stage: 'STANDARD',
+      tabBarHidden: false,
+      interactionMode: 'READING_ANNOTATION',
+    };
+  }
+  const currentStage = resolveReaderModeCycleStage(tabBarHidden, interactionMode);
+  if (currentStage === 'STANDARD') {
+    return {
+      stage: 'FULL_SCREEN',
+      tabBarHidden: true,
+      interactionMode: 'READING_ANNOTATION',
+    };
+  }
+  if (currentStage === 'FULL_SCREEN') {
+    return {
+      stage: 'CLEAN_VIEW',
+      tabBarHidden: true,
+      interactionMode: 'READING_ONLY_LOCKED',
+    };
+  }
+  return {
+    stage: 'STANDARD',
+    tabBarHidden: false,
+    interactionMode: 'READING_ANNOTATION',
+  };
+}
+
+export function toggleHideDrawnAnnotations(
+  currentMode: PdfAnnotationInteractionMode,
+  restoreMode: PdfAnnotationInteractionMode = 'READING_ANNOTATION'
+): PdfAnnotationInteractionMode {
+  if (currentMode === 'READING_HIDE_ANNOTATIONS') {
+    return restoreMode === 'READING_HIDE_ANNOTATIONS' ? 'READING_ANNOTATION' : restoreMode;
+  }
+  return 'READING_HIDE_ANNOTATIONS';
 }
 
 export function stripDocumentExtension(rawTitle: string): string {

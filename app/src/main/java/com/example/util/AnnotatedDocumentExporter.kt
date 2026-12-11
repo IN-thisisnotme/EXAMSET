@@ -3,6 +3,7 @@ package com.example.util
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -15,17 +16,21 @@ import android.text.TextPaint
 import androidx.core.content.FileProvider
 import com.example.data.DocumentAnnotationEntity
 import com.example.data.StudyDocumentEntity
+import com.example.model.AnnotationLineStyle
 import com.example.model.DocumentViewerPrefs
 import com.example.model.HighlightKind
 import com.example.model.MaskTapeBox
 import com.example.model.PageAnnotationsPayload
 import com.example.model.ShapeKind
 import com.example.model.StudyDocumentJsonCodec
+import com.example.model.TextMarkupKind
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -78,22 +83,103 @@ object AnnotatedDocumentExporter {
                     canvas.drawPath(path, paint)
                 }
             }
+            payload.textMarkups.forEach { tm ->
+                val baseColor = parseHexColorSafe(tm.colorHex, Color.YELLOW)
+                val alpha = (tm.opacity.coerceIn(0.1f, 1.0f) * 255f).toInt()
+                val argb = Color.argb(alpha, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor))
+                val lw = (tm.strokeWidthNorm * width).coerceAtLeast(3f)
+                val rects = if (tm.quads.isNotEmpty()) {
+                    tm.quads.map { q ->
+                        RectF(
+                            minOf(q.p1.x, q.p2.x, q.p3.x, q.p4.x) * width,
+                            minOf(q.p1.y, q.p2.y, q.p3.y, q.p4.y) * height,
+                            maxOf(q.p1.x, q.p2.x, q.p3.x, q.p4.x) * width,
+                            maxOf(q.p1.y, q.p2.y, q.p3.y, q.p4.y) * height
+                        )
+                    }
+                } else {
+                    listOfNotNull(tm.rect?.let { r ->
+                        RectF(r.x * width, r.y * height, (r.x + r.width) * width, (r.y + r.height) * height)
+                    })
+                }
+                rects.forEach { rf ->
+                    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = argb
+                        strokeCap = Paint.Cap.ROUND
+                        strokeJoin = Paint.Join.ROUND
+                    }
+                    when (tm.kind) {
+                        TextMarkupKind.HIGHLIGHT -> {
+                            paint.style = Paint.Style.FILL
+                            canvas.drawRect(rf, paint)
+                        }
+                        TextMarkupKind.UNDERLINE -> {
+                            paint.style = Paint.Style.STROKE
+                            paint.strokeWidth = lw
+                            canvas.drawLine(rf.left, rf.bottom, rf.right, rf.bottom, paint)
+                        }
+                        TextMarkupKind.STRIKETHROUGH -> {
+                            paint.style = Paint.Style.STROKE
+                            paint.strokeWidth = lw
+                            val midY = (rf.top + rf.bottom) * 0.5f
+                            canvas.drawLine(rf.left, midY, rf.right, midY, paint)
+                        }
+                        TextMarkupKind.SQUIGGLY -> {
+                            paint.style = Paint.Style.STROKE
+                            paint.strokeWidth = max(1.8f, lw * 0.85f)
+                            val path = Path()
+                            val step = max(6f, lw * 2.2f)
+                            val amp = max(2f, lw * 0.7f)
+                            var curX = rf.left
+                            var up = true
+                            path.moveTo(curX, rf.bottom)
+                            while (curX < rf.right) {
+                                val nextX = min(rf.right, curX + step)
+                                val midX = (curX + nextX) * 0.5f
+                                path.lineTo(midX, if (up) rf.bottom - amp else rf.bottom + amp)
+                                path.lineTo(nextX, rf.bottom)
+                                curX = nextX
+                                up = !up
+                            }
+                            canvas.drawPath(path, paint)
+                        }
+                    }
+                }
+            }
         }
 
         // 2. Ink strokes
         if (vis.ink) {
             payload.inkStrokes.forEach { st ->
                 if (st.points.isEmpty()) return@forEach
+                val baseColor = parseHexColorSafe(st.colorHex, Color.rgb(15, 118, 110))
+                val alpha = (st.opacity.coerceIn(0.05f, 1.0f) * Color.alpha(baseColor)).toInt()
+                val baseSw = (st.strokeWidthNorm * width).coerceAtLeast(2.5f)
                 val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = parseHexColorSafe(st.colorHex, Color.rgb(15, 118, 110))
+                    color = Color.argb(alpha, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor))
                     style = Paint.Style.STROKE
                     strokeCap = Paint.Cap.ROUND
                     strokeJoin = Paint.Join.ROUND
-                    strokeWidth = (st.strokeWidthNorm * width).coerceAtLeast(2.5f)
+                    strokeWidth = baseSw
+                    pathEffect = when (st.lineStyle) {
+                        AnnotationLineStyle.DASHED -> DashPathEffect(floatArrayOf(baseSw * 3.5f, baseSw * 2.2f), 0f)
+                        AnnotationLineStyle.DOTTED -> DashPathEffect(floatArrayOf(baseSw, baseSw * 2f), 0f)
+                        AnnotationLineStyle.SOLID -> null
+                    }
                 }
                 if (st.points.size == 1) {
                     val p = st.points.first()
-                    canvas.drawPoint(p.x * width, p.y * height, paint)
+                    val pr = st.pressures.firstOrNull()?.coerceIn(0.25f, 1.5f) ?: 1f
+                    paint.style = Paint.Style.FILL
+                    canvas.drawCircle(p.x * width, p.y * height, (baseSw * pr) / 2f, paint)
+                } else if (st.pressureSensitivityEnabled && st.pressures.size == st.points.size && st.lineStyle == AnnotationLineStyle.SOLID) {
+                    for (i in 1 until st.points.size) {
+                        val a = st.points[i - 1]
+                        val b = st.points[i]
+                        val avgP = ((st.pressures[i - 1] + st.pressures[i]) * 0.5f).coerceIn(0f, 1f)
+                        paint.strokeWidth = (baseSw * (0.55f + avgP * 0.9f)).coerceAtLeast(1.8f)
+                        canvas.drawLine(a.x * width, a.y * height, b.x * width, b.y * height, paint)
+                    }
                 } else {
                     val path = Path()
                     st.points.forEachIndexed { i, pt ->

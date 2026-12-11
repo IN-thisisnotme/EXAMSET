@@ -1,43 +1,31 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  Bookmark,
   BookOpen,
-  Check,
   ChevronDown,
-  ChevronUp,
   Columns2,
   Copy,
-  Download,
-  Edit3,
   EyeOff,
-  FileImage,
   FolderOpen,
   FolderPlus,
-  Grid,
   History,
   Info,
   Layers,
   Lock,
   LockOpen,
-  Maximize2,
   Mic,
-  Minimize2,
-  MoreVertical,
-  Palette,
   Pin,
   PinOff,
   Plus,
   RotateCcw,
-  Search,
-  Settings,
   Tag,
   Type,
   Upload,
   X,
 } from 'lucide-react';
 import {
-  formatElapsedMmSs,
+  toggleHideDrawnAnnotations,
+  nextReaderModeCycleStep,
   type DocumentSession,
   type PdfAnnotationInteractionMode,
   type PdfResponsiveWorkspaceMetrics,
@@ -260,6 +248,8 @@ interface PdfStudioTopCommandBarProps {
   drawerButtonRef?: React.RefObject<HTMLButtonElement>;
   interactionMode?: PdfAnnotationInteractionMode;
   onSetInteractionMode?: (mode: PdfAnnotationInteractionMode) => void;
+  onCycleReadingMode?: () => void;
+  onToggleHideDrawnAnnotations?: () => void;
   tabBarHidden?: boolean;
   onToggleTabBarHidden?: () => void;
   onOpenTabSwitcher?: () => void;
@@ -273,261 +263,121 @@ interface PdfStudioTopCommandBarProps {
   onToggleChromeCollapsed?: () => void;
 }
 
-const READING_MODE_OPTIONS: Array<{
-  mode: PdfAnnotationInteractionMode;
-  label: string;
-  subtitle: string;
-}> = [
-  {
-    mode: 'READING_ANNOTATION',
-    label: 'Reading + Annotation',
-    subtitle: 'Edit ink, highlights, notes, masks',
-  },
-  {
-    mode: 'READING_ONLY_LOCKED',
-    label: 'Reading Only',
-    subtitle: 'View notes without accidental edits',
-  },
-  {
-    mode: 'READING_HIDE_ANNOTATIONS',
-    label: 'Hide Notes',
-    subtitle: 'Clean page without deleting annotations',
-  },
-];
-
+/**
+ * Chunk 4B-2b Flexcil-style slim `42px` Top Utility Toolbar with strictly 4 icon-only controls
+ * and zero visible text:
+ * - Left (2): Back (`<-`), Mode (tap cycles Standard -> Full-Screen -> Clean View; right-click/long-press hides drawn notes)
+ * - Right (2): Mic (with crimson recording dot when active), Collapse Chrome (`v`)
+ */
 export const PdfStudioTopCommandBar: React.FC<PdfStudioTopCommandBarProps> = ({
-  document: doc,
-  openTabCount,
-  closedSessionsCount,
-  currentPage,
-  isCurrentBookmarked,
-  showNavDrawer,
-  showViewPanel,
-  showSearchPanel,
-  exportProgress,
-  isSplitActive,
   onBackToLibrary,
-  onToggleNavDrawer,
-  onToggleSearch,
-  onToggleBookmarkDialog,
-  onOpenTabManager,
-  onAddFromLibrary,
-  onImportFromDevice,
-  onOpenRecentHistory,
-  onDuplicateCurrentView,
-  onReopenLastClosedTab,
-  onToggleViewPanel,
-  onEnterPresentationMode,
-  onToggleSplitScreen,
-  onOpenGroupsAndPresets,
-  onShowDocumentInfo,
-  onExportAnnotatedPdf,
-  onExportAnnotatedPng,
-  workspaceVisibility = 'STANDARD',
-  onSetWorkspaceVisibility,
-  onOpenSettings,
-  isAnnotationActive = false,
-  onOpenPageOverview,
-  onToggleQuickAnnotation,
-  drawerButtonRef,
   interactionMode = 'READING_ANNOTATION',
   onSetInteractionMode,
+  onCycleReadingMode,
+  onToggleHideDrawnAnnotations,
   tabBarHidden = false,
-  onToggleTabBarHidden,
-  onOpenTabSwitcher,
   onOpenAudioRecorder,
   isRecordingAudio = false,
   recordingElapsedSec = 0,
-  audioClipsCount = 0,
-  isBrowserFullscreen = false,
-  canToggleBrowserFullscreen = false,
-  onToggleBrowserFullscreen,
   onToggleChromeCollapsed,
 }) => {
-  const { colors, tokens } = useTheme();
-  const [showOverflowMenu, setShowOverflowMenu] = useState(false);
-  const [showModeMenu, setShowModeMenu] = useState(false);
-  const barRef = useRef<HTMLDivElement | null>(null);
+  const { colors } = useTheme();
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressFiredRef = useRef(false);
 
-  useEffect(() => {
-    if (!showOverflowMenu && !showModeMenu) return;
-    const onDocClick = (e: MouseEvent) => {
-      if (barRef.current && !barRef.current.contains(e.target as Node)) {
-        setShowOverflowMenu(false);
-        setShowModeMenu(false);
-      }
-    };
-    window.document.addEventListener('mousedown', onDocClick);
-    return () => window.document.removeEventListener('mousedown', onDocClick);
-  }, [showOverflowMenu, showModeMenu]);
+  const clearLongPress = () => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+
+  const handleCycleMode = () => {
+    if (onCycleReadingMode) {
+      onCycleReadingMode();
+    } else if (onSetInteractionMode) {
+      const next = nextReaderModeCycleStep(tabBarHidden, interactionMode);
+      onSetInteractionMode(next.interactionMode);
+    }
+  };
+
+  const handleToggleHideNotes = () => {
+    if (onToggleHideDrawnAnnotations) {
+      onToggleHideDrawnAnnotations();
+    } else if (onSetInteractionMode) {
+      onSetInteractionMode(
+        toggleHideDrawnAnnotations(interactionMode, 'READING_ANNOTATION')
+      );
+    }
+  };
 
   return (
     <div
-      ref={barRef}
       data-testid="pdf-top-command-bar"
-      className="relative flex items-center justify-between gap-1 px-1.5 min-h-[44px] overflow-x-auto"
-      style={{
-        backgroundColor: colors.surface,
-      }}
+      className="relative flex items-center justify-between px-1.5 h-[42px] min-h-[42px]"
+      style={{ backgroundColor: colors.surface }}
     >
-      {/* Left Icon-Only Controls: Back to Library, Page Overview Grid, Quick Annotation */}
+      {/* Left 2 Icon-Only Controls: Back & Mode Cycle */}
       <div className="flex items-center gap-0.5 shrink-0">
         <button
           type="button"
           data-testid="pdf-reader-back-btn"
           onClick={onBackToLibrary}
-          aria-label="Back to document library"
-          title="Back to document library"
-          className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white/5 transition"
+          aria-label="Back to Study Library"
+          title="Back to Study Library"
+          className="min-w-[44px] h-[42px] flex items-center justify-center rounded-lg hover:bg-white/5 transition"
           style={{ color: colors.inkBold }}
         >
           <ArrowLeft className="w-[18px] h-[18px]" />
         </button>
 
-        <button
-          ref={drawerButtonRef}
-          type="button"
-          data-testid="pdf-reader-drawer-btn"
-          onClick={onOpenPageOverview ?? onToggleNavDrawer}
-          aria-pressed={showNavDrawer}
-          aria-label="Page overview grid, outline, and bookmarks"
-          title="Page Overview, Outline & Bookmarks"
-          className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white/5 transition"
-          style={{
-            color: showNavDrawer ? colors.teal : colors.inkBold,
-          }}
-        >
-          <Grid className="w-[18px] h-[18px]" />
-        </button>
-
-        <button
-          type="button"
-          data-testid="pdf-top-quick-annotate-btn"
-          disabled={interactionMode !== 'READING_ANNOTATION'}
-          onClick={() => onToggleQuickAnnotation?.()}
-          aria-pressed={isAnnotationActive}
-          aria-label={isAnnotationActive ? 'Hide floating annotation toolbar' : 'Show floating annotation toolbar'}
-          title="Quick Annotation Toolbar"
-          className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white/5 transition disabled:opacity-40"
-          style={{
-            color:
-              interactionMode !== 'READING_ANNOTATION'
-                ? '#6E7785'
-                : isAnnotationActive
-                ? colors.teal
-                : colors.inkBold,
-          }}
-        >
-          <Edit3 className="w-[18px] h-[18px]" />
-        </button>
-
-        {(tabBarHidden || openTabCount > 1) && (
+        {(onCycleReadingMode || onSetInteractionMode) && (
           <button
             type="button"
-            data-testid="pdf-tab-switcher-handle-btn"
-            onClick={() => (onOpenTabSwitcher ?? onOpenTabManager)()}
-            aria-label={`Open tab switcher (${Math.max(1, openTabCount)} tabs)`}
-            title="Open tabs"
-            className="min-h-[40px] px-2.5 flex items-center gap-1 rounded-lg border text-xs font-extrabold transition"
+            data-testid="pdf-reading-mode-btn"
+            onClick={() => {
+              if (longPressFiredRef.current) {
+                longPressFiredRef.current = false;
+                return;
+              }
+              handleCycleMode();
+            }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              handleToggleHideNotes();
+            }}
+            onPointerDown={() => {
+              longPressFiredRef.current = false;
+              clearLongPress();
+              longPressTimerRef.current = window.setTimeout(() => {
+                longPressFiredRef.current = true;
+                handleToggleHideNotes();
+              }, 520);
+            }}
+            onPointerUp={clearLongPress}
+            onPointerLeave={clearLongPress}
+            onPointerCancel={clearLongPress}
+            aria-label="Cycle reading mode; right-click or hold to hide drawn notes"
+            title="Tap: Cycle Reading Mode • Right-click/Hold: Hide Drawn Notes"
+            className="min-w-[44px] h-[42px] flex items-center justify-center rounded-lg hover:bg-white/5 transition"
             style={{
-              backgroundColor: tabBarHidden ? colors.tealLight : 'transparent',
-              borderColor: tabBarHidden ? colors.teal : 'transparent',
-              color: tabBarHidden ? colors.tealDark : colors.inkMuted,
+              color:
+                interactionMode !== 'READING_ANNOTATION' ? colors.teal : colors.inkBold,
             }}
           >
-            <Layers className="w-4 h-4" />
-            <span className="tabular-nums">{Math.max(1, openTabCount)}</span>
+            {interactionMode === 'READING_ONLY_LOCKED' ? (
+              <Lock className="w-[18px] h-[18px]" />
+            ) : interactionMode === 'READING_HIDE_ANNOTATIONS' ? (
+              <EyeOff className="w-[18px] h-[18px]" />
+            ) : (
+              <BookOpen className="w-[18px] h-[18px]" />
+            )}
           </button>
         )}
       </div>
 
-      {/* Right Icon-Only Controls: Reading Mode, Mic, Search, Split View, More Overflow, Settings, Fullscreen, Collapse */}
+      {/* Right 2 Icon-Only Controls: Mic & Collapse Chrome */}
       <div className="flex items-center gap-0.5 shrink-0">
-        {onSetInteractionMode && (
-          <div className="relative">
-            <button
-              type="button"
-              data-testid="pdf-reading-mode-btn"
-              onClick={() => {
-                setShowModeMenu((v) => !v);
-                setShowOverflowMenu(false);
-              }}
-              aria-expanded={showModeMenu}
-              aria-label={`Reading mode: ${
-                READING_MODE_OPTIONS.find((o) => o.mode === interactionMode)?.label ?? 'Reading + Annotation'
-              }`}
-              title="Reading mode"
-              className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white/5 transition"
-              style={{
-                color: interactionMode !== 'READING_ANNOTATION' ? colors.teal : colors.inkBold,
-              }}
-            >
-              {interactionMode === 'READING_ONLY_LOCKED' ? (
-                <Lock className="w-[18px] h-[18px]" />
-              ) : interactionMode === 'READING_HIDE_ANNOTATIONS' ? (
-                <EyeOff className="w-[18px] h-[18px]" />
-              ) : (
-                <BookOpen className="w-[18px] h-[18px]" />
-              )}
-            </button>
-
-            {showModeMenu && (
-              <div
-                role="menu"
-                className="fixed sm:absolute right-2 sm:right-0 top-12 sm:top-full mt-1 z-50 w-64 py-1.5 border shadow-2xl"
-                style={{
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                  borderRadius: `${tokens.cardRadiusPx}px`,
-                }}
-              >
-                {READING_MODE_OPTIONS.map((opt) => {
-                  const selected = interactionMode === opt.mode;
-                  return (
-                    <button
-                      key={opt.mode}
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={selected}
-                      data-testid={`pdf-reading-mode-item-${opt.mode}`}
-                      onClick={() => {
-                        setShowModeMenu(false);
-                        onSetInteractionMode(opt.mode);
-                      }}
-                      className="w-full px-3 py-2 flex items-start gap-2.5 text-left hover:bg-white/5 transition"
-                    >
-                      <span className="pt-0.5 shrink-0" style={{ color: selected ? colors.teal : colors.inkMuted }}>
-                        {opt.mode === 'READING_ANNOTATION' ? (
-                          <Edit3 className="w-4 h-4" />
-                        ) : opt.mode === 'READING_ONLY_LOCKED' ? (
-                          <Lock className="w-4 h-4" />
-                        ) : (
-                          <EyeOff className="w-4 h-4" />
-                        )}
-                      </span>
-                      <span className="flex-1 min-w-0">
-                        <span
-                          className="block text-xs truncate"
-                          style={{
-                            color: selected ? colors.tealDark : colors.inkBold,
-                            fontWeight: selected ? 800 : 600,
-                          }}
-                        >
-                          {opt.label}
-                        </span>
-                        <span className="block text-[10.5px]" style={{ color: colors.inkMuted }}>
-                          {opt.subtitle}
-                        </span>
-                      </span>
-                      {selected && <Check className="w-4 h-4 shrink-0" style={{ color: colors.teal }} />}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-
         {onOpenAudioRecorder && (
           <button
             type="button"
@@ -535,298 +385,22 @@ export const PdfStudioTopCommandBar: React.FC<PdfStudioTopCommandBarProps> = ({
             onClick={onOpenAudioRecorder}
             aria-label={
               isRecordingAudio
-                ? `Recording audio ${formatElapsedMmSs(recordingElapsedSec)}`
-                : 'Voice notes recorder'
+                ? `Audio recording in progress (${recordingElapsedSec}s)`
+                : 'Document voice notes'
             }
             title="Document voice notes"
-            className="min-w-[44px] min-h-[44px] px-2 flex items-center justify-center gap-1 rounded-lg border transition"
+            className="relative min-w-[44px] h-[42px] flex items-center justify-center rounded-lg hover:bg-white/5 transition"
             style={{
-              backgroundColor: isRecordingAudio ? 'rgba(220, 38, 38, 0.2)' : 'transparent',
-              borderColor: isRecordingAudio ? '#EF4444' : 'transparent',
-              color: isRecordingAudio ? '#FCA5A5' : colors.inkBold,
+              color: isRecordingAudio ? colors.red : colors.inkBold,
             }}
           >
-            <Mic className="w-[18px] h-[18px] shrink-0" />
-            {isRecordingAudio ? (
-              <span data-testid="pdf-audio-timer-pill" className="text-[11px] font-extrabold tabular-nums">
-                {formatElapsedMmSs(recordingElapsedSec)}
-              </span>
-            ) : audioClipsCount > 0 ? (
-              <span className="text-[10.5px] font-bold tabular-nums" style={{ color: colors.tealDark }}>
-                {audioClipsCount}
-              </span>
-            ) : null}
-          </button>
-        )}
-
-        <button
-          type="button"
-          data-testid="pdf-top-search-btn"
-          onClick={onToggleSearch}
-          aria-pressed={showSearchPanel}
-          aria-label="Search inside document"
-          title="Search inside document"
-          className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white/5 transition"
-          style={{
-            color: showSearchPanel ? colors.teal : colors.inkBold,
-          }}
-        >
-          <Search className="w-[18px] h-[18px]" />
-        </button>
-
-        <button
-          type="button"
-          data-testid="pdf-top-split-btn"
-          onClick={onToggleSplitScreen}
-          aria-pressed={isSplitActive}
-          aria-label={isSplitActive ? 'Exit split screen comparison' : 'Split screen comparison'}
-          title="Split screen comparison"
-          className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white/5 transition"
-          style={{
-            color: isSplitActive ? colors.teal : colors.inkBold,
-          }}
-        >
-          <Columns2 className="w-[18px] h-[18px]" />
-        </button>
-
-        {/* Three-Dot Overflow Menu */}
-        <div className="relative">
-          <button
-            type="button"
-            data-testid="pdf-three-dot-menu-btn"
-            onClick={() => {
-              setShowOverflowMenu((v) => !v);
-              setShowModeMenu(false);
-            }}
-            aria-expanded={showOverflowMenu}
-            aria-label="More workspace and document options"
-            title="More options"
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white/5 transition"
-            style={{
-              color: showViewPanel || showOverflowMenu ? colors.teal : colors.inkBold,
-            }}
-          >
-            <MoreVertical className="w-[18px] h-[18px]" />
-          </button>
-
-          {showOverflowMenu && (
-            <div
-              role="menu"
-              data-testid="pdf-three-dot-menu"
-              className="fixed sm:absolute right-2 sm:right-0 top-12 sm:top-full mt-1 z-50 w-60 py-1.5 border shadow-2xl max-h-[75dvh] overflow-y-auto"
-              style={{
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                borderRadius: `${tokens.cardRadiusPx}px`,
-              }}
-            >
-              <MenuItem
-                icon={<Palette className="w-3.5 h-3.5" />}
-                label={showViewPanel ? 'Hide View & Appearance' : 'View Modes & Appearance'}
-                onClick={() => {
-                  setShowOverflowMenu(false);
-                  onToggleViewPanel();
-                }}
+            <Mic className="w-[18px] h-[18px]" />
+            {isRecordingAudio && (
+              <span
+                data-testid="pdf-audio-recording-dot"
+                className="absolute top-2 right-2 w-2 h-2 rounded-full"
+                style={{ backgroundColor: colors.red }}
               />
-              <MenuItem
-                icon={<Bookmark className="w-3.5 h-3.5" />}
-                label={isCurrentBookmarked ? 'Manage Page Bookmark' : `Bookmark Page ${currentPage + 1}`}
-                onClick={() => {
-                  setShowOverflowMenu(false);
-                  onToggleBookmarkDialog();
-                }}
-              />
-              {onOpenTabSwitcher && (
-                <MenuItem
-                  icon={<Layers className="w-3.5 h-3.5" />}
-                  label={`Tab Switcher (${Math.max(1, openTabCount)} open)`}
-                  onClick={() => {
-                    setShowOverflowMenu(false);
-                    onOpenTabSwitcher();
-                  }}
-                />
-              )}
-              {onToggleTabBarHidden && (
-                <MenuItem
-                  icon={tabBarHidden ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
-                  label={tabBarHidden ? 'Show Tab Bar' : 'Hide Tab Bar'}
-                  onClick={() => {
-                    setShowOverflowMenu(false);
-                    onToggleTabBarHidden();
-                  }}
-                />
-              )}
-              {onOpenAudioRecorder && (
-                <MenuItem
-                  icon={<Mic className="w-3.5 h-3.5" />}
-                  label="Voice Notes Recorder"
-                  onClick={() => {
-                    setShowOverflowMenu(false);
-                    onOpenAudioRecorder();
-                  }}
-                />
-              )}
-              <MenuItem
-                icon={<Layers className="w-3.5 h-3.5" />}
-                label={`Full Tab Manager (${Math.max(1, openTabCount)})`}
-                onClick={() => {
-                  setShowOverflowMenu(false);
-                  onOpenTabManager();
-                }}
-              />
-              <MenuItem
-                icon={<FolderOpen className="w-3.5 h-3.5" />}
-                label="Open from Library"
-                onClick={() => {
-                  setShowOverflowMenu(false);
-                  onAddFromLibrary();
-                }}
-              />
-              <MenuItem
-                icon={<Upload className="w-3.5 h-3.5" />}
-                label="Import from Device"
-                onClick={() => {
-                  setShowOverflowMenu(false);
-                  onImportFromDevice();
-                }}
-              />
-              <MenuItem
-                icon={<Copy className="w-3.5 h-3.5" />}
-                label="Duplicate Current View"
-                onClick={() => {
-                  setShowOverflowMenu(false);
-                  onDuplicateCurrentView();
-                }}
-              />
-              {closedSessionsCount > 0 && (
-                <MenuItem
-                  icon={<RotateCcw className="w-3.5 h-3.5" />}
-                  label={`Reopen Last Closed (${closedSessionsCount})`}
-                  onClick={() => {
-                    setShowOverflowMenu(false);
-                    onReopenLastClosedTab();
-                  }}
-                />
-              )}
-              <MenuItem
-                icon={<History className="w-3.5 h-3.5" />}
-                label="Recent History"
-                onClick={() => {
-                  setShowOverflowMenu(false);
-                  onOpenRecentHistory();
-                }}
-              />
-              <MenuItem
-                icon={<Maximize2 className="w-3.5 h-3.5" />}
-                label="Presentation Mode (F)"
-                onClick={() => {
-                  setShowOverflowMenu(false);
-                  onEnterPresentationMode();
-                }}
-              />
-              <MenuItem
-                icon={<Layers className="w-3.5 h-3.5" />}
-                label="Tab Groups & Presets"
-                onClick={() => {
-                  setShowOverflowMenu(false);
-                  onOpenGroupsAndPresets();
-                }}
-              />
-              <MenuItem
-                icon={<Info className="w-3.5 h-3.5" />}
-                label="Document Info"
-                onClick={() => {
-                  setShowOverflowMenu(false);
-                  onShowDocumentInfo();
-                }}
-              />
-              <div className="my-1 border-t" style={{ borderColor: colors.borderLight }} />
-              <MenuItem
-                icon={<Download className="w-3.5 h-3.5" />}
-                label={exportProgress || 'Export Annotated PDF'}
-                onClick={() => {
-                  if (exportProgress) return;
-                  setShowOverflowMenu(false);
-                  onExportAnnotatedPdf();
-                }}
-              />
-              {doc.mimeType !== 'application/pdf' && onExportAnnotatedPng && (
-                <MenuItem
-                  icon={<FileImage className="w-3.5 h-3.5" />}
-                  label="Export Annotated PNG"
-                  onClick={() => {
-                    if (exportProgress) return;
-                    setShowOverflowMenu(false);
-                    onExportAnnotatedPng();
-                  }}
-                />
-              )}
-              {onSetWorkspaceVisibility && (
-                <>
-                  <div className="my-1 border-t" style={{ borderColor: colors.borderLight }} />
-                  <div
-                    className="px-3 py-1 text-[10px] font-black uppercase tracking-wider"
-                    style={{ color: colors.inkMuted }}
-                  >
-                    Screen Visibility
-                  </div>
-                  {(
-                    [
-                      { id: 'STANDARD' as const, label: 'Standard Mode' },
-                      { id: 'IMMERSIVE' as const, label: 'Immersive (Auto-Hide)' },
-                      { id: 'DISTRACTION_FREE' as const, label: 'Distraction-Free' },
-                    ]
-                  ).map((mode) => {
-                    const selected = workspaceVisibility === mode.id;
-                    return (
-                      <MenuItem
-                        key={mode.id}
-                        icon={
-                          <Maximize2
-                            className="w-3.5 h-3.5"
-                            style={{ color: selected ? colors.tealDark : colors.inkMuted }}
-                          />
-                        }
-                        label={selected ? `✓ ${mode.label}` : mode.label}
-                        onClick={() => {
-                          setShowOverflowMenu(false);
-                          onSetWorkspaceVisibility(mode.id);
-                        }}
-                      />
-                    );
-                  })}
-                </>
-              )}
-            </div>
-          )}
-        </div>
-
-        <button
-          type="button"
-          data-testid="pdf-top-settings-btn"
-          onClick={onOpenSettings}
-          aria-label="Reader settings"
-          title="Reader settings"
-          className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white/5 transition"
-          style={{ color: colors.inkBold }}
-        >
-          <Settings className="w-[18px] h-[18px]" />
-        </button>
-
-        {canToggleBrowserFullscreen && onToggleBrowserFullscreen && (
-          <button
-            type="button"
-            data-testid="pdf-top-fullscreen-btn"
-            onClick={onToggleBrowserFullscreen}
-            aria-label={isBrowserFullscreen ? 'Exit fullscreen' : 'Enter browser fullscreen'}
-            title={isBrowserFullscreen ? 'Exit fullscreen' : 'Browser fullscreen'}
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white/5 transition"
-            style={{ color: isBrowserFullscreen ? colors.teal : colors.inkBold }}
-          >
-            {isBrowserFullscreen ? (
-              <Minimize2 className="w-[18px] h-[18px]" />
-            ) : (
-              <Maximize2 className="w-[18px] h-[18px]" />
             )}
           </button>
         )}
@@ -838,7 +412,7 @@ export const PdfStudioTopCommandBar: React.FC<PdfStudioTopCommandBarProps> = ({
             onClick={onToggleChromeCollapsed}
             aria-label="Collapse reading toolbars"
             title="Collapse reading toolbars"
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg hover:bg-white/5 transition"
+            className="min-w-[44px] h-[42px] flex items-center justify-center rounded-lg hover:bg-white/5 transition"
             style={{ color: colors.inkMuted }}
           >
             <ChevronDown className="w-5 h-5" />
@@ -870,14 +444,12 @@ export const PdfStudioDocumentTabStrip: React.FC<PdfStudioDocumentTabStripProps>
   documentsById,
   activeSessionId,
   closedSessionsCount,
-  metrics,
   actions,
   onAddFromLibrary,
   onOpenTabManager,
   onImportFromDevice,
   onOpenRecentHistory,
   onDuplicateCurrentView,
-  onHideTabBar,
 }) => {
   const { colors, tokens } = useTheme();
   const [contextMenuSessionId, setContextMenuSessionId] = useState<string | null>(null);
@@ -900,7 +472,7 @@ export const PdfStudioDocumentTabStrip: React.FC<PdfStudioDocumentTabStripProps>
     <div
       ref={stripRef}
       data-testid="pdf-document-tab-strip"
-      className="relative flex items-center h-10"
+      className="relative flex items-center h-[34px] min-h-[34px]"
       style={{
         backgroundColor: colors.bg,
       }}
@@ -916,14 +488,12 @@ export const PdfStudioDocumentTabStrip: React.FC<PdfStudioDocumentTabStripProps>
             <React.Fragment key={sess.sessionId}>
               <div
                 data-testid={`pdf-tab-item-${sess.sessionId}`}
-                className="relative flex items-center h-full shrink-0 transition"
+                className="relative flex items-center h-full min-w-[118px] max-w-[190px] shrink-0 transition"
                 style={{
-                  minWidth: `${Math.min(156, metrics.effectiveMinReadableTabWidthPx)}px`,
-                  maxWidth: '220px',
                   backgroundColor: isActive ? colors.surface : colors.bg,
                 }}
               >
-                <div className="flex items-center gap-1 px-2.5 w-full h-full">
+                <div className="flex items-center gap-1.5 px-2.5 w-full h-full">
                   {tagColor && (
                     <span
                       className="w-1.5 h-1.5 rounded-full shrink-0"
@@ -939,7 +509,7 @@ export const PdfStudioDocumentTabStrip: React.FC<PdfStudioDocumentTabStripProps>
                         cur === sess.sessionId ? null : sess.sessionId
                       );
                     }}
-                    className="flex-1 min-w-0 h-full flex items-center gap-1.5 text-left"
+                    className="flex-1 min-w-0 h-full flex items-center gap-1 text-left"
                   >
                     {sess.isPinned && (
                       <Pin className="w-3 h-3 shrink-0" style={{ color: colors.teal }} />
@@ -963,29 +533,7 @@ export const PdfStudioDocumentTabStrip: React.FC<PdfStudioDocumentTabStripProps>
                         style={{ backgroundColor: colors.amber }}
                       />
                     )}
-                    <span
-                      className="text-[10px] tabular-nums shrink-0"
-                      style={{ color: colors.inkMuted }}
-                    >
-                      {sess.currentPage + 1}
-                    </span>
                   </button>
-
-                  {isActive && (
-                    <button
-                      type="button"
-                      aria-label={`Tab options for ${displayTitle}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setContextMenuSessionId((cur) =>
-                          cur === sess.sessionId ? null : sess.sessionId
-                        );
-                      }}
-                      className="w-6 h-7 flex items-center justify-center rounded hover:opacity-75 shrink-0"
-                    >
-                      <MoreVertical className="w-3.5 h-3.5" style={{ color: colors.inkMuted }} />
-                    </button>
-                  )}
 
                   <button
                     type="button"
@@ -995,19 +543,22 @@ export const PdfStudioDocumentTabStrip: React.FC<PdfStudioDocumentTabStripProps>
                       e.stopPropagation();
                       actions.onCloseTab(sess.sessionId);
                     }}
-                    className="w-6 h-7 flex items-center justify-center rounded hover:opacity-75 shrink-0"
+                    className="w-4 h-4 rounded-full flex items-center justify-center shrink-0 hover:opacity-80 transition"
+                    style={{
+                      backgroundColor: isActive ? colors.border : 'transparent',
+                    }}
                   >
                     <X
-                      className="w-3.5 h-3.5"
+                      className="w-2.5 h-2.5"
                       style={{ color: isActive ? colors.inkBold : colors.inkMuted }}
                     />
                   </button>
                 </div>
 
-                {/* Bottom amber active bar */}
+                {/* Crisp 2px amber active underline */}
                 <span
                   data-testid={isActive ? `pdf-tab-active-indicator-${sess.sessionId}` : undefined}
-                  className="pointer-events-none absolute inset-x-0 bottom-0 h-[2.5px]"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px]"
                   style={{
                     backgroundColor: isActive ? tagColor || colors.teal : 'transparent',
                   }}
@@ -1035,7 +586,7 @@ export const PdfStudioDocumentTabStrip: React.FC<PdfStudioDocumentTabStripProps>
         })}
       </div>
 
-      {/* Trailing + Add Tab Menu & Overflow Tab Manager Button */}
+      {/* Trailing + Add Tab Menu & Tab Manager Button */}
       <div
         className="flex items-center shrink-0 h-full border-l"
         style={{ borderColor: colors.border }}
@@ -1051,7 +602,7 @@ export const PdfStudioDocumentTabStrip: React.FC<PdfStudioDocumentTabStripProps>
             aria-expanded={showAddMenu}
             aria-label="Add new document tab"
             title="Open or add document tab"
-            className="min-w-[40px] h-full flex items-center justify-center hover:bg-white/5 transition"
+            className="min-w-[36px] h-full flex items-center justify-center hover:bg-white/5 transition"
             style={{ color: colors.teal }}
           >
             <Plus className="w-4 h-4" />
@@ -1126,27 +677,14 @@ export const PdfStudioDocumentTabStrip: React.FC<PdfStudioDocumentTabStripProps>
           onClick={() => onOpenTabManager?.()}
           aria-label={`Open Tab Manager (${sessions.length} open)`}
           title="Tab Manager"
-          className="min-w-[40px] h-full flex items-center justify-center hover:bg-white/5 transition"
+          className="min-w-[36px] h-full flex items-center justify-center hover:bg-white/5 transition"
           style={{ color: colors.inkMuted }}
         >
           <Layers className="w-4 h-4" />
         </button>
-
-        {onHideTabBar && (
-          <button
-            type="button"
-            data-testid="pdf-strip-hide-tab-bar-btn"
-            onClick={onHideTabBar}
-            aria-label="Hide tab bar"
-            title="Hide tab bar"
-            className="min-w-[40px] h-full flex items-center justify-center hover:bg-white/5 transition"
-            style={{ color: colors.inkMuted }}
-          >
-            <ChevronUp className="w-4 h-4" />
-          </button>
-        )}
       </div>
     </div>
   );
 };
+
 

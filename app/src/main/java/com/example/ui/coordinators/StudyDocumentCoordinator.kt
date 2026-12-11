@@ -2293,10 +2293,14 @@ class StudyDocumentCoordinator(
         val p = current.payload
         val m = current.masks
         when (layer) {
-            AnnotationLayerKey.HIGHLIGHTS -> if (p.highlights.isNotEmpty()) mutatePage(page, p.copy(highlights = emptyList()), m)
+            AnnotationLayerKey.HIGHLIGHTS -> if (p.highlights.isNotEmpty() || p.textMarkups.isNotEmpty()) {
+                mutatePage(page, p.copy(highlights = emptyList(), textMarkups = emptyList()), m)
+            }
             AnnotationLayerKey.INK -> if (p.inkStrokes.isNotEmpty()) mutatePage(page, p.copy(inkStrokes = emptyList()), m)
             AnnotationLayerKey.TEXT_NOTES -> if (p.textNotes.isNotEmpty()) mutatePage(page, p.copy(textNotes = emptyList()), m)
-            AnnotationLayerKey.SHAPES -> if (p.shapes.isNotEmpty()) mutatePage(page, p.copy(shapes = emptyList()), m)
+            AnnotationLayerKey.SHAPES -> if (p.shapes.isNotEmpty() || p.canvasObjects.isNotEmpty()) {
+                mutatePage(page, p.copy(shapes = emptyList(), canvasObjects = emptyList()), m)
+            }
             AnnotationLayerKey.MASKS -> if (m.isNotEmpty()) mutatePage(page, p, emptyList())
         }
     }

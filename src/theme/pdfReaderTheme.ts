@@ -128,6 +128,7 @@ export type WebPdfReaderBackAction =
   | 'CLOSE_TAB_METADATA_MODAL'
   | 'CLOSE_NARROW_SPLIT_WARNING'
   | 'CLOSE_MISSING_PRESET_RECOVERY'
+  | 'CLOSE_MORE_DRAWER'
   | 'CLOSE_DRAWER'
   | 'CLOSE_PAGE_HUD'
   | 'CLOSE_SEARCH_PANEL'
@@ -153,6 +154,7 @@ export interface WebPdfReaderBackPriorityState {
   hasTabMetadataModal: boolean;
   hasPendingNarrowSplitWarning: boolean;
   hasMissingPresetRecovery: boolean;
+  showMoreDrawer?: boolean;
   showNavDrawer: boolean;
   showFloatingPageHud?: boolean;
   showSearchPanel: boolean;
@@ -180,6 +182,7 @@ export function resolveWebPdfReaderBackAction(
   if (state.hasTabMetadataModal) return 'CLOSE_TAB_METADATA_MODAL';
   if (state.hasPendingNarrowSplitWarning) return 'CLOSE_NARROW_SPLIT_WARNING';
   if (state.hasMissingPresetRecovery) return 'CLOSE_MISSING_PRESET_RECOVERY';
+  if (state.showMoreDrawer) return 'CLOSE_MORE_DRAWER';
   if (state.showNavDrawer) return 'CLOSE_DRAWER';
   if (state.showFloatingPageHud) return 'CLOSE_PAGE_HUD';
   if (state.showSearchPanel) return 'CLOSE_SEARCH_PANEL';

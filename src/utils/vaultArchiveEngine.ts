@@ -61,8 +61,14 @@ import {
 import {
   normalizeDocumentViewerPrefs,
   type DocumentAnnotationRecord,
+  type PageAnnotationsPayload,
   type StudyDocumentRecord,
 } from '../types/studyDocs';
+import {
+  migrateMasksArray,
+  normalizePageAnnotations,
+  serializePageAnnotations,
+} from './annotationSchemaMigrator';
 import { mergeBrainLabStats } from './brainLabEngines';
 import { sha256HexBytesSync, sha256HexSync } from './sha256Sync';
 import { isZipBytes, MAX_ZIP_ENTRY_BYTES, MAX_ZIP_TOTAL_BYTES } from './zipArchiveHelper';
@@ -266,7 +272,11 @@ export function buildVaultArchive(
     sanitizedAppearance
   );
   const studyDocuments = state.studyDocuments || [];
-  const studyDocAnnotations = state.studyDocAnnotations || [];
+  const studyDocAnnotations = (state.studyDocAnnotations || []).map((a) => ({
+    ...a,
+    annotations: serializePageAnnotations(a.annotations) as unknown as PageAnnotationsPayload,
+    masks: migrateMasksArray(a.masks).masks,
+  }));
   const hasStudyDocs = studyDocuments.length > 0 || studyDocAnnotations.length > 0;
   const sections: VaultArchiveDocument['sections'] = {
     papers: state.papers,
@@ -624,7 +634,14 @@ export function applyVaultRestoreToState(
     const validStudyDocIds = new Set(incomingStudyDocs.map((d) => d.id));
     const incomingDocAnnotations = (
       Array.isArray(s.studyDocs?.annotations) ? s.studyDocs.annotations : []
-    ).filter((a) => validStudyDocIds.has(a.documentId));
+    )
+      .filter((a) => validStudyDocIds.has(a.documentId))
+      .map((a) => ({
+        ...a,
+        id: `${a.documentId}:${a.pageNumber}`,
+        annotations: normalizePageAnnotations(a.annotations),
+        masks: migrateMasksArray(a.masks).masks,
+      }));
 
     return {
       papers,
@@ -1021,7 +1038,13 @@ export function applyVaultRestoreToState(
   const mergedDocAnnMap = new Map<string, DocumentAnnotationRecord>();
   for (const a of current.studyDocAnnotations || []) {
     if (docById.has(a.documentId)) {
-      mergedDocAnnMap.set(`${a.documentId}:${a.pageNumber}`, a);
+      const key = `${a.documentId}:${a.pageNumber}`;
+      mergedDocAnnMap.set(key, {
+        ...a,
+        id: key,
+        annotations: normalizePageAnnotations(a.annotations),
+        masks: migrateMasksArray(a.masks).masks,
+      });
     }
   }
   for (const a of s.studyDocs?.annotations || []) {
@@ -1030,7 +1053,13 @@ export function applyVaultRestoreToState(
     const key = `${targetId}:${a.pageNumber}`;
     const ex = mergedDocAnnMap.get(key);
     if (!ex || (a.updatedAt || 0) >= (ex.updatedAt || 0)) {
-      mergedDocAnnMap.set(key, { ...a, id: key, documentId: targetId });
+      mergedDocAnnMap.set(key, {
+        ...a,
+        id: key,
+        documentId: targetId,
+        annotations: normalizePageAnnotations(a.annotations),
+        masks: migrateMasksArray(a.masks).masks,
+      });
     }
   }
   const mergedStudyDocuments = Array.from(docById.values());

@@ -130,6 +130,134 @@ data class NormalizedRect(
     val height: Float
 )
 
+const val ANNOTATION_SCHEMA_VERSION = 2
+
+enum class TextMarkupKind(val wireName: String, val label: String) {
+    HIGHLIGHT("HIGHLIGHT", "Highlight"),
+    UNDERLINE("UNDERLINE", "Underline"),
+    STRIKETHROUGH("STRIKETHROUGH", "Strikethrough"),
+    SQUIGGLY("SQUIGGLY", "Squiggly");
+
+    companion object {
+        fun fromWire(raw: String?): TextMarkupKind =
+            entries.firstOrNull { it.wireName.equals(raw, ignoreCase = true) } ?: HIGHLIGHT
+    }
+}
+
+data class NormalizedQuad(
+    val p1: NormalizedPoint,
+    val p2: NormalizedPoint,
+    val p3: NormalizedPoint,
+    val p4: NormalizedPoint
+)
+
+data class TextMarkupAnnotation(
+    val id: String,
+    val kind: TextMarkupKind = TextMarkupKind.HIGHLIGHT,
+    val colorHex: String = "#FACC15",
+    val opacity: Float = 0.34f,
+    val quads: List<NormalizedQuad> = emptyList(),
+    val rect: NormalizedRect? = null,
+    val strokeWidthNorm: Float = 0.004f,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+enum class InkPenFamily(val wireName: String, val label: String) {
+    BALLPOINT("BALLPOINT", "Ballpoint"),
+    FOUNTAIN("FOUNTAIN", "Fountain Pen"),
+    HIGHLIGHTER("HIGHLIGHTER", "Highlighter"),
+    ROUND_MARKER("ROUND_MARKER", "Rounded Marker"),
+    PENCIL("PENCIL", "Pencil"),
+    MASK_TAPE("MASK_TAPE", "Mask Tape");
+
+    companion object {
+        fun fromWire(raw: String?): InkPenFamily =
+            entries.firstOrNull { it.wireName.equals(raw, ignoreCase = true) } ?: BALLPOINT
+    }
+}
+
+enum class AnnotationLineStyle(val wireName: String, val label: String) {
+    SOLID("SOLID", "Solid"),
+    DASHED("DASHED", "Dashed"),
+    DOTTED("DOTTED", "Dotted");
+
+    companion object {
+        fun fromWire(raw: String?): AnnotationLineStyle =
+            entries.firstOrNull { it.wireName.equals(raw, ignoreCase = true) } ?: SOLID
+    }
+}
+
+enum class AnnotationBlendMode(val wireName: String) {
+    NORMAL("NORMAL"),
+    MULTIPLY("MULTIPLY"),
+    SCREEN("SCREEN");
+
+    companion object {
+        fun fromWire(raw: String?): AnnotationBlendMode =
+            entries.firstOrNull { it.wireName.equals(raw, ignoreCase = true) } ?: NORMAL
+    }
+}
+
+enum class StrokeInputSource(val wireName: String) {
+    STYLUS("STYLUS"),
+    TOUCH("TOUCH"),
+    MOUSE("MOUSE"),
+    UNKNOWN("UNKNOWN");
+
+    companion object {
+        fun fromWire(raw: String?): StrokeInputSource =
+            entries.firstOrNull { it.wireName.equals(raw, ignoreCase = true) } ?: UNKNOWN
+    }
+}
+
+enum class NoteAnchorType(val wireName: String) {
+    FLOATING("FLOATING"),
+    ANCHORED("ANCHORED");
+
+    companion object {
+        fun fromWire(raw: String?): NoteAnchorType =
+            entries.firstOrNull { it.wireName.equals(raw, ignoreCase = true) } ?: FLOATING
+    }
+}
+
+enum class CanvasObjectKind(val wireName: String, val label: String) {
+    CONNECTOR_STRAIGHT("CONNECTOR_STRAIGHT", "Straight Connector"),
+    CONNECTOR_ELBOW("CONNECTOR_ELBOW", "Elbow Connector"),
+    CONNECTOR_CURVED("CONNECTOR_CURVED", "Curved Connector"),
+    TRIANGLE("TRIANGLE", "Triangle"),
+    ELLIPSE("ELLIPSE", "Ellipse"),
+    POLYGON("POLYGON", "Polygon"),
+    CALLOUT("CALLOUT", "Callout"),
+    NUMBERED_MARKER("NUMBERED_MARKER", "Numbered Marker"),
+    STICKER("STICKER", "Sticker"),
+    TEXT_BOX("TEXT_BOX", "Text Box"),
+    IMAGE_OBJECT("IMAGE_OBJECT", "Image Object");
+
+    companion object {
+        fun fromWire(raw: String?): CanvasObjectKind =
+            entries.firstOrNull { it.wireName.equals(raw, ignoreCase = true) } ?: CALLOUT
+    }
+}
+
+data class CanvasObjectAnnotation(
+    val id: String,
+    val kind: CanvasObjectKind,
+    val rect: NormalizedRect,
+    val points: List<NormalizedPoint> = emptyList(),
+    val colorHex: String = "#0284C7",
+    val fillColorHex: String? = null,
+    val strokeWidthNorm: Float = 0.004f,
+    val opacity: Float = 1.0f,
+    val lineStyle: AnnotationLineStyle = AnnotationLineStyle.SOLID,
+    val text: String = "",
+    val label: String = "",
+    val assetRef: String = "",
+    val rotationDeg: Float = 0f,
+    val zIndex: Int = 0,
+    val metadata: Map<String, String> = emptyMap(),
+    val createdAt: Long = System.currentTimeMillis()
+)
+
 data class HighlightAnnotation(
     val id: String,
     val kind: HighlightKind = HighlightKind.BOX,
@@ -146,7 +274,16 @@ data class InkStrokeAnnotation(
     val colorHex: String = "#0F766E",
     val strokeWidthNorm: Float = 0.004f,
     val points: List<NormalizedPoint>,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val penFamily: InkPenFamily = InkPenFamily.BALLPOINT,
+    val opacity: Float = 1.0f,
+    val lineStyle: AnnotationLineStyle = AnnotationLineStyle.SOLID,
+    val blendMode: AnnotationBlendMode = AnnotationBlendMode.NORMAL,
+    val inputSource: StrokeInputSource = StrokeInputSource.UNKNOWN,
+    val pressureSensitivityEnabled: Boolean = false,
+    val straightLineEnabled: Boolean = false,
+    val pressures: List<Float> = emptyList(),
+    val timestampsMs: List<Long> = emptyList()
 )
 
 data class TextNoteAnnotation(
@@ -154,7 +291,12 @@ data class TextNoteAnnotation(
     val position: NormalizedPoint,
     val text: String,
     val colorHex: String = "#FEF08A",
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val anchorType: NoteAnchorType = NoteAnchorType.FLOATING,
+    val anchorRect: NormalizedRect? = null,
+    val topicTags: List<String> = emptyList(),
+    val backlinks: List<String> = emptyList(),
+    val audioCueIds: List<String> = emptyList()
 )
 
 data class ShapeBoxAnnotation(
@@ -521,13 +663,23 @@ object StudyDocumentGeometry {
 }
 
 data class PageAnnotationsPayload(
+    val schemaVersion: Int = ANNOTATION_SCHEMA_VERSION,
     val highlights: List<HighlightAnnotation> = emptyList(),
     val inkStrokes: List<InkStrokeAnnotation> = emptyList(),
     val textNotes: List<TextNoteAnnotation> = emptyList(),
-    val shapes: List<ShapeBoxAnnotation> = emptyList()
+    val shapes: List<ShapeBoxAnnotation> = emptyList(),
+    val textMarkups: List<TextMarkupAnnotation> = emptyList(),
+    val canvasObjects: List<CanvasObjectAnnotation> = emptyList(),
+    val unknownExtensions: Map<String, String> = emptyMap()
 ) {
     val isEmpty: Boolean
-        get() = highlights.isEmpty() && inkStrokes.isEmpty() && textNotes.isEmpty() && shapes.isEmpty()
+        get() = highlights.isEmpty() &&
+            inkStrokes.isEmpty() &&
+            textNotes.isEmpty() &&
+            shapes.isEmpty() &&
+            textMarkups.isEmpty() &&
+            canvasObjects.isEmpty() &&
+            unknownExtensions.isEmpty()
 }
 
 object StudyDocumentJsonCodec {
@@ -772,7 +924,7 @@ object StudyDocumentJsonCodec {
         val y = obj.optDouble("y", Double.NaN).toFloat()
         val w = obj.optDouble("width", Double.NaN).toFloat()
         val h = obj.optDouble("height", Double.NaN).toFloat()
-        if (x.isNaN() || y.isNaN() || w.isNaN() || h.isNaN()) return null
+        if (!x.isFinite() || !y.isFinite() || !w.isFinite() || !h.isFinite()) return null
         return NormalizedRect(
             x = x.coerceIn(0f, 1f),
             y = y.coerceIn(0f, 1f),
@@ -788,150 +940,11 @@ object StudyDocumentJsonCodec {
         put("height", r.height.coerceIn(0.001f, 1f).toDouble())
     }
 
-    fun parsePageAnnotations(rawJson: String?): PageAnnotationsPayload {
-        if (rawJson.isNullOrBlank() || rawJson.trim() == "{}") return PageAnnotationsPayload()
-        return runCatching {
-            val obj = JSONObject(rawJson)
+    fun parsePageAnnotations(rawJson: String?): PageAnnotationsPayload =
+        AnnotationSchemaMigrator.migrateJson(rawJson).payload
 
-            val hlArr = obj.optJSONArray("highlights")
-            val highlights = buildList {
-                if (hlArr != null) {
-                    for (i in 0 until hlArr.length()) {
-                        val h = hlArr.optJSONObject(i) ?: continue
-                        val id = h.optString("id", "").ifBlank { "hl_$i" }
-                        val kind = HighlightKind.fromWire(h.optString("kind"))
-                        val color = h.optString("colorHex", "#FACC15")
-                        val opacity = h.optDouble("opacity", 0.34).toFloat().coerceIn(0.1f, 0.7f)
-                        val rect = parseRect(h.optJSONObject("rect"))
-                        val pts = parsePoints(h.optJSONArray("points"))
-                        val sw = h.optDouble("strokeWidthNorm", 0.025).toFloat().coerceIn(0.005f, 0.1f)
-                        val createdAt = h.optLong("createdAt", 0L)
-                        if (rect != null || pts.isNotEmpty()) {
-                            add(HighlightAnnotation(id, kind, color, opacity, rect, pts, sw, createdAt))
-                        }
-                    }
-                }
-            }
-
-            val inkArr = obj.optJSONArray("inkStrokes")
-            val inkStrokes = buildList {
-                if (inkArr != null) {
-                    for (i in 0 until inkArr.length()) {
-                        val s = inkArr.optJSONObject(i) ?: continue
-                        val pts = parsePoints(s.optJSONArray("points"))
-                        if (pts.isEmpty()) continue
-                        add(
-                            InkStrokeAnnotation(
-                                id = s.optString("id", "").ifBlank { "ink_$i" },
-                                colorHex = s.optString("colorHex", "#0F766E"),
-                                strokeWidthNorm = s.optDouble("strokeWidthNorm", 0.004).toFloat().coerceIn(0.001f, 0.03f),
-                                points = pts,
-                                createdAt = s.optLong("createdAt", 0L)
-                            )
-                        )
-                    }
-                }
-            }
-
-            val noteArr = obj.optJSONArray("textNotes")
-            val textNotes = buildList {
-                if (noteArr != null) {
-                    for (i in 0 until noteArr.length()) {
-                        val n = noteArr.optJSONObject(i) ?: continue
-                        val pos = parsePoint(n.optJSONObject("position")) ?: continue
-                        add(
-                            TextNoteAnnotation(
-                                id = n.optString("id", "").ifBlank { "note_$i" },
-                                position = pos,
-                                text = n.optString("text", ""),
-                                colorHex = n.optString("colorHex", "#FEF08A"),
-                                createdAt = n.optLong("createdAt", 0L)
-                            )
-                        )
-                    }
-                }
-            }
-
-            val shArr = obj.optJSONArray("shapes")
-            val shapes = buildList {
-                if (shArr != null) {
-                    for (i in 0 until shArr.length()) {
-                        val sh = shArr.optJSONObject(i) ?: continue
-                        val rect = parseRect(sh.optJSONObject("rect")) ?: continue
-                        add(
-                            ShapeBoxAnnotation(
-                                id = sh.optString("id", "").ifBlank { "sh_$i" },
-                                shape = ShapeKind.fromWire(sh.optString("shape")),
-                                rect = rect,
-                                start = parsePoint(sh.optJSONObject("start")),
-                                end = parsePoint(sh.optJSONObject("end")),
-                                colorHex = sh.optString("colorHex", "#0284C7"),
-                                strokeWidthNorm = sh.optDouble("strokeWidthNorm", 0.004).toFloat().coerceIn(0.001f, 0.03f),
-                                createdAt = sh.optLong("createdAt", 0L)
-                            )
-                        )
-                    }
-                }
-            }
-
-            PageAnnotationsPayload(highlights, inkStrokes, textNotes, shapes)
-        }.getOrDefault(PageAnnotationsPayload())
-    }
-
-    fun encodePageAnnotations(payload: PageAnnotationsPayload): String {
-        return JSONObject().apply {
-            put("highlights", JSONArray().apply {
-                payload.highlights.forEach { h ->
-                    put(JSONObject().apply {
-                        put("id", h.id)
-                        put("kind", h.kind.wireName)
-                        put("colorHex", h.colorHex)
-                        put("opacity", h.opacity.toDouble())
-                        h.rect?.let { put("rect", encodeRect(it)) }
-                        if (h.points.isNotEmpty()) put("points", encodePoints(h.points))
-                        put("strokeWidthNorm", h.strokeWidthNorm.toDouble())
-                        put("createdAt", h.createdAt)
-                    })
-                }
-            })
-            put("inkStrokes", JSONArray().apply {
-                payload.inkStrokes.forEach { s ->
-                    put(JSONObject().apply {
-                        put("id", s.id)
-                        put("colorHex", s.colorHex)
-                        put("strokeWidthNorm", s.strokeWidthNorm.toDouble())
-                        put("points", encodePoints(s.points))
-                        put("createdAt", s.createdAt)
-                    })
-                }
-            })
-            put("textNotes", JSONArray().apply {
-                payload.textNotes.forEach { n ->
-                    put(JSONObject().apply {
-                        put("id", n.id)
-                        put("position", encodePoint(n.position))
-                        put("text", n.text)
-                        put("colorHex", n.colorHex)
-                        put("createdAt", n.createdAt)
-                    })
-                }
-            })
-            put("shapes", JSONArray().apply {
-                payload.shapes.forEach { sh ->
-                    put(JSONObject().apply {
-                        put("id", sh.id)
-                        put("shape", sh.shape.wireName)
-                        put("rect", encodeRect(sh.rect))
-                        sh.start?.let { put("start", encodePoint(it)) }
-                        sh.end?.let { put("end", encodePoint(it)) }
-                        put("colorHex", sh.colorHex)
-                        put("strokeWidthNorm", sh.strokeWidthNorm.toDouble())
-                        put("createdAt", sh.createdAt)
-                    })
-                }
-            })
-        }.toString()
-    }
+    fun encodePageAnnotations(payload: PageAnnotationsPayload): String =
+        AnnotationSchemaMigrator.encodePayload(payload)
 
     fun parseMasks(rawJson: String?): List<MaskTapeBox> {
         if (rawJson.isNullOrBlank() || rawJson.trim() == "[]") return emptyList()
@@ -1003,10 +1016,83 @@ object StudyDocumentJsonCodec {
         put("visible", config.visible)
         put("compactOnPhone", config.compactOnPhone)
         put("actions", JSONArray().apply { config.actions.forEach { put(it.wireName) } })
+        @Suppress("DEPRECATION")
         put("floatingToolbarLeft", config.floatingToolbarLeft)
         put("floatingToolbarCollapsed", config.floatingToolbarCollapsed)
         put("autoHideImmersiveMs", config.autoHideImmersiveMs.coerceIn(1500L, 10000L))
+        put("floatingToolbarOrientation", config.floatingToolbarOrientation.wireName)
+        put("floatingToolbarXNorm", config.floatingToolbarXNorm.coerceIn(0f, 1f).toDouble())
+        put("floatingToolbarYNorm", config.floatingToolbarYNorm.coerceIn(0f, 1f).toDouble())
+        config.portraitLayout?.let { mem ->
+            put("portraitLayout", JSONObject().apply {
+                put("xNorm", mem.xNorm.coerceIn(0f, 1f).toDouble())
+                put("yNorm", mem.yNorm.coerceIn(0f, 1f).toDouble())
+                put("orientation", mem.orientation.wireName)
+            })
+        }
+        config.landscapeLayout?.let { mem ->
+            put("landscapeLayout", JSONObject().apply {
+                put("xNorm", mem.xNorm.coerceIn(0f, 1f).toDouble())
+                put("yNorm", mem.yNorm.coerceIn(0f, 1f).toDouble())
+                put("orientation", mem.orientation.wireName)
+            })
+        }
+        put("floatingCapsuleActiveTool", config.floatingCapsuleActiveTool.name)
+        put("floatingCapsuleActivePresetId", config.floatingCapsuleActivePresetId)
+        put("floatingCapsuleColorHex", config.floatingCapsuleColorHex)
+        put("floatingCapsuleStrokeWidthNorm", config.floatingCapsuleStrokeWidthNorm.coerceIn(0.001f, 0.06f).toDouble())
+        put("floatingCapsulePenPresets", JSONArray().apply {
+            config.floatingCapsulePenPresets.forEach { p ->
+                put(JSONObject().apply {
+                    put("id", p.id)
+                    put("family", p.family.wireName)
+                    put("label", p.label)
+                    put("colorHex", p.colorHex)
+                    put("strokeWidthNorm", p.strokeWidthNorm.coerceIn(0.001f, 0.06f).toDouble())
+                    put("opacity", p.opacity.coerceIn(0.1f, 1f).toDouble())
+                    put("straightLineEnabled", p.straightLineEnabled)
+                })
+            }
+        })
     }.toString()
+
+    private fun parseOrientationMemory(obj: JSONObject?): FloatingCapsuleOrientationMemory? {
+        if (obj == null) return null
+        val x = obj.optDouble("xNorm", Double.NaN).toFloat()
+        val y = obj.optDouble("yNorm", Double.NaN).toFloat()
+        if (!x.isFinite() || !y.isFinite()) return null
+        return FloatingCapsuleOrientationMemory(
+            xNorm = x.coerceIn(0f, 1f),
+            yNorm = y.coerceIn(0f, 1f),
+            orientation = FloatingToolbarOrientation.fromWire(obj.optString("orientation"))
+        )
+    }
+
+    private fun parsePenPresets(arr: JSONArray?): List<PenPresetItem> {
+        if (arr == null || arr.length() == 0) return DEFAULT_PEN_PRESETS
+        val parsed = buildList {
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val id = obj.optString("id", "").trim()
+                if (id.isEmpty()) continue
+                val family = PenFamily.fromWire(obj.optString("family"))
+                val widthRaw = obj.optDouble("strokeWidthNorm", 0.004).toFloat()
+                val opacityRaw = obj.optDouble("opacity", 1.0).toFloat()
+                add(
+                    PenPresetItem(
+                        id = id,
+                        family = family,
+                        label = obj.optString("label", family.shortCode).trim().ifEmpty { family.shortCode },
+                        colorHex = obj.optString("colorHex", "#0F766E").trim().ifEmpty { "#0F766E" },
+                        strokeWidthNorm = if (widthRaw.isFinite()) widthRaw.coerceIn(0.001f, 0.06f) else 0.004f,
+                        opacity = if (opacityRaw.isFinite()) opacityRaw.coerceIn(0.1f, 1f) else 1f,
+                        straightLineEnabled = obj.optBoolean("straightLineEnabled", family == PenFamily.HIGHLIGHTER_STRAIGHT)
+                    )
+                )
+            }
+        }
+        return parsed.ifEmpty { DEFAULT_PEN_PRESETS }
+    }
 
     fun parseQuickActionConfig(rawJson: String?): BottomQuickActionConfig {
         if (rawJson.isNullOrBlank()) return BottomQuickActionConfig()
@@ -1020,14 +1106,37 @@ object StudyDocumentJsonCodec {
                         if (action != null && action !in this) add(action)
                     }
                 }
-            }.ifEmpty { BottomQuickActionConfig.DEFAULT_ACTIONS }
+            }
+            val legacyLeft = obj.optBoolean("floatingToolbarLeft", false)
+            val hasExplicitX = obj.has("floatingToolbarXNorm")
+            val rawX = obj.optDouble("floatingToolbarXNorm", if (legacyLeft) 0.04 else 0.94).toFloat()
+            val rawY = obj.optDouble("floatingToolbarYNorm", 0.45).toFloat()
+            val xNorm = if (rawX.isFinite()) rawX.coerceIn(0f, 1f) else if (legacyLeft) 0.04f else 0.94f
+            val yNorm = if (rawY.isFinite()) rawY.coerceIn(0f, 1f) else 0.45f
+            val presets = parsePenPresets(obj.optJSONArray("floatingCapsulePenPresets"))
+            val rawActivePresetId = obj.optString("floatingCapsuleActivePresetId", presets.first().id)
+            val activePresetId = if (presets.any { it.id == rawActivePresetId }) rawActivePresetId else presets.first().id
+            val rawToolName = obj.optString("floatingCapsuleActiveTool", StudioTool.PAN_ZOOM.name)
+            val activeTool = StudioTool.entries.firstOrNull { it.name.equals(rawToolName, ignoreCase = true) }
+                ?: StudioTool.PAN_ZOOM
+            val rawStroke = obj.optDouble("floatingCapsuleStrokeWidthNorm", 0.004).toFloat()
             BottomQuickActionConfig(
                 visible = obj.optBoolean("visible", true),
                 compactOnPhone = obj.optBoolean("compactOnPhone", true),
-                actions = parsedActions,
-                floatingToolbarLeft = obj.optBoolean("floatingToolbarLeft", false),
+                actions = migrateLegacyQuickActions(parsedActions),
+                floatingToolbarLeft = legacyLeft,
                 floatingToolbarCollapsed = obj.optBoolean("floatingToolbarCollapsed", false),
-                autoHideImmersiveMs = obj.optLong("autoHideImmersiveMs", 3500L).coerceIn(1500L, 10000L)
+                autoHideImmersiveMs = obj.optLong("autoHideImmersiveMs", 3500L).coerceIn(1500L, 10000L),
+                floatingToolbarOrientation = FloatingToolbarOrientation.fromWire(obj.optString("floatingToolbarOrientation")),
+                floatingToolbarXNorm = if (hasExplicitX) xNorm else if (legacyLeft) 0.04f else 0.94f,
+                floatingToolbarYNorm = yNorm,
+                portraitLayout = parseOrientationMemory(obj.optJSONObject("portraitLayout")),
+                landscapeLayout = parseOrientationMemory(obj.optJSONObject("landscapeLayout")),
+                floatingCapsuleActiveTool = activeTool,
+                floatingCapsuleActivePresetId = activePresetId,
+                floatingCapsuleColorHex = obj.optString("floatingCapsuleColorHex", "#FACC15").ifBlank { "#FACC15" },
+                floatingCapsuleStrokeWidthNorm = if (rawStroke.isFinite()) rawStroke.coerceIn(0.001f, 0.06f) else 0.004f,
+                floatingCapsulePenPresets = presets
             )
         }.getOrDefault(BottomQuickActionConfig())
     }
@@ -1158,26 +1267,264 @@ enum class QuickActionId(val wireName: String, val label: String) {
     }
 }
 
+enum class FloatingToolbarOrientation(val wireName: String, val label: String) {
+    VERTICAL("VERTICAL", "Vertical"),
+    HORIZONTAL("HORIZONTAL", "Horizontal");
+
+    fun toggled(): FloatingToolbarOrientation =
+        if (this == VERTICAL) HORIZONTAL else VERTICAL
+
+    companion object {
+        fun fromWire(raw: String?): FloatingToolbarOrientation =
+            if (raw.equals("HORIZONTAL", ignoreCase = true)) HORIZONTAL else VERTICAL
+    }
+}
+
+enum class PenFamily(val wireName: String, val label: String, val shortCode: String) {
+    BALLPOINT("BALLPOINT", "Ballpoint Pen", "0.5"),
+    FOUNTAIN("FOUNTAIN", "Fountain Pen", "1.5"),
+    HIGHLIGHTER_STRAIGHT("HIGHLIGHTER_STRAIGHT", "Straight Highlighter", "4.2"),
+    HIGHLIGHTER_ROUND("HIGHLIGHTER_ROUND", "Round Highlighter", "3.6"),
+    MASK_TAPE("MASK_TAPE", "Mask Tape", "M");
+
+    fun mappedStudioTool(): StudioTool = when (this) {
+        BALLPOINT, FOUNTAIN -> StudioTool.INK
+        HIGHLIGHTER_STRAIGHT, HIGHLIGHTER_ROUND -> StudioTool.HIGHLIGHT
+        MASK_TAPE -> StudioTool.MASK_TAPE
+    }
+
+    fun mappedHighlightKind(): HighlightKind = when (this) {
+        HIGHLIGHTER_ROUND -> HighlightKind.FREEHAND
+        else -> HighlightKind.BOX
+    }
+
+    fun mappedInkPenFamily(): InkPenFamily = when (this) {
+        BALLPOINT -> InkPenFamily.BALLPOINT
+        FOUNTAIN -> InkPenFamily.FOUNTAIN
+        HIGHLIGHTER_STRAIGHT -> InkPenFamily.HIGHLIGHTER
+        HIGHLIGHTER_ROUND -> InkPenFamily.ROUND_MARKER
+        MASK_TAPE -> InkPenFamily.MASK_TAPE
+    }
+
+    companion object {
+        fun fromWire(raw: String?): PenFamily =
+            entries.firstOrNull { it.wireName.equals(raw, ignoreCase = true) } ?: BALLPOINT
+    }
+}
+
+data class PenPresetItem(
+    val id: String,
+    val family: PenFamily,
+    val label: String,
+    val colorHex: String,
+    val strokeWidthNorm: Float,
+    val opacity: Float = 1.0f,
+    val straightLineEnabled: Boolean = false
+)
+
+val DEFAULT_PEN_PRESETS: List<PenPresetItem> = listOf(
+    PenPresetItem(
+        id = "pen_ballpoint",
+        family = PenFamily.BALLPOINT,
+        label = "0.5",
+        colorHex = "#1E293B",
+        strokeWidthNorm = 0.0028f,
+        opacity = 1.0f,
+        straightLineEnabled = false
+    ),
+    PenPresetItem(
+        id = "pen_fountain",
+        family = PenFamily.FOUNTAIN,
+        label = "1.5",
+        colorHex = "#0F766E",
+        strokeWidthNorm = 0.0045f,
+        opacity = 1.0f,
+        straightLineEnabled = false
+    ),
+    PenPresetItem(
+        id = "pen_highlighter_straight",
+        family = PenFamily.HIGHLIGHTER_STRAIGHT,
+        label = "4.2",
+        colorHex = "#FACC15",
+        strokeWidthNorm = 0.022f,
+        opacity = 0.36f,
+        straightLineEnabled = true
+    ),
+    PenPresetItem(
+        id = "pen_highlighter_round",
+        family = PenFamily.HIGHLIGHTER_ROUND,
+        label = "3.6",
+        colorHex = "#2563EB",
+        strokeWidthNorm = 0.018f,
+        opacity = 0.34f,
+        straightLineEnabled = false
+    ),
+    PenPresetItem(
+        id = "pen_mask_tape",
+        family = PenFamily.MASK_TAPE,
+        label = "M",
+        colorHex = "#0F172A",
+        strokeWidthNorm = 0.012f,
+        opacity = 0.96f,
+        straightLineEnabled = false
+    )
+)
+
+data class FloatingCapsuleOrientationMemory(
+    val xNorm: Float,
+    val yNorm: Float,
+    val orientation: FloatingToolbarOrientation
+)
+
+data class ClampedFloatingCapsulePx(
+    val leftPx: Float,
+    val topPx: Float,
+    val xNorm: Float,
+    val yNorm: Float
+)
+
+data class EdgeSmartPopoverPlacement(
+    val openOnLeadingSide: Boolean,
+    val alignCrossEnd: Boolean
+)
+
+fun clampFloatingCapsulePx(
+    xNorm: Float,
+    yNorm: Float,
+    stageWidthPx: Float,
+    stageHeightPx: Float,
+    capsuleWidthPx: Float,
+    capsuleHeightPx: Float,
+    marginPx: Float = 8f
+): ClampedFloatingCapsulePx {
+    val safeStageW = if (stageWidthPx.isFinite()) stageWidthPx.coerceAtLeast(120f) else 360f
+    val safeStageH = if (stageHeightPx.isFinite()) stageHeightPx.coerceAtLeast(120f) else 640f
+    val safeMargin = marginPx.coerceAtLeast(0f)
+    val safeCapW = capsuleWidthPx.coerceIn(24f, (safeStageW - safeMargin * 2f).coerceAtLeast(24f))
+    val safeCapH = capsuleHeightPx.coerceIn(24f, (safeStageH - safeMargin * 2f).coerceAtLeast(24f))
+    val minX = safeMargin
+    val maxX = (safeStageW - safeCapW - safeMargin).coerceAtLeast(minX)
+    val minY = safeMargin
+    val maxY = (safeStageH - safeCapH - safeMargin).coerceAtLeast(minY)
+    val cleanX = (if (xNorm.isFinite()) xNorm else 0.94f).coerceIn(0f, 1f)
+    val cleanY = (if (yNorm.isFinite()) yNorm else 0.45f).coerceIn(0f, 1f)
+    val left = (minX + cleanX * (maxX - minX)).coerceIn(minX, maxX)
+    val top = (minY + cleanY * (maxY - minY)).coerceIn(minY, maxY)
+    val resolvedXNorm = if (maxX > minX) ((left - minX) / (maxX - minX)).coerceIn(0f, 1f) else 0f
+    val resolvedYNorm = if (maxY > minY) ((top - minY) / (maxY - minY)).coerceIn(0f, 1f) else 0f
+    return ClampedFloatingCapsulePx(left, top, resolvedXNorm, resolvedYNorm)
+}
+
+fun resolveEdgeSmartPopoverPlacement(
+    capsuleLeftPx: Float,
+    capsuleTopPx: Float,
+    capsuleWidthPx: Float,
+    capsuleHeightPx: Float,
+    stageWidthPx: Float,
+    stageHeightPx: Float,
+    orientation: FloatingToolbarOrientation
+): EdgeSmartPopoverPlacement {
+    val centerX = capsuleLeftPx + capsuleWidthPx * 0.5f
+    val centerY = capsuleTopPx + capsuleHeightPx * 0.5f
+    return if (orientation == FloatingToolbarOrientation.VERTICAL) {
+        val spaceLeft = capsuleLeftPx
+        val spaceRight = (stageWidthPx - (capsuleLeftPx + capsuleWidthPx)).coerceAtLeast(0f)
+        EdgeSmartPopoverPlacement(
+            openOnLeadingSide = spaceLeft >= spaceRight,
+            alignCrossEnd = centerY > stageHeightPx * 0.55f
+        )
+    } else {
+        val spaceTop = capsuleTopPx
+        val spaceBottom = (stageHeightPx - (capsuleTopPx + capsuleHeightPx)).coerceAtLeast(0f)
+        EdgeSmartPopoverPlacement(
+            openOnLeadingSide = spaceTop >= spaceBottom,
+            alignCrossEnd = centerX > stageWidthPx * 0.55f
+        )
+    }
+}
+
 data class BottomQuickActionConfig(
     val visible: Boolean = true,
     val compactOnPhone: Boolean = true,
     val actions: List<QuickActionId> = DEFAULT_ACTIONS,
+    @Deprecated("Replaced by free 2D XY floatingToolbarXNorm/YNorm in Chunk 4C; kept for backward JSON migration.")
     val floatingToolbarLeft: Boolean = false,
     val floatingToolbarCollapsed: Boolean = false,
-    val autoHideImmersiveMs: Long = 3500L
+    val autoHideImmersiveMs: Long = 3500L,
+    val floatingToolbarOrientation: FloatingToolbarOrientation = FloatingToolbarOrientation.VERTICAL,
+    val floatingToolbarXNorm: Float = 0.94f,
+    val floatingToolbarYNorm: Float = 0.45f,
+    val portraitLayout: FloatingCapsuleOrientationMemory? = null,
+    val landscapeLayout: FloatingCapsuleOrientationMemory? = null,
+    val floatingCapsuleActiveTool: StudioTool = StudioTool.PAN_ZOOM,
+    val floatingCapsuleActivePresetId: String = "pen_ballpoint",
+    val floatingCapsuleColorHex: String = "#FACC15",
+    val floatingCapsuleStrokeWidthNorm: Float = 0.004f,
+    val floatingCapsulePenPresets: List<PenPresetItem> = DEFAULT_PEN_PRESETS
 ) {
+    fun resolveCapsuleLayout(isLandscape: Boolean): FloatingCapsuleOrientationMemory {
+        val oriented = if (isLandscape) landscapeLayout else portraitLayout
+        return oriented ?: FloatingCapsuleOrientationMemory(
+            xNorm = floatingToolbarXNorm.coerceIn(0f, 1f),
+            yNorm = floatingToolbarYNorm.coerceIn(0f, 1f),
+            orientation = floatingToolbarOrientation
+        )
+    }
+
+    fun withUpdatedCapsuleLayout(
+        xNorm: Float,
+        yNorm: Float,
+        orientation: FloatingToolbarOrientation,
+        isLandscape: Boolean
+    ): BottomQuickActionConfig {
+        val cleanMem = FloatingCapsuleOrientationMemory(
+            xNorm = xNorm.coerceIn(0f, 1f),
+            yNorm = yNorm.coerceIn(0f, 1f),
+            orientation = orientation
+        )
+        return copy(
+            floatingToolbarOrientation = orientation,
+            floatingToolbarXNorm = cleanMem.xNorm,
+            floatingToolbarYNorm = cleanMem.yNorm,
+            portraitLayout = if (isLandscape) portraitLayout else cleanMem,
+            landscapeLayout = if (isLandscape) cleanMem else landscapeLayout
+        )
+    }
+
+    fun nudgeCapsule(dxNorm: Float, dyNorm: Float, isLandscape: Boolean): BottomQuickActionConfig {
+        val cur = resolveCapsuleLayout(isLandscape)
+        return withUpdatedCapsuleLayout(
+            xNorm = (cur.xNorm + dxNorm).coerceIn(0f, 1f),
+            yNorm = (cur.yNorm + dyNorm).coerceIn(0f, 1f),
+            orientation = cur.orientation,
+            isLandscape = isLandscape
+        )
+    }
+
     companion object {
-        // [DEPRECATED 2026-12-09] Reason: Chunk 4B Flexcil bottom dock defaults to the 5 core quick tools (Page Overview, Layers & Notes, Export & Print, Bookmarks & Outline, Recall Cover). Restore if: pre-4B 6-item dock defaults are needed.
-        // val DEFAULT_ACTIONS = listOf(QuickActionId.LIBRARY, QuickActionId.SEARCH, QuickActionId.ANNOTATE, QuickActionId.BOOKMARKS_OUTLINE, QuickActionId.PAGE_NAV, QuickActionId.RECALL_COVER)
-        val DEFAULT_ACTIONS = listOf(
+        // [DEPRECATED 2026-12-11] Reason: Chunk 4B-2b Flexcil slim bottom bar uses strictly 4 icon-only actions (Pages, Inspector, Export/Share, More). Restore if: 5-item bottom bar defaults are needed.
+        val LEGACY_FIVE_DEFAULT_ACTIONS = listOf(
             QuickActionId.PAGE_NAV,
             QuickActionId.NOTES_INSPECTOR,
             QuickActionId.EXPORT_PRINT,
             QuickActionId.BOOKMARKS_OUTLINE,
             QuickActionId.RECALL_COVER
         )
+        val DEFAULT_ACTIONS = listOf(
+            QuickActionId.PAGE_NAV,
+            QuickActionId.NOTES_INSPECTOR,
+            QuickActionId.EXPORT_PRINT,
+            QuickActionId.MORE
+        )
     }
 }
+
+fun migrateLegacyQuickActions(parsedActions: List<QuickActionId>): List<QuickActionId> =
+    if (parsedActions.isEmpty() || parsedActions == BottomQuickActionConfig.LEGACY_FIVE_DEFAULT_ACTIONS) {
+        BottomQuickActionConfig.DEFAULT_ACTIONS
+    } else {
+        parsedActions
+    }
 
 fun resolveActiveOutlineChapterTitle(
     embeddedOutlines: List<DocumentOutlineNode>,
@@ -1452,6 +1799,79 @@ fun resolvePdfInteractionBehavior(
         )
     )
 }
+
+/**
+ * Chunk 4B-2b 3-step Reading Mode click cycle:
+ * 1) STANDARD (Tab Bar + Annotation Capsule visible)
+ * 2) FULL_SCREEN (Tab Bar hidden, Annotation Capsule visible)
+ * 3) CLEAN_VIEW (Tab Bar & Tools hidden, drawn annotations remain visible & read-only)
+ */
+enum class ReaderModeCycleStage(val label: String) {
+    STANDARD("Standard"),
+    FULL_SCREEN("Full-Screen"),
+    CLEAN_VIEW("Clean View")
+}
+
+data class ReaderModeCycleStep(
+    val stage: ReaderModeCycleStage,
+    val tabBarHidden: Boolean,
+    val interactionMode: PdfAnnotationInteractionMode
+)
+
+fun resolveReaderModeCycleStage(
+    tabBarHidden: Boolean,
+    interactionMode: PdfAnnotationInteractionMode
+): ReaderModeCycleStage = when (interactionMode) {
+    PdfAnnotationInteractionMode.READING_ONLY_LOCKED -> ReaderModeCycleStage.CLEAN_VIEW
+    PdfAnnotationInteractionMode.READING_HIDE_ANNOTATIONS ->
+        if (tabBarHidden) ReaderModeCycleStage.CLEAN_VIEW else ReaderModeCycleStage.STANDARD
+    PdfAnnotationInteractionMode.READING_ANNOTATION ->
+        if (tabBarHidden) ReaderModeCycleStage.FULL_SCREEN else ReaderModeCycleStage.STANDARD
+}
+
+fun nextReaderModeCycleStep(
+    tabBarHidden: Boolean,
+    interactionMode: PdfAnnotationInteractionMode
+): ReaderModeCycleStep {
+    if (interactionMode == PdfAnnotationInteractionMode.READING_HIDE_ANNOTATIONS) {
+        return ReaderModeCycleStep(
+            stage = ReaderModeCycleStage.STANDARD,
+            tabBarHidden = false,
+            interactionMode = PdfAnnotationInteractionMode.READING_ANNOTATION
+        )
+    }
+    return when (resolveReaderModeCycleStage(tabBarHidden, interactionMode)) {
+        ReaderModeCycleStage.STANDARD -> ReaderModeCycleStep(
+            stage = ReaderModeCycleStage.FULL_SCREEN,
+            tabBarHidden = true,
+            interactionMode = PdfAnnotationInteractionMode.READING_ANNOTATION
+        )
+        ReaderModeCycleStage.FULL_SCREEN -> ReaderModeCycleStep(
+            stage = ReaderModeCycleStage.CLEAN_VIEW,
+            tabBarHidden = true,
+            interactionMode = PdfAnnotationInteractionMode.READING_ONLY_LOCKED
+        )
+        ReaderModeCycleStage.CLEAN_VIEW -> ReaderModeCycleStep(
+            stage = ReaderModeCycleStage.STANDARD,
+            tabBarHidden = false,
+            interactionMode = PdfAnnotationInteractionMode.READING_ANNOTATION
+        )
+    }
+}
+
+fun toggleHideDrawnAnnotations(
+    currentMode: PdfAnnotationInteractionMode,
+    restoreMode: PdfAnnotationInteractionMode = PdfAnnotationInteractionMode.READING_ANNOTATION
+): PdfAnnotationInteractionMode =
+    if (currentMode == PdfAnnotationInteractionMode.READING_HIDE_ANNOTATIONS) {
+        if (restoreMode == PdfAnnotationInteractionMode.READING_HIDE_ANNOTATIONS) {
+            PdfAnnotationInteractionMode.READING_ANNOTATION
+        } else {
+            restoreMode
+        }
+    } else {
+        PdfAnnotationInteractionMode.READING_HIDE_ANNOTATIONS
+    }
 
 fun stripDocumentExtension(rawTitle: String): String {
     val trimmed = rawTitle.trim()

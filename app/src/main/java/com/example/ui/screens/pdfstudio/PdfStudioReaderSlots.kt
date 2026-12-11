@@ -31,6 +31,7 @@ enum class PdfReaderBackAction {
     EXIT_PRESENTATION,
     CLOSE_AUDIO_SHEET,
     CLOSE_TAB_SWITCHER,
+    CLOSE_MORE_DRAWER,
     CLOSE_DRAWER,
     CLOSE_EXPANDED_RAIL,
     CLOSE_PAGE_HUD,
@@ -55,11 +56,13 @@ internal fun resolvePdfReaderBackAction(
     showFloatingPageHud: Boolean = false,
     showTabSwitcherSheet: Boolean = false,
     showAudioSheet: Boolean = false,
-    isChromeCollapsed: Boolean = false
+    isChromeCollapsed: Boolean = false,
+    showMoreDrawer: Boolean = false
 ): PdfReaderBackAction = when {
     isPresentationMode -> PdfReaderBackAction.EXIT_PRESENTATION
     showAudioSheet -> PdfReaderBackAction.CLOSE_AUDIO_SHEET
     showTabSwitcherSheet -> PdfReaderBackAction.CLOSE_TAB_SWITCHER
+    showMoreDrawer -> PdfReaderBackAction.CLOSE_MORE_DRAWER
     isDrawerOpen -> PdfReaderBackAction.CLOSE_DRAWER
     isExpandedRailOpen -> PdfReaderBackAction.CLOSE_EXPANDED_RAIL
     showFloatingPageHud -> PdfReaderBackAction.CLOSE_PAGE_HUD

@@ -15,6 +15,7 @@ import {
   type TabGroup,
   type WorkspacePreset,
 } from '../types/studyDocs';
+import { migrateMasksArray, normalizePageAnnotations } from '../utils/annotationSchemaMigrator';
 
 const STUDY_DOCS_IDB_NAME = 'examset_study_docs_db_v1';
 // [DEPRECATED 2026-12-08] Reason: IDB upgraded to v4 for Stage 3 page_search_index and hierarchical_bookmarks stores. Restore if: reverting Stage 3 IDB stores.
@@ -416,9 +417,15 @@ export const StudyDocsIdbStore = {
   },
 
   async getAnnotationsForDocument(documentId: string): Promise<DocumentAnnotationRecord[]> {
+    const sanitizeRec = (rec: DocumentAnnotationRecord): DocumentAnnotationRecord => ({
+      ...rec,
+      annotations: normalizePageAnnotations(rec.annotations),
+      masks: migrateMasksArray(rec.masks).masks,
+    });
     if (!hasIdb()) {
       return Array.from(headlessAnnotationMap.values())
         .filter((a) => a.documentId === documentId)
+        .map(sanitizeRec)
         .sort((a, b) => a.pageNumber - b.pageNumber);
     }
     const db = await openStudyDocsIdb();
@@ -428,7 +435,7 @@ export const StudyDocsIdbStore = {
         const idx = tx.objectStore(STORE_ANNOTATIONS).index('by_documentId');
         const req = idx.getAll(documentId);
         req.onsuccess = () => {
-          const list = (req.result as DocumentAnnotationRecord[]) || [];
+          const list = ((req.result as DocumentAnnotationRecord[]) || []).map(sanitizeRec);
           resolve(list.sort((a, b) => a.pageNumber - b.pageNumber));
         };
         req.onerror = () => reject(req.error || new Error('Failed to load document annotations'));
@@ -439,15 +446,20 @@ export const StudyDocsIdbStore = {
   },
 
   async getAllAnnotations(): Promise<DocumentAnnotationRecord[]> {
+    const sanitizeRec = (rec: DocumentAnnotationRecord): DocumentAnnotationRecord => ({
+      ...rec,
+      annotations: normalizePageAnnotations(rec.annotations),
+      masks: migrateMasksArray(rec.masks).masks,
+    });
     if (!hasIdb()) {
-      return Array.from(headlessAnnotationMap.values());
+      return Array.from(headlessAnnotationMap.values()).map(sanitizeRec);
     }
     const db = await openStudyDocsIdb();
     try {
       return await new Promise<DocumentAnnotationRecord[]>((resolve, reject) => {
         const tx = db.transaction(STORE_ANNOTATIONS, 'readonly');
         const req = tx.objectStore(STORE_ANNOTATIONS).getAll();
-        req.onsuccess = () => resolve((req.result as DocumentAnnotationRecord[]) || []);
+        req.onsuccess = () => resolve(((req.result as DocumentAnnotationRecord[]) || []).map(sanitizeRec));
         req.onerror = () => reject(req.error || new Error('Failed to load annotations'));
       });
     } finally {
@@ -459,6 +471,8 @@ export const StudyDocsIdbStore = {
     const normalized: DocumentAnnotationRecord = {
       ...record,
       id: `${record.documentId}:${record.pageNumber}`,
+      annotations: normalizePageAnnotations(record.annotations),
+      masks: migrateMasksArray(record.masks).masks,
       updatedAt: Date.now(),
     };
     if (!hasIdb()) {
@@ -632,13 +646,19 @@ export const StudyDocsIdbStore = {
     annotations: DocumentAnnotationRecord[],
     blobsByRef: Map<string, StoredDocumentBlob>
   ): Promise<void> {
+    const normalizedAnns: DocumentAnnotationRecord[] = annotations.map((a) => ({
+      ...a,
+      id: `${a.documentId}:${a.pageNumber}`,
+      annotations: normalizePageAnnotations(a.annotations),
+      masks: migrateMasksArray(a.masks).masks,
+    }));
     if (!hasIdb()) {
       headlessRecordMap.clear();
       headlessBlobMap.clear();
       headlessChunkMap.clear();
       headlessAnnotationMap.clear();
       for (const r of records) headlessRecordMap.set(r.id, r);
-      for (const a of annotations) headlessAnnotationMap.set(`${a.documentId}:${a.pageNumber}`, a);
+      for (const a of normalizedAnns) headlessAnnotationMap.set(a.id, a);
       for (const [ref, blob] of blobsByRef.entries()) headlessBlobMap.set(ref, blob);
       return;
     }
@@ -671,8 +691,8 @@ export const StudyDocsIdbStore = {
             blobStore.put(blob);
           }
         }
-        for (const a of annotations) {
-          annStore.put({ ...a, id: `${a.documentId}:${a.pageNumber}` });
+        for (const a of normalizedAnns) {
+          annStore.put(a);
         }
         tx.oncomplete = () => resolve();
         tx.onerror = () => reject(tx.error || new Error('Failed to replace study documents in IndexedDB'));

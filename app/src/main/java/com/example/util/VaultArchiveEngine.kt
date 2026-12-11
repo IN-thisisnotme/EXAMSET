@@ -38,6 +38,7 @@ import com.example.model.PromptPresetsImportSummary
 import com.example.model.RestoreMode
 import com.example.model.RestorePreview
 import com.example.model.SrsRating
+import com.example.model.StudyDocumentJsonCodec
 import com.example.model.UpscProfileState
 import com.example.model.VocabularyDeck
 import com.example.model.VocabularyEntry
@@ -1337,21 +1338,33 @@ object VaultArchiveEngine {
     }
 
     private fun serializeDocumentAnnotation(a: DocumentAnnotationEntity): JSONObject {
+        val normalizedJson = StudyDocumentJsonCodec.encodePageAnnotations(
+            StudyDocumentJsonCodec.parsePageAnnotations(a.annotationsJson)
+        )
+        val normalizedMasks = StudyDocumentJsonCodec.encodeMasks(
+            StudyDocumentJsonCodec.parseMasks(a.masksJson)
+        )
         return JSONObject().apply {
             put("documentId", a.documentId)
             put("pageNumber", a.pageNumber)
-            put("annotationsJson", a.annotationsJson)
-            put("masksJson", a.masksJson)
+            put("annotationsJson", normalizedJson)
+            put("masksJson", normalizedMasks)
             put("updatedAt", a.updatedAt)
         }
     }
 
     private fun deserializeDocumentAnnotation(o: JSONObject): DocumentAnnotationEntity {
+        val migratedAnnotations = StudyDocumentJsonCodec.encodePageAnnotations(
+            StudyDocumentJsonCodec.parsePageAnnotations(o.optString("annotationsJson", "{}"))
+        )
+        val migratedMasks = StudyDocumentJsonCodec.encodeMasks(
+            StudyDocumentJsonCodec.parseMasks(o.optString("masksJson", "[]"))
+        )
         return DocumentAnnotationEntity(
             documentId = o.optString("documentId", ""),
             pageNumber = o.optInt("pageNumber", 0).coerceAtLeast(0),
-            annotationsJson = o.optString("annotationsJson", "{}"),
-            masksJson = o.optString("masksJson", "[]"),
+            annotationsJson = migratedAnnotations,
+            masksJson = migratedMasks,
             updatedAt = o.optLong("updatedAt", System.currentTimeMillis())
         )
     }

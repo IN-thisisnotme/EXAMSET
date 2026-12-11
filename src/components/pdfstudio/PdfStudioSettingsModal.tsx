@@ -528,42 +528,77 @@ export const PdfStudioSettingsModal: React.FC<PdfStudioSettingsModalProps> = ({
                     </div>
                   </div>
 
+                  {/* [DEPRECATED 2026-12-11] Legacy Left/Right Edge dock buttons retired in Chunk 4C; replaced with Vertical/Horizontal capsule orientation + Reset Position. */}
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-bold" style={{ color: colors.inkBold }}>
-                      Floating Annotation Bar Side
+                      Floating Capsule Orientation
                     </span>
-                    <div className="flex gap-1.5">
-                      {[
-                        { left: true, label: 'Left Edge' },
-                        { left: false, label: 'Right Edge' },
-                      ].map((side) => (
-                        <button
-                          key={side.label}
-                          type="button"
-                          onClick={() =>
-                            onUpdateQuickActionConfig({
-                              ...activeQuickConfig,
-                              floatingToolbarLeft: side.left,
-                            })
-                          }
-                          className="rounded-lg px-2.5 py-1 text-[11px] font-bold border"
-                          style={
-                            activeQuickConfig.floatingToolbarLeft === side.left
-                              ? {
-                                  backgroundColor: colors.teal,
-                                  borderColor: colors.teal,
-                                  color: colors.onAccentText,
-                                }
-                              : {
-                                  backgroundColor: colors.surface,
-                                  borderColor: colors.border,
-                                  color: colors.inkBold,
-                                }
-                          }
-                        >
-                          {side.label}
-                        </button>
-                      ))}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {(
+                        [
+                          { id: 'VERTICAL' as const, label: 'Vertical' },
+                          { id: 'HORIZONTAL' as const, label: 'Horizontal' },
+                        ]
+                      ).map((orient) => {
+                        const selected = (activeQuickConfig.floatingToolbarOrientation ?? 'VERTICAL') === orient.id;
+                        return (
+                          <button
+                            key={orient.id}
+                            type="button"
+                            data-testid={`pdf-settings-capsule-orient-${orient.id.toLowerCase()}`}
+                            onClick={() =>
+                              onUpdateQuickActionConfig({
+                                ...activeQuickConfig,
+                                floatingToolbarOrientation: orient.id,
+                                portraitLayout: activeQuickConfig.portraitLayout
+                                  ? { ...activeQuickConfig.portraitLayout, orientation: orient.id }
+                                  : null,
+                                landscapeLayout: activeQuickConfig.landscapeLayout
+                                  ? { ...activeQuickConfig.landscapeLayout, orientation: orient.id }
+                                  : null,
+                              })
+                            }
+                            className="rounded-lg px-2.5 py-1 text-[11px] font-bold border"
+                            style={
+                              selected
+                                ? {
+                                    backgroundColor: colors.teal,
+                                    borderColor: colors.teal,
+                                    color: colors.onAccentText,
+                                  }
+                                : {
+                                    backgroundColor: colors.surface,
+                                    borderColor: colors.border,
+                                    color: colors.inkBold,
+                                  }
+                            }
+                          >
+                            {orient.label}
+                          </button>
+                        );
+                      })}
+                      <button
+                        type="button"
+                        data-testid="pdf-settings-capsule-reset-btn"
+                        onClick={() =>
+                          onUpdateQuickActionConfig({
+                            ...activeQuickConfig,
+                            floatingToolbarXNorm: 0.94,
+                            floatingToolbarYNorm: 0.45,
+                            floatingToolbarOrientation: 'VERTICAL',
+                            portraitLayout: null,
+                            landscapeLayout: null,
+                          })
+                        }
+                        className="rounded-lg px-2.5 py-1 text-[11px] font-bold border"
+                        style={{
+                          backgroundColor: colors.surface,
+                          borderColor: colors.border,
+                          color: colors.inkBold,
+                        }}
+                      >
+                        Reset Position
+                      </button>
                     </div>
                   </div>
 

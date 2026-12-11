@@ -77,6 +77,73 @@ export function drawAnnotationsOnCanvasContext(
       }
       ctx.restore();
     }
+    for (const tm of payload.textMarkups ?? []) {
+      const color = tm.colorHex || '#FACC15';
+      const op = Math.min(1, Math.max(0.1, tm.opacity ?? 0.34));
+      const lw = Math.max(2, (tm.strokeWidthNorm || 0.004) * width);
+      const rects =
+        tm.quads && tm.quads.length > 0
+          ? tm.quads.map((q) => {
+              const x1 = Math.min(q.p1.x, q.p2.x, q.p3.x, q.p4.x) * width;
+              const y1 = Math.min(q.p1.y, q.p2.y, q.p3.y, q.p4.y) * height;
+              const x2 = Math.max(q.p1.x, q.p2.x, q.p3.x, q.p4.x) * width;
+              const y2 = Math.max(q.p1.y, q.p2.y, q.p3.y, q.p4.y) * height;
+              return { x1, y1, x2, y2 };
+            })
+          : tm.rect
+          ? [
+              {
+                x1: tm.rect.x * width,
+                y1: tm.rect.y * height,
+                x2: (tm.rect.x + tm.rect.width) * width,
+                y2: (tm.rect.y + tm.rect.height) * height,
+              },
+            ]
+          : [];
+      for (const rf of rects) {
+        ctx.save();
+        ctx.globalAlpha = op;
+        ctx.fillStyle = color;
+        ctx.strokeStyle = color;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        if (tm.kind === 'HIGHLIGHT') {
+          ctx.fillRect(rf.x1, rf.y1, rf.x2 - rf.x1, rf.y2 - rf.y1);
+        } else if (tm.kind === 'UNDERLINE') {
+          ctx.lineWidth = lw;
+          ctx.beginPath();
+          ctx.moveTo(rf.x1, rf.y2);
+          ctx.lineTo(rf.x2, rf.y2);
+          ctx.stroke();
+        } else if (tm.kind === 'STRIKETHROUGH') {
+          ctx.lineWidth = lw;
+          const midY = (rf.y1 + rf.y2) * 0.5;
+          ctx.beginPath();
+          ctx.moveTo(rf.x1, midY);
+          ctx.lineTo(rf.x2, midY);
+          ctx.stroke();
+        } else {
+          // SQUIGGLY
+          ctx.lineWidth = Math.max(1.6, lw * 0.85);
+          const step = Math.max(6, lw * 2.2);
+          const amp = Math.max(2, lw * 0.7);
+          let curX = rf.x1;
+          let up = true;
+          ctx.beginPath();
+          ctx.moveTo(curX, rf.y2);
+          while (curX < rf.x2) {
+            const nextX = Math.min(rf.x2, curX + step);
+            const midX = (curX + nextX) * 0.5;
+            ctx.lineTo(midX, up ? rf.y2 - amp : rf.y2 + amp);
+            ctx.lineTo(nextX, rf.y2);
+            curX = nextX;
+            up = !up;
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
   }
 
   // 2. Ink strokes
@@ -84,22 +151,49 @@ export function drawAnnotationsOnCanvasContext(
     for (const stroke of payload.inkStrokes) {
       if (stroke.points.length === 0) continue;
       ctx.save();
+      const baseLw = Math.max(1.5, (stroke.strokeWidthNorm || 0.004) * width);
+      ctx.globalAlpha = Math.min(1, Math.max(0.05, stroke.opacity ?? 1.0));
       ctx.strokeStyle = stroke.colorHex || '#0F766E';
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      ctx.lineWidth = Math.max(1.5, (stroke.strokeWidthNorm || 0.004) * width);
-      ctx.beginPath();
-      stroke.points.forEach((pt, idx) => {
-        const px = pt.x * width;
-        const py = pt.y * height;
-        if (idx === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      });
-      if (stroke.points.length === 1) {
-        const pt = stroke.points[0];
-        ctx.lineTo(pt.x * width + 0.5, pt.y * height + 0.5);
+      ctx.lineWidth = baseLw;
+      if (stroke.lineStyle === 'DASHED') {
+        ctx.setLineDash([baseLw * 3.5, baseLw * 2.2]);
+      } else if (stroke.lineStyle === 'DOTTED') {
+        ctx.setLineDash([baseLw, baseLw * 2]);
       }
-      ctx.stroke();
+      if (
+        stroke.pressureSensitivityEnabled &&
+        stroke.pressures &&
+        stroke.pressures.length === stroke.points.length &&
+        stroke.lineStyle !== 'DASHED' &&
+        stroke.lineStyle !== 'DOTTED' &&
+        stroke.points.length > 1
+      ) {
+        for (let i = 1; i < stroke.points.length; i++) {
+          const a = stroke.points[i - 1];
+          const b = stroke.points[i];
+          const avgP = Math.min(1, Math.max(0, (stroke.pressures[i - 1] + stroke.pressures[i]) * 0.5));
+          ctx.lineWidth = Math.max(1.5, baseLw * (0.55 + avgP * 0.9));
+          ctx.beginPath();
+          ctx.moveTo(a.x * width, a.y * height);
+          ctx.lineTo(b.x * width, b.y * height);
+          ctx.stroke();
+        }
+      } else {
+        ctx.beginPath();
+        stroke.points.forEach((pt, idx) => {
+          const px = pt.x * width;
+          const py = pt.y * height;
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        if (stroke.points.length === 1) {
+          const pt = stroke.points[0];
+          ctx.lineTo(pt.x * width + 0.5, pt.y * height + 0.5);
+        }
+        ctx.stroke();
+      }
       ctx.restore();
     }
   }

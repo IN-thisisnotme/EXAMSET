@@ -61,6 +61,12 @@ import {
   type DocumentAnnotationRecord,
   type StudyDocumentRecord,
 } from '../types/studyDocs';
+import {
+  migrateMasksArray,
+  migratePageAnnotationsJson,
+  normalizePageAnnotations,
+  serializePageAnnotations,
+} from './annotationSchemaMigrator';
 
 function mapWebCollectionToAndroid(c: KnowledgeCollectionType | string): string {
   if (c === 'ONE_LINER') return 'ONE_LINERS';
@@ -455,8 +461,8 @@ export async function buildAndroidZipVaultArchive(
       JSON.stringify({
         documentId: a.documentId,
         pageNumber: a.pageNumber,
-        annotationsJson: JSON.stringify(a.annotations || createEmptyPageAnnotations()),
-        masksJson: JSON.stringify(a.masks || []),
+        annotationsJson: JSON.stringify(serializePageAnnotations(a.annotations || createEmptyPageAnnotations())),
+        masksJson: JSON.stringify(migrateMasksArray(a.masks || []).masks),
         updatedAt: a.updatedAt || nowMs,
       })
     )
@@ -1010,23 +1016,17 @@ export async function inspectAndroidZipBytes(
       const documentId = String(aObj.documentId || '').trim();
       const pageNumber = Math.max(0, Math.trunc(Number(aObj.pageNumber || 0)));
       if (!documentId || !validStudyDocIds.has(documentId)) continue;
-      const defaultPay = createEmptyPageAnnotations();
-      const rawPay = parseJsonObjectSafe<Partial<DocumentAnnotationRecord['annotations']>>(
-        aObj.annotationsJson,
-        {}
-      );
-      const masks = parseJsonObjectSafe<DocumentAnnotationRecord['masks']>(aObj.masksJson, []);
+      const migrated =
+        typeof aObj.annotationsJson === 'string'
+          ? migratePageAnnotationsJson(aObj.annotationsJson).payload
+          : normalizePageAnnotations(aObj.annotationsJson);
+      const { masks } = migrateMasksArray(aObj.masksJson);
       studyDocAnnotations.push({
         id: `${documentId}:${pageNumber}`,
         documentId,
         pageNumber,
-        annotations: {
-          highlights: Array.isArray(rawPay.highlights) ? rawPay.highlights : defaultPay.highlights,
-          inkStrokes: Array.isArray(rawPay.inkStrokes) ? rawPay.inkStrokes : defaultPay.inkStrokes,
-          textNotes: Array.isArray(rawPay.textNotes) ? rawPay.textNotes : defaultPay.textNotes,
-          shapes: Array.isArray(rawPay.shapes) ? rawPay.shapes : defaultPay.shapes,
-        },
-        masks: Array.isArray(masks) ? masks : [],
+        annotations: migrated,
+        masks,
         updatedAt: Number(aObj.updatedAt || Date.now()),
       });
     } catch {

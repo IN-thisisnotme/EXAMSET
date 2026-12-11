@@ -44,16 +44,16 @@ class PdfStudioChunk2DUiTest {
     val composeTestRule = createComposeRule()
 
     @Test
-    fun floatingAnnotationToolbar_docksLeftRightAndCollapsesCleanly() {
-        var dockedLeftObserved = false
+    fun floatingAnnotationToolbar_flipsOrientationAndCollapsesCleanly() {
+        var latestConfig = BottomQuickActionConfig()
         var collapsedObserved = false
         var selectedTool: StudioTool = StudioTool.PAN_ZOOM
 
         composeTestRule.setContent {
             ExamSetTheme(darkTheme = false) {
-                var isLeft by remember { mutableStateOf(false) }
                 var isCollapsed by remember { mutableStateOf(false) }
                 var tool by remember { mutableStateOf(StudioTool.PAN_ZOOM) }
+                var cfg by remember { mutableStateOf(BottomQuickActionConfig()) }
                 Box(modifier = Modifier.fillMaxSize()) {
                     PdfStudioFloatingAnnotationToolbar(
                         activeTool = tool,
@@ -66,12 +66,7 @@ class PdfStudioChunk2DUiTest {
                         viewerPrefs = DocumentViewerPrefs(),
                         showLayerPanel = false,
                         showCoverPanel = false,
-                        isDockedLeft = isLeft,
                         isCollapsed = isCollapsed,
-                        onToggleDockedSide = {
-                            isLeft = !isLeft
-                            dockedLeftObserved = isLeft
-                        },
                         onToggleCollapsed = {
                             isCollapsed = !isCollapsed
                             collapsedObserved = isCollapsed
@@ -88,19 +83,28 @@ class PdfStudioChunk2DUiTest {
                         onRedo = {},
                         onToggleShowAll = {},
                         onToggleLayerPanel = {},
-                        onToggleCoverPanel = {}
+                        onToggleCoverPanel = {},
+                        quickActionConfig = cfg,
+                        onUpdateQuickActionConfig = { updated ->
+                            cfg = updated
+                            latestConfig = updated
+                        }
                     )
                 }
             }
         }
 
         composeTestRule.onNodeWithTag("pdf_floating_annotation_toolbar").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("pdf_tool_highlight").performClick()
+        composeTestRule.onNodeWithTag("pdf_pen_preset_pen_highlighter_straight").performClick()
         assertEquals(StudioTool.HIGHLIGHT, selectedTool)
 
-        // Swap dock margin from right to left
-        composeTestRule.onNodeWithTag("pdf_floating_toolbar_dock_btn").performClick()
-        assertTrue(dockedLeftObserved)
+        // Legacy dock-side button is retired; orientation flip toggles Vertical <-> Horizontal
+        composeTestRule.onNodeWithTag("pdf_floating_toolbar_dock_btn").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("pdf_floating_toolbar_orientation_btn").performClick()
+        assertEquals(
+            com.example.model.FloatingToolbarOrientation.HORIZONTAL,
+            latestConfig.floatingToolbarOrientation
+        )
 
         // Collapse to compact pill and re-expand
         composeTestRule.onNodeWithTag("pdf_floating_toolbar_toggle_btn").performClick()
@@ -160,14 +164,15 @@ class PdfStudioChunk2DUiTest {
             }
         }
 
-        // Compact phone: icon-only, no text label rendered
+        // Chunk 4B-2b: Bottom dock stays icon-only across both phone and tablet
         composeTestRule.onNodeWithTag("pdf_bottom_quick_action_bar").assertIsDisplayed()
         composeTestRule.onNodeWithText("Tabs (4)").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Library").assertDoesNotExist()
 
-        // Tap Tab Manager -> triggers action & switches state to tablet metrics -> label appears
+        // Tap Tab Manager -> triggers action & remains icon-only even with tablet metrics
         composeTestRule.onNodeWithTag("pdf_quick_action_tab_manager").performClick()
         assertEquals(QuickActionId.TAB_MANAGER, clickedAction)
-        composeTestRule.onNodeWithText("Tabs (4)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Tabs (4)").assertDoesNotExist()
     }
 
     @Test

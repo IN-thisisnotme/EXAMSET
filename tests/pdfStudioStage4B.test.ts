@@ -14,13 +14,12 @@ import {
 } from '../src/utils/pdfImportPolicy';
 import { resolveWebPdfReaderBackAction } from '../src/theme/pdfReaderTheme';
 
-test('Chunk 4B default quick actions expose 5 Flexcil tools including EXPORT_PRINT and survive policy persistence', () => {
+test('Chunk 4B default quick actions expose 4 Flexcil slim tools including MORE drawer and survive policy persistence', () => {
   assert.deepEqual(DEFAULT_QUICK_ACTIONS, [
     'PAGE_NAV',
     'NOTES_INSPECTOR',
     'EXPORT_PRINT',
-    'BOOKMARKS_OUTLINE',
-    'RECALL_COVER',
+    'MORE',
   ]);
   const config = createDefaultBottomQuickActionConfig();
   assert.deepEqual(config.actions, DEFAULT_QUICK_ACTIONS);

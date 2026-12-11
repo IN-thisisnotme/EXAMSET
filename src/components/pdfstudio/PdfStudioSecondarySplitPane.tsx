@@ -23,6 +23,7 @@ import {
   type PageAnnotationsPayload,
   type PdfInteractionBehavior,
   type PdfLinkHitbox,
+  type PenPresetItem,
   type ReadingAppearance,
   type SplitDirection,
   type StudioTool,
@@ -463,6 +464,7 @@ interface PdfStudioSecondarySplitPaneProps {
   highlightVariant: HighlightVariant;
   activeColorHex: string;
   strokeWidthNorm: number;
+  activePenPreset?: PenPresetItem;
   annotationSyncVersion: number;
   interactionBehavior?: PdfInteractionBehavior;
   onUpdateSession: (
@@ -485,6 +487,7 @@ export const PdfStudioSecondarySplitPane: React.FC<PdfStudioSecondarySplitPanePr
   highlightVariant,
   activeColorHex,
   strokeWidthNorm,
+  activePenPreset,
   annotationSyncVersion,
   interactionBehavior,
   onUpdateSession,
@@ -981,6 +984,7 @@ export const PdfStudioSecondarySplitPane: React.FC<PdfStudioSecondarySplitPanePr
                   highlightVariant={highlightVariant}
                   activeColorHex={activeColorHex}
                   strokeWidthNorm={strokeWidthNorm}
+                  activePenPreset={activePenPreset}
                   payload={pageRec.annotations}
                   masks={pageRec.masks}
                   viewerPrefs={basePrefs}

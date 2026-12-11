@@ -2,20 +2,27 @@ import {
   ADVANCED_IMPORT_LIMIT_BYTES,
   CUSTOM_MAX_IMPORT_LIMIT_BYTES,
   CUSTOM_MIN_IMPORT_LIMIT_BYTES,
+  DEFAULT_PEN_PRESETS,
   DEFAULT_QUICK_ACTIONS,
   DEFAULT_STANDARD_IMPORT_LIMIT_BYTES,
   LARGE_IMPORT_LIMIT_BYTES,
   createDefaultBottomQuickActionConfig,
   formatBytesHuman,
+  migrateLegacyQuickActions,
+  type FloatingCapsuleOrientationMemory,
+  type FloatingToolbarOrientation,
   type ImportPolicyPreset,
   type ImportQuotaState,
   type LimitExceededDetails,
   type PdfAnnotationInteractionMode,
   type PdfWorkspacePolicyPrefs,
+  type PenFamily,
+  type PenPresetItem,
   type QuickActionId,
   type ReadingAppearance,
   type ReadingMode,
   type SplitDirection,
+  type StudioTool,
   type TabLayoutMode,
   type WorkspaceVisibility,
 } from '../types/studyDocs';
@@ -239,17 +246,97 @@ export function getPdfWorkspacePolicyPrefs(): PdfWorkspacePolicyPrefs {
       visibility,
       restorePreviousWorkspace:
         typeof obj.restorePreviousWorkspace === 'boolean' ? obj.restorePreviousWorkspace : true,
-      quickActionConfig: {
-        visible: typeof qc?.visible === 'boolean' ? qc.visible : true,
-        compactOnPhone: typeof qc?.compactOnPhone === 'boolean' ? qc.compactOnPhone : true,
-        actions: actions.length > 0 ? actions : [...DEFAULT_QUICK_ACTIONS],
-        floatingToolbarLeft: Boolean(qc?.floatingToolbarLeft),
-        floatingToolbarCollapsed: Boolean(qc?.floatingToolbarCollapsed),
-        autoHideImmersiveMs: Math.min(
-          10000,
-          Math.max(1500, Number(qc?.autoHideImmersiveMs) || 3500)
-        ),
-      },
+      quickActionConfig: ((): PdfWorkspacePolicyPrefs['quickActionConfig'] => {
+        const legacyLeft = Boolean(qc?.floatingToolbarLeft);
+        const hasX = typeof qc?.floatingToolbarXNorm === 'number' && Number.isFinite(qc.floatingToolbarXNorm);
+        const rawX = hasX ? Number(qc?.floatingToolbarXNorm) : legacyLeft ? 0.04 : 0.94;
+        const rawY = typeof qc?.floatingToolbarYNorm === 'number' && Number.isFinite(qc.floatingToolbarYNorm)
+          ? Number(qc?.floatingToolbarYNorm)
+          : 0.45;
+        const sanitizeOrientation = (v: unknown): FloatingToolbarOrientation =>
+          v === 'HORIZONTAL' ? 'HORIZONTAL' : 'VERTICAL';
+        const parseOrientMem = (rawMem: unknown): FloatingCapsuleOrientationMemory | null => {
+          if (!rawMem || typeof rawMem !== 'object') return null;
+          const m = rawMem as Record<string, unknown>;
+          const mx = Number(m.xNorm);
+          const my = Number(m.yNorm);
+          if (!Number.isFinite(mx) || !Number.isFinite(my)) return null;
+          return {
+            xNorm: Math.min(1, Math.max(0, mx)),
+            yNorm: Math.min(1, Math.max(0, my)),
+            orientation: sanitizeOrientation(m.orientation),
+          };
+        };
+        const validFamilies = new Set<PenFamily>([
+          'BALLPOINT',
+          'FOUNTAIN',
+          'HIGHLIGHTER_STRAIGHT',
+          'HIGHLIGHTER_ROUND',
+          'MASK_TAPE',
+        ]);
+        const validTools = new Set<StudioTool>([
+          'PAN_ZOOM',
+          'HIGHLIGHT',
+          'INK',
+          'TEXT_NOTE',
+          'SHAPE_BOX',
+          'MASK_TAPE',
+          'ERASER',
+          'OCR_CROP',
+        ]);
+        const parsedPresets: PenPresetItem[] = Array.isArray(qc?.floatingCapsulePenPresets)
+          ? qc.floatingCapsulePenPresets
+              .filter((p): p is PenPresetItem => Boolean(p && typeof p === 'object' && typeof p.id === 'string' && p.id.trim()))
+              .map((p) => {
+                const family: PenFamily = validFamilies.has(p.family) ? p.family : 'BALLPOINT';
+                const sw = Number(p.strokeWidthNorm);
+                const op = Number(p.opacity);
+                return {
+                  id: p.id.trim(),
+                  family,
+                  label: typeof p.label === 'string' && p.label.trim() ? p.label.trim() : family.slice(0, 2),
+                  colorHex: typeof p.colorHex === 'string' && p.colorHex.trim() ? p.colorHex.trim() : '#0F766E',
+                  strokeWidthNorm: Number.isFinite(sw) ? Math.min(0.06, Math.max(0.001, sw)) : 0.004,
+                  opacity: Number.isFinite(op) ? Math.min(1, Math.max(0.1, op)) : 1.0,
+                  straightLineEnabled: Boolean(p.straightLineEnabled),
+                };
+              })
+          : [];
+        const finalPresets = parsedPresets.length > 0 ? parsedPresets : DEFAULT_PEN_PRESETS.map((p) => ({ ...p }));
+        const rawPresetId = typeof qc?.floatingCapsuleActivePresetId === 'string' ? qc.floatingCapsuleActivePresetId : '';
+        const activePresetId = finalPresets.some((p) => p.id === rawPresetId) ? rawPresetId : finalPresets[0].id;
+        const activeTool: StudioTool =
+          qc?.floatingCapsuleActiveTool && validTools.has(qc.floatingCapsuleActiveTool)
+            ? qc.floatingCapsuleActiveTool
+            : 'PAN_ZOOM';
+        const swNorm = Number(qc?.floatingCapsuleStrokeWidthNorm);
+        return {
+          visible: typeof qc?.visible === 'boolean' ? qc.visible : true,
+          compactOnPhone: typeof qc?.compactOnPhone === 'boolean' ? qc.compactOnPhone : true,
+          actions: migrateLegacyQuickActions(actions),
+          floatingToolbarLeft: legacyLeft,
+          floatingToolbarCollapsed: Boolean(qc?.floatingToolbarCollapsed),
+          autoHideImmersiveMs: Math.min(
+            10000,
+            Math.max(1500, Number(qc?.autoHideImmersiveMs) || 3500)
+          ),
+          floatingToolbarOrientation: sanitizeOrientation(qc?.floatingToolbarOrientation),
+          floatingToolbarXNorm: Math.min(1, Math.max(0, rawX)),
+          floatingToolbarYNorm: Math.min(1, Math.max(0, rawY)),
+          portraitLayout: parseOrientMem(qc?.portraitLayout),
+          landscapeLayout: parseOrientMem(qc?.landscapeLayout),
+          floatingCapsuleActiveTool: activeTool,
+          floatingCapsuleActivePresetId: activePresetId,
+          floatingCapsuleColorHex:
+            typeof qc?.floatingCapsuleColorHex === 'string' && qc.floatingCapsuleColorHex.trim()
+              ? qc.floatingCapsuleColorHex.trim()
+              : '#FACC15',
+          floatingCapsuleStrokeWidthNorm: Number.isFinite(swNorm)
+            ? Math.min(0.06, Math.max(0.001, swNorm))
+            : 0.004,
+          floatingCapsulePenPresets: finalPresets,
+        };
+      })(),
       activeSessionId:
         typeof obj.activeSessionId === 'string' && obj.activeSessionId.trim()
           ? obj.activeSessionId.trim()

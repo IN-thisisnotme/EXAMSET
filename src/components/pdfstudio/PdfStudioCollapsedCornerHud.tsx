@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef } from 'react';
 import {
   ArrowLeft,
+  BookOpen,
   ChevronUp,
   Edit3,
   Eye,
@@ -12,7 +13,8 @@ import {
   Minimize2,
 } from 'lucide-react';
 import {
-  formatElapsedMmSs,
+  nextReaderModeCycleStep,
+  toggleHideDrawnAnnotations,
   type PdfAnnotationInteractionMode,
 } from '../../types/studyDocs';
 import { PDF_READER_CHARCOAL_TOKENS } from '../../theme/pdfReaderTheme';
@@ -24,194 +26,185 @@ interface PdfStudioCollapsedCornerHudProps {
   audioClipsCount: number;
   isTabBarHidden: boolean;
   openTabsCount: number;
+  isPenLauncherActive?: boolean;
   isBrowserFullscreen: boolean;
   canToggleBrowserFullscreen: boolean;
   onBack: () => void;
   onLaunchPenCapsule: () => void;
   onSelectInteractionMode: (mode: PdfAnnotationInteractionMode) => void;
+  onCycleReadingMode?: () => void;
+  onToggleHideDrawnAnnotations?: () => void;
   onOpenTabSwitcher: () => void;
   onOpenAudioSheet: () => void;
   onToggleBrowserFullscreen: () => void;
   onExpandChrome: () => void;
 }
 
-const MODE_OPTIONS: Array<{
-  mode: PdfAnnotationInteractionMode;
-  label: string;
-  shortLabel: string;
-}> = [
-  { mode: 'READING_ANNOTATION', label: 'Reading + Annotation', shortLabel: 'Edit' },
-  { mode: 'READING_ONLY_LOCKED', label: 'Reading Only', shortLabel: 'Read' },
-  { mode: 'READING_HIDE_ANNOTATIONS', label: 'Hide Notes', shortLabel: 'Clean' },
-];
-
+/**
+ * Chunk 4B-2b Flexcil-style icon-only translucent corner circles when reader chrome is collapsed (`v`).
+ * Zero visible text ("Edit", "Read", "Clean", "Show Notes", timer, or clip/tab count labels).
+ */
 export const PdfStudioCollapsedCornerHud: React.FC<PdfStudioCollapsedCornerHudProps> = ({
   interactionMode,
   isRecordingAudio,
-  recordingElapsedSeconds,
-  audioClipsCount,
   isTabBarHidden,
   openTabsCount,
+  isPenLauncherActive = false,
   isBrowserFullscreen,
   canToggleBrowserFullscreen,
   onBack,
   onLaunchPenCapsule,
   onSelectInteractionMode,
+  onCycleReadingMode,
+  onToggleHideDrawnAnnotations,
   onOpenTabSwitcher,
   onOpenAudioSheet,
   onToggleBrowserFullscreen,
   onExpandChrome,
 }) => {
   const tokens = PDF_READER_CHARCOAL_TOKENS;
-  const [showModeMenu, setShowModeMenu] = useState(false);
-  const menuWrapRef = useRef<HTMLDivElement | null>(null);
+  const longPressTimerRef = useRef<number | null>(null);
+  const longPressFiredRef = useRef(false);
 
-  useEffect(() => {
-    if (!showModeMenu) return;
-    const onOutside = (e: MouseEvent) => {
-      if (menuWrapRef.current && !menuWrapRef.current.contains(e.target as Node)) {
-        setShowModeMenu(false);
-      }
-    };
-    window.document.addEventListener('mousedown', onOutside);
-    return () => window.document.removeEventListener('mousedown', onOutside);
-  }, [showModeMenu]);
+  const handleCycleMode = () => {
+    if (onCycleReadingMode) {
+      onCycleReadingMode();
+    } else {
+      const next = nextReaderModeCycleStep(isTabBarHidden, interactionMode);
+      onSelectInteractionMode(next.interactionMode);
+    }
+  };
 
-  const activeModeMeta =
-    MODE_OPTIONS.find((opt) => opt.mode === interactionMode) ?? MODE_OPTIONS[0];
+  const handleToggleHideNotes = () => {
+    if (onToggleHideDrawnAnnotations) {
+      onToggleHideDrawnAnnotations();
+    } else {
+      onSelectInteractionMode(
+        toggleHideDrawnAnnotations(interactionMode, 'READING_ANNOTATION')
+      );
+    }
+  };
 
-  const renderModeIcon = (mode: PdfAnnotationInteractionMode, activeColor?: string) => {
+  const clearLongPress = () => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+
+  const renderModeIcon = () => {
     const color =
-      activeColor ??
-      (mode === 'READING_ANNOTATION'
+      interactionMode === 'READING_ANNOTATION'
         ? tokens.accentAmber
-        : mode === 'READING_ONLY_LOCKED'
+        : interactionMode === 'READING_ONLY_LOCKED'
         ? tokens.accentWarmYellow
-        : tokens.textSecondary);
-    if (mode === 'READING_ONLY_LOCKED') {
-      return <Lock className="w-4 h-4" style={{ color }} />;
+        : tokens.textSecondary;
+    if (interactionMode === 'READING_ONLY_LOCKED') {
+      return <Lock className="w-[18px] h-[18px]" style={{ color }} />;
     }
-    if (mode === 'READING_HIDE_ANNOTATIONS') {
-      return <EyeOff className="w-4 h-4" style={{ color }} />;
+    if (interactionMode === 'READING_HIDE_ANNOTATIONS') {
+      return <EyeOff className="w-[18px] h-[18px]" style={{ color }} />;
     }
-    return <Eye className="w-4 h-4" style={{ color }} />;
+    return <BookOpen className="w-[18px] h-[18px]" style={{ color }} />;
+  };
+
+  const circleStyle = {
+    backgroundColor: 'rgba(27, 31, 38, 0.88)',
+    borderColor: tokens.border,
   };
 
   return (
     <>
-      {/* Top-Left Corner Pill Cluster */}
+      {/* Top-Left Icon-Only Corner Circles */}
       <div
         data-testid="pdf-collapsed-top-left-hud"
-        className="pointer-events-none absolute top-[calc(env(safe-area-inset-top,0px)+0.5rem)] left-2.5 z-40 flex flex-wrap items-center gap-1.5"
+        className="pointer-events-none absolute top-[calc(env(safe-area-inset-top,0px)+0.5rem)] left-2.5 z-40 flex items-center gap-2"
       >
-        <div
-          className="pointer-events-auto flex items-center gap-0.5 rounded-full border px-1 shadow-2xl backdrop-blur-md"
+        <button
+          type="button"
+          data-testid="pdf-collapsed-back-btn"
+          onClick={onBack}
+          aria-label="Back to Study Library"
+          title="Back to Study Library"
+          className="pointer-events-auto w-11 h-11 rounded-full border flex items-center justify-center shadow-2xl backdrop-blur-md hover:bg-white/10 transition"
+          style={{ ...circleStyle, color: tokens.textPrimary }}
+        >
+          <ArrowLeft className="w-[18px] h-[18px]" />
+        </button>
+
+        <button
+          type="button"
+          data-testid="pdf-collapsed-pen-launcher-btn"
+          onClick={onLaunchPenCapsule}
+          aria-label="Toggle floating annotation capsule"
+          title="Toggle floating annotation capsule"
+          className="pointer-events-auto w-11 h-11 rounded-full border flex items-center justify-center shadow-2xl backdrop-blur-md hover:bg-white/10 transition"
           style={{
-            backgroundColor: 'rgba(27, 31, 38, 0.88)',
-            borderColor: tokens.border,
+            ...circleStyle,
+            borderColor: isPenLauncherActive ? tokens.accentAmber : tokens.border,
+            color:
+              isPenLauncherActive
+                ? tokens.accentWarmYellow
+                : interactionMode === 'READING_ANNOTATION'
+                ? tokens.accentAmber
+                : tokens.textSecondary,
           }}
         >
-          <button
-            type="button"
-            data-testid="pdf-collapsed-back-btn"
-            onClick={onBack}
-            aria-label="Back to document library"
-            title="Back to document library"
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-white/5 transition"
-            style={{ color: tokens.textPrimary }}
-          >
-            <ArrowLeft className="w-[18px] h-[18px]" />
-          </button>
+          <Edit3 className="w-[18px] h-[18px]" />
+        </button>
 
-          <button
-            type="button"
-            data-testid="pdf-collapsed-pen-launcher-btn"
-            onClick={onLaunchPenCapsule}
-            aria-label="Open floating annotation capsule"
-            title="Launch floating annotation capsule"
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-white/5 transition"
-            style={{
-              color:
-                interactionMode === 'READING_ANNOTATION'
-                  ? tokens.accentAmber
-                  : tokens.textSecondary,
-            }}
-          >
-            <Edit3 className="w-[18px] h-[18px]" />
-          </button>
-
-          <div ref={menuWrapRef} className="relative">
-            <button
-              type="button"
-              data-testid="pdf-collapsed-mode-btn"
-              onClick={() => setShowModeMenu((v) => !v)}
-              aria-expanded={showModeMenu}
-              aria-label={`Reading mode: ${activeModeMeta.label}`}
-              title={`Reading mode: ${activeModeMeta.label}`}
-              className="min-h-[40px] px-2.5 flex items-center gap-1.5 rounded-full text-[11px] font-bold hover:bg-white/5 transition"
-              style={{
-                backgroundColor: 'rgba(33, 38, 47, 0.9)',
-                color: tokens.textPrimary,
-              }}
-            >
-              {renderModeIcon(interactionMode)}
-              <span>{activeModeMeta.shortLabel}</span>
-            </button>
-
-            {showModeMenu && (
-              <div
-                role="menu"
-                className="absolute left-0 top-full mt-1.5 z-50 w-52 py-1.5 rounded-xl border shadow-2xl"
-                style={{
-                  backgroundColor: tokens.surfaceElevated,
-                  borderColor: tokens.border,
-                }}
-              >
-                {MODE_OPTIONS.map((opt) => {
-                  const selected = interactionMode === opt.mode;
-                  return (
-                    <button
-                      key={opt.mode}
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={selected}
-                      data-testid={`pdf-collapsed-mode-opt-${opt.mode}`}
-                      onClick={() => {
-                        setShowModeMenu(false);
-                        onSelectInteractionMode(opt.mode);
-                      }}
-                      className="w-full px-3 py-2 flex items-center gap-2 text-left text-xs hover:bg-white/5 transition"
-                      style={{
-                        color: selected ? tokens.accentAmber : tokens.textPrimary,
-                        fontWeight: selected ? 800 : 500,
-                      }}
-                    >
-                      {renderModeIcon(
-                        opt.mode,
-                        selected ? tokens.accentAmber : tokens.textSecondary
-                      )}
-                      <span className="truncate">{opt.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </div>
+        <button
+          type="button"
+          data-testid="pdf-collapsed-mode-btn"
+          onClick={() => {
+            if (longPressFiredRef.current) {
+              longPressFiredRef.current = false;
+              return;
+            }
+            handleCycleMode();
+          }}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            handleToggleHideNotes();
+          }}
+          onPointerDown={() => {
+            longPressFiredRef.current = false;
+            clearLongPress();
+            longPressTimerRef.current = window.setTimeout(() => {
+              longPressFiredRef.current = true;
+              handleToggleHideNotes();
+            }, 520);
+          }}
+          onPointerUp={clearLongPress}
+          onPointerLeave={clearLongPress}
+          onPointerCancel={clearLongPress}
+          aria-label="Cycle reading mode; right-click or hold to hide drawn notes"
+          title="Tap: Cycle Reading Mode • Right-click/Hold: Hide Drawn Notes"
+          className="pointer-events-auto w-11 h-11 rounded-full border flex items-center justify-center shadow-2xl backdrop-blur-md hover:bg-white/10 transition"
+          style={{
+            ...circleStyle,
+            borderColor:
+              interactionMode !== 'READING_ANNOTATION' ? tokens.accentAmber : tokens.border,
+          }}
+        >
+          {renderModeIcon()}
+        </button>
 
         {interactionMode === 'READING_HIDE_ANNOTATIONS' && (
           <button
             type="button"
             data-testid="pdf-collapsed-show-annotations-pill"
-            onClick={() => onSelectInteractionMode('READING_ANNOTATION')}
-            className="pointer-events-auto min-h-[42px] px-3 rounded-full border text-[11px] font-extrabold shadow-xl"
+            onClick={handleToggleHideNotes}
+            aria-label="Restore hidden annotations"
+            title="Restore hidden annotations"
+            className="pointer-events-auto w-11 h-11 rounded-full border flex items-center justify-center shadow-xl backdrop-blur-md transition"
             style={{
               backgroundColor: 'rgba(43, 34, 18, 0.94)',
               borderColor: tokens.accentAmber,
               color: tokens.accentWarmYellow,
             }}
           >
-            Show Notes
+            <Eye className="w-[18px] h-[18px]" />
           </button>
         )}
 
@@ -221,61 +214,43 @@ export const PdfStudioCollapsedCornerHud: React.FC<PdfStudioCollapsedCornerHudPr
             data-testid="pdf-collapsed-tabs-btn"
             onClick={onOpenTabSwitcher}
             aria-label={`Open tab switcher (${openTabsCount} tabs)`}
-            className="pointer-events-auto min-h-[42px] px-3 rounded-full border flex items-center gap-1.5 text-[11px] font-extrabold shadow-xl backdrop-blur-md"
-            style={{
-              backgroundColor: 'rgba(27, 31, 38, 0.88)',
-              borderColor: tokens.border,
-              color: tokens.textPrimary,
-            }}
+            title={`Open tab switcher (${openTabsCount} open)`}
+            className="pointer-events-auto w-11 h-11 rounded-full border flex items-center justify-center shadow-xl backdrop-blur-md hover:bg-white/10 transition"
+            style={{ ...circleStyle, color: tokens.textPrimary }}
           >
-            <Layers className="w-3.5 h-3.5" />
-            <span className="tabular-nums">{openTabsCount}</span>
+            <Layers className="w-[18px] h-[18px]" />
           </button>
         )}
       </div>
 
-      {/* Top-Right Corner Pill Cluster */}
+      {/* Top-Right Icon-Only Corner Circles */}
       <div
         data-testid="pdf-collapsed-top-right-hud"
-        className="pointer-events-none absolute top-[calc(env(safe-area-inset-top,0px)+0.5rem)] right-2.5 z-40 flex items-center gap-1.5"
+        className="pointer-events-none absolute top-[calc(env(safe-area-inset-top,0px)+0.5rem)] right-2.5 z-40 flex items-center gap-2"
       >
         <button
           type="button"
           data-testid="pdf-collapsed-mic-btn"
           onClick={onOpenAudioSheet}
-          aria-label={
-            isRecordingAudio
-              ? `Recording audio ${formatElapsedMmSs(recordingElapsedSeconds)}`
-              : 'Open audio voice notes'
-          }
-          className="pointer-events-auto min-w-[44px] min-h-[44px] px-3 rounded-full border flex items-center justify-center gap-1.5 text-[11px] font-extrabold shadow-2xl backdrop-blur-md"
+          aria-label={isRecordingAudio ? 'Audio recording in progress' : 'Open audio voice notes'}
+          title="Document voice notes"
+          className="pointer-events-auto relative w-11 h-11 rounded-full border flex items-center justify-center shadow-2xl backdrop-blur-md hover:bg-white/10 transition"
           style={{
             backgroundColor: isRecordingAudio
               ? 'rgba(54, 23, 26, 0.94)'
               : 'rgba(27, 31, 38, 0.88)',
             borderColor: isRecordingAudio ? tokens.danger : tokens.border,
-            color: tokens.textPrimary,
+            color: isRecordingAudio ? tokens.danger : tokens.textPrimary,
           }}
         >
+          <Mic className="w-[18px] h-[18px]" />
           {isRecordingAudio && (
             <span
-              className="w-2 h-2 rounded-full shrink-0"
+              data-testid="pdf-collapsed-mic-recording-dot"
+              className="absolute top-2 right-2 w-2 h-2 rounded-full"
               style={{ backgroundColor: tokens.danger }}
             />
           )}
-          <Mic
-            className="w-4 h-4 shrink-0"
-            style={{ color: isRecordingAudio ? tokens.danger : tokens.textPrimary }}
-          />
-          {isRecordingAudio ? (
-            <span data-testid="pdf-collapsed-mic-timer" className="tabular-nums">
-              {formatElapsedMmSs(recordingElapsedSeconds)}
-            </span>
-          ) : audioClipsCount > 0 ? (
-            <span className="tabular-nums" style={{ color: tokens.accentWarmYellow }}>
-              {audioClipsCount}
-            </span>
-          ) : null}
         </button>
 
         {canToggleBrowserFullscreen && (
@@ -285,17 +260,16 @@ export const PdfStudioCollapsedCornerHud: React.FC<PdfStudioCollapsedCornerHudPr
             onClick={onToggleBrowserFullscreen}
             aria-label={isBrowserFullscreen ? 'Exit fullscreen' : 'Enter browser fullscreen'}
             title={isBrowserFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-            className="pointer-events-auto min-w-[44px] min-h-[44px] rounded-full border flex items-center justify-center shadow-2xl backdrop-blur-md"
+            className="pointer-events-auto w-11 h-11 rounded-full border flex items-center justify-center shadow-2xl backdrop-blur-md hover:bg-white/10 transition"
             style={{
-              backgroundColor: 'rgba(27, 31, 38, 0.88)',
-              borderColor: tokens.border,
+              ...circleStyle,
               color: isBrowserFullscreen ? tokens.accentAmber : tokens.textPrimary,
             }}
           >
             {isBrowserFullscreen ? (
-              <Minimize2 className="w-4 h-4" />
+              <Minimize2 className="w-[18px] h-[18px]" />
             ) : (
-              <Maximize2 className="w-4 h-4" />
+              <Maximize2 className="w-[18px] h-[18px]" />
             )}
           </button>
         )}
@@ -306,7 +280,7 @@ export const PdfStudioCollapsedCornerHud: React.FC<PdfStudioCollapsedCornerHudPr
           onClick={onExpandChrome}
           aria-label="Expand reading toolbar and tabs"
           title="Expand toolbar and tabs"
-          className="pointer-events-auto min-w-[44px] min-h-[44px] rounded-full border flex items-center justify-center shadow-2xl backdrop-blur-md"
+          className="pointer-events-auto w-11 h-11 rounded-full border flex items-center justify-center shadow-2xl backdrop-blur-md hover:bg-white/10 transition"
           style={{
             backgroundColor: 'rgba(27, 31, 38, 0.9)',
             borderColor: tokens.accentAmber,

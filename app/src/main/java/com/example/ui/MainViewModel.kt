@@ -1586,6 +1586,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         studyDocumentCoordinator.sessionController.setInteractionMode(mode)
     fun cyclePdfInteractionMode() =
         studyDocumentCoordinator.sessionController.cycleInteractionMode()
+    fun cyclePdfReadingModeStage() =
+        studyDocumentCoordinator.sessionController.cycleReadingModeStage()
+    fun togglePdfHideDrawnAnnotations() =
+        studyDocumentCoordinator.sessionController.toggleHideDrawnAnnotations()
     fun updatePdfQuickActionConfig(config: com.example.model.BottomQuickActionConfig) =
         studyDocumentCoordinator.sessionController.updateQuickActionConfig(config)
     fun resetPdfToolbarCustomisation() =
