@@ -8,6 +8,7 @@ import {
   StudyNoteRecord,
   VocabularyDeck,
 } from '../types/phase4';
+import { type StudyDocumentRecord } from '../types/studyDocs';
 import { type GuideDestination } from '../types/phase5';
 import { type ExamMode, type UpscPaperTarget, type UpscProfileState } from '../types/upsc';
 import { formatLeadDuration, type FiredCountdownAlert } from '../utils/countdownAlertEngine';
@@ -26,6 +27,7 @@ const VocabularyImportModal = React.lazy(() => import('./VocabularyImportModal')
 const VocabularyAuditModal = React.lazy(() => import('./VocabularyAuditModal'));
 const HeadwordInboxModal = React.lazy(() => import('./HeadwordInboxModal'));
 const AppGuideModal = React.lazy(() => import('./AppGuideModal'));
+const QuickSearchModal = React.lazy(() => import('./QuickSearchModal'));
 
 export interface AppModalsHostProps {
   papers: QuestionPaper[];
@@ -99,6 +101,12 @@ export interface AppModalsHostProps {
   showAppGuideModal: boolean;
   onCloseAppGuideModal: () => void;
   onNavigateDestination: (dest: GuideDestination) => void;
+  studyDocuments?: StudyDocumentRecord[];
+  showSearchModal?: boolean;
+  onCloseSearchModal?: () => void;
+  onSelectPaperFromSearch?: (paper: QuestionPaper) => void;
+  onOpenStudyDocFromSearch?: (docId: string) => void;
+  onOpenStudyNoteFromSearch?: (noteId: string) => void;
 }
 
 export const AppModalsHost: React.FC<AppModalsHostProps> = ({
@@ -160,6 +168,12 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
   showAppGuideModal,
   onCloseAppGuideModal,
   onNavigateDestination,
+  studyDocuments = [],
+  showSearchModal = false,
+  onCloseSearchModal,
+  onSelectPaperFromSearch,
+  onOpenStudyDocFromSearch,
+  onOpenStudyNoteFromSearch,
 }) => {
   const { colors, tokens } = useTheme();
 
@@ -385,6 +399,19 @@ export const AppModalsHost: React.FC<AppModalsHostProps> = ({
           isOpen={showAppGuideModal}
           onClose={onCloseAppGuideModal}
           onNavigateDestination={onNavigateDestination}
+        />
+      )}
+
+      {showSearchModal && onCloseSearchModal && (
+        <QuickSearchModal
+          isOpen={showSearchModal}
+          papers={papers}
+          studyDocuments={studyDocuments}
+          studyNotes={studyNotes}
+          onSelectPaper={(paper) => onSelectPaperFromSearch?.(paper)}
+          onOpenStudyDocument={(docId) => onOpenStudyDocFromSearch?.(docId)}
+          onOpenKnowledgeNote={(noteId) => onOpenStudyNoteFromSearch?.(noteId)}
+          onClose={onCloseSearchModal}
         />
       )}
     </Suspense>

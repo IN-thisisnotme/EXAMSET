@@ -13,12 +13,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
+// [DEPRECATED 2026-12-10] Reason: Dynamic navigationBarsPadding animates during system-bar hide/show transitions causing footer jump; use static displayCutout padding in fullscreen ActiveExamView. Restore if: ActiveExamView stops hiding systemBars.
+// import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -77,6 +80,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -93,11 +97,14 @@ import com.example.ui.ExamTimerMode
 import com.example.ui.components.DualMatchCard
 import com.example.ui.components.DualMatchParserHelper
 import com.example.ui.components.ExamPaletteSideSheet
+import com.example.ui.components.ImmersiveSystemBarsEffect
 import com.example.ui.components.KnowledgeChromeTokens
 import com.example.ui.components.LatexText
 import com.example.ui.components.ReaderJumpChip
 import com.example.ui.components.RouteScrollMemoryStore
 import com.example.ui.components.StatementQuestionView
+import com.example.ui.components.SyncImmersiveDialogSystemBars
+import com.example.ui.components.rememberFullscreenCutoutPadding
 import com.example.ui.components.rememberRouteLazyListState
 import com.example.ui.theme.ExamTheme
 import com.example.ui.theme.contrastOn
@@ -198,7 +205,11 @@ internal fun ActiveExamView(
     }
 
     var isSavingNext by remember { mutableStateOf(false) }
-    var isFullscreen by remember { mutableStateOf(false) }
+    // [DEPRECATED 2026-12-10] Reason: Defaulting isFullscreen to false forced status/nav bars open inside ActiveExamView and caused inset jumps when HomeScreen hid chrome. Default to true for zero-flicker full screen on entry. Restore if: user-preference non-fullscreen start is added.
+    // var isFullscreen by remember { mutableStateOf(false) }
+    var isFullscreen by rememberSaveable(paper.id) { mutableStateOf(true) }
+    val fullscreenCutoutPadding = rememberFullscreenCutoutPadding()
+    val layoutDirection = LocalLayoutDirection.current
     val isFreshExamStart = remember(paper.id, retryQuestionNumbers) {
         (timeSpentSecondsFlow?.value ?: timeSpentSeconds) <= 2L && answers.isEmpty()
     }
@@ -284,17 +295,9 @@ internal fun ActiveExamView(
         }
     }
 
-    LaunchedEffect(isFullscreen) {
-        activity?.window?.let { window ->
-            val insetsController = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
-            if (isFullscreen) {
-                insetsController.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
-                insetsController.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            } else {
-                insetsController.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
-            }
-        }
-    }
+    // [DEPRECATED 2026-12-10] Reason: Replaced direct WindowCompat effect lacking SHORT_EDGES & dialog propagation with shared ImmersiveSystemBarsEffect. Restore if: custom test-only window bar flags are needed.
+    // LaunchedEffect(isFullscreen) { ... }
+    ImmersiveSystemBarsEffect(enabled = isFullscreen, lightSystemBars = !colors.isDark)
 
     val totalQuestions = activeQuestions.size
     val answeredCount = activeQuestions.count { answers[it.num]?.isNotBlank() == true && it.num !in markedForReview }
@@ -317,7 +320,10 @@ internal fun ActiveExamView(
         AlertDialog(
             onDismissRequest = { showExitConfirmDialog = false },
             containerColor = colors.surface,
-            icon = { Icon(Icons.Default.Info, contentDescription = null, tint = colors.teal) },
+            icon = {
+                SyncImmersiveDialogSystemBars(enabled = isFullscreen, lightSystemBars = !colors.isDark)
+                Icon(Icons.Default.Info, contentDescription = null, tint = colors.teal)
+            },
             title = { Text("Pause or Exit Test?", fontWeight = FontWeight.Bold, color = colors.inkBold) },
             text = { Text("Your saved answers are preserved. You can resume anytime from the exam overview.", color = colors.ink) },
             confirmButton = {
@@ -351,6 +357,7 @@ internal fun ActiveExamView(
             onDismissRequest = { showSubmitConfirmDialog = false },
             containerColor = colors.surface,
             title = {
+                SyncImmersiveDialogSystemBars(enabled = isFullscreen, lightSystemBars = !colors.isDark)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Assessment, contentDescription = null, tint = colors.teal)
                     Spacer(modifier = Modifier.width(8.dp))
@@ -475,7 +482,12 @@ internal fun ActiveExamView(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .padding(
+                            start = 8.dp + fullscreenCutoutPadding.calculateStartPadding(layoutDirection),
+                            end = 8.dp + fullscreenCutoutPadding.calculateEndPadding(layoutDirection),
+                            top = 4.dp + fullscreenCutoutPadding.calculateTopPadding(),
+                            bottom = 4.dp
+                        ),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1132,7 +1144,13 @@ internal fun ActiveExamView(
                     shadowElevation = 8.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .navigationBarsPadding()
+                        // [DEPRECATED 2026-12-10] Reason: Dynamic navigationBarsPadding caused animated footer jump during fullscreen system bar hiding; use static displayCutout clearance. Restore if: non-fullscreen footer needed.
+                        // .navigationBarsPadding()
+                        .padding(
+                            start = fullscreenCutoutPadding.calculateStartPadding(layoutDirection),
+                            end = fullscreenCutoutPadding.calculateEndPadding(layoutDirection),
+                            bottom = fullscreenCutoutPadding.calculateBottomPadding()
+                        )
                 ) {
                     if (isWideLandscape) {
                         Row(
@@ -1692,7 +1710,13 @@ internal fun ActiveExamView(
                     shadowElevation = 8.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .navigationBarsPadding()
+                        // [DEPRECATED 2026-12-10] Reason: Dynamic navigationBarsPadding caused animated footer jump during fullscreen system bar hiding; use static displayCutout clearance. Restore if: non-fullscreen footer needed.
+                        // .navigationBarsPadding()
+                        .padding(
+                            start = fullscreenCutoutPadding.calculateStartPadding(layoutDirection),
+                            end = fullscreenCutoutPadding.calculateEndPadding(layoutDirection),
+                            bottom = fullscreenCutoutPadding.calculateBottomPadding()
+                        )
                 ) {
                     if (isWideLandscape) {
                         Row(

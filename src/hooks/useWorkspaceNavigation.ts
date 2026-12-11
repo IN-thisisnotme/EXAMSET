@@ -79,6 +79,7 @@ export function useWorkspaceNavigation() {
   const [vocabImportDefaultLang, setVocabImportDefaultLang] = useState<string>('English');
   const [auditVocabDeck, setAuditVocabDeck] = useState<VocabularyDeck | null>(null);
   const [showHeadwordInboxModal, setShowHeadwordInboxModal] = useState<boolean>(false);
+  const [showSearchModal, setShowSearchModal] = useState<boolean>(false);
 
   const registerTabBackHandler = useCallback((handler: (() => boolean) | null) => {
     tabBackHandlerRef.current = handler;
@@ -211,7 +212,8 @@ export function useWorkspaceNavigation() {
   );
 
   const hasOpenGlobalModal = Boolean(
-    showAppGuideModal ||
+    showSearchModal ||
+      showAppGuideModal ||
       showHeadwordInboxModal ||
       auditVocabDeck ||
       showVocabImportModal ||
@@ -228,6 +230,10 @@ export function useWorkspaceNavigation() {
   const canGoBackInApp = hasOpenGlobalModal || tabHasSubBack || tabHistory.length > 0;
 
   const closeTopGlobalModal = useCallback((): boolean => {
+    if (showSearchModal) {
+      setShowSearchModal(false);
+      return true;
+    }
     if (showAppGuideModal) {
       setShowAppGuideModal(false);
       return true;
@@ -285,6 +291,7 @@ export function useWorkspaceNavigation() {
     }
     return false;
   }, [
+    showSearchModal,
     showAppGuideModal,
     showHeadwordInboxModal,
     auditVocabDeck,
@@ -448,6 +455,8 @@ export function useWorkspaceNavigation() {
     setAuditVocabDeck,
     showHeadwordInboxModal,
     setShowHeadwordInboxModal,
+    showSearchModal,
+    setShowSearchModal,
     registerTabBackHandler,
     registerStudyNoteCloseRequest,
     markTabLoaded,

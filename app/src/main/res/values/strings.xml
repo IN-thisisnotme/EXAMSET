@@ -25,6 +25,15 @@
     <string name="voice_clear_drafts_btn">Clear Drafts</string>
     <string name="voice_clear_stack_btn">Clear Stack</string>
     <string name="pdf_studio_tab_label">Docs</string>
+    <string name="nav_sets_tab_label">Sets</string>
+    <string name="nav_review_tab_label">Review</string>
+    <string name="nav_test_tab_label">Test</string>
+    <string name="nav_library_tab_label">Library</string>
+    <string name="nav_more_tab_label">More</string>
+    <string name="cd_topbar_back">Back</string>
+    <string name="cd_topbar_search">Search</string>
+    <string name="cd_topbar_settings">Settings</string>
+    <string name="cd_drawer_back">Back from Side Panel</string>
     <string name="pdf_studio_title">PDF &amp; Image Studio</string>
     <string name="pdf_studio_import_doc">Import PDF / Doc</string>
     <string name="pdf_studio_pick_photo">Pick Image (No Perm)</string>

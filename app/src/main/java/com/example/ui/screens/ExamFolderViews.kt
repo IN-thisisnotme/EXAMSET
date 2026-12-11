@@ -32,11 +32,13 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,6 +93,7 @@ fun LazyListScope.renderRootExaminationLibrary(
     onRecolorFolder: (FolderItem) -> Unit,
     onDeleteFolder: (FolderItem) -> Unit,
     onCreateNewFolder: () -> Unit,
+    onCreateNewSet: () -> Unit = {},
     onOpenMaster: (PaperEntity) -> Unit,
     onTakeTest: (PaperEntity) -> Unit,
     onAssignFolder: (PaperEntity) -> Unit,
@@ -135,47 +138,50 @@ fun LazyListScope.renderRootExaminationLibrary(
         }
     }
 
-    // Search Bar for Exams and Sets
-    item(key = "root_search_bar") {
-        val colors = ExamTheme.colors
-        val tokens = ExamTheme.tokens
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = onSearchQueryChange,
-            placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("Search exams, test sets, or subjects...", fontSizeSp = 13f) },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Default.Search,
-                    contentDescription = "Search",
-                    tint = colors.inkMuted,
-                    modifier = Modifier.size(18.dp)
-                )
-            },
-            trailingIcon = {
-                if (searchQuery.isNotEmpty()) {
-                    IconButton(onClick = { onSearchQueryChange("") }, modifier = Modifier.size(48.dp)) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Clear search",
-                            tint = colors.inkMuted,
-                            modifier = Modifier.size(16.dp)
-                        )
+    // Search Bar for Exams and Sets (shown when library has items or search is active)
+    val showInlineSearch = rootFolders.isNotEmpty() || savedPapers.isNotEmpty() || searchQuery.isNotBlank()
+    if (showInlineSearch) {
+        item(key = "root_search_bar") {
+            val colors = ExamTheme.colors
+            val tokens = ExamTheme.tokens
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = onSearchQueryChange,
+                placeholder = { com.example.ui.components.SingleLineEllipsizedPlaceholder("Search exams, test sets, or subjects...", fontSizeSp = 13f) },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = "Search",
+                        tint = colors.inkMuted,
+                        modifier = Modifier.size(18.dp)
+                    )
+                },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { onSearchQueryChange("") }, modifier = Modifier.size(48.dp)) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Clear search",
+                                tint = colors.inkMuted,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
-                }
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(tokens.controlRadius),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = colors.navyBanner,
-                unfocusedBorderColor = colors.border,
-                focusedContainerColor = colors.surface,
-                unfocusedContainerColor = colors.surface
-            ),
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .testTag("dashboard_search_bar")
-        )
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(tokens.controlRadius),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = colors.navyBanner,
+                    unfocusedBorderColor = colors.border,
+                    focusedContainerColor = colors.surface,
+                    unfocusedContainerColor = colors.surface
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 50.dp)
+                    .testTag("dashboard_search_bar")
+            )
+        }
     }
 
     // Quick Feature Access Strip
@@ -500,49 +506,94 @@ fun LazyListScope.renderRootExaminationLibrary(
                 elevation = CardDefaults.cardElevation(defaultElevation = tokens.cardShadowElevation(colors)),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = tokens.spacingMd)
+                    .padding(vertical = tokens.spacingXs)
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(tokens.spacingLg),
+                        .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.spacingLg),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.FolderOpen,
-                        contentDescription = null,
-                        tint = colors.teal.copy(alpha = 0.7f),
-                        modifier = Modifier.size(48.dp)
-                    )
+                    Surface(
+                        shape = CircleShape,
+                        color = colors.teal.copy(alpha = 0.12f),
+                        modifier = Modifier.size(52.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.FolderOpen,
+                                contentDescription = null,
+                                tint = colors.teal,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                    }
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = if (searchQuery.isNotBlank()) "No matching examinations found" else "No Examination Folders Yet",
-                        fontSize = 15.sp,
+                        text = if (searchQuery.isNotBlank()) "No matching examinations found" else "Start Building Your Library",
+                        fontSize = 15.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = colors.inkBold,
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = if (searchQuery.isNotBlank()) "Try searching for a different keyword" else "Create your first folder (e.g. 'Engineering > Mechanics', 'Coursework') to organize test sets & notes.",
+                        text = if (searchQuery.isNotBlank()) {
+                            "Try searching for a different keyword or clear the filter."
+                        } else {
+                            "Create an exam folder to organize test series, or paste your first MCQ set directly."
+                        },
                         fontSize = 12.sp,
+                        lineHeight = 17.sp,
                         color = colors.inkMuted,
                         textAlign = TextAlign.Center
                     )
                     Spacer(modifier = Modifier.height(16.dp))
-                    Button(
-                        onClick = onCreateNewFolder,
-                        shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.primaryButtonBg,
-                            contentColor = colors.primaryButtonText
-                        ),
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Create Examination Folder", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    if (searchQuery.isNotBlank()) {
+                        OutlinedButton(
+                            onClick = { onSearchQueryChange("") },
+                            shape = RoundedCornerShape(tokens.controlRadius),
+                            border = BorderStroke(1.dp, colors.border),
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text("Clear Search", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = colors.inkBold)
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Button(
+                                onClick = onCreateNewSet,
+                                shape = RoundedCornerShape(tokens.controlRadius),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = colors.primaryButtonBg,
+                                    contentColor = colors.primaryButtonText
+                                ),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                            ) {
+                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Create Set", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                            OutlinedButton(
+                                onClick = onCreateNewFolder,
+                                shape = RoundedCornerShape(tokens.controlRadius),
+                                border = BorderStroke(1.dp, colors.border),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                            ) {
+                                Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.teal)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("New Folder", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = colors.inkBold, maxLines = 1)
+                            }
+                        }
                     }
                 }
             }
@@ -573,7 +624,9 @@ fun buildRootLibraryItemKeys(
     if (searchQuery.isBlank() && dashboardPreferences.showStudyOverview && hasTodayOverview) {
         add("root_study_overview")
     }
-    add("root_search_bar")
+    if (rootFolders.isNotEmpty() || savedPapers.isNotEmpty() || searchQuery.isNotBlank()) {
+        add("root_search_bar")
+    }
     if (searchQuery.isBlank() && dashboardPreferences.showQuickActions) add("root_quick_features")
     if (isSelectionMode) add("root_batch_toolbar")
 

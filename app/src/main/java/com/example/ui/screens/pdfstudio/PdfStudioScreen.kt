@@ -163,7 +163,9 @@ import com.example.model.resolveActiveOutlineChapterTitle
 import com.example.model.resolveDominantContinuousPage
 import com.example.model.resolvePdfInteractionBehavior
 import com.example.ui.MainViewModel
-import com.example.ui.components.rememberStableSafeDrawingPadding
+import com.example.ui.components.rememberFullscreenCutoutPadding
+// [DEPRECATED 2026-12-10] Reason: Reader uses strictly displayCutout insets so hidden systemBars never trigger transient padding jumps. Restore if: non-fullscreen reader layout is restored.
+// import com.example.ui.components.rememberStableSafeDrawingPadding
 import com.example.ui.theme.ExamTheme
 import com.example.ui.theme.PdfReaderCharcoalTheme
 import com.example.ui.theme.contrastOn
@@ -1817,7 +1819,9 @@ private fun PdfStudioReaderScreen(
         )
     }
 
-    val readerSafeInsets = rememberStableSafeDrawingPadding()
+    // [DEPRECATED 2026-12-10] Reason: rememberStableSafeDrawingPadding latched systemBars top/bottom height while bars are hidden, causing flicker/padding gap on entry. Use displayCutout-only insets in fullscreen reader. Restore if: systemBars stay visible in reader.
+    // val readerSafeInsets = rememberStableSafeDrawingPadding()
+    val readerSafeInsets = rememberFullscreenCutoutPadding()
     val readerLayoutDir = LocalLayoutDirection.current
 
     val readerBodyContent: @Composable (metrics: PdfResponsiveWorkspaceMetrics) -> Unit = { metrics ->

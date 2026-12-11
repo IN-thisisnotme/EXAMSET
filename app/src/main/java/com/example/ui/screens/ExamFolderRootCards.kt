@@ -295,40 +295,49 @@ fun QuickFeatureStripRow(
             val (tint, count) = style
             Surface(
                 onClick = { onActionClick(action) },
-                shape = RoundedCornerShape(tokens.cardRadius),
+                shape = RoundedCornerShape(tokens.controlRadius),
                 color = tokens.cardContainerColor(colors),
                 border = tokens.cardBorderStroke(colors),
                 modifier = Modifier
-                    .widthIn(min = 92.dp, max = 148.dp)
-                    .heightIn(min = 82.dp)
+                    .heightIn(min = 48.dp)
                     .testTag("quick_feature_${action.name.lowercase()}")
             ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
+                Row(
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = tint.copy(alpha = 0.13f),
-                        modifier = Modifier.size(34.dp)
+                        color = tint.copy(alpha = 0.14f),
+                        modifier = Modifier.size(26.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(imageVector = icon, contentDescription = action.label, tint = tint, modifier = Modifier.size(18.dp))
+                            Icon(imageVector = icon, contentDescription = action.label, tint = tint, modifier = Modifier.size(15.dp))
                         }
                     }
-                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = if (count != null && count > 0) "${action.label} ($count)" else action.label,
-                        fontSize = 10.5.sp,
+                        text = action.label,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = colors.inkBold,
-                        maxLines = 2,
-                        softWrap = true,
-                        lineHeight = 13.5.sp,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center
+                        maxLines = 1,
+                        softWrap = false
                     )
+                    if (count != null && count > 0) {
+                        Surface(
+                            shape = RoundedCornerShape(tokens.pillRadius),
+                            color = tint.copy(alpha = 0.14f)
+                        ) {
+                            Text(
+                                text = "$count",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = tint,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
                 }
             }
         }

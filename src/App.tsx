@@ -22,7 +22,7 @@ import { ExamStore } from './data/examStore';
 import { McqParser } from './utils/mcqParser';
 // [DEPRECATED 2026-11-28] Reason: Web starts with a clean empty workspace matching Android without auto-seeding starter notes or vocab decks. Restore if: Starter seed packs are ever explicitly re-enabled.
 // import { STARTER_STUDY_NOTES, STARTER_VOCAB_DECKS } from './data/phase4Seeds';
-import { type ActiveTab } from './types/navigation';
+import { type ActiveTab, resolveIsGlobalWebChromeHidden } from './types/navigation';
 import { useWorkspaceNavigation } from './hooks/useWorkspaceNavigation';
 import { useWorkspacePersistence } from './hooks/useWorkspacePersistence';
 import {
@@ -135,6 +135,7 @@ const ExamSetWorkspace: React.FC = () => {
   const { colors, tokens, appearance } = useTheme();
   const [notification, setNotification] = useState<string | null>(null);
   const [activePdfReaderDocId, setActivePdfReaderDocId] = useState<string | null>(null);
+  const [isActiveTestShell, setIsActiveTestShell] = useState<boolean>(false);
 
   const showToast = useCallback((message: string) => {
     setNotification(message);
@@ -146,12 +147,20 @@ const ExamSetWorkspace: React.FC = () => {
   const nav = useWorkspaceNavigation();
 
   const isPdfReaderShellActive = resolveIsPdfReaderShellActive(nav.activeTab, activePdfReaderDocId);
+  const { isFullScreenTestActive, isChromeHidden } = resolveIsGlobalWebChromeHidden(
+    isPdfReaderShellActive,
+    nav.activeTab,
+    isActiveTestShell
+  );
 
   useEffect(() => {
     if (nav.activeTab !== 'pdf_studio' && activePdfReaderDocId !== null) {
       setActivePdfReaderDocId(null);
     }
-  }, [nav.activeTab, activePdfReaderDocId]);
+    if (nav.activeTab !== 'student_portal' && isActiveTestShell) {
+      setIsActiveTestShell(false);
+    }
+  }, [nav.activeTab, activePdfReaderDocId, isActiveTestShell]);
 
   const onCreatedPaperClose = useCallback(() => {
     nav.setShowCreateModal(false);
@@ -223,12 +232,13 @@ const ExamSetWorkspace: React.FC = () => {
     wp.vaultSnapshots.length,
   ]);
 
-  // [DEPRECATED 2026-12-09] Reason: Stage 4A hides global Web navigation header/rail/bottom bar/footer and removes constrained card framing while PdfStudioTab renders an active document. Restore if: full-bleed independent reader shell is ever disabled.
+  // [DEPRECATED 2026-12-09] Reason: Stage 4A hides global Web navigation header/rail/bottom bar/footer and removes constrained card framing while PdfStudioTab renders an active document; Chunk 4B-2a extends isChromeHidden full-bleed lock to Active Exam Test Screen. Restore if: full-bleed independent shell is ever disabled.
   return (
     <div
       data-pdf-reader-shell={isPdfReaderShellActive ? 'true' : undefined}
+      data-fullscreen-test-shell={isFullScreenTestActive ? 'true' : undefined}
       className={
-        isPdfReaderShellActive
+        isChromeHidden
           ? 'h-[100dvh] w-full flex flex-col font-sans overflow-hidden'
           : 'min-h-[100dvh] flex flex-col font-sans transition-colors duration-200 overflow-x-hidden'
       }
@@ -241,9 +251,9 @@ const ExamSetWorkspace: React.FC = () => {
       {notification && (
         <div
           className={`fixed z-50 flex items-center gap-2 px-4 py-2.5 rounded-xl shadow-2xl border max-w-md ${
-            isPdfReaderShellActive
+            isChromeHidden
               ? 'top-[calc(env(safe-area-inset-top,0px)+0.75rem)] right-3 sm:right-5 left-3 sm:left-auto'
-              : 'bottom-20 md:bottom-5 right-3 sm:right-5 left-3 sm:left-auto'
+              : 'bottom-20 lg:bottom-5 right-3 sm:right-5 left-3 sm:left-auto'
           }`}
           style={{
             backgroundColor: isPdfReaderShellActive ? '#1B1F26' : colors.navyBanner,
@@ -256,7 +266,7 @@ const ExamSetWorkspace: React.FC = () => {
         </div>
       )}
 
-      {!isPdfReaderShellActive && (
+      {!isChromeHidden && (
         <AppTopHeader
           currentPaper={wp.currentPaper}
           activeTab={nav.activeTab}
@@ -278,6 +288,7 @@ const ExamSetWorkspace: React.FC = () => {
           onBackStep={() => nav.handleBackStep(true)}
           onToggleRailExpanded={() => nav.setRailExpanded((v) => !v)}
           onNavigateTab={nav.navigateTab}
+          onOpenSearchModal={() => nav.setShowSearchModal(true)}
           onOpenAppGuide={() => nav.setShowAppGuideModal(true)}
           onOpenThemeModal={() => {
             nav.setThemeModalInitialTab('THEMES');
@@ -294,22 +305,23 @@ const ExamSetWorkspace: React.FC = () => {
 
       <div
         className={
-          isPdfReaderShellActive
+          isChromeHidden
             ? 'flex-1 min-h-0 w-full flex overflow-hidden'
             : `flex-1 max-w-[1600px] w-full mx-auto flex gap-4 lg:gap-5 px-2.5 sm:px-5 lg:px-6 pt-3 sm:pt-5 ${
                 appearance.navigationLayout === 'BOTTOM_BAR'
                   ? 'pb-24'
                   : appearance.navigationLayout === 'NAVIGATION_RAIL'
                   ? 'pb-6'
-                  : 'pb-24 md:pb-6'
+                  : 'pb-24 lg:pb-6'
               }`
         }
       >
-        {!isPdfReaderShellActive && (
+        {!isChromeHidden && (
           <DesktopNavigationRail
             activeTab={nav.activeTab}
             navItems={navItems}
             railExpanded={nav.railExpanded}
+            onToggleRailExpanded={() => nav.setRailExpanded((v) => !v)}
             onNavigateTab={nav.navigateTab}
             onOpenCountdowns={() => nav.setShowCountdownsModal(true)}
           />
@@ -317,20 +329,22 @@ const ExamSetWorkspace: React.FC = () => {
 
         <main
           className={
-            isPdfReaderShellActive
+            isChromeHidden
               ? 'flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden'
               : 'flex-1 min-w-0 es-main-container'
           }
         >
           <section
             className={
-              isPdfReaderShellActive
+              isChromeHidden
                 ? 'flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden'
                 : 'min-h-[calc(100dvh-10rem)] transition-colors min-w-0'
             }
             style={
               isPdfReaderShellActive
                 ? { backgroundColor: '#14161A', color: '#F3F5F8' }
+                : isFullScreenTestActive
+                ? { backgroundColor: colors.bg, color: colors.ink }
                 : {
                     backgroundColor:
                       tokens.cardStyle === 'TONAL' ? colors.surfaceVariant : colors.surface,
@@ -347,6 +361,14 @@ const ExamSetWorkspace: React.FC = () => {
               resetKey={`${nav.activeTab}:${wp.currentPaper?.metadata.id || 'none'}`}
               onRecoverToVault={() => nav.navigateTab('backup_vault')}
             >
+              <div
+                key={nav.activeTab}
+                className={
+                  isChromeHidden
+                    ? 'flex-1 min-h-0 flex flex-col es-stage-fade-in'
+                    : 'es-stage-fade-in'
+                }
+              >
               <Suspense
                 fallback={
                   <div className="py-12 text-center text-xs font-semibold" style={{ color: colors.muted }}>
@@ -455,6 +477,7 @@ const ExamSetWorkspace: React.FC = () => {
                     onOpenBatchImportModal={() => nav.setShowBatchImportModal(true)}
                     onNavigateToVault={() => nav.navigateTab('backup_vault')}
                     registerBackHandler={nav.registerTabBackHandler}
+                    onActiveTestChange={setIsActiveTestShell}
                   />
                 )}
 
@@ -723,12 +746,13 @@ const ExamSetWorkspace: React.FC = () => {
                 )}
                 <TabMountNotifier tab={nav.activeTab} onMounted={nav.markTabLoaded} />
               </Suspense>
+              </div>
             </WorkspaceErrorBoundary>
           </section>
         </main>
       </div>
 
-      {!isPdfReaderShellActive && (
+      {!isChromeHidden && (
         <MobileBottomNav
           activeTab={nav.activeTab}
           examMode={wp.examMode}
@@ -738,7 +762,7 @@ const ExamSetWorkspace: React.FC = () => {
         />
       )}
 
-      {!isPdfReaderShellActive &&
+      {!isChromeHidden &&
         !tokens.distractionFreeReading &&
         appearance.navigationLayout !== 'BOTTOM_BAR' && (
           <footer
@@ -757,6 +781,7 @@ const ExamSetWorkspace: React.FC = () => {
         defaultCountdownLeadMinutes={wp.defaultCountdownLeadMinutes}
         activeCountdownAlert={wp.activeCountdownAlert}
         studyNotes={wp.studyNotes}
+        studyDocuments={wp.studyDocuments}
         knowledgeCourses={wp.knowledgeCourses}
         vocabDecks={wp.vocabDecks}
         englishVariant={wp.englishVariant}
@@ -822,6 +847,14 @@ const ExamSetWorkspace: React.FC = () => {
         showAppGuideModal={nav.showAppGuideModal}
         onCloseAppGuideModal={() => nav.setShowAppGuideModal(false)}
         onNavigateDestination={nav.handleGuideNavigate}
+        showSearchModal={nav.showSearchModal}
+        onCloseSearchModal={() => nav.setShowSearchModal(false)}
+        onSelectPaperFromSearch={(paper) => {
+          wp.handleSelectPaper(paper);
+          nav.navigateTab('master');
+        }}
+        onOpenStudyDocFromSearch={(docId) => nav.openStudyDocument(docId)}
+        onOpenStudyNoteFromSearch={(noteId) => nav.openKnowledgeNote(noteId)}
       />
     </div>
   );

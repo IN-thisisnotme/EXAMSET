@@ -5,19 +5,34 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -29,6 +44,7 @@ import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
@@ -37,6 +53,7 @@ import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -56,6 +73,7 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -144,6 +162,7 @@ fun HomeScreen(
     val examMode by viewModel.examMode.collectAsStateWithLifecycle()
     val upscProfileState by viewModel.upscProfileState.collectAsStateWithLifecycle()
     val activeStudyDocument by viewModel.activeStudyDocument.collectAsStateWithLifecycle()
+    val tabBackStack by viewModel.tabBackStack.collectAsStateWithLifecycle()
 
     val isFullScreenTestActive = selectedTab == 2 && isExamStarted && !isExamSubmitted && currentPaper != null
     // Stage 4A: Single authoritative source of active full-bleed PDF reader state.
@@ -179,7 +198,8 @@ fun HomeScreen(
     var showHistoricalAnalyticsDialog by remember { mutableStateOf(false) }
     var showPsychometricDialog by remember { mutableStateOf(false) }
     var showCountdownsDialog by remember { mutableStateOf(false) }
-    var showTopBarOverflowMenu by remember { mutableStateOf(false) }
+    // [DEPRECATED 2026-12-10] Reason: Chunk 4B-2a retired TopBar overflow menu; Appearance & Countdowns live directly in Settings / More drawer. Restore if: topBar overflow menu is re-introduced.
+    // var showTopBarOverflowMenu by remember { mutableStateOf(false) }
     var selectedSubjectFolder by remember { mutableStateOf<String?>(null) }
     var showConfirmExitDialog by remember { mutableStateOf(false) }
     var rootKnowledgeSearchQuery by rememberSaveable { mutableStateOf("") }
@@ -325,7 +345,24 @@ fun HomeScreen(
                             onOpenAppGuide = { viewModel.openAppGuide() },
                             onOpenCountdowns = { showCountdownsDialog = true },
                             onOpenRootKnowledge = { viewModel.openRootKnowledgeLibrary() },
-                            onOpenVocabulary = { viewModel.openVocabularyHub() }
+                            onOpenVocabulary = { viewModel.openVocabularyHub() },
+                            hasActivePaper = currentPaper != null,
+                            onEditActivePaperDetails = { viewModel.openEditMetadataOverlay() },
+                            onShareActivePaper = {
+                                currentPaper?.let { activePaper ->
+                                    val safeName = activePaper.metadata.title
+                                        .replace(Regex("[^a-zA-Z0-9_-]"), "_")
+                                        .take(36)
+                                        .ifBlank { "examset" }
+                                    viewModel.shareTextAsFile(
+                                        context = context,
+                                        content = activePaper.rawText,
+                                        fileName = "${safeName}.txt",
+                                        title = activePaper.metadata.title,
+                                        mimeType = "text/plain"
+                                    )
+                                }
+                            }
                         )
                     }
                 ) {
@@ -335,124 +372,123 @@ fun HomeScreen(
                     Scaffold(
                         modifier = Modifier.fillMaxSize(),
                         containerColor = colors.background,
+                        // [DEPRECATED 2026-12-10] Reason: Default ScaffoldDefaults.contentWindowInsets injected systemBars padding on Active Test / PDF Reader frames causing flicker while system bars hide. Zero out insets when isGlobalChromeHidden. Restore if: global Scaffold manages fullscreen insets.
+                        contentWindowInsets = if (isGlobalChromeHidden) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
                         snackbarHost = { HomeStatusSnackbarHost(snackbarHostState = snackbarHostState) },
                         topBar = {
-                            // [DEPRECATED 2026-12-09] Reason: Extended global topBar hiding to isGlobalChromeHidden so Stage 4A full-bleed PDF Reader runs without ExamSet topBar. Restore if: global topBar is needed in PDF Reader.
-                            // if (!isFullScreenTestActive) {
+                            // [DEPRECATED 2026-12-10] Reason: Chunk 4B-2a Flexcil-style minimal Home shell removes ExamSet title, subtitle, Std/UPSC chip, timer chip, Guide icon, and overflow text menu from topBar (moved to More drawer), keeping only conditional < Back, Search, and Settings icons in ~44dp. Restore if: verbose branded header is requested.
                             if (!isGlobalChromeHidden) {
+                                val canShowTopBack = drawerState.isOpen ||
+                                    selectedSubjectFolder != null ||
+                                    currentPaper != null ||
+                                    selectedTab != 0 ||
+                                    tabBackStack.isNotEmpty()
                                 Surface(
                                     color = colors.surface,
-                                    shadowElevation = 1.dp,
-                                    modifier = Modifier.fillMaxWidth()
+                                    shadowElevation = 0.dp,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("home_minimal_top_bar")
                                 ) {
                                     Column(modifier = Modifier.fillMaxWidth()) {
-                                        // [DEPRECATED 2026-11-30] Reason: Raw .statusBarsPadding() can transiently read 0dp on OEM/rotation frames; use remembered per-orientation non-zero safeDrawing top floor. Restore if: reverting to raw statusBarsPadding.
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .padding(top = stableTopInset)
-                                                .heightIn(min = if (isCompactHeightLandscape) 48.dp else 56.dp)
-                                                .padding(horizontal = 4.dp, vertical = if (isCompactHeightLandscape) 2.dp else 4.dp),
+                                                .heightIn(min = if (isCompactHeightLandscape) 42.dp else 44.dp)
+                                                .padding(horizontal = 4.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            IconButton(
-                                                onClick = { coroutineScope.launch { drawerState.open() } },
-                                                modifier = Modifier
-                                                    .size(48.dp)
-                                                    .testTag("drawer_menu_button")
+                                            AnimatedVisibility(
+                                                visible = canShowTopBack,
+                                                enter = fadeIn() + expandHorizontally(),
+                                                exit = fadeOut() + shrinkHorizontally()
                                             ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Menu,
-                                                    contentDescription = "Open Studio Menu",
-                                                    tint = colors.inkBold
-                                                )
-                                            }
-                                            if (currentPaper != null) {
                                                 IconButton(
-                                                    onClick = { showConfirmExitDialog = true },
+                                                    onClick = {
+                                                        when {
+                                                            drawerState.isOpen -> coroutineScope.launch { drawerState.close() }
+                                                            selectedSubjectFolder != null -> selectedSubjectFolder = null
+                                                            selectedTab == 4 && pendingKnowledgeReturnNoteId != null && viewModel.returnFromKnowledgeMcqDraft() -> Unit
+                                                            viewModel.navigateBackTab() -> Unit
+                                                            currentPaper != null && !isFullScreenTestActive -> showConfirmExitDialog = true
+                                                            selectedTab != 0 -> viewModel.selectTab(0, pushHistory = false)
+                                                        }
+                                                    },
                                                     modifier = Modifier
                                                         .size(48.dp)
-                                                        .testTag("exit_paper_button")
+                                                        .testTag("topbar_back_button")
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                                        contentDescription = "Return to Subject Overview",
-                                                        tint = colors.inkBold
+                                                        contentDescription = stringResource(R.string.cd_topbar_back),
+                                                        tint = colors.inkBold,
+                                                        modifier = Modifier.size(20.dp)
                                                     )
                                                 }
                                             }
 
-                                            val activeFolderPath = remember(lastActiveFolderId, folders) {
-                                                if (lastActiveFolderId == "all") null
-                                                else FolderPathHelper.getFolderHierarchyPath(lastActiveFolderId, folders).ifBlank { null }
-                                            }
-                                            Column(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .padding(horizontal = 4.dp)
-                                            ) {
-                                                Text(
-                                                    text = "ExamSet",
-                                                    fontSize = 17.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = colors.inkBold,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    lineHeight = 20.sp
-                                                )
-                                                val activePaperSnapshot = currentPaper
-                                                val subtitle = when {
-                                                    selectedTab == 8 -> stringResource(R.string.pdf_studio_title)
-                                                    selectedTab == 7 -> activeFolderPath ?: "Dictation & Version Stack"
-                                                    activePaperSnapshot != null -> "${ExamNumberGenerator.formatSetDisplayLabel(activePaperSnapshot.metadata.setNumber)} • ${FolderPathHelper.formatDisplayPath(activePaperSnapshot.metadata.subject)}"
-                                                    examMode == com.example.model.ExamMode.UPSC_CSE -> "UPSC CSE Prelims ${upscProfileState.targetYear}"
-                                                    !activeFolderPath.isNullOrBlank() -> activeFolderPath
-                                                    else -> "Exam Studio"
+                                            if (!canShowTopBack) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    modifier = Modifier.padding(start = 12.dp)
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(8.dp)
+                                                            .background(colors.teal, CircleShape)
+                                                    )
+                                                    Spacer(modifier = Modifier.width(8.dp))
+                                                    Text(
+                                                        text = stringResource(R.string.app_name),
+                                                        fontSize = 16.sp,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        color = colors.inkBold,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
                                                 }
-                                                Text(
-                                                    text = subtitle,
-                                                    fontSize = 11.5.sp,
-                                                    color = if (currentPaper != null || !activeFolderPath.isNullOrBlank() || examMode == com.example.model.ExamMode.UPSC_CSE) colors.tealDark else colors.muted,
-                                                    fontWeight = FontWeight.Medium,
-                                                    maxLines = 1,
-                                                    softWrap = false,
-                                                    modifier = Modifier.horizontalScroll(rememberScrollState())
-                                                )
                                             }
 
-                                            Surface(
-                                                onClick = { viewModel.toggleExamMode() },
-                                                shape = RoundedCornerShape(tokens.pillRadius),
-                                                color = if (examMode == com.example.model.ExamMode.UPSC_CSE) colors.teal else colors.surfaceVariant,
-                                                border = BorderStroke(
-                                                    0.8.dp,
-                                                    if (examMode == com.example.model.ExamMode.UPSC_CSE) colors.teal else colors.border
-                                                ),
-                                                modifier = Modifier
-                                                    .heightIn(min = 48.dp)
-                                                    .padding(horizontal = 2.dp, vertical = 6.dp)
-                                                    .testTag("topbar_exam_mode_toggle")
-                                            ) {
+                                            Spacer(modifier = Modifier.weight(1f))
+
+                                            if (selectedTab == 0 && examCountdowns.none { it.isPinned }) {
                                                 Box(
                                                     contentAlignment = Alignment.Center,
-                                                    modifier = Modifier.padding(horizontal = 10.dp)
+                                                    modifier = Modifier
+                                                        .defaultMinSize(minHeight = 48.dp)
+                                                        .clickable { showCountdownsDialog = true }
+                                                        .padding(horizontal = 4.dp)
+                                                        .testTag("topbar_exam_countdowns_button")
                                                 ) {
-                                                    Text(
-                                                        text = if (examMode == com.example.model.ExamMode.UPSC_CSE) "UPSC" else "Std",
-                                                        fontSize = 11.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = if (examMode == com.example.model.ExamMode.UPSC_CSE) com.example.ui.theme.contrastOn(colors.teal) else colors.inkBold,
-                                                        maxLines = 1,
-                                                        softWrap = false
-                                                    )
+                                                    Surface(
+                                                        shape = RoundedCornerShape(16.dp),
+                                                        color = colors.surfaceVariant,
+                                                        border = BorderStroke(0.7.dp, colors.border)
+                                                    ) {
+                                                        Row(
+                                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                                            verticalAlignment = Alignment.CenterVertically
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = if (examCountdowns.isEmpty()) Icons.Default.Add else Icons.Default.Event,
+                                                                contentDescription = null,
+                                                                tint = colors.teal,
+                                                                modifier = Modifier.size(14.dp)
+                                                            )
+                                                            Spacer(modifier = Modifier.width(4.dp))
+                                                            Text(
+                                                                text = if (examCountdowns.isEmpty()) "Exam Date" else "Dates (${examCountdowns.size})",
+                                                                fontSize = 11.5.sp,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                color = colors.inkBold,
+                                                                maxLines = 1,
+                                                                softWrap = false
+                                                            )
+                                                        }
+                                                    }
                                                 }
                                             }
-
-                                            TopBarStudyTimerChip(
-                                                viewModel = viewModel,
-                                                isExamRunning = isExamStarted && !isExamSubmitted,
-                                                onClick = { showHistoricalAnalyticsDialog = true }
-                                            )
 
                                             IconButton(
                                                 onClick = { showSavedDialog = true },
@@ -462,101 +498,30 @@ fun HomeScreen(
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.Default.Search,
-                                                    contentDescription = "Search & Open Saved Question Sets",
-                                                    tint = colors.inkBold
+                                                    contentDescription = stringResource(R.string.cd_topbar_search),
+                                                    tint = colors.inkBold,
+                                                    modifier = Modifier.size(20.dp)
                                                 )
                                             }
 
                                             IconButton(
-                                                onClick = { viewModel.openAppGuide() },
+                                                onClick = {
+                                                    themePaletteInitialTab = 0
+                                                    showThemePaletteDialog = true
+                                                },
                                                 modifier = Modifier
                                                     .size(48.dp)
-                                                    .testTag("topbar_app_guide_button")
+                                                    .testTag("topbar_settings_button")
                                             ) {
                                                 Icon(
-                                                    imageVector = Icons.AutoMirrored.Filled.HelpOutline,
-                                                    contentDescription = "Open App Guide & Feature Finder",
-                                                    tint = colors.teal
+                                                    imageVector = Icons.Default.Settings,
+                                                    contentDescription = stringResource(R.string.cd_topbar_settings),
+                                                    tint = colors.inkBold,
+                                                    modifier = Modifier.size(20.dp)
                                                 )
                                             }
-
-                                            Box {
-                                                IconButton(
-                                                    onClick = { showTopBarOverflowMenu = true },
-                                                    modifier = Modifier
-                                                        .size(48.dp)
-                                                        .testTag("topbar_overflow_menu_button")
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Default.MoreVert,
-                                                        contentDescription = "Settings and options",
-                                                        tint = colors.inkBold
-                                                    )
-                                                }
-                                                DropdownMenu(
-                                                    expanded = showTopBarOverflowMenu,
-                                                    onDismissRequest = { showTopBarOverflowMenu = false }
-                                                ) {
-                                                    // [DEPRECATED 2026-12-03] Reason: Merged duplicate Typography & Theme menu items into single Appearance & Typography row opening Appearance Studio. Restore if: split menus are desired.
-                                                    DropdownMenuItem(
-                                                        text = { Text("Appearance & Typography", fontSize = 13.sp) },
-                                                        onClick = {
-                                                            showTopBarOverflowMenu = false
-                                                            themePaletteInitialTab = 0
-                                                            showThemePaletteDialog = true
-                                                        },
-                                                        leadingIcon = {
-                                                            Icon(Icons.Default.Palette, contentDescription = null, tint = colors.teal, modifier = Modifier.size(18.dp))
-                                                        }
-                                                    )
-                                                    DropdownMenuItem(
-                                                        text = { Text("Exam Countdowns", fontSize = 13.sp) },
-                                                        onClick = {
-                                                            showTopBarOverflowMenu = false
-                                                            showCountdownsDialog = true
-                                                        },
-                                                        leadingIcon = {
-                                                            Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = colors.amber, modifier = Modifier.size(18.dp))
-                                                        }
-                                                    )
-                                                    val activePaper = currentPaper
-                                                    if (activePaper != null) {
-                                                        HorizontalDivider(color = colors.border.copy(alpha = 0.6f))
-                                                        DropdownMenuItem(
-                                                            text = { Text("Edit Paper Details", fontSize = 13.sp) },
-                                                            onClick = {
-                                                                showTopBarOverflowMenu = false
-                                                                viewModel.openEditMetadataOverlay()
-                                                            },
-                                                            leadingIcon = {
-                                                                Icon(Icons.Default.Edit, contentDescription = null, tint = colors.teal, modifier = Modifier.size(18.dp))
-                                                            }
-                                                        )
-                                                        DropdownMenuItem(
-                                                            text = { Text("Share Question Set", fontSize = 13.sp) },
-                                                            onClick = {
-                                                                showTopBarOverflowMenu = false
-                                                                val safeName = activePaper.metadata.title
-                                                                    .replace(Regex("[^a-zA-Z0-9_-]"), "_")
-                                                                    .take(36)
-                                                                    .ifBlank { "examset" }
-                                                                viewModel.shareTextAsFile(
-                                                                    context = context,
-                                                                    content = activePaper.rawText,
-                                                                    fileName = "${safeName}.txt",
-                                                                    title = activePaper.metadata.title,
-                                                                    mimeType = "text/plain"
-                                                                )
-                                                            },
-                                                            leadingIcon = {
-                                                                Icon(Icons.Default.Share, contentDescription = null, tint = colors.inkBold, modifier = Modifier.size(18.dp))
-                                                            }
-                                                        )
-                                                    }
-                                                }
-                                            }
                                         }
-                                        HorizontalDivider(color = colors.border.copy(alpha = 0.5f), thickness = 0.6.dp)
+                                        HorizontalDivider(color = colors.border.copy(alpha = 0.45f), thickness = 0.6.dp)
                                     }
                                 }
                             }
@@ -584,92 +549,112 @@ fun HomeScreen(
                             }
                         },
                         bottomBar = {
-                            // [DEPRECATED 2026-12-09] Reason: Hide global bottom NavigationBar while isGlobalChromeHidden (active Test or Stage 4A PDF Reader shell). Restore if: global bottomBar is desired inside PDF Reader.
+                            // [DEPRECATED 2026-12-10] Reason: Chunk 4B-2a replaces tall M3 NavigationBar (80dp) and Dictate bottom shortcut with sleek 54dp 5-tab Sets / Review / Test / Library / More bar at uniform 10.5sp. Restore if: Dictate tab shortcut in bottom bar is requested.
                             if (!isGlobalChromeHidden && !isRailLayout) {
-                                NavigationBar(
-                                    containerColor = colors.surface,
-                                    contentColor = colors.inkBold,
-                                    tonalElevation = 8.dp
+                                val navItems = listOf(
+                                    Triple(0, stringResource(R.string.nav_sets_tab_label), Icons.Default.FolderOpen),
+                                    Triple(1, stringResource(R.string.nav_review_tab_label), Icons.AutoMirrored.Filled.Assignment),
+                                    Triple(2, stringResource(R.string.nav_test_tab_label), Icons.Default.School),
+                                    Triple(8, stringResource(R.string.nav_library_tab_label), Icons.Default.Description),
+                                    Triple(-1, stringResource(R.string.nav_more_tab_label), Icons.Default.Menu)
+                                )
+                                val isCoreTab = selectedTab == 0 || selectedTab == 1 || selectedTab == 2 || selectedTab == 8
+                                Surface(
+                                    color = colors.surface,
+                                    tonalElevation = 2.dp,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("home_compact_bottom_nav")
                                 ) {
-                                    val dictateTabLabel = stringResource(R.string.voice_dictate_tab_label)
-                                    val docsTabLabel = stringResource(R.string.pdf_studio_tab_label)
-                                    val homeTabLabel = if (examMode == com.example.model.ExamMode.UPSC_CSE) "UPSC" else "Exams"
-                                    val navItems = listOf(
-                                        Triple(0, homeTabLabel, Icons.Default.FolderOpen),
-                                        Triple(1, "Master", Icons.AutoMirrored.Filled.Assignment),
-                                        Triple(2, "Test", Icons.Default.School),
-                                        Triple(8, docsTabLabel, Icons.Default.Description),
-                                        Triple(7, dictateTabLabel, Icons.Default.RecordVoiceOver)
-                                    )
-
-                                    navItems.forEach { (index, label, icon) ->
-                                        val isSelected = selectedTab == index
-                                        NavigationBarItem(
-                                            selected = isSelected,
-                                            onClick = {
-                                                if (selectedTab == index && index == 1) {
-                                                    masterScrollToTopTrigger++
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        HorizontalDivider(color = colors.border.copy(alpha = 0.55f), thickness = 0.6.dp)
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+                                                .height(54.dp)
+                                                .padding(horizontal = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            navItems.forEach { (index, label, icon) ->
+                                                val isMoreItem = index == -1
+                                                val isSelected = if (isMoreItem) {
+                                                    drawerState.isOpen || !isCoreTab
                                                 } else {
-                                                    viewModel.selectTab(index)
+                                                    !drawerState.isOpen && selectedTab == index
                                                 }
-                                            },
-                                            modifier = Modifier.testTag("bottom_nav_tab_$index"),
-                                            alwaysShowLabel = true,
-                                            icon = {
-                                                BadgedBox(
-                                                    badge = {
-                                                        val badgePaper = currentPaper
-                                                        if (index == 1 && badgePaper != null && badgePaper.questions.isNotEmpty()) {
-                                                            Badge(containerColor = colors.teal) {
-                                                                Text("${badgePaper.questions.size}")
-                                                            }
-                                                        } else if (index == 0 && savedPapers.isNotEmpty()) {
-                                                            Badge(containerColor = colors.surfaceVariant) {
-                                                                Text("${savedPapers.size}", color = colors.inkBold)
+                                                Box(
+                                                    contentAlignment = Alignment.Center,
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .fillMaxHeight()
+                                                        .defaultMinSize(minHeight = 48.dp)
+                                                        .clickable {
+                                                            if (isMoreItem) {
+                                                                coroutineScope.launch {
+                                                                    if (drawerState.isOpen) drawerState.close() else drawerState.open()
+                                                                }
+                                                            } else {
+                                                                if (drawerState.isOpen) {
+                                                                    coroutineScope.launch { drawerState.close() }
+                                                                }
+                                                                if (selectedTab == index && index == 1) {
+                                                                    masterScrollToTopTrigger++
+                                                                } else {
+                                                                    viewModel.selectTab(index)
+                                                                }
                                                             }
                                                         }
-                                                    }
+                                                        .testTag(if (isMoreItem) "bottom_nav_tab_more" else "bottom_nav_tab_$index")
                                                 ) {
-                                                    Icon(
-                                                        imageVector = icon,
-                                                        contentDescription = label,
-                                                        modifier = Modifier.size(22.dp)
-                                                    )
+                                                    Column(
+                                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                                        verticalArrangement = Arrangement.Center
+                                                    ) {
+                                                        Box(
+                                                            contentAlignment = Alignment.Center,
+                                                            modifier = Modifier
+                                                                .width(44.dp)
+                                                                .height(24.dp)
+                                                                .background(
+                                                                    color = if (isSelected) colors.tealLight else androidx.compose.ui.graphics.Color.Transparent,
+                                                                    shape = RoundedCornerShape(12.dp)
+                                                                )
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = icon,
+                                                                contentDescription = label,
+                                                                tint = if (isSelected) colors.teal else colors.muted,
+                                                                modifier = Modifier.size(19.dp)
+                                                            )
+                                                        }
+                                                        Spacer(modifier = Modifier.height(2.dp))
+                                                        Text(
+                                                            text = label,
+                                                            fontSize = 10.5.sp,
+                                                            lineHeight = 12.sp,
+                                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                                            color = if (isSelected) colors.teal else colors.muted,
+                                                            maxLines = 1,
+                                                            softWrap = false,
+                                                            textAlign = TextAlign.Center,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
                                                 }
-                                            },
-                                            label = {
-                                                Text(
-                                                    text = label,
-                                                    fontSize = 11.sp,
-                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                    maxLines = 1,
-                                                    softWrap = false,
-                                                    textAlign = TextAlign.Center,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            },
-                                            colors = NavigationBarItemDefaults.colors(
-                                                selectedIconColor = colors.teal,
-                                                selectedTextColor = colors.teal,
-                                                unselectedIconColor = colors.muted,
-                                                unselectedTextColor = colors.muted,
-                                                indicatorColor = colors.tealLight
-                                            )
-                                        )
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
                     ) { innerPadding ->
-                        val dictateRailLabel = stringResource(R.string.voice_dictate_tab_label)
-                        val docsRailLabel = stringResource(R.string.pdf_studio_tab_label)
-                        val homeRailLabel = if (examMode == com.example.model.ExamMode.UPSC_CSE) "UPSC" else "Exams"
                         val railNavItems = listOf(
-                            Triple(0, homeRailLabel, Icons.Default.FolderOpen),
-                            Triple(1, "Master", Icons.AutoMirrored.Filled.Assignment),
-                            Triple(2, "Test", Icons.Default.School),
-                            Triple(8, docsRailLabel, Icons.Default.Description),
-                            Triple(7, dictateRailLabel, Icons.Default.RecordVoiceOver)
+                            Triple(0, stringResource(R.string.nav_sets_tab_label), Icons.Default.FolderOpen),
+                            Triple(1, stringResource(R.string.nav_review_tab_label), Icons.AutoMirrored.Filled.Assignment),
+                            Triple(2, stringResource(R.string.nav_test_tab_label), Icons.Default.School),
+                            Triple(8, stringResource(R.string.nav_library_tab_label), Icons.Default.Description),
+                            Triple(-1, stringResource(R.string.nav_more_tab_label), Icons.Default.Menu)
                         )
                         val isParentOverlayBlocking = drawerState.isOpen ||
                             isFullScreenTestActive ||
@@ -750,43 +735,43 @@ fun HomeScreen(
                                     contentColor = colors.inkBold
                                 ) {
                                     Spacer(modifier = Modifier.height(8.dp))
+                                    val isCoreRailTab = selectedTab == 0 || selectedTab == 1 || selectedTab == 2 || selectedTab == 8
                                     railNavItems.forEach { (index, label, icon) ->
-                                        val isSelected = selectedTab == index
+                                        val isMoreItem = index == -1
+                                        val isSelected = if (isMoreItem) {
+                                            drawerState.isOpen || !isCoreRailTab
+                                        } else {
+                                            !drawerState.isOpen && selectedTab == index
+                                        }
                                         NavigationRailItem(
                                             selected = isSelected,
                                             onClick = {
-                                                if (selectedTab == index && index == 1) {
-                                                    masterScrollToTopTrigger++
+                                                if (isMoreItem) {
+                                                    coroutineScope.launch {
+                                                        if (drawerState.isOpen) drawerState.close() else drawerState.open()
+                                                    }
                                                 } else {
-                                                    viewModel.selectTab(index)
+                                                    if (drawerState.isOpen) {
+                                                        coroutineScope.launch { drawerState.close() }
+                                                    }
+                                                    if (selectedTab == index && index == 1) {
+                                                        masterScrollToTopTrigger++
+                                                    } else {
+                                                        viewModel.selectTab(index)
+                                                    }
                                                 }
                                             },
                                             icon = {
-                                                BadgedBox(
-                                                    badge = {
-                                                        val railBadgePaper = currentPaper
-                                                        if (index == 1 && railBadgePaper != null && railBadgePaper.questions.isNotEmpty()) {
-                                                            Badge(containerColor = colors.teal) {
-                                                                Text("${railBadgePaper.questions.size}")
-                                                            }
-                                                        } else if (index == 0 && savedPapers.isNotEmpty()) {
-                                                            Badge(containerColor = colors.surfaceVariant) {
-                                                                Text("${savedPapers.size}", color = colors.inkBold)
-                                                            }
-                                                        }
-                                                    }
-                                                ) {
-                                                    Icon(
-                                                        imageVector = icon,
-                                                        contentDescription = label,
-                                                        modifier = Modifier.size(22.dp)
-                                                    )
-                                                }
+                                                Icon(
+                                                    imageVector = icon,
+                                                    contentDescription = label,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
                                             },
                                             label = {
                                                 Text(
                                                     text = label,
-                                                    fontSize = 11.sp,
+                                                    fontSize = 10.5.sp,
                                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                                     maxLines = 1,
                                                     softWrap = false,
@@ -813,7 +798,8 @@ fun HomeScreen(
                             }
                         } else {
                             renderTabContent(
-                                if (isPdfReaderShellActive) {
+                                // [DEPRECATED 2026-12-10] Reason: Previously skipped innerPadding only for isPdfReaderShellActive; applying fillMaxSize for both PDF Reader and Fullscreen Test eliminates inset jump on entry. Restore if: Scaffold padding is needed in fullscreen test.
+                                if (isGlobalChromeHidden) {
                                     Modifier.fillMaxSize()
                                 } else {
                                     Modifier

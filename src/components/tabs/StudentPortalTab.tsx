@@ -55,6 +55,7 @@ interface StudentPortalTabProps {
   onOpenBatchImportModal?: () => void;
   onNavigateToVault?: () => void;
   registerBackHandler?: (handler: (() => boolean) | null) => void;
+  onActiveTestChange?: (active: boolean) => void;
 }
 
 export const StudentPortalTab: React.FC<StudentPortalTabProps> = ({
@@ -74,6 +75,7 @@ export const StudentPortalTab: React.FC<StudentPortalTabProps> = ({
   onOpenBatchImportModal,
   onNavigateToVault,
   registerBackHandler,
+  onActiveTestChange,
 }) => {
   const { colors, tokens } = useTheme();
 
@@ -125,6 +127,18 @@ export const StudentPortalTab: React.FC<StudentPortalTabProps> = ({
 
   const [showHistoryModal, setShowHistoryModal] = useState<boolean>(false);
   const [showPsychometricModal, setShowPsychometricModal] = useState<boolean>(false);
+
+  const isActiveExamStage = Boolean(
+    stage === 'ACTIVE' && currentPaper && currentPaper.questions.length > 0
+  );
+  useEffect(() => {
+    onActiveTestChange?.(isActiveExamStage);
+  }, [isActiveExamStage, onActiveTestChange]);
+  useEffect(() => {
+    return () => {
+      onActiveTestChange?.(false);
+    };
+  }, [onActiveTestChange]);
 
   const portalRouteKey = getPortalRouteKey(
     currentPaper?.metadata.id,

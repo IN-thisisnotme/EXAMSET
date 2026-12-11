@@ -219,6 +219,12 @@ fun StudyOverviewWorkspaceCard(
         }
     }
 
+    val isEmptyLibrary = savedPapersCount == 0 &&
+        totalNotesCount == 0 &&
+        totalVocabWordsCount == 0 &&
+        submittedAttemptsCount == 0 &&
+        effectiveSeconds == 0L
+
     Card(
         shape = RoundedCornerShape(tokens.cardRadius),
         colors = CardDefaults.cardColors(containerColor = tokens.cardContainerColor(colors)),
@@ -228,14 +234,11 @@ fun StudyOverviewWorkspaceCard(
             .fillMaxWidth()
             .testTag("dashboard_study_overview_card")
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
-            verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
-        ) {
+        if (isEmptyLibrary) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = tokens.cardPaddingHorizontal, vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -252,12 +255,27 @@ fun StudyOverviewWorkspaceCard(
                     )
                     Text(
                         text = "Study Overview",
-                        fontSize = 14.sp,
+                        fontSize = 13.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = colors.inkBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    Surface(
+                        shape = RoundedCornerShape(tokens.pillRadius),
+                        color = colors.surfaceVariant,
+                        border = BorderStroke(0.6.dp, colors.border)
+                    ) {
+                        Text(
+                            text = "0m / ${dailyGoalMinutes}m",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.inkMuted,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(
@@ -282,75 +300,131 @@ fun StudyOverviewWorkspaceCard(
                     }
                 }
             }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm)
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = tokens.cardPaddingHorizontal, vertical = tokens.cardPaddingVertical),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacingSm)
             ) {
-                OverviewMetricTile(
-                    label = "Today",
-                    value = todayLabel,
-                    caption = "Goal ${dailyGoalMinutes}m",
-                    modifier = Modifier.weight(1f)
-                )
-                OverviewMetricTile(
-                    label = "Sets",
-                    value = "$savedPapersCount",
-                    caption = "${libraryIndex.completedPaperIds.size} done",
-                    modifier = Modifier.weight(1f)
-                )
-                OverviewMetricTile(
-                    label = "Study",
-                    value = "$totalNotesCount",
-                    caption = "$totalVocabWordsCount words",
-                    modifier = Modifier.weight(1f)
-                )
-                if (profile != AppearanceProfile.MINIMAL) {
-                    OverviewMetricTile(
-                        label = "Tests",
-                        value = "$submittedAttemptsCount",
-                        caption = "${libraryIndex.weakAccuracyPapers.size} focus",
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-
-            // Daily Study Goal bar
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Daily Study Target",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = colors.inkMuted
-                    )
-                    Text(
-                        text = "${(goalProgress * 100).toInt()}%",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (goalProgress >= 1f) colors.green else colors.teal
-                    )
-                }
-                Surface(
-                    shape = RoundedCornerShape(4.dp),
-                    color = colors.surfaceVariant,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                ) {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(goalProgress)
-                                .fillMaxHeight()
-                                .background(
-                                    if (goalProgress >= 1f) colors.green else colors.teal,
-                                    RoundedCornerShape(4.dp)
-                                )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Timer,
+                            contentDescription = null,
+                            tint = colors.teal,
+                            modifier = Modifier.size(18.dp)
                         )
+                        Text(
+                            text = "Study Overview",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.inkBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(
+                            onClick = onOpenStudyAnalytics,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier.heightIn(min = tokens.minTouchTarget)
+                        ) {
+                            Text("History", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.teal)
+                        }
+                        IconButton(
+                            onClick = onOpenCustomizeDashboard,
+                            modifier = Modifier
+                                .size(tokens.minTouchTarget)
+                                .testTag("dashboard_customize_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.DashboardCustomize,
+                                contentDescription = "Customize Dashboard",
+                                tint = colors.inkMuted,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacingSm)
+                ) {
+                    OverviewMetricTile(
+                        label = "Today",
+                        value = todayLabel,
+                        caption = "Goal ${dailyGoalMinutes}m",
+                        modifier = Modifier.weight(1f)
+                    )
+                    OverviewMetricTile(
+                        label = "Sets",
+                        value = "$savedPapersCount",
+                        caption = "${libraryIndex.completedPaperIds.size} done",
+                        modifier = Modifier.weight(1f)
+                    )
+                    OverviewMetricTile(
+                        label = "Study",
+                        value = "$totalNotesCount",
+                        caption = "$totalVocabWordsCount words",
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (profile != AppearanceProfile.MINIMAL) {
+                        OverviewMetricTile(
+                            label = "Tests",
+                            value = "$submittedAttemptsCount",
+                            caption = "${libraryIndex.weakAccuracyPapers.size} focus",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                // Daily Study Goal bar
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Daily Study Target",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = colors.inkMuted
+                        )
+                        Text(
+                            text = "${(goalProgress * 100).toInt()}%",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (goalProgress >= 1f) colors.green else colors.teal
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(4.dp),
+                        color = colors.surfaceVariant,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                    ) {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(goalProgress)
+                                    .fillMaxHeight()
+                                    .background(
+                                        if (goalProgress >= 1f) colors.green else colors.teal,
+                                        RoundedCornerShape(4.dp)
+                                    )
+                            )
+                        }
                     }
                 }
             }

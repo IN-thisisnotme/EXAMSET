@@ -120,7 +120,8 @@ fun StudentTestTab(
             onLoadAttempt = {
                 showHistoryDialog = false
                 onLoadAttempt(it)
-            }
+            },
+            immersiveSystemBars = isExamStarted && !isSubmitted
         )
     }
 
@@ -158,7 +159,8 @@ fun StudentTestTab(
             onSetDailyGoalMinutes = onSetDailyGoalMinutes,
             onDismiss = { showHistoricalAnalyticsDialog = false },
             todayTestSecondsFlow = todayTestSecondsFlow,
-            pacingSummary = pacingSummaryForAnalytics
+            pacingSummary = pacingSummaryForAnalytics,
+            immersiveSystemBars = isExamStarted && !isSubmitted
         )
     }
 

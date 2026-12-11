@@ -73,6 +73,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -671,14 +672,14 @@ fun FolderManagerTab(
                                         Surface(
                                             shape = RoundedCornerShape(8.dp),
                                             color = colors.teal.copy(alpha = 0.12f),
-                                            modifier = Modifier.size(38.dp)
+                                            modifier = Modifier.size(36.dp)
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Icon(
                                                     imageVector = Icons.Default.School,
                                                     contentDescription = null,
                                                     tint = colors.teal,
-                                                    modifier = Modifier.size(22.dp)
+                                                    modifier = Modifier.size(20.dp)
                                                 )
                                             }
                                         }
@@ -686,38 +687,42 @@ fun FolderManagerTab(
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 text = "Examination Folders",
-                                                fontSize = 17.sp,
+                                                fontSize = 15.5.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = colors.inkBold,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis,
-                                                lineHeight = 21.sp
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
                                             )
                                             val rootCount = immediateSubfoldersRaw.size
                                             val totalUniquePapers = savedPapers.distinctBy { it.id }.size
                                             Text(
-                                                text = "$rootCount Examination Series • $totalUniquePapers Test Sets",
+                                                text = "$rootCount Series • $totalUniquePapers Sets",
                                                 fontSize = 11.5.sp,
                                                 color = colors.inkMuted,
-                                                maxLines = 2,
+                                                maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                         }
                                     }
 
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        IconButton(
-                                            onClick = { showCustomizeDashboardDialog = true },
-                                            modifier = Modifier.size(tokens.minTouchTarget)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.DashboardCustomize,
-                                                contentDescription = "Customize Dashboard",
-                                                tint = colors.inkMuted,
-                                                modifier = Modifier.size(20.dp)
-                                            )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        if (!dashboardPreferences.showStudyOverview) {
+                                            IconButton(
+                                                onClick = { showCustomizeDashboardDialog = true },
+                                                modifier = Modifier.size(tokens.minTouchTarget)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.DashboardCustomize,
+                                                    contentDescription = "Customize Dashboard",
+                                                    tint = colors.inkMuted,
+                                                    modifier = Modifier.size(19.dp)
+                                                )
+                                            }
                                         }
-                                        if (!isExpandedTwoPane) {
+                                        if (!isExpandedTwoPane && folders.isNotEmpty()) {
                                             IconButton(
                                                 onClick = { showQuickJumpDialog = true },
                                                 modifier = Modifier.size(48.dp)
@@ -726,64 +731,93 @@ fun FolderManagerTab(
                                                     imageVector = Icons.Default.Layers,
                                                     contentDescription = "Quick Jump Tree",
                                                     tint = colors.teal,
-                                                    modifier = Modifier.size(20.dp)
+                                                    modifier = Modifier.size(19.dp)
                                                 )
                                             }
                                         }
 
-                                        Box {
-                                            IconButton(
-                                                onClick = { showFolderExportMenu = true },
-                                                modifier = Modifier.size(48.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Share,
-                                                    contentDescription = "Export Library",
-                                                    tint = colors.inkBold,
-                                                    modifier = Modifier.size(20.dp)
-                                                )
+                                        if (savedPapers.isNotEmpty()) {
+                                            Box {
+                                                IconButton(
+                                                    onClick = { showFolderExportMenu = true },
+                                                    modifier = Modifier.size(48.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Share,
+                                                        contentDescription = "Export Library",
+                                                        tint = colors.inkBold,
+                                                        modifier = Modifier.size(19.dp)
+                                                    )
+                                                }
+                                                DropdownMenu(
+                                                    expanded = showFolderExportMenu,
+                                                    onDismissRequest = { showFolderExportMenu = false }
+                                                ) {
+                                                    DropdownMenuItem(
+                                                        text = { Text("Backup All Sets (JSON)") },
+                                                        leadingIcon = { Icon(Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(15.dp)) },
+                                                        onClick = {
+                                                            showFolderExportMenu = false
+                                                            viewModel.shareAllPapersAsJsonFile(
+                                                                context = context,
+                                                                customTitle = "ExamSet Library Backup (${savedPapers.size} Sets)"
+                                                            )
+                                                        }
+                                                    )
+                                                    DropdownMenuItem(
+                                                        text = { Text("Export All Sets (Text)") },
+                                                        leadingIcon = { Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(15.dp)) },
+                                                        onClick = {
+                                                            showFolderExportMenu = false
+                                                            viewModel.shareAllPapersAsTextFile(
+                                                                context = context,
+                                                                customTitle = "ExamSet Library Summary (${savedPapers.size} Sets)"
+                                                            )
+                                                        }
+                                                    )
+                                                }
                                             }
-                                            DropdownMenu(
-                                                expanded = showFolderExportMenu,
-                                                onDismissRequest = { showFolderExportMenu = false }
-                                            ) {
-                                                DropdownMenuItem(
-                                                    text = { Text("Backup All Sets (JSON)") },
-                                                    leadingIcon = { Icon(Icons.Default.FileDownload, contentDescription = null, modifier = Modifier.size(15.dp)) },
-                                                    onClick = {
-                                                        showFolderExportMenu = false
-                                                        viewModel.shareAllPapersAsJsonFile(
-                                                            context = context,
-                                                            customTitle = "ExamSet Library Backup (${savedPapers.size} Sets)"
-                                                        )
-                                                    }
-                                                )
-                                                DropdownMenuItem(
-                                                    text = { Text("Export All Sets (Text)") },
-                                                    leadingIcon = { Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(15.dp)) },
-                                                    onClick = {
-                                                        showFolderExportMenu = false
-                                                        viewModel.shareAllPapersAsTextFile(
-                                                            context = context,
-                                                            customTitle = "ExamSet Library Summary (${savedPapers.size} Sets)"
-                                                        )
-                                                    }
-                                                )
-                                            }
+                                        }
+
+                                        Button(
+                                            onClick = {
+                                                parentFolderForNew = null
+                                                newFolderName = ""
+                                                showNewFolderDialog = true
+                                            },
+                                            shape = RoundedCornerShape(tokens.controlRadius),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = colors.primaryButtonBg,
+                                                contentColor = colors.primaryButtonText
+                                            ),
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .testTag("header_new_folder_button")
+                                        ) {
+                                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp), tint = colors.primaryButtonText)
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = "Folder",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                color = colors.primaryButtonText
+                                            )
                                         }
                                     }
                                 }
 
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    if (savedPapers.isNotEmpty()) {
+                                if (savedPapers.isNotEmpty()) {
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
                                         Button(
                                             onClick = {
                                                 isSelectionMode = !isSelectionMode
@@ -795,9 +829,7 @@ fun FolderManagerTab(
                                                 contentColor = if (isSelectionMode) com.example.ui.theme.contrastOn(colors.teal) else colors.inkBold
                                             ),
                                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                                            modifier = Modifier
-                                                .widthIn(min = 140.dp)
-                                                .heightIn(min = 48.dp)
+                                            modifier = Modifier.heightIn(min = 48.dp)
                                         ) {
                                             Icon(
                                                 imageVector = if (isSelectionMode) Icons.Default.Check else Icons.Default.Checklist,
@@ -806,43 +838,13 @@ fun FolderManagerTab(
                                             )
                                             Spacer(modifier = Modifier.width(6.dp))
                                             Text(
-                                                text = if (isSelectionMode) "Done" else "Select Sets",
+                                                text = if (isSelectionMode) "Done Selecting" else "Select Sets",
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 maxLines = 1,
-                                                softWrap = false,
-                                                textAlign = TextAlign.Center
+                                                softWrap = false
                                             )
                                         }
-                                    }
-
-                                    Button(
-                                        onClick = {
-                                            parentFolderForNew = null
-                                            newFolderName = ""
-                                            showNewFolderDialog = true
-                                        },
-                                        shape = RoundedCornerShape(tokens.controlRadius),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = colors.primaryButtonBg,
-                                            contentColor = colors.primaryButtonText
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                                        modifier = Modifier
-                                            .widthIn(min = 140.dp)
-                                            .heightIn(min = 48.dp)
-                                    ) {
-                                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.primaryButtonText)
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = "New Folder",
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            textAlign = TextAlign.Center,
-                                            color = colors.primaryButtonText
-                                        )
                                     }
                                 }
                             }
@@ -1281,6 +1283,7 @@ fun FolderManagerTab(
                             newFolderName = ""
                             showNewFolderDialog = true
                         },
+                        onCreateNewSet = { onCreateNewQuestionSet(null) },
                         onOpenMaster = { paper ->
                             viewModel.loadSavedPaper(paper)
                             onNavigateToMaster()

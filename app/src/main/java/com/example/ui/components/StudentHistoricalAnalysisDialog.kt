@@ -101,7 +101,8 @@ fun StudentHistoricalAnalysisDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     todayTestSecondsFlow: StateFlow<Long>? = null,
-    pacingSummary: AttemptPacingSummary? = null
+    pacingSummary: AttemptPacingSummary? = null,
+    immersiveSystemBars: Boolean = false
 ) {
     val colors = ExamTheme.colors
     val tokens = ExamTheme.tokens
@@ -176,6 +177,7 @@ fun StudentHistoricalAnalysisDialog(
             dismissOnClickOutside = true
         )
     ) {
+        SyncImmersiveDialogSystemBars(enabled = immersiveSystemBars, lightSystemBars = !colors.isDark)
         Surface(
             modifier = modifier
                 .fillMaxWidth(0.95f)

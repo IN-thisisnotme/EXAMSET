@@ -29,6 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Assessment
@@ -39,6 +40,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.DocumentScanner
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.LightMode
@@ -74,10 +76,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.ui.components.rememberStableSafeDrawingBottomDp
 import com.example.ui.components.rememberStableSafeDrawingTopDp
 import com.example.ui.theme.ExamTheme
@@ -113,7 +117,10 @@ internal fun HomeStudioDrawerSheet(
     onOpenAppGuide: () -> Unit,
     onOpenCountdowns: () -> Unit = {},
     onOpenRootKnowledge: () -> Unit = {},
-    onOpenVocabulary: () -> Unit = {}
+    onOpenVocabulary: () -> Unit = {},
+    hasActivePaper: Boolean = false,
+    onEditActivePaperDetails: () -> Unit = {},
+    onShareActivePaper: () -> Unit = {}
 ) {
     val colors = ExamTheme.colors
     val tokens = ExamTheme.tokens
@@ -150,15 +157,28 @@ internal fun HomeStudioDrawerSheet(
                 .verticalScroll(rememberScrollState())
                 .padding(vertical = 12.dp)
         ) {
-            // Drawer Branded Header
+            // Drawer Branded Header with Top-Left < Back return button
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 8.dp),
+                    .padding(start = 6.dp, end = 18.dp, top = 4.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                IconButton(
+                    onClick = onCloseDrawer,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("drawer_back_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.cd_drawer_back),
+                        tint = colors.inkBold
+                    )
+                }
+                Spacer(modifier = Modifier.width(4.dp))
                 Surface(
-                    modifier = Modifier.size(40.dp),
+                    modifier = Modifier.size(38.dp),
                     shape = RoundedCornerShape(tokens.controlRadius),
                     color = colors.teal
                 ) {
@@ -167,7 +187,7 @@ internal fun HomeStudioDrawerSheet(
                             imageVector = Icons.AutoMirrored.Filled.MenuBook,
                             contentDescription = null,
                             tint = com.example.ui.theme.contrastOn(colors.teal),
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
@@ -175,7 +195,7 @@ internal fun HomeStudioDrawerSheet(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (examMode == com.example.model.ExamMode.UPSC_CSE) "UPSC CSE Studio" else "ExamSet Studio",
-                        fontSize = 17.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         color = colors.inkBold
                     )
@@ -693,6 +713,30 @@ internal fun HomeStudioDrawerSheet(
                                 },
                                 colors = drawerItemColors,
                                 modifier = Modifier.padding(horizontal = 12.dp).testTag("drawer_voice_practice")
+                            )
+                        }
+                        if (hasActivePaper) {
+                            NavigationDrawerItem(
+                                label = { Text("Edit Paper Details", fontWeight = FontWeight.Medium) },
+                                icon = { Icon(Icons.Default.Edit, contentDescription = null, tint = colors.teal) },
+                                selected = false,
+                                onClick = {
+                                    onCloseDrawer()
+                                    onEditActivePaperDetails()
+                                },
+                                colors = drawerItemColors,
+                                modifier = Modifier.padding(horizontal = 12.dp).testTag("drawer_edit_paper_details")
+                            )
+                            NavigationDrawerItem(
+                                label = { Text("Share Active Question Set", fontWeight = FontWeight.Medium) },
+                                icon = { Icon(Icons.Default.Share, contentDescription = null, tint = colors.inkBold) },
+                                selected = false,
+                                onClick = {
+                                    onCloseDrawer()
+                                    onShareActivePaper()
+                                },
+                                colors = drawerItemColors,
+                                modifier = Modifier.padding(horizontal = 12.dp).testTag("drawer_share_active_paper")
                             )
                         }
                         if (showGuide) {

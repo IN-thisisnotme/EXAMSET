@@ -35,7 +35,8 @@ import java.util.Locale
 fun AttemptHistoryDialog(
     attempts: List<AttemptEntity>,
     onDismiss: () -> Unit,
-    onLoadAttempt: (AttemptEntity) -> Unit
+    onLoadAttempt: (AttemptEntity) -> Unit,
+    immersiveSystemBars: Boolean = false
 ) {
     val colors = ExamTheme.colors
     val tokens = ExamTheme.tokens
@@ -44,6 +45,7 @@ fun AttemptHistoryDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        SyncImmersiveDialogSystemBars(enabled = immersiveSystemBars, lightSystemBars = !colors.isDark)
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.95f)

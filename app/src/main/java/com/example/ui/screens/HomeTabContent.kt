@@ -1,5 +1,13 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -317,11 +325,13 @@ internal fun HomeMainTabContent(
 
         // Pinned Exam-Day Countdowns & Dismissible Welcome Tip on Library Tab
         if (!isFullScreenTestActive && selectedTab == 0) {
-            PinnedExamCountdownsStrip(
-                countdowns = examCountdowns,
-                nowMillis = countdownNowMillis,
-                onManageCountdowns = onShowCountdownsDialog
-            )
+            if (examCountdowns.any { it.isPinned }) {
+                PinnedExamCountdownsStrip(
+                    countdowns = examCountdowns,
+                    nowMillis = countdownNowMillis,
+                    onManageCountdowns = onShowCountdownsDialog
+                )
+            }
             if (savedPapers.isEmpty() && "empty_library_welcome" !in dismissedFormatTips) {
                 DismissibleFormatTipBanner(
                     tipId = "empty_library_welcome",
@@ -335,9 +345,27 @@ internal fun HomeMainTabContent(
             }
         }
 
-        // Main Tab Body
+        // Main Tab Body with smooth tab slide/fade transition
         val paper = currentPaper
-        when (selectedTab) {
+        val motionMs = tokens.motionDurationMs(180)
+        AnimatedContent(
+            targetState = selectedTab,
+            transitionSpec = {
+                if (motionMs == 0) {
+                    EnterTransition.None togetherWith ExitTransition.None
+                } else {
+                    (fadeIn(animationSpec = tween(motionMs)) +
+                        slideInHorizontally(animationSpec = tween(motionMs)) { width ->
+                            if (targetState >= initialState) width / 14 else -width / 14
+                        }) togetherWith fadeOut(animationSpec = tween((motionMs / 2).coerceAtLeast(1)))
+                }
+            },
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            label = "home_main_tab_transition"
+        ) { targetTab ->
+            when (targetTab) {
             0 -> {
                 if (examMode == ExamMode.UPSC_CSE) {
                     Row(
@@ -558,6 +586,7 @@ internal fun HomeMainTabContent(
                 viewModel = viewModel,
                 modifier = Modifier.fillMaxSize()
             )
+            }
         }
     }
 }

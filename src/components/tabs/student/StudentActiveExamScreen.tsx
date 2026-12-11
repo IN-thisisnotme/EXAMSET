@@ -273,7 +273,10 @@ export const StudentActiveExamScreen: React.FC<StudentActiveExamScreenProps> = (
   );
 
   return (
-    <div className="space-y-4 relative">
+    <div
+      data-testid="student-active-exam-screen"
+      className="flex-1 min-h-0 h-full overflow-y-auto overscroll-contain p-2.5 sm:p-4 lg:p-5 pt-[max(0.625rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] space-y-4 relative es-stage-fade-in"
+    >
       {/* 3-2-1 Readiness Overlay */}
       {countdownOverlay > 0 && (
         <div

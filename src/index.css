@@ -323,3 +323,40 @@ html[data-mini-window="true"] .es-surface-card {
   color: var(--es-reader-disabled, #6E7785);
 }
 
+/* Chunk 4B-2a: Smooth Side Panel, Quick Search & Zero-Flicker Fullscreen Stage Transitions */
+[data-fullscreen-test-shell="true"] {
+  height: 100dvh;
+  max-height: 100dvh;
+  width: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+@keyframes esStageFadeIn {
+  from {
+    opacity: 0.72;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.es-stage-fade-in {
+  animation: esStageFadeIn var(--es-motion-ms, 150ms) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.es-modal-fade-in {
+  animation: esStageFadeIn var(--es-motion-ms, 140ms) ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .es-stage-fade-in,
+  .es-modal-fade-in {
+    animation: none !important;
+  }
+}
+
+
