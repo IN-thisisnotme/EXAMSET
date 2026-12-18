@@ -1,0 +1,86 @@
+# IDEs and editor metadata
+*.iml
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.sublime-workspace
+
+# Operating systems
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Gradle / Kotlin
+.gradle/
+.kotlin/
+**/build/
+/build/
+
+# Android local configuration and native build intermediates
+/local.properties
+.externalNativeBuild/
+.cxx/
+.cxx/
+
+# Android build outputs and captures
+captures/
+*.ap_
+*.apk
+*.aab
+*.apks
+*.idsig
+
+# Android signing material and private certificates
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+*.crt
+*.cer
+*.mobileprovision
+*.base64
+!gradle/wrapper/gradle-wrapper.jar
+
+# Environment files and local overrides
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.local
+
+# Node.js dependencies, logs and caches
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+.npm/
+
+# Web build output and caches
+/dist/
+.vite/
+coverage/
+.nyc_output/
+playwright-report/
+test-results/
+
+# Temporary/editor files
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+*.orig
+
+# Runtime data, private backups and exported user content
+local-data/
+user-data/
+private-backups/
+*.examset.json
+*.examset.zip
+*.examset.zip.tmp
+
+# Generated reports (keep source fixtures and test snapshots)
+/reports/generated/

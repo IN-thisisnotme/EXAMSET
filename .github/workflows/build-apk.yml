@@ -1,0 +1,433 @@
+
+name: EXAMSET Android APK & Release Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_release:
+        description: 'Build Release APK and AAB inside Release ZIP'
+        required: false
+        type: boolean
+        default: false
+
+      version_code:
+        description: 'EXAMSET_VERSION_CODE (positive integer; blank for default)'
+        required: false
+        type: string
+        default: ''
+
+      version_name:
+        description: 'EXAMSET_VERSION_NAME (blank for default)'
+        required: false
+        type: string
+        default: ''
+
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    env:
+      BUNDLETOOL_VERSION: '1.18.1'
+
+      EXPECTED_DEBUG_KEYSTORE_SHA256: 'a848d76ee32f09011e6a5c8e49c5667c61cc092cebb3880e2b1e6e14b8ae1c6c'
+
+      EXPECTED_DEBUG_CERT_COLONS: '12:70:A4:E2:73:25:EE:50:6D:16:B1:73:DC:E2:0D:08:FD:17:9C:AC:98:37:A7:C2:BD:B9:86:C3:A2:12:5B:25'
+
+      EXPECTED_DEBUG_CERT_HEX: '1270a4e27325ee506d16b173dce20d08fd179cac9837a7c2bdb986c3a2125b25'
+
+      HAS_RELEASE_SECRETS: ${{ secrets.RELEASE_KEYSTORE_BASE64 != '' && secrets.STORE_PASSWORD != '' && secrets.KEY_PASSWORD != '' }}
+
+    steps:
+
+      # --------------------------------------------------
+      # 1. CHECKOUT PROJECT
+      # --------------------------------------------------
+
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+
+      # --------------------------------------------------
+      # 2. JAVA 21
+      # --------------------------------------------------
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+
+      # --------------------------------------------------
+      # 3. ANDROID SDK
+      # --------------------------------------------------
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools build-tools;36.0.0'
+
+
+      # --------------------------------------------------
+      # 4. VALIDATE VERSION INPUTS
+      # --------------------------------------------------
+
+      - name: Validate version inputs
+        env:
+          INPUT_VERSION_CODE: ${{ inputs.version_code }}
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+        run: |
+          set -euo pipefail
+
+          if [ -n "$INPUT_VERSION_CODE" ]; then
+            if ! [[ "$INPUT_VERSION_CODE" =~ ^[1-9][0-9]*$ ]]; then
+              echo "::error::Version code must be a positive integer."
+              exit 1
+            fi
+          fi
+
+          if [ -n "$INPUT_VERSION_NAME" ]; then
+            if [[ "$INPUT_VERSION_NAME" =~ ^[[:space:]]*$ ]]; then
+              echo "::error::Version name cannot contain only whitespace."
+              exit 1
+            fi
+          fi
+
+          echo "Version inputs validated."
+
+
+      # --------------------------------------------------
+      # 5. RESTORE AND VERIFY DEBUG KEYSTORE
+      # GITHUB SECRET ONLY
+      # --------------------------------------------------
+
+      - name: Restore and verify debug signing key
+        env:
+          DEBUG_KEY_STORE_BASE64: ${{ secrets.DEBUG_KEY_STORE_BASE64 }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${DEBUG_KEY_STORE_BASE64:-}" ]; then
+            echo "::error::DEBUG_KEY_STORE_BASE64 secret is missing."
+            exit 1
+          fi
+
+          printf '%s' "$DEBUG_KEY_STORE_BASE64" \
+            | tr -d ' \t\r\n' \
+            | base64 -d > debug.keystore
+
+          test -s debug.keystore
+          chmod 600 debug.keystore
+
+          ACTUAL_SHA256="$(sha256sum debug.keystore | awk '{print $1}')"
+
+          if [ "$ACTUAL_SHA256" != "$EXPECTED_DEBUG_KEYSTORE_SHA256" ]; then
+            echo "::error::Debug keystore SHA-256 mismatch."
+            exit 1
+          fi
+
+          CERT_INFO="$(keytool -list -v \
+            -keystore debug.keystore \
+            -storepass android \
+            -alias androiddebugkey)"
+
+          if ! printf '%s\n' "$CERT_INFO" \
+            | grep -Fqi "$EXPECTED_DEBUG_CERT_COLONS"; then
+            echo "::error::Debug certificate fingerprint mismatch."
+            exit 1
+          fi
+
+          mkdir -p "$HOME/.android"
+
+          cp debug.keystore "$HOME/.android/debug.keystore"
+          chmod 600 "$HOME/.android/debug.keystore"
+
+          echo "Debug signing identity verified."
+
+
+      # --------------------------------------------------
+      # 6. BUILD DEBUG APK
+      # ALWAYS ENABLED
+      # --------------------------------------------------
+
+      - name: Build EXAMSET Debug APK
+        env:
+          INPUT_VERSION_CODE: ${{ inputs.version_code }}
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+        run: |
+          set -euo pipefail
+
+          chmod +x gradlew
+
+          VERSION_ARGS=()
+
+          if [ -n "$INPUT_VERSION_CODE" ]; then
+            VERSION_ARGS+=("-PEXAMSET_VERSION_CODE=$INPUT_VERSION_CODE")
+          fi
+
+          if [ -n "$INPUT_VERSION_NAME" ]; then
+            VERSION_ARGS+=("-PEXAMSET_VERSION_NAME=$INPUT_VERSION_NAME")
+          fi
+
+          ./gradlew :app:assembleDebug --stacktrace \
+            "-Dorg.gradle.jvmargs=-Xmx2560m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -Dfile.encoding=UTF-8" \
+            -Dorg.gradle.workers.max=2 \
+            "${VERSION_ARGS[@]}"
+
+          test -s app/build/outputs/apk/debug/app-debug.apk
+
+          cp app/build/outputs/apk/debug/app-debug.apk EXAMSET-Debug.apk
+
+          echo "Debug APK generated successfully."
+
+
+      # --------------------------------------------------
+      # 7. VERIFY DEBUG APK SIGNATURE
+      # --------------------------------------------------
+
+      - name: Verify Debug APK signature
+        run: |
+          set -euo pipefail
+
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+
+          VERIFY_OUT="$("$SDK_ROOT/build-tools/36.0.0/apksigner" verify \
+            --print-certs EXAMSET-Debug.apk)"
+
+          if ! printf '%s\n' "$VERIFY_OUT" \
+            | grep -Fqi "$EXPECTED_DEBUG_CERT_HEX"; then
+            echo "::error::Debug APK certificate fingerprint mismatch."
+            exit 1
+          fi
+
+          echo "Debug APK signature verified."
+
+
+      # --------------------------------------------------
+      # 8. CHECK RELEASE SECRETS
+      # ONLY IF RELEASE REQUESTED
+      # --------------------------------------------------
+
+      - name: Check release signing secrets
+        if: github.event_name == 'workflow_dispatch' && inputs.build_release == true && env.HAS_RELEASE_SECRETS != 'true'
+        run: |
+          echo "::error::Release signing secrets are missing."
+          echo "Required: RELEASE_KEYSTORE_BASE64, STORE_PASSWORD and KEY_PASSWORD."
+          exit 1
+
+
+      # --------------------------------------------------
+      # 9. BUILD RELEASE AAB
+      # MANUAL RELEASE ONLY
+      # --------------------------------------------------
+
+      - name: Build EXAMSET Release AAB
+        if: github.event_name == 'workflow_dispatch' && inputs.build_release == true && env.HAS_RELEASE_SECRETS == 'true'
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS_SECRET: ${{ secrets.KEY_ALIAS }}
+
+          INPUT_VERSION_CODE: ${{ inputs.version_code }}
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+        run: |
+          set -euo pipefail
+
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" \
+            | tr -d ' \t\r\n' \
+            | base64 -d > my-upload-key.jks
+
+          test -s my-upload-key.jks
+          chmod 600 my-upload-key.jks
+
+          export KEYSTORE_PATH="${GITHUB_WORKSPACE}/my-upload-key.jks"
+          export STORE_PASSWORD
+          export KEY_PASSWORD
+
+          if [ -n "$KEY_ALIAS_SECRET" ]; then
+            KEY_ALIAS="$KEY_ALIAS_SECRET"
+          else
+            KEY_ALIAS="$(keytool -list \
+              -keystore my-upload-key.jks \
+              -storepass "$STORE_PASSWORD" \
+              | awk -F', ' '/PrivateKeyEntry/ {print $1; exit}')"
+          fi
+
+          if [ -z "$KEY_ALIAS" ]; then
+            echo "::error::Could not determine release key alias."
+            exit 1
+          fi
+
+          export KEY_ALIAS
+
+          echo "KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+
+          VERSION_ARGS=()
+
+          if [ -n "$INPUT_VERSION_CODE" ]; then
+            VERSION_ARGS+=("-PEXAMSET_VERSION_CODE=$INPUT_VERSION_CODE")
+          fi
+
+          if [ -n "$INPUT_VERSION_NAME" ]; then
+            VERSION_ARGS+=("-PEXAMSET_VERSION_NAME=$INPUT_VERSION_NAME")
+          fi
+
+          ./gradlew :app:bundleRelease --stacktrace \
+            "-Dorg.gradle.jvmargs=-Xmx2560m -XX:MaxMetaspaceSize=768m -XX:+UseG1GC -Dfile.encoding=UTF-8" \
+            -Dorg.gradle.workers.max=2 \
+            "${VERSION_ARGS[@]}"
+
+          AAB_FILE="$(find app/build/outputs/bundle/release \
+            -maxdepth 1 -name '*.aab' -print -quit)"
+
+          if [ -z "$AAB_FILE" ]; then
+            echo "::error::Release AAB was not generated."
+            exit 1
+          fi
+
+          test -s "$AAB_FILE"
+
+          cp "$AAB_FILE" EXAMSET-Release.aab
+
+          echo "Release AAB generated successfully."
+
+
+      # --------------------------------------------------
+      # 10. GENERATE UNIVERSAL RELEASE APK
+      # --------------------------------------------------
+
+      - name: Generate Universal Release APK from AAB
+        if: github.event_name == 'workflow_dispatch' && inputs.build_release == true && env.HAS_RELEASE_SECRETS == 'true'
+        env:
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          test -s EXAMSET-Release.aab
+          test -s my-upload-key.jks
+
+          curl -fsSL -o bundletool.jar \
+            "https://github.com/google/bundletool/releases/download/${BUNDLETOOL_VERSION}/bundletool-all-${BUNDLETOOL_VERSION}.jar"
+
+          java -jar bundletool.jar version
+
+          java -jar bundletool.jar build-apks \
+            --bundle=EXAMSET-Release.aab \
+            --output=EXAMSET-Release.apks \
+            --mode=universal \
+            --ks=my-upload-key.jks \
+            --ks-pass=pass:"$STORE_PASSWORD" \
+            --ks-key-alias="$KEY_ALIAS" \
+            --key-pass=pass:"$KEY_PASSWORD"
+
+          unzip -p EXAMSET-Release.apks universal.apk \
+            > EXAMSET-Release.apk
+
+          test -s EXAMSET-Release.apk
+
+          echo "Universal Release APK generated successfully."
+
+
+      # --------------------------------------------------
+      # 11. VERIFY RELEASE APK SIGNATURE
+      # --------------------------------------------------
+
+      - name: Verify Release APK signature
+        if: github.event_name == 'workflow_dispatch' && inputs.build_release == true && env.HAS_RELEASE_SECRETS == 'true'
+        run: |
+          set -euo pipefail
+
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+
+          "$SDK_ROOT/build-tools/36.0.0/apksigner" verify \
+            --verbose \
+            --print-certs \
+            EXAMSET-Release.apk
+
+          echo "Release APK signature verified."
+
+
+      # --------------------------------------------------
+      # 12. CREATE RELEASE ZIP
+      # APK + AAB ONLY
+      # --------------------------------------------------
+
+      - name: Create EXAMSET Release ZIP
+        if: github.event_name == 'workflow_dispatch' && inputs.build_release == true && env.HAS_RELEASE_SECRETS == 'true'
+        run: |
+          set -euo pipefail
+
+          test -s EXAMSET-Release.apk
+          test -s EXAMSET-Release.aab
+
+          zip -j -9 EXAMSET-Release.zip \
+            EXAMSET-Release.apk \
+            EXAMSET-Release.aab
+
+          test -s EXAMSET-Release.zip
+
+          echo "Release ZIP contents:"
+          unzip -l EXAMSET-Release.zip
+
+
+      # --------------------------------------------------
+      # 13. CLEAN UP TEMPORARY SIGNING FILES
+      # --------------------------------------------------
+
+      - name: Clean up temporary signing files
+        if: always()
+        run: |
+          rm -f debug.keystore
+          rm -f my-upload-key.jks
+          rm -f bundletool.jar
+          rm -f EXAMSET-Release.apks
+          rm -f "$HOME/.android/debug.keystore"
+
+
+      # --------------------------------------------------
+      # 14. UPLOAD DEBUG APK ONLY
+      # --------------------------------------------------
+
+      - name: Upload EXAMSET-Debug.apk
+        uses: actions/upload-artifact@v7
+        with:
+          path: EXAMSET-Debug.apk
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
+
+
+      # --------------------------------------------------
+      # 15. UPLOAD RELEASE ZIP ONLY
+      # --------------------------------------------------
+
+      - name: Upload EXAMSET-Release.zip
+        if: github.event_name == 'workflow_dispatch' && inputs.build_release == true && env.HAS_RELEASE_SECRETS == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          path: EXAMSET-Release.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
+
+
+      # --------------------------------------------------
+      # 16. GITHUB RELEASE PUBLISHING
+      # EXPLICITLY DISABLED
+      # --------------------------------------------------
+
+      - name: Publish GitHub Release (DISABLED)
+        if: ${{ false }}
+        run: |
+          echo "GitHub Release publishing is disabled."
+          echo "Only GitHub Actions artifacts are generated."
